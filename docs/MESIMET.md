@@ -17,4 +17,14 @@
 13. **Një libër i madh mund ta rrëzonte aplikacionin.** base64 mbahet disa herë në kujtesë, afërsisht 5 herë madhësia e skedarit. Çdo hyrje skedari ka kufi madhësie (40 MB) të kontrolluar para leximit, copat dërgohen një nga një, dhe çdo WebView ka `onRenderProcessGone` dhe `onContentProcessDidTerminate`, përndryshe aplikacioni mbyllet pa mesazh.
 14. **Një EPUB i panjohur mund të ngarkonte përmbajtje nga interneti.** Faqja e lexuesit ka CSP pa rrjet dhe roje navigimi. `base-uri 'none'` bllokon `<base>` që përdor epub.js, prandaj nuk vihet.
 15. **Gabimet e bibliotekave dilnin anglisht te përdoruesi.** Përdoruesi sheh një fjali të thjeshtë shqip; detaji i papërpunuar shkon vetëm te `console.warn`.
-16. **Asgjë nga faza 0 nuk është parë në një telefon të vërtetë.** Kontrolli në shfletues pa kartë grafike jep vetëm krahasime; shpejtësia dhe prekja maten në telefonin e pronarit.
+16. **Njësia e përqindjes nuk ishte shkruar në kontratë.** `Pozicioni.perqind` është thyesë 0..1. Porosia për depon thoshte 0..100, dhe një kufizim në njësinë e gabuar do t'i kishte prishur të gjitha vendet e leximit. Njësia shkruhet te komenti i llojit, dhe porosia e lexon nga aty.
+17. **Një modul amtar i ngarkuar në krye të skedarit e rrëzon gjithë aplikacionin kur mungon në ndërtim.** `expo-sqlite` ngarkohet brenda `hapDepon`, që mungesa e tij të bëhet gabimi i zakonshëm "Rafti nuk u hap", dhe figura hapet gjithsesi. Çdo paketë e re amtare kërkon ndërtim të ri për telefon.
+18. **`withTransactionAsync` i expo-sqlite nuk është ekskluziv.** Dy thirrje njëkohësisht prishin njëra-tjetrën. Shkrimet kalojnë nëpër një radhë të vetme, dhe butonat që fshijnë ose shtojnë mbrohen me një `ref` të vendosur menjëherë, jo me `disabled` që vjen pas rivizatimit.
+19. **Skena është një mbyllje pa asgjë të ekspozuar.** Aplikacioni nuk e lexon dhe nuk e vendos dot këndin e kamerës nga jashtë. Rrotullimi si navigim (versioni E) kërkon një ndryshim në skenë, të miratuar nga pronari.
+20. **Butonat mbi skenë vendosen sipas rregullit të vetë skenës (`homeSlot`) dhe kontrollohen mbi pamje të skenës së vërtetë.** Skena vizaton edhe etiketat e veta në të njëjtën zonë.
+21. **Shtresa e navigimit nuk varet nga gjendja e skenës.** Katër butonat dhe karta punojnë edhe kur skena po hapet, ka dështuar ose nuk ka 3D.
+22. **Çdo gabim i vonë në faqen e lexuesit e mbyllte librin.** Pas hapjes, vetëm dështimi për të treguar përmbajtje është fatal; të tjerat vetëm regjistrohen.
+23. **Vendi i leximit ruhet vetëm pasi libri është hapur, dhe vendi i hapjes nuk ruhet sërish.** Përndryshe një hapje e dështuar e mbishkruan vendin me faqen 1.
+24. **epub.js: tema e re kërkon emër të ri çdo herë, dhe përqindja e saktë vjen vetëm pasi mbaron harta e vendeve.** Deri atëherë përdoret një vlerësim nga kapitulli.
+25. **Pamja e parë e bibliotekës nuk e arrinte dizajnin, megjithëse kalonte çdo kontroll.** Një ekran quhet i mbaruar vetëm pasi është parë në pamje ekrani, jo kur kalon tipet dhe testet.
+26. **Asgjë nga faza 0 nuk është parë në një telefon të vërtetë.** Kontrolli në shfletues pa kartë grafike jep vetëm krahasime; shpejtësia dhe prekja maten në telefonin e pronarit.

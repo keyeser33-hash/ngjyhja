@@ -11,7 +11,7 @@ export function lejoNavigimin(url: string): boolean {
   return url.startsWith(BAZA_FAQES) || url === 'about:blank' || url.startsWith('about:') || url.startsWith('blob:') || url.startsWith('data:');
 }
 
-export function Host({ html, onMesazh, onGabim, ref }: HostProps) {
+export function Host({ html, onMesazh, onGabim, fonu, ref }: HostProps) {
   const wv = useRef<WebView<object>>(null);
   useImperativeHandle(ref, () => ({
     dergo(m) { wv.current?.injectJavaScript(`window.__nga(${JSON.stringify(m)});true;`); },
@@ -30,7 +30,10 @@ export function Host({ html, onMesazh, onGabim, ref }: HostProps) {
       domStorageEnabled
       allowFileAccess={false}
       setSupportMultipleWindows={false}
-      style={{ flex: 1, backgroundColor: '#f6f1e7' }}
+      bounces={false}
+      overScrollMode="never"
+      textZoom={100}
+      style={{ flex: 1, backgroundColor: fonu }}
     />
   );
 }

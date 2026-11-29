@@ -1,4 +1,4 @@
-# Kontrata e fazës 0
+# Kontrata (faza 1)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -31,3 +31,34 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 5. Respektohet cilësimi i telefonit për lëvizje të reduktuar.
 6. Asnjë çelës, fjalëkalim ose e dhënë personale në kod.
 7. Çdo gabim dhe rregulli që mëson shkon te `docs/MESIMET.md`.
+
+## Faza 1: figura në qendër dhe leximi
+
+Dizajni: `docs/DIZAJNI-faza-1.md`. Llojet e reja të përbashkëta: `src/kontrata/depo.ts`, `src/kontrata/navigimi.ts`, `src/kontrata/tema.ts`.
+
+| Dosja | Pronari | Çfarë mban në fazën 1 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Depoja në pajisje: SQLite në telefon, IndexedDB në ueb. |
+| `src/bota/` | `ekranet` | Faqja hyrëse me figurën në qendër. |
+| `src/ekranet/` | `ekranet` | Biblioteka dhe tri vendet bosh (Sot, Thesari, Rruga). |
+| `src/lexuesi/` | `lexuesi` | Faqja e leximit për një libër nga depoja. |
+
+Çfarë eksporton secila dosje (nënshkrimet janë të detyrueshme; guaska i lidh):
+
+- `src/te-dhenat/index.ts`: `export function hapDepon(): Promise<Depo>`
+- `src/bota/index.ts`: `export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): JSX.Element`
+- `src/ekranet/index.ts`:
+  - `export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element`
+  - `export function EkraniVendi(p: { ana: 'sot' | 'thesari' | 'rruga'; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element`
+- `src/lexuesi/index.ts`: `export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void }): JSX.Element`
+
+Rregulla shtesë të fazës 1:
+
+8. Asnjë dosje nuk importon nga tjetra. Depoja vjen si `prop`; llojet vijnë nga `src/kontrata/`.
+9. Ngjyrat, hapësirat dhe madhësitë merren nga `src/kontrata/tema.ts`. Asnjë ngjyrë e shkruar me dorë në ekrane.
+10. Çdo ekran ka gjendjet bosh, ngarkim dhe gabim. Gabimi i treguar përdoruesit është një fjali e thjeshtë shqip; detaji shkon te `console.warn`.
+11. Guaska mban zonat e sigurta dhe butonin "mbrapa" të Android-it. Ekranet nuk shtojnë hapësirë për shiritat e telefonit.
+12. Fshirja e një libri kërkon konfirmimin e përdoruesit në ekran. Skedari origjinal i përdoruesit nuk preket kurrë.
+13. Tekstet shembull janë të shpikura; asnjë citim nga libra të vërtetë.
+14. Faqja hyrëse mbetet e montuar por e fshehur (`aktiv: false`) gjatë vizitës në një vend, që skena të mos ringarkohet; çmontohet vetëm gjatë leximit. Kur është e fshehur, nuk mban kohëmatës dhe nuk kërkon diagnostikë.
+15. Kush ka një fletë ose panel të hapur, e mbyll vetë me butonin "mbrapa" të Android-it (dëgjues i vetë ekranit, vetëm sa kohë fleta është hapur). Guaska merr hapin tjetër.

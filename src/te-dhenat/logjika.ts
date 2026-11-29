@@ -1,0 +1,171 @@
+// Pure storage logic: no device, no database, no file system. Everything here can be tested in Node.
+import {
+  CILESIMET_BAZE,
+  MADHESIA_MAKS_LIBRIT,
+  GabimDepoje,
+  type CilesimetLeximit,
+  type LiberNeRaft,
+  type TemaLeximit,
+} from '../kontrata/depo';
+import type { Id, Kur, Liber, LlojiLibrit, Pozicioni } from '../kontrata/modeli';
+
+export const MESAZHI_LLOJI = 'Ky skedar nuk është PDF ose EPUB.';
+export const MESAZHI_MADHESIA = 'Ky libër është shumë i madh për tani (kufiri është 40 MB).';
+export const TITULLI_BOSH = 'Libër pa titull';
+export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
+export const SHKRONJAT_MIN = 80;
+export const SHKRONJAT_MAKS = 160;
+
+/** Bytes needed to tell PDF from EPUB. */
+export const BYTE_PER_LLOJIN = 4;
+
+/** Row shapes as stored (snake_case columns). The web store keeps the same shapes. */
+export interface RreshtiLiber {
+  id: string; titulli: string; autori: string | null; lloji: string; skedari: string | null;
+  faqe_gjithsej: number | null; shtuar: string; mbaruar: string | null;
+}
+export interface RreshtiPozicion {
+  liber_id: string; faqja: number | null; cfi: string | null; perqind: number; ndryshuar: string;
+}
+
+/** File name -> title: no folder, no extension, `_` and `-` runs become one space, trimmed. Empty -> 'Libër pa titull'. */
+export function pastroTitullin(emri: string): string {
+  let t = String(emri ?? '');
+  t = t.slice(Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\')) + 1);
+  const pika = t.lastIndexOf('.');
+  const prapashtesa = t.slice(pika + 1);
+  if ((pika > 0 && /^[A-Za-z0-9]{1,5}$/.test(prapashtesa)) || (pika === 0 && /^(pdf|epub)$/i.test(prapashtesa))) t = t.slice(0, pika);
+  t = t.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return t === '' ? TITULLI_BOSH : t;
+}
+
+/** `%PDF` -> 'pdf'; zip local header `PK\x03\x04` -> 'epub'; anything else -> null. */
+export function zbuloLlojin(bajtat: ArrayLike<number>): 'pdf' | 'epub' | null {
+  if (bajtat.length < 4) return null;
+  const [a, b, c, d] = [bajtat[0], bajtat[1], bajtat[2], bajtat[3]];
+  if (a === 0x25 && b === 0x50 && c === 0x44 && d === 0x46) return 'pdf';
+  if (a === 0x50 && b === 0x4b && c === 0x03 && d === 0x04) return 'epub';
+  return null;
+}
+
+/** Decodes the first `n` bytes of a base64 string without decoding the rest. */
+export function bajtatENjeBase64(b64: string, n: number): number[] {
+  const alfabeti = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const dalje: number[] = [];
+  let bufer = 0;
+  let bite = 0;
+  for (let i = 0; i < b64.length && dalje.length < n; i++) {
+    const ch = b64[i];
+    if (ch === '=') break;
+    const v = alfabeti.indexOf(ch);
+    if (v < 0) continue; // whitespace or a data-URL-ish stray character
+    bufer = (bufer << 6) | v;
+    bite += 6;
+    if (bite >= 8) {
+      bite -= 8;
+      dalje.push((bufer >> bite) & 0xff);
+      bufer &= (1 << bite) - 1;
+    }
+  }
+  return dalje;
+}
+
+/** Real size in bytes of a base64 string (whitespace ignored). */
+export function madhesiaBase64(b64: string): number {
+  let gjatesia = 0;
+  for (let i = 0; i < b64.length; i++) { const k = b64.charCodeAt(i); if (k > 32 && k !== 61) gjatesia++; }
+  return Math.floor((gjatesia * 3) / 4);
+}
+
+/** Throws the "too big" error when a size is over the limit; null/undefined sizes pass (the real size is checked later). */
+export function kontrolloMadhesine(madhesia: number | null | undefined): void {
+  if (typeof madhesia === 'number' && Number.isFinite(madhesia) && madhesia > MADHESIA_MAKS_LIBRIT) {
+    throw new GabimDepoje(MESAZHI_MADHESIA, `madhesia=${madhesia}`);
+  }
+}
+
+/** Fraction 0..1 (the reader's unit); NaN and non-numbers become 0. */
+export function kufizoPerqindjen(p: number): number {
+  if (typeof p !== 'number' || Number.isNaN(p)) return 0;
+  return Math.min(1, Math.max(0, p));
+}
+
+/** UUID v4: crypto.randomUUID when present, else getRandomValues, else Math.random. */
+export function krijoId(): Id {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string; getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+export function tani(): Kur { return new Date().toISOString(); }
+
+export function librinERi(id: Id, emri: string, lloji: 'pdf' | 'epub', skedari: string, shtuar: Kur = tani()): Liber {
+  return { id, titulli: pastroTitullin(emri), autori: null, lloji, skedari, faqeGjithsej: null, shtuar, mbaruar: null };
+}
+
+function llojiNgaRreshti(v: string): LlojiLibrit { return v === 'pdf' || v === 'epub' || v === 'leter' ? v : 'pdf'; }
+
+export function rreshtNeLiber(r: RreshtiLiber): Liber {
+  return {
+    id: r.id, titulli: r.titulli, autori: r.autori ?? null, lloji: llojiNgaRreshti(r.lloji), skedari: r.skedari ?? null,
+    faqeGjithsej: r.faqe_gjithsej ?? null, shtuar: r.shtuar, mbaruar: r.mbaruar ?? null,
+  };
+}
+export function liberNeRresht(l: Liber): RreshtiLiber {
+  return {
+    id: l.id, titulli: l.titulli, autori: l.autori, lloji: l.lloji, skedari: l.skedari,
+    faqe_gjithsej: l.faqeGjithsej, shtuar: l.shtuar, mbaruar: l.mbaruar,
+  };
+}
+export function rreshtNePozicion(r: RreshtiPozicion): Pozicioni {
+  return { liberId: r.liber_id, faqja: r.faqja ?? null, cfi: r.cfi ?? null, perqind: kufizoPerqindjen(r.perqind), ndryshuar: r.ndryshuar };
+}
+/** Clamps the percent on the way in, so the store never holds a value outside 0..1. */
+export function pozicionNeRresht(p: Pozicioni): RreshtiPozicion {
+  return { liber_id: p.liberId, faqja: p.faqja ?? null, cfi: p.cfi ?? null, perqind: kufizoPerqindjen(p.perqind), ndryshuar: p.ndryshuar };
+}
+
+/** Newest reading first (books with a position, by `ndryshuar` descending), then books never opened, newest added first. Ties by id. Does not mutate. */
+export function renditLibrat(lista: readonly LiberNeRaft[]): LiberNeRaft[] {
+  return [...lista].sort((a, b) => {
+    if ((a.pozicioni === null) !== (b.pozicioni === null)) return a.pozicioni === null ? 1 : -1;
+    const ka = a.pozicioni ? a.pozicioni.ndryshuar : a.liber.shtuar;
+    const kb = b.pozicioni ? b.pozicioni.ndryshuar : b.liber.shtuar;
+    if (ka !== kb) return ka < kb ? 1 : -1;
+    if (a.liber.shtuar !== b.liber.shtuar) return a.liber.shtuar < b.liber.shtuar ? 1 : -1;
+    return a.liber.id < b.liber.id ? -1 : a.liber.id > b.liber.id ? 1 : 0;
+  });
+}
+
+/** The most recently read book, or null if none has a position. */
+export function libriIFunditNgaLista(lista: readonly LiberNeRaft[]): LiberNeRaft | null {
+  const t = renditLibrat(lista)[0];
+  return t && t.pozicioni ? t : null;
+}
+
+export function kufizoCilesimet(c: Partial<CilesimetLeximit> | null | undefined): CilesimetLeximit {
+  const tema = c && TEMAT.includes(c.tema as TemaLeximit) ? (c.tema as TemaLeximit) : CILESIMET_BAZE.tema;
+  const m = c && typeof c.madhesiaShkronjave === 'number' && Number.isFinite(c.madhesiaShkronjave)
+    ? Math.min(SHKRONJAT_MAKS, Math.max(SHKRONJAT_MIN, Math.round(c.madhesiaShkronjave)))
+    : CILESIMET_BAZE.madhesiaShkronjave;
+  return { tema, madhesiaShkronjave: m };
+}
+
+/** Reads the stored settings text; anything missing or damaged gives the defaults. */
+export function pareCilesimet(tekst: string | null | undefined): CilesimetLeximit {
+  if (!tekst) return { ...CILESIMET_BAZE };
+  try { return kufizoCilesimet(JSON.parse(tekst) as Partial<CilesimetLeximit>); } catch { return { ...CILESIMET_BAZE }; }
+}
+
+/** Wraps any thrown value: a GabimDepoje passes through, anything else becomes one with the raw error as `detaji`. */
+export function gabim(mesazhi: string, e: unknown): GabimDepoje {
+  if (e instanceof GabimDepoje) return e;
+  const detaji = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+  return new GabimDepoje(mesazhi, detaji);
+}

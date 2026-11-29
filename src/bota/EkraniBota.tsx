@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import { BOJA_BOSH } from '../kontrata/mesazhet';
 import type { Boja, MesazhNgaSkena, Varianti } from '../kontrata/mesazhet';
+import type { Id } from '../kontrata/modeli';
+import type { LiberNeRaft } from '../kontrata/depo';
+import { DREJTIMI_I_ANES, EMRAT_E_ANEVE } from '../kontrata/navigimi';
+import type { Ana } from '../kontrata/navigimi';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
+import { ETIKETAT_E_ANEVE, etiketaESotme, karta } from './logjika';
+import { gjeometria } from './gjeometria';
+import { useLevizjaEReduktuar } from './levizja';
 
 const KOHA_MAKS_MS = 30000;
-const HAPI = 0.25;
+const ANET: Ana[] = ['sot', 'thesari', 'rruga', 'biblioteka'];
 
 type Faza = 'ngarkim' | 'gati' | 'gabim';
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
-export function EkraniBota(): ReactElement {
+export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): ReactElement {
+  const { vazhdo, kaLibra, aktiv, onShko, onVazhdo } = p;
+  const aktivRef = useRef(aktiv);
+  aktivRef.current = aktiv;
   const skena = useRef<SkenaRef>(null);
   const boja = useRef<Boja>({ ...BOJA_BOSH });
   const [ky, setKy] = useState(0);
@@ -24,23 +36,53 @@ export function EkraniBota(): ReactElement {
   const [gabimi, setGabimi] = useState('');
   const [varianti, setVarianti] = useState<Varianti | null>(null);
   const [ms, setMs] = useState<number | null>(null);
-  const [zemra, setZemra] = useState(0);
+  const [diag, setDiag] = useState(false);
+  const diagRef = useRef(false);
+  const [madhesia, setMadhesia] = useState<{ w: number; h: number } | null>(null);
+  const [sot, setSot] = useState(() => new Date());
+  const reduktuar = useLevizjaEReduktuar();
+  const hapja = useRef(new Animated.Value(0)).current;
+
+  // The day label follows the real date, also when the app comes back after midnight, and when this place is shown again.
+  useEffect(() => {
+    const a = AppState.addEventListener('change', (s) => { if (s === 'active' && aktivRef.current) setSot(new Date()); });
+    return () => a.remove();
+  }, []);
+  useEffect(() => { if (aktiv) setSot(new Date()); }, [aktiv]);
+
+  // While hidden the scene is asked for no diagnostics; shown again, it gets back what the user chose. Nothing reloads.
+  useEffect(() => {
+    if (fazaRef.current !== 'gati') return;
+    skena.current?.dergo({ t: 'diag', aktiv: aktiv && diagRef.current });
+  }, [aktiv]);
+
+  // The glass layer fades in softly; with reduced motion it is simply there.
+  useEffect(() => {
+    if (!madhesia) return;
+    if (reduktuar || !aktiv) { hapja.setValue(1); return; }
+    const an = Animated.timing(hapja, { toValue: 1, duration: 350, useNativeDriver: Platform.OS !== 'web' });
+    an.start();
+    return () => an.stop();
+  }, [madhesia !== null, reduktuar, aktiv, hapja]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A scene that never reports ready is an error, not an endless spinner.
   useEffect(() => {
-    if (faza !== 'ngarkim') return;
+    // Hidden: no timer. A scene that was ready is never turned into an error by this timer; one still loading gets its time when shown.
+    if (faza !== 'ngarkim' || !aktiv) return;
     const t = setTimeout(() => {
+      if (fazaRef.current !== 'ngarkim' || !aktivRef.current) return;
       setGabimi(GABIMI);
       setFaza('gabim');
     }, KOHA_MAKS_MS);
     return () => clearTimeout(t);
-  }, [faza, ky, setFaza]);
+  }, [faza, ky, aktiv, setFaza]);
 
   const kurMesazh = useCallback((m: MesazhNgaSkena) => {
     if (m.t === 'gati') {
       setVarianti(m.varianti);
       setFaza('gati');
-      skena.current?.dergo({ t: 'diag', aktiv: true }); // the page is new after every start: ask again
+      // The page is new after every start: tell it again whether the line is wanted.
+      skena.current?.dergo({ t: 'diag', aktiv: aktivRef.current && diagRef.current });
     } else if (m.t === 'diag') {
       setMs(m.msKuader);
       setVarianti(m.varianti);
@@ -50,8 +92,8 @@ export function EkraniBota(): ReactElement {
     }
   }, [setFaza]);
 
-  // The truth from the scene's storage (the bridge's own ideas), so the next change starts from it, not from 0.
-  const kurBoja = useCallback((b: Boja) => { boja.current = { ...b }; setZemra(b.zemra); }, []);
+  // The truth from the scene's storage (the bridge's own ideas); kept so the bridge's ink logic stays unchanged.
+  const kurBoja = useCallback((b: Boja) => { boja.current = { ...b }; }, []);
 
   const kurRinis = useCallback(() => { setFaza('ngarkim'); setMs(null); }, [setFaza]);
   const kurGabim = useCallback((t: string) => { setGabimi(t); setFaza('gabim'); }, [setFaza]);
@@ -64,70 +106,120 @@ export function EkraniBota(): ReactElement {
     setKy((k) => k + 1);
   };
 
-  const shtoBoje = () => {
-    const vlera = boja.current.zemra >= 1 ? 0 : Math.min(1, boja.current.zemra + HAPI);
-    boja.current = { ...boja.current, zemra: vlera };
-    setZemra(vlera);
-    skena.current?.dergo({ t: 'boja', boja: boja.current });
+  const ndrysho = () => {
+    const re = !diagRef.current;
+    diagRef.current = re;
+    setDiag(re);
+    if (!re) setMs(null);
+    if (fazaRef.current === 'gati') skena.current?.dergo({ t: 'diag', aktiv: aktivRef.current && re });
   };
 
+  const kurMatet = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setMadhesia((v) => (v && v.w === width && v.h === height ? v : { w: width, h: height }));
+  };
+
+  const kk = karta(vazhdo, kaLibra);
+  const g = madhesia ? gjeometria(madhesia.w, madhesia.h) : null;
+  const vijaDiag = faza === 'gati'
+    ? `${ms === null ? 'Kuadri: po matet…' : `Kuadri: ${ms.toFixed(1)} ms`} · skena: ${varianti ? emriVariantit(varianti) : '?'}`
+    : 'Kuadri: skena nuk është gati';
+
   return (
-    <View style={s.rrenja}>
+    <View style={s.rrenja} onLayout={kurMatet}>
       <SkenaBota key={ky} ref={skena} onMesazh={kurMesazh} onBoja={kurBoja} onRinis={kurRinis} onGabim={kurGabim} />
 
-      {faza === 'gati' && (
-        <View style={s.siper} pointerEvents="none">
-          <Text style={s.diag}>
-            {ms === null ? 'Kuadri: po matet…' : `Kuadri: ${ms.toFixed(1)} ms`}
-            {' · skena: '}{varianti ? emriVariantit(varianti) : '?'}
-          </Text>
-          {varianti === 'pa3d' && (
-            <Text style={s.shenim}>Kjo pajisje nuk e hap 3D-në. Bota shfaqet pa 3D.</Text>
-          )}
-        </View>
-      )}
-
-      {faza === 'gati' && varianti !== 'pa3d' && (
-        <Pressable
-          style={s.buton}
-          onPress={shtoBoje}
-          accessibilityRole="button"
-          accessibilityLabel="Shto bojë te Zemra"
-        >
-          <Text style={s.butonTekst}>Shto bojë te Zemra</Text>
-          <Text style={s.butonVlera}>{Math.round(zemra * 100)}%</Text>
-        </Pressable>
-      )}
-
       {faza === 'ngarkim' && (
-        <View style={s.mbulese}>
+        <View style={s.mbulese} pointerEvents="none">
           <Text style={s.titull} accessibilityLiveRegion="polite">Po hapet bota…</Text>
         </View>
       )}
 
       {faza === 'gabim' && (
-        <View style={s.mbulese}>
+        <View style={s.mbulese} pointerEvents="box-none">
           <Text style={s.titull}>Bota nuk u hap</Text>
           {!!gabimi && <Text style={s.detaj}>{gabimi}</Text>}
-          <Pressable style={s.buton2} onPress={riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri">
-            <Text style={s.butonTekst}>Provo përsëri</Text>
+          <Pressable style={s.butonRiprovo} onPress={riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri">
+            <Text style={s.butonRiprovoTekst}>Provo përsëri</Text>
           </Pressable>
         </View>
+      )}
+
+      {/* The navigation stays on in every state, also when the scene fell back to no 3D or failed: it is how the app moves. */}
+      {g && (
+        <Animated.View style={[s.shtresa, { opacity: hapja }]} pointerEvents="box-none">
+          <View style={s.kreu} pointerEvents="box-none">
+            <Text style={s.etikete} accessibilityRole="header">{etiketaESotme(sot)}</Text>
+            <Pressable
+              style={s.diagButon}
+              onPress={ndrysho}
+              accessibilityRole="button"
+              accessibilityLabel="Diagnostika"
+              accessibilityState={{ expanded: diag }}
+            >
+              <Text style={s.diagButonTekst}>Diagnostika</Text>
+            </Pressable>
+          </View>
+
+          {diag && (
+            <View style={s.diagRresht} pointerEvents="none">
+              <Text style={s.diag}>{vijaDiag}</Text>
+              {faza === 'gati' && varianti === 'pa3d' && (
+                <Text style={s.shenim}>Kjo pajisje nuk e hap 3D-në. Bota shfaqet pa 3D.</Text>
+              )}
+            </View>
+          )}
+
+          {ANET.map((a) => {
+            const r = g.butonat[DREJTIMI_I_ANES[a]];
+            return (
+              <Pressable
+                key={a}
+                style={[s.ana, { left: r.x, top: r.y, width: r.w, height: r.h }]}
+                onPress={() => onShko(a)}
+                accessibilityRole="button"
+                accessibilityLabel={ETIKETAT_E_ANEVE[a]}
+              >
+                <Text style={s.anaTekst} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{EMRAT_E_ANEVE[a]}</Text>
+              </Pressable>
+            );
+          })}
+
+          <Pressable
+            style={[s.karta, { left: g.karta.x, top: g.karta.y, width: g.karta.w, height: g.karta.h }]}
+            onPress={() => (vazhdo ? onVazhdo(vazhdo.liber.id) : onShko('biblioteka'))}
+            accessibilityRole="button"
+            accessibilityLabel={kk.etiketa}
+          >
+            {kk.para !== null && <Text style={s.kartaPara}>{kk.para}</Text>}
+            <Text style={s.kartaTitull} numberOfLines={1}>{kk.titulli}</Text>
+          </Pressable>
+        </Animated.View>
       )}
     </View>
   );
 }
 
+const xham = { backgroundColor: NGJYRA.xham, borderWidth: 1, borderColor: NGJYRA.vijeHolle } as const;
+
 const s = StyleSheet.create({
-  rrenja: { flex: 1, backgroundColor: '#0b0d12' },
-  siper: { position: 'absolute', top: 8, left: 12, right: 12 },
-  diag: { color: '#e8e6e1', fontSize: 12, backgroundColor: 'rgba(0,0,0,0.55)', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
-  shenim: { color: '#f2d9a0', fontSize: 12, marginTop: 6, backgroundColor: 'rgba(0,0,0,0.55)', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, overflow: 'hidden' },
-  buton: { position: 'absolute', bottom: 32, alignSelf: 'center', minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, borderRadius: 24, backgroundColor: '#E86A92' },
-  buton2: { marginTop: 20, minHeight: 48, justifyContent: 'center', paddingHorizontal: 24, borderRadius: 24, backgroundColor: '#E86A92' },
-  butonTekst: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  butonVlera: { color: '#fff', fontSize: 14, opacity: 0.85 },
-  mbulese: { ...StyleSheet.absoluteFill, backgroundColor: '#0b0d12', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  titull: { color: '#e8e6e1', fontSize: 18 },
-  detaj: { color: '#a9a69f', fontSize: 13, marginTop: 10, textAlign: 'center' },
+  rrenja: { flex: 1, backgroundColor: NGJYRA.nateThelle },
+  shtresa: { ...StyleSheet.absoluteFill },
+  kreu: { height: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
+  etikete: { ...SHKRONJA.etikete, color: NGJYRA.vijeZbehte },
+  diagButon: { position: 'absolute', right: HAPESIRA.s, top: 0, minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
+  diagButonTekst: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs },
+  diagRresht: { position: 'absolute', top: PREKJA_MIN, left: HAPESIRA.l, right: HAPESIRA.l, alignItems: 'center' },
+  diag: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },
+  shenim: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, marginTop: HAPESIRA.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },
+  ana: { position: 'absolute', ...xham, borderRadius: RREZE.l, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.xs },
+  anaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '600' },
+  karta: { position: 'absolute', ...xham, borderRadius: RREZE.m, justifyContent: 'center', paddingHorizontal: HAPESIRA.l },
+  kartaPara: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, fontWeight: '600' },
+  kartaTitull: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
+  mbulese: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.nateThelle, alignItems: 'center', justifyContent: 'center', padding: HAPESIRA.xl },
+  titull: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l },
+  detaj: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.m, textAlign: 'center' },
+  butonRiprovo: { marginTop: HAPESIRA.xl, minHeight: PREKJA_MIN, justifyContent: 'center', paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vije },
+  butonRiprovoTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
 });

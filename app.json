@@ -33,7 +33,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#10152b"
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "owner": "keyeser33s-team",
     "scheme": "ngjyhja",

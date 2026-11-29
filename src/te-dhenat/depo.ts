@@ -1,0 +1,203 @@
+// On-device store for phones: expo-sqlite for rows, expo-file-system for the copied book file.
+// Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
+import type { SQLiteDatabase } from 'expo-sqlite';
+import type * as FileSystemModuli from 'expo-file-system';
+import { GabimDepoje, type CilesimetLeximit, type Depo, type LiberNeRaft, type SkedarIZgjedhur } from '../kontrata/depo';
+import type { Id, Liber, Pozicioni } from '../kontrata/modeli';
+import {
+  BYTE_PER_LLOJIN, MESAZHI_LLOJI, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet, libriIFunditNgaLista,
+  liberNeRresht, librinERi, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion, zbuloLlojin,
+  type RreshtiLiber, type RreshtiPozicion,
+} from './logjika';
+import * as SQL from './sql';
+
+const DOSJA = 'librat';
+
+const KOHA_MAKS_HAPJES_MS = 15_000;
+type FS = typeof FileSystemModuli;
+type File = FileSystemModuli.File;
+let fs: FS; // set by hapDepon before any helper below runs
+
+function dosjaELibrave() { return new fs.Directory(fs.Paths.document, DOSJA); }
+function skedariNgaShtegu(shtegu: string): File { return new fs.File(fs.Paths.document, shtegu); }
+
+/** Removes the picker's temporary copy, only when it lies inside the app's own cache folder. A failure is a warning only. */
+function hiqKopjenENgaCache(uri: string): void {
+  try {
+    const burimi = new fs.File(uri);
+    const cache = fs.Paths.cache.uri;
+    if (!burimi.uri.startsWith(cache) || burimi.uri.includes('..') || /%2e/i.test(burimi.uri)) return;
+    if (burimi.exists) burimi.delete();
+  } catch (e) { console.warn('Kopja e përkohshme nuk u hoq', e); }
+}
+
+/** Removes a file if it is there; never throws (a missing file is fine). Returns false when removal failed for another reason. */
+function hiqSkedarin(f: File): boolean {
+  try { if (f.exists) f.delete(); return true; } catch (e) { console.warn('Skedari nuk u hoq', e); return false; }
+}
+
+async function migro(db: SQLiteDatabase): Promise<void> {
+  const rresht = await db.getFirstAsync<{ user_version: number }>(SQL.LEXO_VERSIONIN);
+  const aktuali = rresht?.user_version ?? 0;
+  if (aktuali > SQL.VERSIONI) throw new Error(`Baza është nga një version më i ri (${aktuali}).`);
+  for (let v = aktuali; v < SQL.VERSIONI; v++) {
+    // One transaction per step: a failed step leaves the database at the previous version.
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(SQL.MIGRIMET[v]);
+      await db.execAsync(SQL.VENDOS_VERSIONIN(v + 1));
+    });
+  }
+}
+
+async function mbyll(db: SQLiteDatabase | null): Promise<void> {
+  try { await db?.closeAsync(); } catch (e) { console.warn('Lidhja me bazën nuk u mbyll', e); }
+}
+
+export async function hapDepon(): Promise<Depo> {
+  let db: SQLiteDatabase | null = null;
+  let anuluar = false;
+  const hap = (async () => {
+    const sqlite = await import('expo-sqlite');
+    fs = await import('expo-file-system');
+    const hapur = await sqlite.openDatabaseAsync(SQL.EMRI_DB);
+    db = hapur;
+    if (anuluar) { await mbyll(hapur); throw new Error('hapja u anulua nga afati'); }
+    await hapur.execAsync(SQL.NDEZ_CELESAT_E_HUAJ);
+    await migro(hapur);
+    dosjaELibrave().create({ intermediates: true, idempotent: true });
+    return hapur;
+  })();
+  let kohaMbaroi: ReturnType<typeof setTimeout> | undefined;
+  const afati = new Promise<never>((_, refuzo) => {
+    kohaMbaroi = setTimeout(() => { anuluar = true; refuzo(new Error(`hapja zgjati mbi ${KOHA_MAKS_HAPJES_MS} ms`)); }, KOHA_MAKS_HAPJES_MS);
+  });
+  let baza: SQLiteDatabase;
+  try {
+    baza = await Promise.race([hap, afati]);
+  } catch (e) {
+    hap.catch(() => undefined); // the late failure of the abandoned attempt is already reported below
+    await mbyll(db);
+    throw gabim('Rafti nuk u hap. Provo përsëri.', e);
+  } finally {
+    clearTimeout(kohaMbaroi);
+  }
+
+  const fshirjet = new Map<Id, Promise<void>>();
+
+  async function listo(): Promise<LiberNeRaft[]> {
+    const libra = await baza.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT);
+    const pozicionet = await baza.getAllAsync<RreshtiPozicion>(SQL.LISTO_POZICIONET);
+    const sipasId = new Map<string, Pozicioni>();
+    for (const r of pozicionet) sipasId.set(r.liber_id, rreshtNePozicion(r));
+    return renditLibrat(libra.map((r) => ({ liber: rreshtNeLiber(r), pozicioni: sipasId.get(r.id) ?? null })));
+  }
+
+  return {
+    async listoLibrat() {
+      try { return await listo(); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async shtoLiber(s: SkedarIZgjedhur): Promise<Liber> {
+      kontrolloMadhesine(s.madhesia);
+      if (!s.uri) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa uri');
+      const burimi = new fs.File(s.uri);
+      try { kontrolloMadhesine(burimi.size); } catch (e) { if (e instanceof GabimDepoje) throw e; /* size unreadable: the copy is checked below */ }
+
+      const id = krijoId();
+      const shtegu = `${DOSJA}/${id}.bin`;
+      const kopja = skedariNgaShtegu(shtegu);
+      try {
+        dosjaELibrave().create({ intermediates: true, idempotent: true });
+        await burimi.copy(kopja);
+      } catch (e) {
+        hiqSkedarin(kopja);
+        throw gabim('Ky skedar nuk mund të hapet.', e);
+      }
+
+      let lloji: 'pdf' | 'epub' | null;
+      try {
+        kontrolloMadhesine(kopja.size);
+        const dorezi = kopja.open(fs.FileMode.ReadOnly);
+        try { lloji = zbuloLlojin(await dorezi.readBytes(BYTE_PER_LLOJIN)); } finally { dorezi.close(); }
+      } catch (e) {
+        hiqSkedarin(kopja);
+        throw gabim('Ky skedar nuk mund të hapet.', e);
+      }
+      if (!lloji) { hiqSkedarin(kopja); throw new GabimDepoje(MESAZHI_LLOJI); }
+
+      const liber = librinERi(id, s.emri, lloji, shtegu);
+      try {
+        const r = liberNeRresht(liber);
+        await baza.runAsync(SQL.SHTO_LIBRIN, [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar]);
+      } catch (e) {
+        hiqSkedarin(kopja);
+        throw gabim('Libri nuk u ruajt. Provo përsëri.', e);
+      }
+      hiqKopjenENgaCache(s.uri);
+      return liber;
+    },
+
+    fshiLiber(id: Id): Promise<void> {
+      const ekzistuese = fshirjet.get(id);
+      if (ekzistuese) return ekzistuese;
+      const pune = (async () => {
+        let shtegu: string | null = null;
+        try {
+          shtegu = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]))?.skedari ?? null;
+          // One statement; the position row goes with it through ON DELETE CASCADE (foreign_keys is on).
+          await baza.runAsync(SQL.FSHI_LIBRIN, [id]);
+        } catch (e) {
+          throw gabim('Libri nuk u fshi. Provo përsëri.', e);
+        }
+        // The row is gone first: a leftover file is harmless, a row pointing at no file is not.
+        if (shtegu) hiqSkedarin(skedariNgaShtegu(shtegu));
+      })().finally(() => { fshirjet.delete(id); });
+      fshirjet.set(id, pune);
+      return pune;
+    },
+
+    async lexoSkedarin(id: Id): Promise<string> {
+      let shtegu: string | null;
+      try {
+        shtegu = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]))?.skedari ?? null;
+      } catch (e) { throw gabim('Libri nuk u hap. Provo përsëri.', e); }
+      if (!shtegu) throw new GabimDepoje('Libri nuk u gjet.', `id=${id}`);
+      const f = skedariNgaShtegu(shtegu);
+      try {
+        if (!f.exists) throw new Error(`mungon ${shtegu}`);
+        return await f.base64();
+      } catch (e) { throw gabim('Skedari i librit nuk u gjet. Provo ta shtosh përsëri.', e); }
+    },
+
+    async merrPozicionin(liberId: Id): Promise<Pozicioni | null> {
+      try {
+        const r = await baza.getFirstAsync<RreshtiPozicion>(SQL.MERR_POZICIONIN, [liberId]);
+        return r ? rreshtNePozicion(r) : null;
+      } catch (e) { throw gabim('Vendi i leximit nuk u lexua.', e); }
+    },
+
+    async ruajPozicionin(p: Pozicioni): Promise<void> {
+      const r = pozicionNeRresht(p);
+      try {
+        await baza.runAsync(SQL.RUAJ_POZICIONIN, [r.liber_id, r.faqja, r.cfi, r.perqind, r.ndryshuar]);
+      } catch (e) { throw gabim('Vendi i leximit nuk u ruajt.', e); }
+    },
+
+    async libriIFundit(): Promise<LiberNeRaft | null> {
+      try { return libriIFunditNgaLista(await listo()); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async merrCilesimet(): Promise<CilesimetLeximit> {
+      try {
+        const r = await baza.getFirstAsync<{ vlera: string }>(SQL.MERR_CILESIMET, [SQL.CELESI_LEXIMI]);
+        return pareCilesimet(r?.vlera);
+      } catch (e) { throw gabim('Cilësimet nuk u lexuan.', e); }
+    },
+
+    async ruajCilesimet(c: CilesimetLeximit): Promise<void> {
+      try {
+        await baza.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_LEXIMI, JSON.stringify(kufizoCilesimet(c))]);
+      } catch (e) { throw gabim('Cilësimet nuk u ruajtën.', e); }
+    },
+  };
+}

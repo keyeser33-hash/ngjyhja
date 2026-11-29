@@ -13,7 +13,7 @@ export interface Liber {
   faqeGjithsej: number | null; shtuar: Kur; mbaruar: Kur | null;
 }
 
-/** Where the reader is. PDF: page number. EPUB: a CFI string. Paper: page number typed by hand. */
+/** Where the reader is. PDF: page number. EPUB: a CFI string. Paper: page number typed by hand. `perqind` is a fraction 0..1 (0.38 is shown as "38%"). */
 export interface Pozicioni { liberId: Id; faqja: number | null; cfi: string | null; perqind: number; ndryshuar: Kur; }
 
 export interface Ide {

@@ -380,3 +380,48 @@ describe('gjeneroMesazhet', () => {
     }
   });
 });
+
+describe('parsoMesazhin: shenim, ecuria and fillestar', () => {
+  test('"shenim" keeps its text', () => {
+    expect(parsoMesazhin({ t: 'shenim', mesazhi: 'Pozicioni nuk u ruajt' })).toEqual({ t: 'shenim', mesazhi: 'Pozicioni nuk u ruajt' });
+    expect(parsoMesazhin('{"t":"shenim","mesazhi":"ok"}')).toEqual({ t: 'shenim', mesazhi: 'ok' });
+  });
+
+  test('"shenim" without a usable text gets the default text', () => {
+    expect(parsoMesazhin({ t: 'shenim' })).toEqual({ t: 'shenim', mesazhi: 'Shënim i panjohur' });
+    expect(parsoMesazhin({ t: 'shenim', mesazhi: 42 })).toEqual({ t: 'shenim', mesazhi: 'Shënim i panjohur' });
+  });
+
+  test('"ecuria" is recognised, as text or as an object, and carries no extra fields', () => {
+    expect(parsoMesazhin('{"t":"ecuria"}')).toEqual({ t: 'ecuria' });
+    expect(parsoMesazhin({ t: 'ecuria', mesazhi: 'x', faqja: 2 })).toEqual({ t: 'ecuria' });
+  });
+
+  test('"pozicioni" with fillestar: true keeps the flag', () => {
+    expect(parsoMesazhin({ t: 'pozicioni', lloji: 'pdf', faqja: 4, perqind: 0.3, faqeGjithsej: 10, fillestar: true })).toEqual({
+      t: 'pozicioni', lloji: 'pdf', faqja: 4, cfi: null, perqind: 0.3, faqeGjithsej: 10, fillestar: true,
+    });
+  });
+
+  test('"pozicioni" with any other fillestar value does not get the flag', () => {
+    for (const v of [false, 'true', 1, null]) {
+      const r = parsoMesazhin({ t: 'pozicioni', lloji: 'epub', perqind: 0.2, fillestar: v });
+      expect(r).not.toBeNull();
+      expect(r).not.toHaveProperty('fillestar');
+    }
+  });
+
+  test('malformed input is rejected: not JSON, not an object, or no string "t"', () => {
+    expect(parsoMesazhin('{shenim')).toBeNull();
+    expect(parsoMesazhin(null)).toBeNull();
+    expect(parsoMesazhin(['shenim'])).toBeNull();
+    expect(parsoMesazhin({ t: 42, mesazhi: 'x' })).toBeNull();
+    expect(parsoMesazhin({ mesazhi: 'x' })).toBeNull();
+    expect(parsoMesazhin({ t: 'ecuria-te-vjeter' })).toBeNull();
+  });
+
+  test('"pozicioni" without a valid page type or percent is rejected even with fillestar', () => {
+    expect(parsoMesazhin({ t: 'pozicioni', lloji: 'mobi', perqind: 0.2, fillestar: true })).toBeNull();
+    expect(parsoMesazhin({ t: 'pozicioni', lloji: 'pdf', perqind: 'shume', fillestar: true })).toBeNull();
+  });
+});
