@@ -1,7 +1,14 @@
 // Pure logic of the reader: no React, no native modules. Unit-testable.
 import type { Pozicioni } from '../kontrata/modeli';
-import type { TemaLeximit } from '../kontrata/depo';
+import {
+  CILESIMET_BAZE, KUFIJTE_E_SHKRONJAVE, KUFIJTE_E_ZMADHIMIT, MADHESIA_MAKS_LIBRIT,
+  type CilesimetLeximit, type TemaLeximit,
+} from '../kontrata/depo';
+import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
 import { NGJYRA } from '../kontrata/tema';
+
+// The shared sentences live in src/kontrata/ndihmese.ts; they stay importable from here under the same names.
+export { GABIM_JO_LIBER, GABIM_SHUME_I_MADH };
 
 export type LlojiSkedarit = 'pdf' | 'epub';
 
@@ -23,7 +30,8 @@ export type MesazhPerFaqen =
   | { t: 'hap'; lloji: LlojiSkedarit; nga?: { faqja?: number; cfi?: string } }
   | { t: 'faqja'; drejt: 'para' | 'mbrapa' }
   | { t: 'shko'; faqja?: number; cfi?: string }
-  | { t: 'pamja'; tema: TemaLeximit; ngjyrat: NgjyratTemes; shkronjat: number; zmadhimi: number; paAnimacion: boolean };
+  /** `shkronjat`: EPUB font percent. `zmadhimi`: PDF zoom as a factor of fit-to-width (1 = fit, 2.5 = 250%). `zgjedhja`: colour of selected text (EPUB and the PDF text layer). */
+  | { t: 'pamja'; tema: TemaLeximit; ngjyrat: NgjyratTemes; shkronjat: number; zmadhimi: number; zgjedhja: string; paAnimacion: boolean };
 
 export const MADHESIA_PJESES = 256 * 1024; // base64 characters per bridge message
 export const GJATESIA_MAKS_ZGJEDHJES = 1000;
@@ -52,7 +60,7 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
     case 'pozicioni': {
       const perqind = numriOseNull(m.perqind);
       if (!lloji || perqind === null) return null;
-      return { t: 'pozicioni', lloji, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), perqind: kufizo(perqind, 0, 1), faqeGjithsej: numriOseNull(m.faqeGjithsej), ...(m.fillestar === true ? { fillestar: true as const } : {}) };
+      return { t: 'pozicioni', lloji, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), perqind: kufizo01(perqind), faqeGjithsej: numriOseNull(m.faqeGjithsej), ...(m.fillestar === true ? { fillestar: true as const } : {}) };
     }
     case 'zgjedhja': {
       if (typeof m.teksti !== 'string') return null;
@@ -82,17 +90,32 @@ export function* gjeneroMesazhet(base64: string, lloji: LlojiSkedarit, nga?: { f
   yield { t: 'hap', lloji, nga };
 }
 
-/** Tell PDF from EPUB by the first bytes (base64 of "%PDF" starts "JVBER"; a zip, so EPUB, starts "UEs"). */
+const ALFABETI_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** The first `maks` bytes of a base64 string (no atob needed). Stops at padding or at a character that is not base64. */
+export function bajtetENgaBase64(base64: string, maks: number): Uint8Array {
+  const ge = Math.ceil(maks / 3) * 4; // base64 characters that cover `maks` bytes
+  const jashte: number[] = [];
+  let tamp = 0, bite = 0;
+  for (let i = 0; i < base64.length && i < ge && jashte.length < maks; i++) {
+    const v = ALFABETI_B64.indexOf(base64[i]);
+    if (v < 0) break;
+    tamp = ((tamp << 6) | v) & 0xffffff; bite += 6;
+    if (bite >= 8) { bite -= 8; jashte.push((tamp >> bite) & 0xff); }
+  }
+  return Uint8Array.from(jashte.slice(0, maks));
+}
+
+/** PDF or EPUB from the base64 of a file: a thin wrapper over `llojiNgaKoka` (src/kontrata/ndihmese.ts) on the first BAJTE_PER_LLOJIN bytes.
+ *  A plain zip is not an EPUB, so it gives null. */
 export function llojiNgaBase64(base64: string): LlojiSkedarit | null {
-  if (base64.startsWith('JVBER')) return 'pdf';
-  if (base64.startsWith('UEsD')) return 'epub';
-  return null;
+  return llojiNgaKoka(bajtetENgaBase64(base64, BAJTE_PER_LLOJIN));
 }
 
 /** Fraction 0..1 of a PDF page (first page = 0, last = 1). */
 export function perqindjaPdf(faqja: number, faqeGjithsej: number): number {
   if (faqeGjithsej <= 1) return 1;
-  return kufizo((faqja - 1) / (faqeGjithsej - 1), 0, 1);
+  return kufizo01((faqja - 1) / (faqeGjithsej - 1));
 }
 
 /** Build the contract's Pozicioni from a page message. */
@@ -110,19 +133,19 @@ export function pozicioniNgaMesazhi(liberId: string, m: Extract<MesazhNgaFaqja, 
 export function tekstiPozicionit(m: Extract<MesazhNgaFaqja, { t: 'pozicioni' }> | null): string {
   if (!m) return '';
   if (m.lloji === 'pdf' && m.faqja !== null && m.faqeGjithsej !== null) return `faqja ${m.faqja} nga ${m.faqeGjithsej}`;
-  return `${Math.round(m.perqind * 100)}%`;
+  return `${nePerqind(m.perqind)}%`;
 }
 
-export const MADHESIA_MAKS_BAJTE = 40 * 1024 * 1024; // largest book we open
-export const GABIM_SHUME_I_MADH = 'Ky libër është shumë i madh për tani (kufiri është 40 MB).';
-export const GABIM_JO_LIBER = 'Ky skedar nuk është PDF ose EPUB.';
+export const MADHESIA_MAKS_BAJTE = MADHESIA_MAKS_LIBRIT; // largest book we open (the contract's limit)
+/** A file the shelf calls an EPUB that is not a real one (a plain zip that older versions accepted). Nothing to retry: the book has to go. */
+export const GABIM_EPUB_I_PAVLEFSHEM = 'Ky skedar nuk është libër EPUB i vlefshëm. Hiqe nga rafti dhe shto një tjetër.';
 export const GABIM_FJALEKALIM = 'Ky PDF është i mbrojtur me fjalëkalim dhe nuk mund të hapet këtu.';
 export const GABIM_I_DEMTUAR = 'Ky skedar duket i dëmtuar dhe nuk u hap.';
 export const GABIM_LEXUESI_MBYLLUR = 'Lexuesi u mbyll nga telefoni, ndoshta libri është shumë i madh. Provo përsëri.';
 export const GABIM_FAQJA = 'Lexuesi nuk u përgatit. Provo përsëri.';
 export const GABIM_AFATI = 'Libri po vonon shumë për t\u2019u hapur. Provo përsëri.';
 export const GABIM_PERGJITHSHEM = 'Libri nuk u hap. Provo përsëri ose zgjidh një skedar tjetër.';
-const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
+const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
 
 /** Size cap. `madhesiaBajte` is the picker's size (null/undefined when unknown); `gjatesiaB64` is the base64 length after reading (null before reading). Returns the Albanian message when over the cap, else null. */
 export function kontrolloMadhesine(madhesiaBajte: number | null | undefined, gjatesiaB64: number | null = null): string | null {
@@ -131,6 +154,11 @@ export function kontrolloMadhesine(madhesiaBajte: number | null | undefined, gja
   }
   if (gjatesiaB64 !== null && Math.floor(gjatesiaB64 * 3 / 4) > MADHESIA_MAKS_BAJTE) return GABIM_SHUME_I_MADH;
   return null;
+}
+
+/** Is a retry worth offering? Not when the file itself is not a book: the user has to remove it. */
+export function mundetProvohet(mesazhi: string): boolean {
+  return mesazhi !== GABIM_EPUB_I_PAVLEFSHEM && mesazhi !== GABIM_JO_LIBER;
 }
 
 /** The raw detail of a failure (for console.warn only, never shown to the user). */
@@ -142,6 +170,7 @@ export function detajiGabimit(e: unknown): string {
 export function mesazhiGabimit(e: unknown): string {
   const t = detajiGabimit(e);
   if (GABIMET_SHQIP.has(t)) return t;
+  if (/epub i pavlef|invalid epub|not a valid epub/i.test(t)) return GABIM_EPUB_I_PAVLEFSHEM; // the page's own verdict that epub.js could not open the book
   if (/password|fjal[eë]kalim|encrypted/i.test(t)) return GABIM_FJALEKALIM;
   if (/pdf ose epub|not a pdf|not an epub/i.test(t)) return GABIM_JO_LIBER;
   if (/too large|shum[eë] i madh|out of memory|allocation|array buffer/i.test(t)) return GABIM_SHUME_I_MADH;
@@ -166,41 +195,67 @@ export const TEMAT: ReadonlyArray<{ tema: TemaLeximit; emri: string }> = [
   { tema: 'krem', emri: 'Krem' }, { tema: 'erret', emri: 'E errët' }, { tema: 'sepia', emri: 'Sepia' },
 ];
 
-export const SHKRONJA_MIN = 80;
-export const SHKRONJA_MAKS = 160;
-export const SHKRONJA_HAPI = 10;
-/** PDF: 100 is fit-to-width (the base); every step above adds a quarter of the page width. Below 100 a PDF page is not readable, so it stops at 100. */
-export const PDF_SHKRONJA_MIN = 100;
-export const PDF_ZMADHIM_HAPI = 0.25;
-
-/** Whatever was stored, as a valid font size: finite, a multiple of 10, within 80..160. Anything else gives 100. */
+/** Whatever was stored, as a valid EPUB font size: finite, a step of 10, within the contract's 80..160. Anything else gives the base (100). */
 export function rregulloShkronjat(v: unknown): number {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return 100;
-  return kufizo(Math.round(v / SHKRONJA_HAPI) * SHKRONJA_HAPI, SHKRONJA_MIN, SHKRONJA_MAKS);
+  const k = KUFIJTE_E_SHKRONJAVE;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return CILESIMET_BAZE.madhesiaShkronjave;
+  return kufizo(Math.round(v / k.hap) * k.hap, k.min, k.max);
 }
 
-/** One step smaller (-1) or larger (+1), clamped. For a PDF the floor is 100 (fit-to-width). */
-export function hapShkronjat(v: number, drejtimi: 1 | -1, lloji: LlojiSkedarit): number {
-  const min = lloji === 'pdf' ? PDF_SHKRONJA_MIN : SHKRONJA_MIN;
-  return kufizo(rregulloShkronjat(v) + drejtimi * SHKRONJA_HAPI, min, SHKRONJA_MAKS);
+/** Whatever was stored, as a valid PDF zoom percent: finite, a step of 25, within the contract's 100..250. Anything else gives the base (100). */
+export function rregulloZmadhimin(v: unknown): number {
+  const k = KUFIJTE_E_ZMADHIMIT;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return CILESIMET_BAZE.zmadhimiPdf;
+  return kufizo(Math.round(v / k.hap) * k.hap, k.min, k.max);
 }
 
-/** PDF zoom factor, 1 = page fits the width: 100 gives 1, 110 gives 1.25 ... 160 gives 2.5. */
-export function zmadhimiPdf(shkronjat: number): number {
-  const v = Math.max(rregulloShkronjat(shkronjat), PDF_SHKRONJA_MIN);
-  return 1 + ((v - PDF_SHKRONJA_MIN) / SHKRONJA_HAPI) * PDF_ZMADHIM_HAPI;
+/** EPUB font size, one step smaller (-1) or larger (+1), clamped. */
+export function hapShkronjat(v: number, drejtimi: 1 | -1): number {
+  const k = KUFIJTE_E_SHKRONJAVE;
+  return kufizo(rregulloShkronjat(v) + drejtimi * k.hap, k.min, k.max);
 }
 
-/** The size as shown in the panel: "120%" for an EPUB font, "150%" for a PDF zoom. */
-export function tekstiMadhesise(lloji: LlojiSkedarit, shkronjat: number): string {
-  return `${lloji === 'pdf' ? Math.round(zmadhimiPdf(shkronjat) * 100) : rregulloShkronjat(shkronjat)}%`;
+/** PDF zoom percent, one step smaller (-1) or larger (+1), clamped to 100..250. */
+export function hapZmadhimin(v: number, drejtimi: 1 | -1): number {
+  const k = KUFIJTE_E_ZMADHIMIT;
+  return kufizo(rregulloZmadhimin(v) + drejtimi * k.hap, k.min, k.max);
+}
+
+/** PDF zoom as a factor of fit-to-width: 100 gives 1, 250 gives 2.5. */
+export function faktoriZmadhimit(zmadhimiPdf: number): number {
+  return rregulloZmadhimin(zmadhimiPdf) / 100;
+}
+
+/** The settings with every size made valid (what the screen keeps after reading the store). */
+export function rregulloCilesimet(c: Partial<CilesimetLeximit> & { tema: TemaLeximit }): CilesimetLeximit {
+  return { tema: c.tema, madhesiaShkronjave: rregulloShkronjat(c.madhesiaShkronjave), zmadhimiPdf: rregulloZmadhimin(c.zmadhimiPdf) };
+}
+
+/** What the panel shows for a book: the PDF zoom percent for a PDF, the font percent for an EPUB. Never the other one. */
+export function vleraEMadhesise(lloji: LlojiSkedarit, c: Pick<CilesimetLeximit, 'madhesiaShkronjave' | 'zmadhimiPdf'>): number {
+  return lloji === 'pdf' ? rregulloZmadhimin(c.zmadhimiPdf) : rregulloShkronjat(c.madhesiaShkronjave);
+}
+
+/** The bounds of what the panel changes for a book. */
+export function kufijteEMadhesise(lloji: LlojiSkedarit): { min: number; max: number } {
+  return lloji === 'pdf' ? KUFIJTE_E_ZMADHIMIT : KUFIJTE_E_SHKRONJAVE;
+}
+
+/** The size as shown in the panel: "120%". */
+export function tekstiMadhesise(lloji: LlojiSkedarit, c: Pick<CilesimetLeximit, 'madhesiaShkronjave' | 'zmadhimiPdf'>): string {
+  return `${vleraEMadhesise(lloji, c)}%`;
+}
+
+/** What A− / A+ change: only the zoom for a PDF, only the font size for an EPUB (the other key is absent from the result). */
+export function ndryshimiMadhesise(lloji: LlojiSkedarit, c: Pick<CilesimetLeximit, 'madhesiaShkronjave' | 'zmadhimiPdf'>, drejtimi: 1 | -1): Partial<Pick<CilesimetLeximit, 'madhesiaShkronjave' | 'zmadhimiPdf'>> {
+  return lloji === 'pdf' ? { zmadhimiPdf: hapZmadhimin(c.zmadhimiPdf, drejtimi) } : { madhesiaShkronjave: hapShkronjat(c.madhesiaShkronjave, drejtimi) };
 }
 
 /** The place in the top bar: "42 / 110" for a PDF, "38%" for an EPUB. */
 export function vendiNeShirit(m: Extract<MesazhNgaFaqja, { t: 'pozicioni' }> | null): string {
   if (!m) return '';
   if (m.lloji === 'pdf' && m.faqja !== null && m.faqeGjithsej !== null && m.faqeGjithsej > 0) return `${m.faqja} / ${m.faqeGjithsej}`;
-  return `${Math.round(kufizo(m.perqind, 0, 1) * 100)}%`;
+  return `${nePerqind(m.perqind)}%`;
 }
 
 /** The place in the top bar as the screen shows it. A PDF shows nothing until its page count is known (never a percent), then "1 / 1"; an EPUB shows its percent. */
@@ -219,7 +274,7 @@ export function ngaPozicioni(p: Pozicioni | null, lloji: LlojiSkedarit): { faqja
 
 /** A short key of a position: the same key means "nothing new to save". The percentage is rounded to 1% so the exact value that arrives after the EPUB location map is built is still saved. */
 export function celesiPozicionit(p: Pozicioni): string {
-  return `${p.faqja ?? ''}|${p.cfi ?? ''}|${Math.round(kufizo(p.perqind, 0, 1) * 100)}`;
+  return `${p.faqja ?? ''}|${p.cfi ?? ''}|${nePerqind(p.perqind)}`;
 }
 
 export const AFATI_RUAJTJES_MS = 1000;
@@ -236,14 +291,19 @@ export const GABIM_JO_NE_RAFT = 'Ky libër nuk është më në raft.';
 export const GABIM_LIBER_LETRE = 'Ky libër është në letër dhe nuk ka skedar për t’u hapur këtu.';
 export const GABIM_DEPOJA = 'Libri nuk u mor nga rafti. Provo përsëri.';
 
-/** The look message for the page: theme colours, EPUB font size, PDF zoom factor, reduced motion. */
-export function krijoPamjen(c: { tema: TemaLeximit; madhesiaShkronjave: number }, paAnimacion: boolean): Extract<MesazhPerFaqen, { t: 'pamja' }> {
-  const shkronjat = rregulloShkronjat(c.madhesiaShkronjave);
-  return { t: 'pamja', tema: c.tema, ngjyrat: ngjyratETemes(c.tema), shkronjat, zmadhimi: zmadhimiPdf(shkronjat), paAnimacion };
+/** The look message for the page: theme colours, EPUB font size, PDF zoom factor (from its own setting), selection colour, reduced motion. */
+export function krijoPamjen(c: { tema: TemaLeximit; madhesiaShkronjave: number; zmadhimiPdf: number }, paAnimacion: boolean): Extract<MesazhPerFaqen, { t: 'pamja' }> {
+  return { t: 'pamja', tema: c.tema, ngjyrat: ngjyratETemes(c.tema), shkronjat: rregulloShkronjat(c.madhesiaShkronjave), zmadhimi: faktoriZmadhimit(c.zmadhimiPdf), zgjedhja: NGJYRA.zgjedhje, paAnimacion };
+}
+
+/** Should the place the book opened at be saved once? Only when the store had no position for the book (so the shelf shows it as started and "Vazhdo" appears).
+ *  When a position existed, the opening place is not a reading step and never overwrites it. */
+export function ruajHapjenFillestare(kaPozicionTeRuajtur: boolean, m: Pick<Extract<MesazhNgaFaqja, { t: 'pozicioni' }>, 'fillestar'>): boolean {
+  return m.fillestar === true && !kaPozicionTeRuajtur;
 }
 
 /** The position shown before the page reports its own: built from what was saved. */
 export function pozicioniFillestar(p: Pozicioni | null, lloji: LlojiSkedarit, faqeGjithsej: number | null): Extract<MesazhNgaFaqja, { t: 'pozicioni' }> | null {
   if (!p) return null;
-  return { t: 'pozicioni', lloji, faqja: lloji === 'pdf' ? p.faqja : null, cfi: lloji === 'epub' ? p.cfi : null, perqind: kufizo(p.perqind, 0, 1), faqeGjithsej: lloji === 'pdf' ? faqeGjithsej : null };
+  return { t: 'pozicioni', lloji, faqja: lloji === 'pdf' ? p.faqja : null, cfi: lloji === 'epub' ? p.cfi : null, perqind: kufizo01(p.perqind), faqeGjithsej: lloji === 'pdf' ? faqeGjithsej : null };
 }

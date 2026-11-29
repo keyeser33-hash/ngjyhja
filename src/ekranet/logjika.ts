@@ -1,5 +1,6 @@
 // Pure logic for the Library and the empty places. No React, no native modules: tested on its own.
 import type { Pozicioni } from '../kontrata/modeli';
+import { kufizo01, nePerqind } from '../kontrata/ndihmese';
 import { NGJYRA } from '../kontrata/tema';
 
 /** The four place colours, in the order the bottles cycle through them. */
@@ -8,33 +9,28 @@ export const NGJYRAT_E_SHISHEVE = [NGJYRA.koka, NGJYRA.zemra, NGJYRA.barku, NGJY
 /** Reading progress as a fraction 0..1; anything odd (NaN, out of range) becomes a safe value. */
 export function pjesaELexuar(p: Pozicioni | null): number {
   if (!p || typeof p.perqind !== 'number' || !Number.isFinite(p.perqind)) return 0;
-  return Math.min(1, Math.max(0, p.perqind));
+  return kufizo01(p.perqind);
 }
 
 /** "38%" for a book that was opened, "pa nisur" for one that never was. */
 export function perqindjaTekst(p: Pozicioni | null): string {
-  return p ? `${Math.round(pjesaELexuar(p) * 100)}%` : 'pa nisur';
+  return p ? `${nePerqind(pjesaELexuar(p))}%` : 'pa nisur';
 }
 
 /** Whole percent for the "Vazhdo" card. */
 export function perqindjaPerKarten(p: Pozicioni | null): string {
-  return `${Math.round(pjesaELexuar(p) * 100)}%`;
+  return `${nePerqind(pjesaELexuar(p))}%`;
 }
 
 /** Height in px of the ink inside a bottle of `brendaLartesia` px. Never taller than the bottle; a started book shows at least 3 px. */
 export function lartesiaEBlozes(pjesa: number, brendaLartesia: number): number {
   const h = Math.max(0, brendaLartesia);
-  const f = Number.isFinite(pjesa) ? Math.min(1, Math.max(0, pjesa)) : 0;
+  const f = kufizo01(pjesa);
   if (f === 0 || h === 0) return 0;
   return Math.min(h, Math.max(3, Math.round(f * h)));
 }
 
-/** Two columns on narrow phones, three from 400 px (so 360 gets two roomy cells and 412 gets three). */
-export function numriIKolonave(gjeresia: number): 2 | 3 {
-  return gjeresia >= 400 ? 3 : 2;
-}
-
-/** Shelf layout: two columns up to 480 px wide, three above. (`numriIKolonave` above is the older rule, kept because tests pin it.) */
+/** Shelf layout: two columns up to 480 px wide, three above. */
 export function kolonatERafit(gjeresia: number): 2 | 3 {
   return gjeresia > 480 ? 3 : 2;
 }
@@ -70,7 +66,6 @@ export const MESAZHET = {
   gabimHeqjeje: 'Libri nuk u hoq. Provo përsëri.',
   gabimNgarkimi: 'Rafti nuk u hap. Provo përsëri.',
   shtimiNeRrjedhe: 'Po shtohet libri…',
-  tepermadh: 'Ky libër është shumë i madh për tani (kufiri është 40 MB).',
 } as const;
 
 export const TEKSTET_E_VENDEVE = {
@@ -80,6 +75,6 @@ export const TEKSTET_E_VENDEVE = {
 } as const;
 export const VJEN_ME_VONE = 'Vjen në një fazë të mëvonshme.';
 
-export function confirmimiIHeqjes(titulli: string): string {
+export function konfirmimiIHeqjes(titulli: string): string {
   return `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket.`;
 }

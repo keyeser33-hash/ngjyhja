@@ -60,5 +60,8 @@ Rregulla shtesë të fazës 1:
 11. Guaska mban zonat e sigurta dhe butonin "mbrapa" të Android-it. Ekranet nuk shtojnë hapësirë për shiritat e telefonit.
 12. Fshirja e një libri kërkon konfirmimin e përdoruesit në ekran. Skedari origjinal i përdoruesit nuk preket kurrë.
 13. Tekstet shembull janë të shpikura; asnjë citim nga libra të vërtetë.
-14. Faqja hyrëse mbetet e montuar por e fshehur (`aktiv: false`) gjatë vizitës në një vend, që skena të mos ringarkohet; çmontohet vetëm gjatë leximit. Kur është e fshehur, nuk mban kohëmatës dhe nuk kërkon diagnostikë.
+14. Faqja hyrëse mbetet e montuar por e fshehur (`aktiv: false`) gjatë vizitës në një vend, që skena të mos ringarkohet; çmontohet vetëm gjatë leximit. Kur është e fshehur, ana e aplikacionit nuk mban kohëmatës dhe nuk kërkon diagnostikë. Skena dhe ura brenda saj kanë ciklin e tyre dhe nuk preken nga ky rregull.
 15. Kush ka një fletë ose panel të hapur, e mbyll vetë me butonin "mbrapa" të Android-it (dëgjues i vetë ekranit, vetëm sa kohë fleta është hapur). Guaska merr hapin tjetër.
+16. Ndihmësit e përbashkët jetojnë te `src/kontrata/ndihmese.ts` (kufizimi 0..1, përqindja, lloji i skedarit, fjalitë e përbashkëta të gabimit) dhe `src/kontrata/levizja.ts` (lëvizja e reduktuar). Asnjë dosje nuk mban kopjen e vet.
+17. Një skedar pranohet si EPUB vetëm kur është zip me hyrjen e parë `mimetype` = `application/epub+zip` (`llojiNgaKoka`). Një zip i zakonshëm nuk është libër.
+18. Depoja dhe rregulli i ruajtjes së vendit kanë teste të vetat, jo vetëm logjika e tyre.

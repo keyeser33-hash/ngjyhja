@@ -5,10 +5,11 @@ import type * as FileSystemModuli from 'expo-file-system';
 import { GabimDepoje, type CilesimetLeximit, type Depo, type LiberNeRaft, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Id, Liber, Pozicioni } from '../kontrata/modeli';
 import {
-  BYTE_PER_LLOJIN, MESAZHI_LLOJI, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet, libriIFunditNgaLista,
-  liberNeRresht, librinERi, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion, zbuloLlojin,
+  gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
+  liberNeRresht, librinERi, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   type RreshtiLiber, type RreshtiPozicion,
 } from './logjika';
+import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
 import * as SQL from './sql';
 
 const DOSJA = 'librat';
@@ -92,49 +93,53 @@ export async function hapDepon(): Promise<Depo> {
     return renditLibrat(libra.map((r) => ({ liber: rreshtNeLiber(r), pozicioni: sipasId.get(r.id) ?? null })));
   }
 
+  async function shtoBrenda(s: SkedarIZgjedhur): Promise<Liber> {
+    kontrolloMadhesine(s.madhesia);
+    if (!s.uri) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa uri');
+    const burimi = new fs.File(s.uri);
+    try { kontrolloMadhesine(burimi.size); } catch (e) { if (e instanceof GabimDepoje) throw e; /* size unreadable: the copy is checked below */ }
+
+    const id = krijoId();
+    const shtegu = `${DOSJA}/${id}.bin`;
+    const kopja = skedariNgaShtegu(shtegu);
+    try {
+      dosjaELibrave().create({ intermediates: true, idempotent: true });
+      await burimi.copy(kopja);
+    } catch (e) {
+      hiqSkedarin(kopja);
+      throw gabim('Ky skedar nuk mund të hapet.', e);
+    }
+
+    let lloji: 'pdf' | 'epub' | null;
+    try {
+      kontrolloMadhesine(kopja.size);
+      const dorezi = kopja.open(fs.FileMode.ReadOnly);
+      try { lloji = llojiNgaKoka(await dorezi.readBytes(BAJTE_PER_LLOJIN)); } finally { dorezi.close(); }
+    } catch (e) {
+      hiqSkedarin(kopja);
+      throw gabim('Ky skedar nuk mund të hapet.', e);
+    }
+    if (!lloji) { hiqSkedarin(kopja); throw new GabimDepoje(GABIM_JO_LIBER); }
+
+    const liber = librinERi(id, s.emri, lloji, shtegu);
+    try {
+      const r = liberNeRresht(liber);
+      await baza.runAsync(SQL.SHTO_LIBRIN, [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar]);
+    } catch (e) {
+      hiqSkedarin(kopja);
+      throw gabim('Libri nuk u ruajt. Provo përsëri.', e);
+    }
+    return liber;
+  }
+
   return {
     async listoLibrat() {
       try { return await listo(); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
     },
 
     async shtoLiber(s: SkedarIZgjedhur): Promise<Liber> {
-      kontrolloMadhesine(s.madhesia);
-      if (!s.uri) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa uri');
-      const burimi = new fs.File(s.uri);
-      try { kontrolloMadhesine(burimi.size); } catch (e) { if (e instanceof GabimDepoje) throw e; /* size unreadable: the copy is checked below */ }
-
-      const id = krijoId();
-      const shtegu = `${DOSJA}/${id}.bin`;
-      const kopja = skedariNgaShtegu(shtegu);
-      try {
-        dosjaELibrave().create({ intermediates: true, idempotent: true });
-        await burimi.copy(kopja);
-      } catch (e) {
-        hiqSkedarin(kopja);
-        throw gabim('Ky skedar nuk mund të hapet.', e);
-      }
-
-      let lloji: 'pdf' | 'epub' | null;
-      try {
-        kontrolloMadhesine(kopja.size);
-        const dorezi = kopja.open(fs.FileMode.ReadOnly);
-        try { lloji = zbuloLlojin(await dorezi.readBytes(BYTE_PER_LLOJIN)); } finally { dorezi.close(); }
-      } catch (e) {
-        hiqSkedarin(kopja);
-        throw gabim('Ky skedar nuk mund të hapet.', e);
-      }
-      if (!lloji) { hiqSkedarin(kopja); throw new GabimDepoje(MESAZHI_LLOJI); }
-
-      const liber = librinERi(id, s.emri, lloji, shtegu);
-      try {
-        const r = liberNeRresht(liber);
-        await baza.runAsync(SQL.SHTO_LIBRIN, [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar]);
-      } catch (e) {
-        hiqSkedarin(kopja);
-        throw gabim('Libri nuk u ruajt. Provo përsëri.', e);
-      }
-      hiqKopjenENgaCache(s.uri);
-      return liber;
+      // The picker's cache copy goes away whether the add succeeds, is refused or fails.
+      try { return await shtoBrenda(s); } finally { if (s.uri) hiqKopjenENgaCache(s.uri); }
     },
 
     fshiLiber(id: Id): Promise<void> {
@@ -181,10 +186,6 @@ export async function hapDepon(): Promise<Depo> {
       try {
         await baza.runAsync(SQL.RUAJ_POZICIONIN, [r.liber_id, r.faqja, r.cfi, r.perqind, r.ndryshuar]);
       } catch (e) { throw gabim('Vendi i leximit nuk u ruajt.', e); }
-    },
-
-    async libriIFundit(): Promise<LiberNeRaft | null> {
-      try { return libriIFunditNgaLista(await listo()); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
     },
 
     async merrCilesimet(): Promise<CilesimetLeximit> {

@@ -10,7 +10,7 @@ const GJURMA = 2;
  * with a lighter meniscus on top. `gjeresia` is the bottle width in px; the height is 1.45 times that.
  * `bosh` draws a dashed, empty outline with a plus sign inside.
  */
-export function Shishja(p: { pjesa: number; ngjyra: string; gjeresia: number; bosh?: boolean; levizjaERedukuar: boolean }): JSX.Element {
+export function Shishja(p: { pjesa: number; ngjyra: string; gjeresia: number; bosh?: boolean; levizjaEReduktuar: boolean }): JSX.Element {
   const w = p.gjeresia;
   const lartesia = Math.round(w * 1.45);
   const kapakuL = Math.round(lartesia * 0.07);
@@ -22,13 +22,13 @@ export function Shishja(p: { pjesa: number; ngjyra: string; gjeresia: number; bo
   const brenda = trupiL - 2 * GJURMA;
 
   const synimi = lartesiaEBlozes(p.pjesa, brenda);
-  const h = useRef(new Animated.Value(p.levizjaERedukuar ? synimi : 0)).current;
+  const h = useRef(new Animated.Value(p.levizjaEReduktuar ? synimi : 0)).current;
   useEffect(() => {
-    if (p.levizjaERedukuar) { h.setValue(synimi); return; }
+    if (p.levizjaEReduktuar) { h.setValue(synimi); return; }
     const a = Animated.timing(h, { toValue: synimi, duration: 450, useNativeDriver: false });
     a.start();
     return () => a.stop();
-  }, [synimi, p.levizjaERedukuar, h]);
+  }, [synimi, p.levizjaEReduktuar, h]);
 
   const kontura = p.bosh ? NGJYRA.vijeZbehte : NGJYRA.vije;
   const stili = p.bosh ? 'dashed' : 'solid';

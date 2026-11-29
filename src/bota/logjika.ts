@@ -1,4 +1,5 @@
 // Pure logic of the home screen (no React, no native modules): weekday label, percent text, button labels.
+import { nePerqind } from '../kontrata/ndihmese';
 import type { Ana } from '../kontrata/navigimi';
 import type { Pozicioni } from '../kontrata/modeli';
 
@@ -19,7 +20,7 @@ export function etiketaESotme(d: Date): string {
 /** Rounded whole percent 0..100 from a position (its `perqind` is 0..1), or null when there is none to show. */
 export function perqindjaERrumbullakosur(p: Pozicioni | null): number | null {
   if (!p || typeof p.perqind !== 'number' || !Number.isFinite(p.perqind)) return null;
-  return Math.round(Math.min(1, Math.max(0, p.perqind)) * 100);
+  return nePerqind(p.perqind);
 }
 
 /** The second line of the "Vazhdo" card: "Meditime · 38%". A book never opened has no percent, so only its title. */

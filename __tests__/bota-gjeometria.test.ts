@@ -113,3 +113,47 @@ describe.each([
     }
   });
 });
+
+// Sweep over the phone sizes the app meets: widths 320..412 (step 4), heights 480..915 (step 15), diagnostics line shut and open.
+// `g.figura[0]` is the head and torso box: the module returns its boxes in the result (it exports no separate constants for them),
+// so the sweep checks against what it returns. The legs box (`g.figura[1]`) is not checked: the module's own comment lets the back
+// button cover the stone on short screens, and the rule in the task is head and torso only.
+describe('home layout sweep, every size from 320x480 to 412x915', () => {
+  const sizes: Array<[number, number]> = [];
+  for (let w = 320; w <= 412; w += 4) for (let h = 480; h <= 915; h += 15) sizes.push([w, h]);
+
+  const names = [...DREJTIMET, 'karta'] as const;
+
+  function rectOf(g: ReturnType<typeof gjeometria>, name: (typeof names)[number]): Drejtkendesh {
+    return name === 'karta' ? g.karta : g.butonat[name];
+  }
+
+  function problemsFor(w: number, h: number, diag: boolean): string[] {
+    const g = gjeometria(w, h, diag);
+    const problems: string[] = [];
+    const tag = `${w}x${h} diag=${diag}`;
+    for (let i = 0; i < names.length; i++) {
+      const a = names[i];
+      const ra = rectOf(g, a);
+      if (!brenda(ra, w, h)) problems.push(`${tag}: ${a} leaves the screen ${JSON.stringify(ra)}`);
+      for (let j = i + 1; j < names.length; j++) {
+        const b = names[j];
+        if (priten(ra, rectOf(g, b))) problems.push(`${tag}: ${a} overlaps ${b}`);
+      }
+      if (a !== 'karta') {
+        if (priten(ra, g.figura[0])) problems.push(`${tag}: ${a} covers the head and torso box`);
+      }
+    }
+    return problems;
+  }
+
+  test('no button overlaps another button or the card, nothing leaves the screen, and no button covers the head and torso (diagnostics shut)', () => {
+    const problems = sizes.flatMap(([w, h]) => problemsFor(w, h, false));
+    expect(problems).toEqual([]);
+  });
+
+  test('the same holds with the diagnostics line open', () => {
+    const problems = sizes.flatMap(([w, h]) => problemsFor(w, h, true));
+    expect(problems).toEqual([]);
+  });
+});

@@ -35,7 +35,6 @@ export const LISTO_LIBRAT = `SELECT * FROM libra`;
 export const LISTO_POZICIONET = `SELECT * FROM pozicionet`;
 export const MERR_LIBRIN = `SELECT * FROM libra WHERE id = ?`;
 export const SHTO_LIBRIN = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
-export const FSHI_POZICIONIN = `DELETE FROM pozicionet WHERE liber_id = ?`;
 export const FSHI_LIBRIN = `DELETE FROM libra WHERE id = ?`;
 export const MERR_POZICIONIN = `SELECT * FROM pozicionet WHERE liber_id = ?`;
 export const RUAJ_POZICIONIN = `INSERT INTO pozicionet (liber_id, faqja, cfi, perqind, ndryshuar) VALUES (?, ?, ?, ?, ?)

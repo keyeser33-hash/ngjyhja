@@ -2,11 +2,12 @@
 import { GabimDepoje, type CilesimetLeximit, type Depo, type LiberNeRaft, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Id, Liber, Pozicioni } from '../kontrata/modeli';
 import {
-  BYTE_PER_LLOJIN, MESAZHI_LLOJI, MESAZHI_MADHESIA, bajtatENjeBase64, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
-  libriIFunditNgaLista, liberNeRresht, librinERi, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
-  rreshtNePozicion, zbuloLlojin, type RreshtiLiber, type RreshtiPozicion,
+  bajtatENjeBase64, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
+  liberNeRresht, librinERi, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
+  rreshtNePozicion, type RreshtiLiber, type RreshtiPozicion,
 } from './logjika';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
+import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
 
 const EMRI_DB = 'ngjyhja';
 const LIBRA = 'libra';
@@ -77,9 +78,9 @@ export async function hapDepon(): Promise<Depo> {
       kontrolloMadhesine(s.madhesia);
       if (!s.base64) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa base64');
       const b64 = s.base64;
-      if (madhesiaBase64(b64) > MADHESIA_MAKS_LIBRIT) throw new GabimDepoje(MESAZHI_MADHESIA, 'madhesia reale');
-      const lloji = zbuloLlojin(bajtatENjeBase64(b64, BYTE_PER_LLOJIN));
-      if (!lloji) throw new GabimDepoje(MESAZHI_LLOJI);
+      if (madhesiaBase64(b64) > MADHESIA_MAKS_LIBRIT) throw new GabimDepoje(GABIM_SHUME_I_MADH, 'madhesia reale');
+      const lloji = llojiNgaKoka(Uint8Array.from(bajtatENjeBase64(b64, BAJTE_PER_LLOJIN)));
+      if (!lloji) throw new GabimDepoje(GABIM_JO_LIBER);
 
       const id = krijoId();
       const liber = librinERi(id, s.emri, lloji, `${SKEDARET}/${id}`);
@@ -128,10 +129,6 @@ export async function hapDepon(): Promise<Depo> {
           await nga(t.objectStore(POZICIONET).put(r));
         });
       } catch (e) { throw gabim('Vendi i leximit nuk u ruajt.', e); }
-    },
-
-    async libriIFundit(): Promise<LiberNeRaft | null> {
-      try { return libriIFunditNgaLista(await listo()); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
     },
 
     async merrCilesimet(): Promise<CilesimetLeximit> {

@@ -2,13 +2,12 @@ import {
   MESAZHET,
   NGJYRAT_E_SHISHEVE,
   TEKSTET_E_VENDEVE,
-  confirmimiIHeqjes,
+  konfirmimiIHeqjes,
   gjeresiaECelules,
   kolonatERafit,
   lartesiaEBlozes,
   ndajNeRreshta,
   ngjyraEShishes,
-  numriIKolonave,
   permasatEShishes,
   perqindjaPerKarten,
   perqindjaTekst,
@@ -84,21 +83,6 @@ describe('lartesiaEBlozes (ink height in a bottle)', () => {
   });
 });
 
-describe('numriIKolonave', () => {
-  test('360 px gives two columns', () => {
-    expect(numriIKolonave(360)).toBe(2);
-  });
-
-  test('412 px gives three columns', () => {
-    expect(numriIKolonave(412)).toBe(3);
-  });
-
-  test('the boundary is 400: 399 gives two, 400 gives three', () => {
-    expect(numriIKolonave(399)).toBe(2);
-    expect(numriIKolonave(400)).toBe(3);
-  });
-});
-
 describe('gjeresiaECelules', () => {
   test('360 px with two columns: (360 - 2*16 - 12) / 2 = 158', () => {
     expect(gjeresiaECelules(360, 2, 16, 12)).toBe(158);
@@ -142,7 +126,7 @@ describe('texts of the places and the messages', () => {
   });
 
   test('the removal confirmation names the book and says the original file is kept', () => {
-    expect(confirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket.');
+    expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket.');
   });
 
   test('every error message is a non-empty plain sentence', () => {

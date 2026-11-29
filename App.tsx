@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft } from './src/kontrata/depo';
@@ -62,6 +62,7 @@ export default function App() {
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {
+    if (Platform.OS === 'web') return; // the web check build has no hardware back button
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
       if (vendi.ku === 'bota') return false;
       mbrapa();

@@ -1,7 +1,7 @@
 // Web: the picker gives a File; the store wants base64. Size is checked before reading so a huge file is refused early.
 import type { DocumentPickerAsset } from 'expo-document-picker';
 import { GabimDepoje, MADHESIA_MAKS_LIBRIT, type SkedarIZgjedhur } from '../kontrata/depo';
-import { MESAZHET } from './logjika';
+import { GABIM_SHUME_I_MADH } from '../kontrata/ndihmese';
 
 function neBase64(b: ArrayBuffer): string {
   const u = new Uint8Array(b);
@@ -12,7 +12,7 @@ function neBase64(b: ArrayBuffer): string {
 
 export async function pergatitSkedarin(a: DocumentPickerAsset): Promise<SkedarIZgjedhur> {
   const madhesia = typeof a.size === 'number' ? a.size : a.file ? a.file.size : null;
-  if (madhesia !== null && madhesia > MADHESIA_MAKS_LIBRIT) throw new GabimDepoje(MESAZHET.tepermadh, `${madhesia} bytes`);
+  if (madhesia !== null && madhesia > MADHESIA_MAKS_LIBRIT) throw new GabimDepoje(GABIM_SHUME_I_MADH, `${madhesia} bytes`);
   const buf = a.file ? await a.file.arrayBuffer() : await (await fetch(a.uri)).arrayBuffer();
   return { emri: a.name, madhesia: madhesia ?? buf.byteLength, base64: neBase64(buf) };
 }

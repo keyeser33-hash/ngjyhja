@@ -1,6 +1,8 @@
 // Pure storage logic: no device, no database, no file system. Everything here can be tested in Node.
 import {
   CILESIMET_BAZE,
+  KUFIJTE_E_SHKRONJAVE,
+  KUFIJTE_E_ZMADHIMIT,
   MADHESIA_MAKS_LIBRIT,
   GabimDepoje,
   type CilesimetLeximit,
@@ -8,16 +10,10 @@ import {
   type TemaLeximit,
 } from '../kontrata/depo';
 import type { Id, Kur, Liber, LlojiLibrit, Pozicioni } from '../kontrata/modeli';
+import { GABIM_SHUME_I_MADH, kufizo01 } from '../kontrata/ndihmese';
 
-export const MESAZHI_LLOJI = 'Ky skedar nuk është PDF ose EPUB.';
-export const MESAZHI_MADHESIA = 'Ky libër është shumë i madh për tani (kufiri është 40 MB).';
 export const TITULLI_BOSH = 'Libër pa titull';
 export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
-export const SHKRONJAT_MIN = 80;
-export const SHKRONJAT_MAKS = 160;
-
-/** Bytes needed to tell PDF from EPUB. */
-export const BYTE_PER_LLOJIN = 4;
 
 /** Row shapes as stored (snake_case columns). The web store keeps the same shapes. */
 export interface RreshtiLiber {
@@ -37,15 +33,6 @@ export function pastroTitullin(emri: string): string {
   if ((pika > 0 && /^[A-Za-z0-9]{1,5}$/.test(prapashtesa)) || (pika === 0 && /^(pdf|epub)$/i.test(prapashtesa))) t = t.slice(0, pika);
   t = t.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
   return t === '' ? TITULLI_BOSH : t;
-}
-
-/** `%PDF` -> 'pdf'; zip local header `PK\x03\x04` -> 'epub'; anything else -> null. */
-export function zbuloLlojin(bajtat: ArrayLike<number>): 'pdf' | 'epub' | null {
-  if (bajtat.length < 4) return null;
-  const [a, b, c, d] = [bajtat[0], bajtat[1], bajtat[2], bajtat[3]];
-  if (a === 0x25 && b === 0x50 && c === 0x44 && d === 0x46) return 'pdf';
-  if (a === 0x50 && b === 0x4b && c === 0x03 && d === 0x04) return 'epub';
-  return null;
 }
 
 /** Decodes the first `n` bytes of a base64 string without decoding the rest. */
@@ -80,14 +67,8 @@ export function madhesiaBase64(b64: string): number {
 /** Throws the "too big" error when a size is over the limit; null/undefined sizes pass (the real size is checked later). */
 export function kontrolloMadhesine(madhesia: number | null | undefined): void {
   if (typeof madhesia === 'number' && Number.isFinite(madhesia) && madhesia > MADHESIA_MAKS_LIBRIT) {
-    throw new GabimDepoje(MESAZHI_MADHESIA, `madhesia=${madhesia}`);
+    throw new GabimDepoje(GABIM_SHUME_I_MADH, `madhesia=${madhesia}`);
   }
-}
-
-/** Fraction 0..1 (the reader's unit); NaN and non-numbers become 0. */
-export function kufizoPerqindjen(p: number): number {
-  if (typeof p !== 'number' || Number.isNaN(p)) return 0;
-  return Math.min(1, Math.max(0, p));
 }
 
 /** UUID v4: crypto.randomUUID when present, else getRandomValues, else Math.random. */
@@ -124,11 +105,11 @@ export function liberNeRresht(l: Liber): RreshtiLiber {
   };
 }
 export function rreshtNePozicion(r: RreshtiPozicion): Pozicioni {
-  return { liberId: r.liber_id, faqja: r.faqja ?? null, cfi: r.cfi ?? null, perqind: kufizoPerqindjen(r.perqind), ndryshuar: r.ndryshuar };
+  return { liberId: r.liber_id, faqja: r.faqja ?? null, cfi: r.cfi ?? null, perqind: kufizo01(r.perqind), ndryshuar: r.ndryshuar };
 }
 /** Clamps the percent on the way in, so the store never holds a value outside 0..1. */
 export function pozicionNeRresht(p: Pozicioni): RreshtiPozicion {
-  return { liber_id: p.liberId, faqja: p.faqja ?? null, cfi: p.cfi ?? null, perqind: kufizoPerqindjen(p.perqind), ndryshuar: p.ndryshuar };
+  return { liber_id: p.liberId, faqja: p.faqja ?? null, cfi: p.cfi ?? null, perqind: kufizo01(p.perqind), ndryshuar: p.ndryshuar };
 }
 
 /** Newest reading first (books with a position, by `ndryshuar` descending), then books never opened, newest added first. Ties by id. Does not mutate. */
@@ -143,18 +124,21 @@ export function renditLibrat(lista: readonly LiberNeRaft[]): LiberNeRaft[] {
   });
 }
 
-/** The most recently read book, or null if none has a position. */
-export function libriIFunditNgaLista(lista: readonly LiberNeRaft[]): LiberNeRaft | null {
-  const t = renditLibrat(lista)[0];
-  return t && t.pozicioni ? t : null;
+/** Rounds to the nearest step counted from `min`, then clamps to the bounds. Not a finite number -> `baza`. */
+function kufizoHapin(v: unknown, k: { min: number; max: number; hap: number }, baza: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return baza;
+  const i = Math.round((v - k.min) / k.hap);
+  return Math.min(k.max, Math.max(k.min, k.min + i * k.hap));
 }
 
+/** Clamps stored or incoming settings to the contract's bounds. A missing field (older stored settings) takes its default. */
 export function kufizoCilesimet(c: Partial<CilesimetLeximit> | null | undefined): CilesimetLeximit {
   const tema = c && TEMAT.includes(c.tema as TemaLeximit) ? (c.tema as TemaLeximit) : CILESIMET_BAZE.tema;
-  const m = c && typeof c.madhesiaShkronjave === 'number' && Number.isFinite(c.madhesiaShkronjave)
-    ? Math.min(SHKRONJAT_MAKS, Math.max(SHKRONJAT_MIN, Math.round(c.madhesiaShkronjave)))
-    : CILESIMET_BAZE.madhesiaShkronjave;
-  return { tema, madhesiaShkronjave: m };
+  return {
+    tema,
+    madhesiaShkronjave: kufizoHapin(c?.madhesiaShkronjave, KUFIJTE_E_SHKRONJAVE, CILESIMET_BAZE.madhesiaShkronjave),
+    zmadhimiPdf: kufizoHapin(c?.zmadhimiPdf, KUFIJTE_E_ZMADHIMIT, CILESIMET_BAZE.zmadhimiPdf),
+  };
 }
 
 /** Reads the stored settings text; anything missing or damaged gives the defaults. */

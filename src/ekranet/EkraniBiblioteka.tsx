@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { GabimDepoje, type Depo, type LiberNeRaft } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
@@ -7,15 +7,15 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { Koka } from './Koka';
 import { Shishja } from './Shishja';
 import { pergatitSkedarin } from './skedari';
-import { useLevizjaEReduktuar } from './levizja';
-import { MESAZHET, confirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, perqindjaTekst, permasatEShishes, pjesaELexuar } from './logjika';
+import { useLevizjaEReduktuar } from '../kontrata/levizja';
+import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, perqindjaTekst, permasatEShishes, pjesaELexuar } from './logjika';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; libra: LiberNeRaft[] };
 type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' };
 /** One cell of the shelf: the "add" bottle first, then the books, then (for an odd count) an empty filler. */
 type Qeliza = { lloji: 'shto' } | { lloji: 'liber'; l: LiberNeRaft; indeksi: number } | { lloji: 'bosh' };
 
-const LEDGE_LARTESIA = 18;
+const RAFTI_LARTESIA = 18;
 /** How far the bottle sinks into the ledge, so it stands on it. */
 const NGULJA = 6;
 
@@ -23,7 +23,7 @@ const ANESORE = HAPESIRA.l;
 const HENDEKU = HAPESIRA.m;
 
 function tekstiGabimit(e: unknown, rezerva: string): string {
-  if (e instanceof GabimDepoje) return e.mesazhi;
+  if (e instanceof GabimDepoje) { console.warn(e.mesazhi, e.detaji); return e.mesazhi; }
   console.warn(rezerva, e);
   return rezerva;
 }
@@ -31,7 +31,7 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
 export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
   const { depo, onHap, onMbrapa } = p;
   const { width } = useWindowDimensions();
-  const levizjaERedukuar = useLevizjaEReduktuar();
+  const levizjaEReduktuar = useLevizjaEReduktuar();
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   const [shtimi, setShtimi] = useState(false);
   const [dukeHequr, setDukeHequr] = useState(false);
@@ -105,15 +105,15 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
   }, [depo, ngarko]);
 
   // Android back closes the open sheet or confirmation instead of leaving the Library.
-  const overlayHapur = veprimi !== null;
+  const fletaHapur = veprimi !== null;
   useEffect(() => {
-    if (!overlayHapur) return undefined;
+    if (!fletaHapur || Platform.OS === 'web') return undefined;
     const ab = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!hiqjaRef.current) setVeprimi(null);
       return true;
     });
     return () => ab.remove();
-  }, [overlayHapur]);
+  }, [fletaHapur]);
 
   const kolonat = kolonatERafit(width);
   const gjeresiaCelules = gjeresiaECelules(width, kolonat, ANESORE, HENDEKU);
@@ -135,8 +135,8 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
     <View style={s.ekrani}>
       <View
         style={s.pjesaKryesore}
-        importantForAccessibility={overlayHapur ? 'no-hide-descendants' : 'auto'}
-        accessibilityElementsHidden={overlayHapur}
+        importantForAccessibility={fletaHapur ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={fletaHapur}
       >
         <Koka titulli="Biblioteka" onMbrapa={onMbrapa} />
         {gjendja.lloji === 'ngarkim' && (
@@ -169,7 +169,7 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
                 qelizat={item}
                 gjeresia={gjeresiaCelules}
                 zene={shtimi}
-                levizjaERedukuar={levizjaERedukuar}
+                levizjaEReduktuar={levizjaEReduktuar}
                 onShto={() => void shto()}
                 onHap={onHap}
                 onVeprime={(l) => setVeprimi({ liber: l, hapi: 'veprime' })}
@@ -198,13 +198,13 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
 }
 
 /** One row of the shelf: the cells side by side, and one continuous stone ledge under the bottles. */
-function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaERedukuar: boolean; onShto: () => void; onHap: (id: Id) => void; onVeprime: (l: LiberNeRaft) => void }): JSX.Element {
+function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaEReduktuar: boolean; onShto: () => void; onHap: (id: Id) => void; onVeprime: (l: LiberNeRaft) => void }): JSX.Element {
   const { gjeresia: gj } = p;
   const sh = permasatEShishes(gj);
   const zonaL = sh.lartesia + NGULJA;
   return (
     <View style={s.rafti}>
-      <View style={[s.guri, { top: sh.lartesia - NGULJA, height: LEDGE_LARTESIA }]} />
+      <View style={[s.guri, { top: sh.lartesia - NGULJA, height: RAFTI_LARTESIA }]} />
       <View style={s.rreshti}>
         {p.qelizat.map((q, i) => {
           if (q.lloji === 'bosh') return <View key={`b${i}`} style={{ width: gj }} />;
@@ -220,7 +220,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                   style={({ pressed }) => [s.qeliza, pressed && s.shtypur]}
                 >
                   <View style={[s.zona, { height: zonaL }]}>
-                    <Shishja pjesa={0} ngjyra={NGJYRA.vije} gjeresia={sh.gjeresia} bosh levizjaERedukuar={p.levizjaERedukuar} />
+                    <Shishja pjesa={0} ngjyra={NGJYRA.vije} gjeresia={sh.gjeresia} bosh levizjaEReduktuar={p.levizjaEReduktuar} />
                   </View>
                   <Text style={s.titulliLibrit} numberOfLines={1}>Shto një libër</Text>
                   <Text style={s.nentitulli} numberOfLines={3}>PDF ose EPUB nga telefoni · skedari mbetet në telefon</Text>
@@ -240,7 +240,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                 style={({ pressed }) => [s.qeliza, pressed && s.shtypur]}
               >
                 <View style={[s.zona, { height: zonaL }]}>
-                  <Shishja pjesa={pjesaELexuar(q.l.pozicioni)} ngjyra={ngjyraEShishes(q.indeksi)} gjeresia={sh.gjeresia} levizjaERedukuar={p.levizjaERedukuar} />
+                  <Shishja pjesa={pjesaELexuar(q.l.pozicioni)} ngjyra={ngjyraEShishes(q.indeksi)} gjeresia={sh.gjeresia} levizjaEReduktuar={p.levizjaEReduktuar} />
                 </View>
                 <Text style={s.titulliLibrit} numberOfLines={2}>{q.l.liber.titulli}</Text>
                 <Text style={s.nentitulli}>{tekstiPerqindjes}</Text>
@@ -279,7 +279,7 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; onMbyll: () => void; onKonf
           </>
         ) : (
           <>
-            <Text style={s.fleteTeksti} accessibilityRole="alert">{confirmimiIHeqjes(titulli)}</Text>
+            <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli)}</Text>
             <View style={s.fleteRresht}>
               <Pressable onPress={p.onMbyll} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
                 <Text style={s.butonTekst}>Anulo</Text>

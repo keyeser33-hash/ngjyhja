@@ -19,7 +19,7 @@
 15. **Gabimet e bibliotekave dilnin anglisht te përdoruesi.** Përdoruesi sheh një fjali të thjeshtë shqip; detaji i papërpunuar shkon vetëm te `console.warn`.
 16. **Njësia e përqindjes nuk ishte shkruar në kontratë.** `Pozicioni.perqind` është thyesë 0..1. Porosia për depon thoshte 0..100, dhe një kufizim në njësinë e gabuar do t'i kishte prishur të gjitha vendet e leximit. Njësia shkruhet te komenti i llojit, dhe porosia e lexon nga aty.
 17. **Një modul amtar i ngarkuar në krye të skedarit e rrëzon gjithë aplikacionin kur mungon në ndërtim.** `expo-sqlite` ngarkohet brenda `hapDepon`, që mungesa e tij të bëhet gabimi i zakonshëm "Rafti nuk u hap", dhe figura hapet gjithsesi. Çdo paketë e re amtare kërkon ndërtim të ri për telefon.
-18. **`withTransactionAsync` i expo-sqlite nuk është ekskluziv.** Dy thirrje njëkohësisht prishin njëra-tjetrën. Shkrimet kalojnë nëpër një radhë të vetme, dhe butonat që fshijnë ose shtojnë mbrohen me një `ref` të vendosur menjëherë, jo me `disabled` që vjen pas rivizatimit.
+18. **`withTransactionAsync` i expo-sqlite nuk është ekskluziv.** Dy thirrje njëkohësisht prishin njëra-tjetrën. Sot çdo shkrim është një urdhër i vetëm dhe nuk ka nevojë për radhë; çdo shkrim i ardhshëm me disa urdhra kalon nëpër një radhë të vetme. Butonat që fshijnë ose shtojnë mbrohen me një `ref` të vendosur menjëherë, jo me `disabled` që vjen pas rivizatimit.
 19. **Skena është një mbyllje pa asgjë të ekspozuar.** Aplikacioni nuk e lexon dhe nuk e vendos dot këndin e kamerës nga jashtë. Rrotullimi si navigim (versioni E) kërkon një ndryshim në skenë, të miratuar nga pronari.
 20. **Butonat mbi skenë vendosen sipas rregullit të vetë skenës (`homeSlot`) dhe kontrollohen mbi pamje të skenës së vërtetë.** Skena vizaton edhe etiketat e veta në të njëjtën zonë.
 21. **Shtresa e navigimit nuk varet nga gjendja e skenës.** Katër butonat dhe karta punojnë edhe kur skena po hapet, ka dështuar ose nuk ka 3D.
@@ -27,4 +27,8 @@
 23. **Vendi i leximit ruhet vetëm pasi libri është hapur, dhe vendi i hapjes nuk ruhet sërish.** Përndryshe një hapje e dështuar e mbishkruan vendin me faqen 1.
 24. **epub.js: tema e re kërkon emër të ri çdo herë, dhe përqindja e saktë vjen vetëm pasi mbaron harta e vendeve.** Deri atëherë përdoret një vlerësim nga kapitulli.
 25. **Pamja e parë e bibliotekës nuk e arrinte dizajnin, megjithëse kalonte çdo kontroll.** Një ekran quhet i mbaruar vetëm pasi është parë në pamje ekrani, jo kur kalon tipet dhe testet.
-26. **Asgjë nga faza 0 nuk është parë në një telefon të vërtetë.** Kontrolli në shfletues pa kartë grafike jep vetëm krahasime; shpejtësia dhe prekja maten në telefonin e pronarit.
+26. **Çdo zip pranohej si EPUB dhe pastaj nuk hapej kurrë.** Lloji i skedarit vendoset nga `mimetype` brenda zip-it, jo vetëm nga katër bajtet e para, dhe faqja e lexuesit e raporton menjëherë një EPUB që nuk hapet.
+27. **Një numër i vetëm për shkronjat e EPUB-it dhe afrimin e PDF-së bënte që njëri të prishte tjetrin.** Dy gjëra që përdoruesi i ndryshon veçmas ruhen veçmas.
+28. **I njëjti kod në tre dosje ndryshoi pa u vënë re (lëvizja e reduktuar niste nga vlera e kundërt te lexuesi).** Ajo që u duhet disa dosjeve shkon te `src/kontrata/`.
+29. **epub.js nuk e refuzon kurrë `ready` për një libër që nuk hapet.** Vetëm ngjarja `openFailed` e tregon. Faqja e pret atë ngjarje dhe ka edhe një roje kohe, që përdoruesi të mos presë pa fund.
+30. **Asgjë nga faza 0 nuk është parë në një telefon të vërtetë.** Kontrolli në shfletues pa kartë grafike jep vetëm krahasime; shpejtësia dhe prekja maten në telefonin e pronarit.

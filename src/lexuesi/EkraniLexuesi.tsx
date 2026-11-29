@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Id, Pozicioni } from '../kontrata/modeli';
 import { CILESIMET_BAZE, GabimDepoje, type CilesimetLeximit, type Depo, type TemaLeximit } from '../kontrata/depo';
+import { GABIM_JO_LIBER } from '../kontrata/ndihmese';
+import { useLevizjaEReduktuar } from '../kontrata/levizja';
 import { HAPESIRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 import { Host } from './Host';
 import type { HostiLexuesit } from './host.types';
 import {
-  AFATI_RUAJTJES_MS, GABIM_AFATI, GABIM_DEPOJA, GABIM_FAQJA, GABIM_JO_LIBER, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, GABIM_LIBER_LETRE,
-  SHKRONJA_MAKS, SHKRONJA_MIN, PDF_SHKRONJA_MIN, TEMAT,
-  celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, hapShkronjat, kontrolloMadhesine, krijoPamjen, llojiNgaBase64,
-  mesazhiGabimit, ngaPozicioni, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi, rregulloShkronjat,
-  tekstiMadhesise, vendiPerShirit,
+  AFATI_RUAJTJES_MS, GABIM_AFATI, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, GABIM_LIBER_LETRE, TEMAT,
+  celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64,
+  mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngaPozicioni, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
+  rregulloCilesimet, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
   type LlojiSkedarit, type MesazhNgaFaqja, type NgjyratTemes,
 } from './logjika';
 import { ngarkoFaqen } from './skedaret';
@@ -30,7 +31,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
   const [poz, setPoz] = useState<PozMesazh | null>(null);
   const [cil, setCil] = useState<CilesimetLeximit>(CILESIMET_BAZE);
   const [paneliHapur, setPaneliHapur] = useState(false);
-  const [paAnimacion, setPaAnimacion] = useState(false);
+  const paAnimacion = useLevizjaEReduktuar(); // starts calm (true) until the phone has answered
   const [provo, setProvo] = useState(0); // remounts the reader page and reloads everything
   const [hostiNdez, setHostiNdez] = useState(false);
 
@@ -42,6 +43,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
   const kufiriHapjes = useRef(0); // time after which the open timer is no longer restarted
   const pozRef = useRef<Pozicioni | null>(null);
   const ruajtur = useRef<string | null>(null);
+  const kaPozicionTeRuajtur = useRef(false); // the store had a position for this book when it was opened
   const kohaNdryshimit = useRef(0);
   const rrjeta = useRef<ReturnType<typeof setTimeout> | null>(null); // position debounce
   const afatiRef = useRef<ReturnType<typeof setTimeout> | null>(null); // open timeout
@@ -89,14 +91,6 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
     return () => a.remove();
   }, [paneliHapur]);
 
-  // ---- reduced motion
-  useEffect(() => {
-    let gjalle = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => { if (gjalle) setPaAnimacion(v); }, () => undefined);
-    const a = AccessibilityInfo.addEventListener('reduceMotionChanged', setPaAnimacion);
-    return () => { gjalle = false; a.remove(); };
-  }, []);
-
   // ---- load: the book, its saved place, the look, the file
   useEffect(() => {
     let gjalle = true;
@@ -106,7 +100,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
       fshiAfatin(); setHostiNdez(false); setGabimi(mesazhi ?? mesazhiGabimit(e)); setFaza('gabim');
     };
     (async () => {
-      gatiRef.current = false; faqjaPergjigjur.current = false; pozRef.current = null; ruajtur.current = null;
+      gatiRef.current = false; faqjaPergjigjur.current = false; pozRef.current = null; ruajtur.current = null; kaPozicionTeRuajtur.current = false;
       b64Ref.current = null; setHostiNdez(false); setGabimi(null); setFaza('ngarkim'); setPoz(null); setPaneliHapur(false); setTitulli(''); setLloji(null);
       let html: string;
       try { html = faqjaHtml ?? await ngarkoFaqen(); } catch (e) { return deshtim(e, GABIM_FAQJA); }
@@ -127,10 +121,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
       if (!gjalle) return;
       const madh = kontrolloMadhesine(null, b64.length);
       if (madh) return deshtim(madh, madh);
-      const l = llojiNgaBase64(b64);
-      if (!l) return deshtim(GABIM_JO_LIBER, GABIM_JO_LIBER);
-      setCil({ tema: cilesimet.tema, madhesiaShkronjave: rregulloShkronjat(cilesimet.madhesiaShkronjave) });
-      cilRef.current = { tema: cilesimet.tema, madhesiaShkronjave: rregulloShkronjat(cilesimet.madhesiaShkronjave) };
+      const l = llojiNgaBase64(b64); // a plain zip on a shelf (older versions accepted it as an EPUB) is not a book: refuse at once, before the page is loaded
+      if (!l) { const m = rreshti.liber.lloji === 'epub' ? GABIM_EPUB_I_PAVLEFSHEM : GABIM_JO_LIBER; return deshtim(m, m); }
+      const cilVlefshme = rregulloCilesimet(cilesimet);
+      setCil(cilVlefshme);
+      cilRef.current = cilVlefshme;
+      kaPozicionTeRuajtur.current = pozRuajtur !== null;
       setLloji(l);
       setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
       b64Ref.current = { b64, lloji: l, nga: ngaPozicioni(pozRuajtur, l) };
@@ -165,7 +161,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
       setPoz(m);
       const pz = pozicioniNgaMesazhi(liberId, m);
       pozRef.current = pz;
-      if (m.fillestar) { ruajtur.current = celesiPozicionit(pz); return; } // the page marked this as the place the book opened at (also when it fell back to the start): it is not a reading step and must not overwrite the saved place
+      if (m.fillestar) {
+        if (ruajHapjenFillestare(kaPozicionTeRuajtur.current, m)) { kaPozicionTeRuajtur.current = true; ruaj(0, true); return; } // no saved place yet: the opening place is saved once, so the shelf shows the book as started
+        ruajtur.current = celesiPozicionit(pz); return;
+      } // the page marked this as the place the book opened at (also when it fell back to the start): it is not a reading step and must not overwrite a saved place
       kohaNdryshimit.current = Date.now();
       planifikoRuajtjen();
     } else if (m.t === 'ecuria') {
@@ -199,8 +198,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
   const gati = faza === 'gati';
   const vendi = vendiPerShirit(poz);
   const llojiAktual: LlojiSkedarit = lloji ?? 'epub';
-  const min = llojiAktual === 'pdf' ? PDF_SHKRONJA_MIN : SHKRONJA_MIN;
-  const madh = rregulloShkronjat(cil.madhesiaShkronjave);
+  const kuf = kufijteEMadhesise(llojiAktual); // PDF: the zoom bounds; EPUB: the font bounds. The two settings never touch each other.
+  const madh = vleraEMadhesise(llojiAktual, cil);
 
   return (
     <View style={st.rrenja} testID="ekrani-lexuesi">
@@ -236,11 +235,13 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
           <View style={st.mbulese} testID="gjendje-gabim">
             <Text style={st.mesazhi} accessibilityRole="alert">{gabimi}</Text>
             <View style={st.rreshtiButonash}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Provo përsëri" testID="btn-provo" onPress={() => setProvo((k) => k + 1)} style={st.butoniKryesor}>
-                <Text style={st.tekstKryesor}>Provo përsëri</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={st.butoni}>
-                <Text style={st.tekstButoni}>Kthehu</Text>
+              {mundetProvohet(gabimi ?? '') && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Provo përsëri" testID="btn-provo" onPress={() => setProvo((k) => k + 1)} style={st.butoniKryesor}>
+                  <Text style={st.tekstKryesor}>Provo përsëri</Text>
+                </Pressable>
+              )}
+              <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={mundetProvohet(gabimi ?? '') ? st.butoni : st.butoniKryesor}>
+                <Text style={mundetProvohet(gabimi ?? '') ? st.tekstButoni : st.tekstKryesor}>Kthehu</Text>
               </Pressable>
             </View>
           </View>
@@ -250,12 +251,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
           <View style={st.paneli} testID="paneli-pamjes">
             <View style={st.rreshtiPanelit}>
               <Pressable accessibilityRole="button" accessibilityLabel={llojiAktual === 'pdf' ? 'Zvogëlo faqen' : 'Zvogëlo shkronjat'} testID="btn-zvogelo"
-                accessibilityState={{ disabled: madh <= min }} disabled={madh <= min} onPress={() => ndrysho({ madhesiaShkronjave: hapShkronjat(madh, -1, llojiAktual) })}
-                style={[st.butoniKatror, madh <= min && st.joAktiv]}><Text style={st.tekstButoni}>A−</Text></Pressable>
-              <Text style={st.vlera} accessibilityLiveRegion="polite" testID="vlera-madhesise">{tekstiMadhesise(llojiAktual, madh)}</Text>
+                accessibilityState={{ disabled: madh <= kuf.min }} disabled={madh <= kuf.min} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, -1))}
+                style={[st.butoniKatror, madh <= kuf.min && st.joAktiv]}><Text style={st.tekstButoni}>A−</Text></Pressable>
+              <Text style={st.vlera} accessibilityLiveRegion="polite" testID="vlera-madhesise">{tekstiMadhesise(llojiAktual, cil)}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={llojiAktual === 'pdf' ? 'Zmadho faqen' : 'Zmadho shkronjat'} testID="btn-zmadho"
-                accessibilityState={{ disabled: madh >= SHKRONJA_MAKS }} disabled={madh >= SHKRONJA_MAKS} onPress={() => ndrysho({ madhesiaShkronjave: hapShkronjat(madh, 1, llojiAktual) })}
-                style={[st.butoniKatror, madh >= SHKRONJA_MAKS && st.joAktiv]}><Text style={st.tekstButoni}>A+</Text></Pressable>
+                accessibilityState={{ disabled: madh >= kuf.max }} disabled={madh >= kuf.max} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, 1))}
+                style={[st.butoniKatror, madh >= kuf.max && st.joAktiv]}><Text style={st.tekstButoni}>A+</Text></Pressable>
             </View>
             <View style={st.rreshtiPanelit}>
               {TEMAT.map((t) => (

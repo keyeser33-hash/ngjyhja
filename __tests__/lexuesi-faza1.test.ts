@@ -1,23 +1,27 @@
 import {
   AFATI_RUAJTJES_MS,
-  PDF_SHKRONJA_MIN,
-  SHKRONJA_HAPI,
-  SHKRONJA_MAKS,
-  SHKRONJA_MIN,
   TEMAT,
   celesiPozicionit,
   duhetRuajtur,
+  faktoriZmadhimit,
   hapShkronjat,
+  hapZmadhimin,
+  kufijteEMadhesise,
   krijoPamjen,
+  ndryshimiMadhesise,
   ngaPozicioni,
   ngjyratETemes,
   pozicioniFillestar,
+  rregulloCilesimet,
   rregulloShkronjat,
+  rregulloZmadhimin,
+  ruajHapjenFillestare,
   tekstiMadhesise,
   vendiNeShirit,
   vendiPerShirit,
-  zmadhimiPdf,
+  vleraEMadhesise,
 } from '../src/lexuesi/logjika';
+import { KUFIJTE_E_SHKRONJAVE, KUFIJTE_E_ZMADHIMIT } from '../src/kontrata/depo';
 import { NGJYRA } from '../src/kontrata/tema';
 import type { Pozicioni } from '../src/kontrata/modeli';
 
@@ -35,10 +39,10 @@ describe('rregulloShkronjat', () => {
   });
 
   test('clamps to the bounds', () => {
-    expect(rregulloShkronjat(0)).toBe(SHKRONJA_MIN);
-    expect(rregulloShkronjat(25)).toBe(SHKRONJA_MIN);
-    expect(rregulloShkronjat(155)).toBe(SHKRONJA_MAKS);
-    expect(rregulloShkronjat(900)).toBe(SHKRONJA_MAKS);
+    expect(rregulloShkronjat(0)).toBe(KUFIJTE_E_SHKRONJAVE.min);
+    expect(rregulloShkronjat(25)).toBe(KUFIJTE_E_SHKRONJAVE.min);
+    expect(rregulloShkronjat(155)).toBe(KUFIJTE_E_SHKRONJAVE.max);
+    expect(rregulloShkronjat(900)).toBe(KUFIJTE_E_SHKRONJAVE.max);
   });
 
   test('anything that is not a finite number gives 100', () => {
@@ -49,55 +53,118 @@ describe('rregulloShkronjat', () => {
   });
 });
 
-describe('hapShkronjat (one step)', () => {
-  test('an EPUB step is 10 up or down', () => {
-    expect(hapShkronjat(100, 1, 'epub')).toBe(100 + SHKRONJA_HAPI);
-    expect(hapShkronjat(100, -1, 'epub')).toBe(100 - SHKRONJA_HAPI);
+describe('rregulloZmadhimin', () => {
+  test('rounds to a multiple of 25 inside 100..250', () => {
+    expect(rregulloZmadhimin(130)).toBe(125);
+    expect(rregulloZmadhimin(100)).toBe(100);
   });
 
-  test('an EPUB stops at the bounds', () => {
-    expect(hapShkronjat(SHKRONJA_MAKS, 1, 'epub')).toBe(SHKRONJA_MAKS);
-    expect(hapShkronjat(SHKRONJA_MIN, -1, 'epub')).toBe(SHKRONJA_MIN);
+  test('clamps to the bounds', () => {
+    expect(rregulloZmadhimin(20)).toBe(KUFIJTE_E_ZMADHIMIT.min);
+    expect(rregulloZmadhimin(900)).toBe(KUFIJTE_E_ZMADHIMIT.max);
   });
 
-  test('a PDF cannot go below 100 (fit to width)', () => {
-    expect(hapShkronjat(100, -1, 'pdf')).toBe(PDF_SHKRONJA_MIN);
-    expect(hapShkronjat(110, -1, 'pdf')).toBe(PDF_SHKRONJA_MIN);
-  });
-
-  test('a PDF goes up to 160', () => {
-    expect(hapShkronjat(150, 1, 'pdf')).toBe(SHKRONJA_MAKS);
+  test('anything that is not a finite number gives 100', () => {
+    expect(rregulloZmadhimin(Number.NaN)).toBe(100);
+    expect(rregulloZmadhimin('150')).toBe(100);
   });
 });
 
-describe('zmadhimiPdf', () => {
+describe('hapShkronjat (one EPUB step)', () => {
+  test('a step is 10 up or down', () => {
+    expect(hapShkronjat(100, 1)).toBe(110);
+    expect(hapShkronjat(100, -1)).toBe(90);
+  });
+
+  test('stops at the bounds 80 and 160', () => {
+    expect(hapShkronjat(KUFIJTE_E_SHKRONJAVE.max, 1)).toBe(KUFIJTE_E_SHKRONJAVE.max);
+    expect(hapShkronjat(KUFIJTE_E_SHKRONJAVE.min, -1)).toBe(KUFIJTE_E_SHKRONJAVE.min);
+  });
+
+  test('a value below the bound is first brought to the bound, then stepped', () => {
+    expect(hapShkronjat(25, 1)).toBe(90);
+  });
+});
+
+describe('hapZmadhimin (one PDF step)', () => {
+  test('a step is 25 up or down', () => {
+    expect(hapZmadhimin(100, 1)).toBe(125);
+    expect(hapZmadhimin(125, -1)).toBe(100);
+  });
+
+  test('a PDF cannot go below 100 (fit to width)', () => {
+    expect(hapZmadhimin(100, -1)).toBe(100);
+  });
+
+  test('a PDF goes up to 250 and no further', () => {
+    expect(hapZmadhimin(240, 1)).toBe(250);
+    expect(hapZmadhimin(250, 1)).toBe(250);
+  });
+});
+
+describe('faktoriZmadhimit', () => {
   test('100 is fit to width, which is a factor of 1', () => {
-    expect(zmadhimiPdf(100)).toBe(1);
+    expect(faktoriZmadhimit(100)).toBe(1);
   });
 
-  test('each step of 10 adds a quarter of the width', () => {
-    expect(zmadhimiPdf(110)).toBeCloseTo(1.25);
-    expect(zmadhimiPdf(160)).toBeCloseTo(2.5);
+  test('each step of 25 adds a quarter of the width', () => {
+    expect(faktoriZmadhimit(125)).toBeCloseTo(1.25);
+    expect(faktoriZmadhimit(250)).toBeCloseTo(2.5);
   });
 
-  test('below 100 is treated as 100', () => {
-    expect(zmadhimiPdf(80)).toBe(1);
-    expect(zmadhimiPdf(90)).toBe(1);
-    expect(zmadhimiPdf(Number.NaN)).toBe(1);
+  test('below 100 and NaN are treated as 100', () => {
+    expect(faktoriZmadhimit(80)).toBe(1);
+    expect(faktoriZmadhimit(Number.NaN)).toBe(1);
   });
 });
 
 describe('tekstiMadhesise (the size in the panel)', () => {
-  test('an EPUB shows the font size, rounded to the step', () => {
-    expect(tekstiMadhesise('epub', 120)).toBe('120%');
-    expect(tekstiMadhesise('epub', 85)).toBe('90%');
-    expect(tekstiMadhesise('epub', 300)).toBe('160%');
+  test('an EPUB shows the font size, rounded to the step, and never the PDF zoom', () => {
+    expect(tekstiMadhesise('epub', { madhesiaShkronjave: 120, zmadhimiPdf: 175 })).toBe('120%');
+    expect(tekstiMadhesise('epub', { madhesiaShkronjave: 85, zmadhimiPdf: 100 })).toBe('90%');
+    expect(tekstiMadhesise('epub', { madhesiaShkronjave: 300, zmadhimiPdf: 100 })).toBe('160%');
   });
 
-  test('a PDF shows its zoom', () => {
-    expect(tekstiMadhesise('pdf', 100)).toBe('100%');
-    expect(tekstiMadhesise('pdf', 110)).toBe('125%');
-    expect(tekstiMadhesise('pdf', 160)).toBe('250%');
+  test('a PDF shows its zoom, and never the EPUB font size', () => {
+    expect(tekstiMadhesise('pdf', { madhesiaShkronjave: 140, zmadhimiPdf: 100 })).toBe('100%');
+    expect(tekstiMadhesise('pdf', { madhesiaShkronjave: 100, zmadhimiPdf: 130 })).toBe('125%');
+    expect(tekstiMadhesise('pdf', { madhesiaShkronjave: 100, zmadhimiPdf: 400 })).toBe('250%');
+  });
+});
+
+describe('ndryshimiMadhesise (A- and A+ change only the book type in view)', () => {
+  test('on a PDF it changes only the zoom', () => {
+    expect(ndryshimiMadhesise('pdf', { madhesiaShkronjave: 120, zmadhimiPdf: 100 }, 1)).toEqual({ zmadhimiPdf: 125 });
+    expect(ndryshimiMadhesise('pdf', { madhesiaShkronjave: 120, zmadhimiPdf: 125 }, -1)).toEqual({ zmadhimiPdf: 100 });
+  });
+
+  test('on an EPUB it changes only the font size', () => {
+    expect(ndryshimiMadhesise('epub', { madhesiaShkronjave: 100, zmadhimiPdf: 175 }, 1)).toEqual({ madhesiaShkronjave: 110 });
+    expect(ndryshimiMadhesise('epub', { madhesiaShkronjave: 100, zmadhimiPdf: 175 }, -1)).toEqual({ madhesiaShkronjave: 90 });
+  });
+});
+
+describe('vleraEMadhesise and kufijteEMadhesise (what the panel shows and bounds)', () => {
+  test('the value is the zoom for a PDF and the font size for an EPUB', () => {
+    expect(vleraEMadhesise('pdf', { madhesiaShkronjave: 140, zmadhimiPdf: 150 })).toBe(150);
+    expect(vleraEMadhesise('epub', { madhesiaShkronjave: 140, zmadhimiPdf: 150 })).toBe(140);
+  });
+
+  test('the bounds are the zoom bounds for a PDF and the font bounds for an EPUB', () => {
+    const pdf = kufijteEMadhesise('pdf');
+    const epub = kufijteEMadhesise('epub');
+    expect([pdf.min, pdf.max]).toEqual([KUFIJTE_E_ZMADHIMIT.min, KUFIJTE_E_ZMADHIMIT.max]);
+    expect([epub.min, epub.max]).toEqual([KUFIJTE_E_SHKRONJAVE.min, KUFIJTE_E_SHKRONJAVE.max]);
+  });
+});
+
+describe('rregulloCilesimet (settings made valid for the screen)', () => {
+  test('both sizes are made valid and the theme is kept', () => {
+    expect(rregulloCilesimet({ tema: 'sepia', madhesiaShkronjave: 85, zmadhimiPdf: 130 })).toEqual({ tema: 'sepia', madhesiaShkronjave: 90, zmadhimiPdf: 125 });
+  });
+
+  test('settings with no PDF zoom get 100', () => {
+    expect(rregulloCilesimet({ tema: 'krem', madhesiaShkronjave: 100 } as never).zmadhimiPdf).toBe(100);
   });
 });
 
@@ -195,22 +262,47 @@ describe('celesiPozicionit and duhetRuajtur (when to save)', () => {
 });
 
 describe('krijoPamjen (the look message)', () => {
-  test('carries the theme colours, the rounded font size, the zoom and the motion setting', () => {
-    expect(krijoPamjen({ tema: 'erret', madhesiaShkronjave: 85 }, true)).toEqual({
+  test('carries the theme colours, the rounded font size, the zoom, the selection colour and the motion setting', () => {
+    expect(krijoPamjen({ tema: 'erret', madhesiaShkronjave: 85, zmadhimiPdf: 125 }, true)).toEqual({
       t: 'pamja',
       tema: 'erret',
       ngjyrat: ngjyratETemes('erret'),
       shkronjat: 90,
-      zmadhimi: 1,
+      zmadhimi: 1.25,
+      zgjedhja: NGJYRA.zgjedhje,
       paAnimacion: true,
     });
   });
 
-  test('the zoom follows the rounded size', () => {
-    const m = krijoPamjen({ tema: 'krem', madhesiaShkronjave: 140 }, false);
+  test('the zoom comes from the PDF setting and the font size from the EPUB setting, independently', () => {
+    const m = krijoPamjen({ tema: 'krem', madhesiaShkronjave: 140, zmadhimiPdf: 250 }, false);
     expect(m.shkronjat).toBe(140);
-    expect(m.zmadhimi).toBeCloseTo(2); // 140 is four 10-point steps above 100: 1 + 4 * 0.25
+    expect(m.zmadhimi).toBeCloseTo(2.5);
     expect(m.paAnimacion).toBe(false);
+    expect(krijoPamjen({ tema: 'krem', madhesiaShkronjave: 140, zmadhimiPdf: 100 }, false).shkronjat).toBe(140);
+  });
+});
+
+describe('ruajHapjenFillestare (the opening place is saved once, only when none was stored)', () => {
+  const hapje = { t: 'pozicioni' as const, lloji: 'pdf' as const, faqja: 1, cfi: null, perqind: 0, faqeGjithsej: 10, fillestar: true as const };
+
+  test('a book with no stored position saves its opening place once', () => {
+    expect(ruajHapjenFillestare(false, hapje)).toBe(true);
+  });
+
+  test('a book with a stored position is never overwritten by its opening place', () => {
+    expect(ruajHapjenFillestare(true, hapje)).toBe(false);
+  });
+
+  test('a page report that is not the opening place is never saved by this rule', () => {
+    expect(ruajHapjenFillestare(false, { ...hapje, fillestar: undefined } as never)).toBe(false);
+  });
+
+  test('a real page change after the opening is saved by duhetRuajtur once the position is still', () => {
+    const elsa = celesiPozicionit(poz({ faqja: 1, perqind: 0 }));
+    const ndryshim = poz({ faqja: 2, perqind: 0.1 });
+    expect(duhetRuajtur({ gati: true, pozicioni: poz({ faqja: 1 }), celesiRuajtur: elsa, kaluarMs: 5000 })).toBe(false);
+    expect(duhetRuajtur({ gati: true, pozicioni: ndryshim, celesiRuajtur: elsa, kaluarMs: 1000 })).toBe(true);
   });
 });
 

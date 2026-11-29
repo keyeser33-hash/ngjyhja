@@ -1,16 +1,11 @@
 import {
-  MESAZHI_MADHESIA,
   TEMAT,
   TITULLI_BOSH,
-  SHKRONJAT_MAKS,
-  SHKRONJAT_MIN,
   bajtatENjeBase64,
   gabim,
   krijoId,
   kontrolloMadhesine,
   kufizoCilesimet,
-  kufizoPerqindjen,
-  libriIFunditNgaLista,
   liberNeRresht,
   librinERi,
   madhesiaBase64,
@@ -20,11 +15,13 @@ import {
   renditLibrat,
   rreshtNeLiber,
   rreshtNePozicion,
-  zbuloLlojin,
   type RreshtiLiber,
   type RreshtiPozicion,
 } from '../src/te-dhenat/logjika';
-import { CILESIMET_BAZE, GabimDepoje, MADHESIA_MAKS_LIBRIT, type LiberNeRaft } from '../src/kontrata/depo';
+import {
+  CILESIMET_BAZE, GabimDepoje, KUFIJTE_E_SHKRONJAVE, KUFIJTE_E_ZMADHIMIT, MADHESIA_MAKS_LIBRIT, type LiberNeRaft,
+} from '../src/kontrata/depo';
+import { GABIM_SHUME_I_MADH } from '../src/kontrata/ndihmese';
 import type { Liber, Pozicioni } from '../src/kontrata/modeli';
 
 function liber(id: string, shtuar: string, titulli = 'Titull'): Liber {
@@ -94,25 +91,14 @@ describe('pastroTitullin', () => {
   });
 });
 
-describe('zbuloLlojin and bajtatENjeBase64', () => {
-  test('"%PDF" is a PDF', () => {
-    expect(zbuloLlojin([0x25, 0x50, 0x44, 0x46, 0x2d])).toBe('pdf');
-  });
-
-  test('the zip local header "PK\\x03\\x04" is an EPUB', () => {
-    expect(zbuloLlojin(new Uint8Array([0x50, 0x4b, 0x03, 0x04]))).toBe('epub');
-  });
-
-  test('fewer than 4 bytes, or other bytes, are neither', () => {
-    expect(zbuloLlojin([0x25, 0x50, 0x44])).toBeNull();
-    expect(zbuloLlojin([])).toBeNull();
-    expect(zbuloLlojin([0x89, 0x50, 0x4e, 0x47])).toBeNull();
-  });
-
+describe('bajtatENjeBase64', () => {
   test('decodes the first 4 bytes of base64 "%PDF" and of a zip header', () => {
     expect(bajtatENjeBase64('JVBERi0', 4)).toEqual([0x25, 0x50, 0x44, 0x46]);
-    expect(zbuloLlojin(bajtatENjeBase64('JVBERi0', 4))).toBe('pdf');
-    expect(zbuloLlojin(bajtatENjeBase64('UEsDBA', 4))).toBe('epub');
+    expect(bajtatENjeBase64('UEsDBA', 4)).toEqual([0x50, 0x4b, 0x03, 0x04]);
+  });
+
+  test('gives no more bytes than asked for', () => {
+    expect(bajtatENjeBase64('JVBERi0xLjQK', 2)).toEqual([0x25, 0x50]);
   });
 
   test('whitespace inside the base64 is skipped', () => {
@@ -143,7 +129,7 @@ describe('madhesia checks', () => {
       throw new Error('nuk u hodh gabim');
     } catch (e) {
       expect(e).toBeInstanceOf(GabimDepoje);
-      expect((e as GabimDepoje).mesazhi).toBe(MESAZHI_MADHESIA);
+      expect((e as GabimDepoje).mesazhi).toBe(GABIM_SHUME_I_MADH);
       expect((e as GabimDepoje).detaji).toBe(`madhesia=${MADHESIA_MAKS_LIBRIT + 1}`);
     }
   });
@@ -152,26 +138,6 @@ describe('madhesia checks', () => {
     expect(() => kontrolloMadhesine(null)).not.toThrow();
     expect(() => kontrolloMadhesine(undefined)).not.toThrow();
     expect(() => kontrolloMadhesine(Number.NaN)).not.toThrow();
-  });
-});
-
-describe('kufizoPerqindjen', () => {
-  test('keeps a fraction inside 0..1', () => {
-    expect(kufizoPerqindjen(0.25)).toBe(0.25);
-  });
-
-  test('NaN and non-numbers become 0', () => {
-    expect(kufizoPerqindjen(Number.NaN)).toBe(0);
-    expect(kufizoPerqindjen('0.5' as unknown as number)).toBe(0);
-    expect(kufizoPerqindjen(undefined as unknown as number)).toBe(0);
-  });
-
-  test('negative values become 0', () => {
-    expect(kufizoPerqindjen(-0.3)).toBe(0);
-  });
-
-  test('values above 1 become 1', () => {
-    expect(kufizoPerqindjen(1.4)).toBe(1);
   });
 });
 
@@ -263,7 +229,7 @@ describe('row <-> model mapping', () => {
   });
 });
 
-describe('renditLibrat and libriIFunditNgaLista', () => {
+describe('renditLibrat', () => {
   const A: LiberNeRaft = { liber: liber('a', '2026-01-01'), pozicioni: pozicioni('a', '2026-03-01') };
   const B: LiberNeRaft = { liber: liber('b', '2026-02-01'), pozicioni: pozicioni('b', '2026-05-01') };
   const C: LiberNeRaft = { liber: liber('c', '2026-04-01'), pozicioni: null };
@@ -293,31 +259,31 @@ describe('renditLibrat and libriIFunditNgaLista', () => {
     expect(renditLibrat([])).toEqual([]);
   });
 
-  test('the most recently read book is the first with a position', () => {
-    expect(libriIFunditNgaLista([C, E, A, D, B])?.liber.id).toBe('b');
+  test('the most recently read book is the first with a position (the opened-first order above)', () => {
+    expect(ids(renditLibrat([C, E, A, D, B]))[0]).toBe('b');
   });
 
-  test('no book opened gives null', () => {
-    expect(libriIFunditNgaLista([C, D, E])).toBeNull();
-    expect(libriIFunditNgaLista([])).toBeNull();
+  test('a list with no book opened keeps the newest-added first', () => {
+    expect(ids(renditLibrat([C, D, E]))).toEqual(['d', 'c', 'e']);
   });
 });
 
 describe('kufizoCilesimet and pareCilesimet', () => {
-  test('the bounds are 80 and 160', () => {
-    expect([SHKRONJAT_MIN, SHKRONJAT_MAKS]).toEqual([80, 160]);
+  test('the size bounds are 80..160 in steps of 10; the PDF zoom bounds are 100..250 in steps of 25', () => {
+    expect(KUFIJTE_E_SHKRONJAVE).toEqual({ min: 80, max: 160, hap: 10 });
+    expect(KUFIJTE_E_ZMADHIMIT).toEqual({ min: 100, max: 250, hap: 25 });
   });
 
   test('an unknown theme is rejected and the default theme is used', () => {
-    expect(kufizoCilesimet({ tema: 'xyz' as never, madhesiaShkronjave: 120 })).toEqual({ tema: 'krem', madhesiaShkronjave: 120 });
+    expect(kufizoCilesimet({ tema: 'xyz' as never, madhesiaShkronjave: 120, zmadhimiPdf: 100 })).toEqual({ tema: 'krem', madhesiaShkronjave: 120, zmadhimiPdf: 100 });
   });
 
   test('a known theme is kept', () => {
-    expect(kufizoCilesimet({ tema: 'sepia', madhesiaShkronjave: 120 }).tema).toBe('sepia');
-    for (const t of TEMAT) expect(kufizoCilesimet({ tema: t, madhesiaShkronjave: 100 }).tema).toBe(t);
+    expect(kufizoCilesimet({ tema: 'sepia', madhesiaShkronjave: 120, zmadhimiPdf: 100 }).tema).toBe('sepia');
+    for (const t of TEMAT) expect(kufizoCilesimet({ tema: t, madhesiaShkronjave: 100, zmadhimiPdf: 100 }).tema).toBe(t);
   });
 
-  test('the size is clamped to 80..160', () => {
+  test('the size is clamped to 80..160 and snapped to steps of 10', () => {
     expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 50 }).madhesiaShkronjave).toBe(80);
     expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 300 }).madhesiaShkronjave).toBe(160);
     expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 120.4 }).madhesiaShkronjave).toBe(120);
@@ -326,6 +292,22 @@ describe('kufizoCilesimet and pareCilesimet', () => {
   test('a size that is not a finite number gives the default size', () => {
     expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: Number.NaN }).madhesiaShkronjave).toBe(100);
     expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: '130' as unknown as number }).madhesiaShkronjave).toBe(100);
+  });
+
+  test('the PDF zoom is clamped to 100..250 and snapped to steps of 25', () => {
+    expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 100, zmadhimiPdf: 50 }).zmadhimiPdf).toBe(100);
+    expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 100, zmadhimiPdf: 400 }).zmadhimiPdf).toBe(250);
+    expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 100, zmadhimiPdf: 130 }).zmadhimiPdf).toBe(125);
+  });
+
+  test('a PDF zoom that is not a finite number gives 100', () => {
+    expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 100, zmadhimiPdf: Number.NaN }).zmadhimiPdf).toBe(100);
+    expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 100, zmadhimiPdf: '150' as unknown as number }).zmadhimiPdf).toBe(100);
+  });
+
+  test('settings saved before the PDF zoom existed load with the zoom at 100', () => {
+    expect(pareCilesimet('{"tema":"sepia","madhesiaShkronjave":120}')).toEqual({ tema: 'sepia', madhesiaShkronjave: 120, zmadhimiPdf: 100 });
+    expect(kufizoCilesimet({ tema: 'krem', madhesiaShkronjave: 120 } as never).zmadhimiPdf).toBe(100);
   });
 
   test('null or missing settings give the defaults', () => {
@@ -346,8 +328,8 @@ describe('kufizoCilesimet and pareCilesimet', () => {
   });
 
   test('pareCilesimet reads good text and clamps it', () => {
-    expect(pareCilesimet('{"tema":"erret","madhesiaShkronjave":140}')).toEqual({ tema: 'erret', madhesiaShkronjave: 140 });
-    expect(pareCilesimet('{"tema":"xyz","madhesiaShkronjave":500}')).toEqual({ tema: 'krem', madhesiaShkronjave: 160 });
+    expect(pareCilesimet('{"tema":"erret","madhesiaShkronjave":140,"zmadhimiPdf":175}')).toEqual({ tema: 'erret', madhesiaShkronjave: 140, zmadhimiPdf: 175 });
+    expect(pareCilesimet('{"tema":"xyz","madhesiaShkronjave":500,"zmadhimiPdf":400}')).toEqual({ tema: 'krem', madhesiaShkronjave: 160, zmadhimiPdf: 250 });
   });
 });
 

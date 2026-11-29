@@ -7,6 +7,8 @@ export const NGJYRA = {
   sepia: '#e9dcc3',
   koka: '#8ea2ff', zemra: '#ff8fa6', barku: '#ffc061', duart: '#6fd08c',
   gabim: '#ff9a8a',
+  /** Selected text in the reading page. */
+  zgjedhje: 'rgba(142,162,255,0.38)',
 } as const;
 
 export const HAPESIRA = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 } as const;

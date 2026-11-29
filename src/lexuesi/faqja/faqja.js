@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, hapur: false, pritFillestar: false, ecuriaKoha: 0 };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, hapur: false, pritFillestar: false, ecuriaKoha: 0 };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -16,7 +16,8 @@
   }
   function tekstiGabimit(e) { return String((e && e.message) || e); }
   // fatal: the book could not be shown (only before it opened, or the opening page itself). The screen closes the book onto the error page.
-  function fatal(e) { dergo({ t: 'gabim', mesazhi: tekstiGabimit(e) }); }
+  // Only the first one is sent: later echoes of the same failure (epub.js rejects in several places) must not replace its message.
+  function fatal(e) { if (gjendja.fatalDerguar) return; gjendja.fatalDerguar = true; dergo({ t: 'gabim', mesazhi: tekstiGabimit(e) }); }
   // everything else: once the book is open a background error must never close it; the screen only logs it.
   function gabim(e) {
     var t = tekstiGabimit(e);
@@ -53,6 +54,7 @@
     var r = document.documentElement.style, n = m.ngjyrat || {};
     r.setProperty('--fonu', n.fonu || 'transparent'); r.setProperty('--teksti', n.teksti || 'inherit');
     r.setProperty('--vija', n.vija || 'transparent');
+    if (m.zgjedhja) r.setProperty('--zgjedhja', m.zgjedhja);
     document.body.classList.toggle('erret', m.tema === 'erret');
     document.body.classList.toggle('paanim', !!m.paAnimacion);
     pdfEl.classList.toggle('zmadhuar', zmadhimi() > 1.001);
@@ -70,7 +72,7 @@
       'body': { 'touch-action': 'pan-y', background: n.fonu + ' !important', color: n.teksti + ' !important', 'font-family': 'Georgia, serif', 'line-height': '1.5', padding: '0 4px' },
       'p, div, span, li, h1, h2, h3, h4, h5, h6, blockquote, em, strong': { color: n.teksti + ' !important' },
       'a': { color: n.teksti + ' !important' },
-      '::selection': { background: 'rgba(40,110,255,.35)' }
+      '::selection': { background: m.zgjedhja || 'Highlight' }
     };
     epubEl.style.background = n.fonu || '';
     var madh = Math.round(m.shkronjat) + '%';
@@ -215,6 +217,15 @@
     epubEl.style.display = 'block'; pdfEl.style.display = 'none';
     var libri = ePub(bytes.buffer);
     gjendja.libri = libri;
+    // epub.js never rejects `ready` for a book it cannot open: a plain zip or a damaged one just leaves it pending, and only the 'openFailed' event tells.
+    // So wait for whichever comes first: ready, openFailed, or a guard of 4 s plus 1 s per MB (unzipping a big book is slow, but never silent).
+    var guardMs = 4000 + Math.round(bytes.length / 1048576) * 1000;
+    var kohaGuard = null;
+    var deshtoi = new Promise(function (_, refuzo) {
+      libri.on('openFailed', function (e) { refuzo(new Error('EPUB i pavlefshëm: ' + tekstiGabimit(e))); });
+      kohaGuard = setTimeout(function () { refuzo(new Error('EPUB i pavlefshëm: nuk u hap brenda ' + Math.round(guardMs / 1000) + ' s')); }, guardMs);
+    });
+    deshtoi.catch(function () { /* handled where it is awaited */ });
     var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
     gjendja.rendition = rend;
     pamjaEpub(false);
@@ -228,7 +239,7 @@
       if (s.length > 0) dergo({ t: 'zgjedhja', teksti: s, faqja: null, cfi: cfiRange });
     });
     window.addEventListener('resize', function () { rend.resize('100%', '100%'); });
-    await libri.ready;
+    try { await Promise.race([libri.ready, deshtoi]); clearTimeout(kohaGuard); } catch (e) { try { libri.destroy(); } catch (e2) { /* nothing to free */ } throw e; }
     ecuria();
     var kthyeNeFillim = false;
     if (nga && nga.cfi) {

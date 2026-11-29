@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   GABIM_AFATI,
   GABIM_FAQJA,
@@ -116,8 +119,18 @@ describe('llojiNgaBase64', () => {
     expect(llojiNgaBase64('JVBERi0xLjQK')).toBe('pdf');
   });
 
-  test('detects an EPUB (zip) from its first bytes (base64 of "PK\\x03\\x04")', () => {
-    expect(llojiNgaBase64('UEsDBBQAAAAI')).toBe('epub');
+  test('a plain zip head (base64 of "PK\\x03\\x04" and no mimetype entry) is not a book', () => {
+    expect(llojiNgaBase64('UEsDBBQAAAAI')).toBeNull();
+  });
+
+  test('the real sample EPUB is detected from its first bytes', () => {
+    const epub = readFileSync(join(__dirname, '..', 'assets', 'lexuesi', 'shembull.epub')).toString('base64');
+    expect(llojiNgaBase64(epub)).toBe('epub');
+  });
+
+  test('the real sample PDF is detected from its first bytes', () => {
+    const pdf = readFileSync(join(__dirname, '..', 'assets', 'lexuesi', 'shembull.pdf')).toString('base64');
+    expect(llojiNgaBase64(pdf)).toBe('pdf');
   });
 
   test('returns null for unknown content', () => {

@@ -14,7 +14,7 @@ import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
 import { ETIKETAT_E_ANEVE, etiketaESotme, karta } from './logjika';
 import { gjeometria } from './gjeometria';
-import { useLevizjaEReduktuar } from './levizja';
+import { useLevizjaEReduktuar } from '../kontrata/levizja';
 
 const KOHA_MAKS_MS = 30000;
 const ANET: Ana[] = ['sot', 'thesari', 'rruga', 'biblioteka'];
@@ -120,7 +120,7 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
   };
 
   const kk = karta(vazhdo, kaLibra);
-  const g = madhesia ? gjeometria(madhesia.w, madhesia.h) : null;
+  const g = madhesia ? gjeometria(madhesia.w, madhesia.h, diag) : null;
   const vijaDiag = faza === 'gati'
     ? `${ms === null ? 'Kuadri: po matet…' : `Kuadri: ${ms.toFixed(1)} ms`} · skena: ${varianti ? emriVariantit(varianti) : '?'}`
     : 'Kuadri: skena nuk është gati';

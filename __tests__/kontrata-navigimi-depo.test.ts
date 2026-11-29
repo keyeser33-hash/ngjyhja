@@ -55,7 +55,7 @@ describe('depo: the storage contract', () => {
     expect(MADHESIA_MAKS_LIBRIT).toBe(40 * 1024 * 1024);
   });
 
-  test('the default reading settings are the cream theme at 100%', () => {
-    expect(CILESIMET_BAZE).toEqual({ tema: 'krem', madhesiaShkronjave: 100 });
+  test('the default reading settings are the cream theme at 100% for the text and the PDF zoom', () => {
+    expect(CILESIMET_BAZE).toEqual({ tema: 'krem', madhesiaShkronjave: 100, zmadhimiPdf: 100 });
   });
 });

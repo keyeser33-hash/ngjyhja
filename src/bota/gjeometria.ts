@@ -29,7 +29,12 @@ export interface Gjeometria {
   figura: Drejtkendesh[];
 }
 
-export function gjeometria(w: number, h: number): Gjeometria {
+/**
+ * `diagHapur`: the diagnostics line (under the top row) is shown, so the buttons keep clear of it where there is room.
+ * Where the screen is too low for everything, the order of what yields is: first the room under the diagnostics line,
+ * then the figure's stone (legs box); the head and torso are never covered.
+ */
+export function gjeometria(w: number, h: number, diagHapur = false): Gjeometria {
   const k = Math.min(w / 320, (h * 0.66) / 400);
   const hf = 400 * k;
   const wf = 320 * k;
@@ -40,10 +45,15 @@ export function gjeometria(w: number, h: number): Gjeometria {
   const karta: Drejtkendesh = { x: HAPESIRA.l, y: kartaY, w: Math.max(0, w - 2 * HAPESIRA.l), h: KARTA_LARTESIA };
 
   const kokaPoshte = cy - 0.34 * hf;
-  const sotY = Math.max(cy - 0.34 * hf - HAPESIRA.m - b, KREU_LARTESIA + DIAG_LARTESIA + HAPESIRA.s);
+  const minY = KREU_LARTESIA + (diagHapur ? DIAG_LARTESIA : 0) + HAPESIRA.s;
+  // Sot sits just above the head; it may never go lower than that (the head and torso are never covered).
+  const sotY = Math.min(Math.max(kokaPoshte - HAPESIRA.m - b, minY), kokaPoshte - b);
   // The sides sit above the scene's own head label (KOKA, right) and, level with it, above BARKU (left): clear of all four labels.
-  // Never higher than the room under the top row and the diagnostics line.
-  const anaY = Math.max(cy - KOKA_SIPER * hf - HAPESIRA.s - b, KREU_LARTESIA + DIAG_LARTESIA + HAPESIRA.s);
+  // Never higher than the room under the top row (and the diagnostics line while it is open).
+  let anaY = Math.max(cy - KOKA_SIPER * hf - HAPESIRA.s - b, minY);
+  // On a narrow screen the torso box reaches under the side buttons: then they must also end above the head's top.
+  const torsoX = cx - 0.235 * wf;
+  if (HAPESIRA.s + GJERESIA_ANES > torsoX) anaY = Math.min(anaY, kokaPoshte - b);
   // The back sits just under the legs, on the stone; it is pushed up only when the card would otherwise touch it.
   const rrugaY = Math.min(cy + 0.4 * hf + HAPESIRA.s, kartaY - HAPESIRA.s - b);
 
