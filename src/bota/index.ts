@@ -1,0 +1,1 @@
+export { EkraniBota } from './EkraniBota';

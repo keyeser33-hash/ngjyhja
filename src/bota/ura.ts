@@ -1,0 +1,282 @@
+// Pure logic of the bridge between the app and the 3D scene. No React, no native modules: unit testable.
+// The scene file is never edited. Everything here either drives the scene's own page controls (live) or
+// writes the keys the scene reads when it starts (then the host restarts the page).
+import { lexoNgaSkena, pastroBojen } from '../kontrata/mesazhet';
+import type { Boja, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi } from '../kontrata/mesazhet';
+
+/** Fake https origin given to the page so localStorage has a stable, persistent origin on Android and iOS. */
+export const BAZA_URL = 'https://bota.ngjyhja.invalid/';
+
+/** How many own ideas a full ink (1.0) stands for in one place. 4 places x 12 stays under the scene's cap of 60. */
+export const IDE_PER_VEND_MAKS = 12;
+
+export const KODI_VENDIT: Record<Vendi, 'K' | 'Z' | 'B' | 'D'> = { koka: 'K', zemra: 'Z', barku: 'B', duart: 'D' };
+
+/** The scene keeps at most this many "own" ideas (it drops the oldest beyond it). User entries always win over the bridge's. */
+export const IDETE_MAKS_SKENA = 60;
+
+/** Text of every idea the bridge adds. The bridge also tags its entries with `ura: 1`; only tagged entries are ever removed. */
+export const MARKA_URES = 'Bojë nga aplikacioni';
+
+/** Storage keys the scene itself uses (found in its build sources). */
+export const CELESAT = {
+  idete: 'ngjyhja3d.mine',
+  lenda: 'ngjyhja3d.mat',
+  lehte: 'ngjyhja.bota.lite',
+  tema: 'ngjyhja.bota.theme',
+} as const;
+
+/** The scene's own material keys (MAT in its sources). */
+export const LENDET = 'qwkdrftslmhubnaoje';
+
+/** What the bridge in the page understands. Already mapped to the scene's own representation. */
+export type Urdhri =
+  | { k: 'boja'; n: { K: number; Z: number; B: number; D: number } }
+  | { k: 'tema'; v: string }
+  | { k: 'lenda'; v: string } // a material key or 'auto'
+  | { k: 'lite'; v: boolean }
+  | { k: 'diag'; v: boolean };
+
+/** Ink 0..1 per place -> number of own ideas per place (what the scene draws ink from). */
+export function bojaNeIdete(b: Partial<Record<Vendi, number>>): { K: number; Z: number; B: number; D: number } {
+  const p = pastroBojen(b);
+  const n = (v: number) => Math.round(v * IDE_PER_VEND_MAKS);
+  return { K: n(p.koka), Z: n(p.zemra), B: n(p.barku), D: n(p.duart) };
+}
+
+/** Own ideas per place -> ink 0..1 per place (inverse of bojaNeIdete; what the host starts from after a remount). */
+export function idetePerBoje(n: Partial<Record<'K' | 'Z' | 'B' | 'D', number>>): Boja {
+  const k = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v / IDE_PER_VEND_MAKS : 0);
+  return pastroBojen({ koka: k(n.K), zemra: k(n.Z), barku: k(n.B), duart: k(n.D) });
+}
+
+/**
+ * How many bridge ideas may exist per place, given the wanted counts and how many entries the user's own ideas take.
+ * Round-robin so no place starves; never more than the room left under the scene's cap (user entries win).
+ * The bridge in the page carries an ES5 twin of this function (`kufizo`): change both together.
+ */
+export function kufizoIdete(
+  deshiruar: { K: number; Z: number; B: number; D: number },
+  vendePerdoruesi: number,
+  maks: number = IDETE_MAKS_SKENA,
+): { K: number; Z: number; B: number; D: number } {
+  const c = { K: 0, Z: 0, B: 0, D: 0 };
+  const kodet = ['K', 'Z', 'B', 'D'] as const;
+  let mbetur = Math.max(0, Math.min(maks, maks - (Number.isFinite(vendePerdoruesi) ? vendePerdoruesi : maks)));
+  let ecen = true;
+  while (mbetur > 0 && ecen) {
+    ecen = false;
+    for (const k of kodet) {
+      if (mbetur > 0 && c[k] < (deshiruar[k] || 0)) { c[k]++; mbetur--; ecen = true; }
+    }
+  }
+  return c;
+}
+
+/** An hour 0-24 -> the scene's nearest fixed theme. null -> 'sun' (the scene follows the real clock). Approximate [S]. */
+export function oraNeTeme(ore: number | null): string {
+  if (ore === null || !Number.isFinite(ore)) return 'sun';
+  const h = ((ore % 24) + 24) % 24;
+  if (h < 4) return 'nate';
+  if (h < 5.5) return 'ag';
+  if (h < 6.5) return 'agim';
+  if (h < 8) return 'artm';
+  if (h < 17) return 'dite';
+  if (h < 18.5) return 'artb';
+  if (h < 19.5) return 'muzg';
+  return 'nate';
+}
+
+/** Typed app message -> bridge order, or null when the message is not valid. */
+export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
+  switch (m.t) {
+    case 'boja': return m.boja && typeof m.boja === 'object' ? { k: 'boja', n: bojaNeIdete(m.boja) } : null;
+    case 'ora': return typeof m.ore === 'number' && !Number.isFinite(m.ore) ? null : { k: 'tema', v: oraNeTeme(m.ore) };
+    case 'lenda':
+      if (m.lenda === null) return { k: 'lenda', v: 'auto' };
+      return typeof m.lenda === 'string' && m.lenda.length === 1 && LENDET.includes(m.lenda) ? { k: 'lenda', v: m.lenda } : null;
+    case 'cilesia': return m.varianti === 'lehte' || m.varianti === 'plote' ? { k: 'lite', v: m.varianti === 'lehte' } : null;
+    case 'diag': return { k: 'diag', v: m.aktiv === true };
+    default: return null;
+  }
+}
+
+/** JSON that is also safe inside a JavaScript source string. */
+export function jsonSigurt(v: unknown): string {
+  return JSON.stringify(v).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029').replace(/</g, '\\u003c');
+}
+
+/** Script to run in the native WebView to deliver one order. Ends with `true;` as react-native-webview asks. */
+export function skriptPerNativ(u: Urdhri): string {
+  return `try{window.__ngjyhjaUra&&window.__ngjyhjaUra.merr(${jsonSigurt(u)});}catch(e){}true;`;
+}
+
+/** Message to post into the web iframe (the bridge listens for it). */
+export function zarfPerUeb(u: Urdhri): { ngjyhjaUra: Urdhri } {
+  return { ngjyhjaUra: u };
+}
+
+/** `numri`: internal message (not in the contract): the bridge's own ideas per place at start, as ink, so the host starts from the truth. */
+export type NgaUra = { lloji: 'rinis' } | { lloji: 'numri'; boja: Boja } | { lloji: 'mesazh'; m: MesazhNgaSkena };
+
+/** Read what the page posted: either the bridge's own restart request or a typed scene message. */
+export function lexoNgaUra(raw: unknown): NgaUra | null {
+  let p: unknown = raw;
+  if (typeof raw === 'string') {
+    try { p = JSON.parse(raw); } catch { return null; }
+  }
+  if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis') return { lloji: 'rinis' };
+  if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'numri') {
+    const n = (p as { n?: unknown }).n;
+    if (!n || typeof n !== 'object') return null;
+    return { lloji: 'numri', boja: idetePerBoje(n as Record<'K' | 'Z' | 'B' | 'D', number>) };
+  }
+  const m = lexoNgaSkena(p);
+  return m ? { lloji: 'mesazh', m } : null;
+}
+
+export function emriVariantit(v: Varianti): string {
+  return v === 'plote' ? 'e plotë' : v === 'lehte' ? 'e lehtë' : 'pa 3D';
+}
+
+// The bridge that runs inside the page. Plain ES5 on purpose: it is a string, so no transpiler touches it.
+// Live: boja (adds/removes only its own tagged ideas in the scene's list `mine`, then uses the scene's own rebuild/update), diag.
+// Restart needed: tema, lenda, lite (the scene reads those keys only at start). The page then asks the host to restart it.
+const TRUPI_URES = String.raw`
+(function () {
+  if (window.__ngjyhjaUra) { return; }
+  var K = __CELESAT__, VENDET = ['koka', 'zemra', 'barku', 'duart'], KODET = ['K', 'Z', 'B', 'D'];
+  var vAktual = null, pritjeBoja = null, diagOn = false, rafId = 0, kohe = [], gabime = 0;
+  function dergo(m) {
+    var s = JSON.stringify(m);
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) { window.ReactNativeWebView.postMessage(s); }
+      else if (window.parent && window.parent !== window) { var o = window.location.origin; window.parent.postMessage(s, o && o !== 'null' ? o : '*'); }
+    } catch (e) {}
+  }
+  function lexo(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function shkruaj(k, v) { try { if (v === null) { window.localStorage.removeItem(k); } else { window.localStorage.setItem(k, v); } } catch (e) {} }
+  function varianti() {
+    var a = document.querySelector('.app');
+    if (!a) { return null; }
+    if (a.classList.contains('nogl')) { return 'pa3d'; }
+    if (a.classList.contains('ready')) { return a.classList.contains('lite') ? 'lehte' : 'plote'; }
+    return null;
+  }
+  var MARKA = __MARKA__, MAKS = __MAKS__;
+  // The scene's own list of ideas is mine (a top-level let of its classic script: visible here by name). null if not reachable.
+  function listaLive() { try { if (typeof mine === 'object' && Array.isArray(mine)) { return mine; } } catch (e) {} return null; }
+  function listaRuajtur() { try { var a = JSON.parse(lexo(K.idete) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function eIme(m) { return !!m && typeof m === 'object' && m.ura === 1; }
+  function numro(a) {
+    var c = { K: 0, Z: 0, B: 0, D: 0 };
+    for (var i = 0; i < a.length; i++) { if (eIme(a[i]) && Object.prototype.hasOwnProperty.call(c, a[i].r)) { c[a[i].r]++; } }
+    return c;
+  }
+  // ES5 twin of kufizoIdete in ura.ts
+  function kufizo(n, vendeP) {
+    var c = { K: 0, Z: 0, B: 0, D: 0 }, mbetur = Math.max(0, Math.min(MAKS, MAKS - vendeP)), ecen = true, i, k;
+    while (mbetur > 0 && ecen) {
+      ecen = false;
+      for (i = 0; i < 4; i++) { k = KODET[i]; if (mbetur > 0 && c[k] < (n[k] || 0)) { c[k]++; mbetur--; ecen = true; } }
+    }
+    return c;
+  }
+  function ruaj(a, live) {
+    if (live) { mine = a; saveMine(); } else { shkruaj(K.idete, JSON.stringify(a)); }
+  }
+  function rifresko(live) {
+    if (live) { rebuild(); update(); } else { dergo({ t: 'rinis' }); }
+  }
+  function zbatoBojen(n) {
+    var forma = document.getElementById('own'), muaji = document.getElementById('month');
+    if (!forma) { return false; }
+    for (var t = 0; t < kohe.length; t++) { clearTimeout(kohe[t]); }
+    kohe = [];
+    if (muaji && String(muaji.value) !== '0') { muaji.value = '0'; muaji.dispatchEvent(new Event('input', { bubbles: true })); }
+    var live = false, a = listaLive();
+    if (a) { live = true; } else { a = listaRuajtur(); }
+    var cur = numro(a), i, k, j;
+    var cel = kufizo(n, a.length - (cur.K + cur.Z + cur.B + cur.D));
+    // Remove only the bridge's own entries (never #b-clear, never an idea the user wrote).
+    var hequr = false;
+    for (i = 0; i < 4; i++) {
+      k = KODET[i];
+      for (j = a.length - 1; j >= 0 && cur[k] > cel[k]; j--) {
+        if (eIme(a[j]) && a[j].r === k) { a.splice(j, 1); cur[k]--; hequr = true; }
+      }
+    }
+    var radhe = [];
+    for (i = 0; i < 4; i++) { k = KODET[i]; for (j = cur[k]; j < cel[k]; j++) { radhe.push(k); } }
+    if (!live) {
+      for (i = 0; i < radhe.length; i++) { a.push({ t: MARKA, r: radhe[i], ura: 1 }); }
+      if (hequr || radhe.length) { ruaj(a, false); rifresko(false); }
+      return true;
+    }
+    if (hequr) { ruaj(a, true); rifresko(true); }
+    var p = 0;
+    var hap = function () {
+      var l = listaLive();
+      if (p >= radhe.length || !l) { return; }
+      if (l.length >= MAKS) { return; }   // the user filled the room meanwhile: user entries win
+      var r = radhe[p++];
+      l.push({ t: MARKA, r: r, ura: 1 }); saveMine(); liveDrop(r, 1000 + l.length - 1); update();
+      kohe.push(setTimeout(hap, 110));
+    };
+    hap();
+    return true;
+  }
+  function rinis(ndryshoi) { if (ndryshoi) { dergo({ t: 'rinis' }); } }
+  function diag(on) {
+    diagOn = on;
+    if (!on || rafId) { return; }
+    var t0 = 0, t1 = 0, ema = 0;
+    var kuader = function (t) {
+      if (!diagOn) { rafId = 0; return; }
+      if (t0) { var d = t - t0; if (d < 1000) { ema = ema ? ema * 0.9 + d * 0.1 : d; } }
+      t0 = t;
+      if (t - t1 >= 1000 && ema && vAktual) { t1 = t; dergo({ t: 'diag', msKuader: Math.round(ema * 10) / 10, varianti: vAktual }); }
+      rafId = requestAnimationFrame(kuader);
+    };
+    rafId = requestAnimationFrame(kuader);
+  }
+  function merr(u) {
+    if (!u || typeof u !== 'object') { return; }
+    if (u.k === 'boja') { if (!zbatoBojen(u.n)) { pritjeBoja = u.n; } else { pritjeBoja = null; } }
+    else if (u.k === 'diag') { diag(u.v === true); }
+    else if (u.k === 'tema') { var ri = JSON.stringify(u.v), vj = lexo(K.tema) || '"sun"'; shkruaj(K.tema, ri); rinis(vj !== ri); }
+    else if (u.k === 'lenda') { var vl = lexo(K.lenda) || 'auto'; shkruaj(K.lenda, u.v); rinis(vl !== u.v); }
+    else if (u.k === 'lite') { var vi = lexo(K.lehte) === '1'; shkruaj(K.lehte, u.v ? '1' : null); rinis(vi !== (u.v === true)); }
+  }
+  window.__ngjyhjaUra = { merr: merr };
+  window.addEventListener('message', function (e) {
+    if (e.source !== window.parent) { return; }
+    var d = e.data;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (x) { return; } }
+    if (d && d.ngjyhjaUra) { merr(d.ngjyhjaUra); }
+  });
+  window.addEventListener('error', function (e) {
+    if (gabime++ < 3) { dergo({ t: 'gabim', mesazhi: String((e && e.message) || 'gabim në faqe').slice(0, 200) }); }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#tags .tag') : null;
+    if (!b || !b.parentNode) { return; }
+    var idx = Array.prototype.indexOf.call(b.parentNode.children, b);
+    if (idx >= 0 && idx < 4) { dergo({ t: 'prekje', vendi: VENDET[idx] }); }
+  }, true);
+  setInterval(function () {
+    var v = varianti();
+    if (v && v !== vAktual) {
+      vAktual = v;
+      dergo({ t: 'numri', n: numro(listaLive() || listaRuajtur()) });   // the truth from storage, before the host hears 'gati'
+      dergo({ t: 'gati', varianti: v });
+      if (pritjeBoja && v !== 'pa3d') { if (zbatoBojen(pritjeBoja)) { pritjeBoja = null; } }
+    }
+  }, 300);
+})();
+`;
+
+/** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
+export function ndertoSkriptinURes(): string {
+  return TRUPI_URES.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(IDETE_MAKS_SKENA)) + '\ntrue;';
+}

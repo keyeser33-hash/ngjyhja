@@ -1,0 +1,1 @@
+export { EkraniLexuesi } from './EkraniLexuesi';

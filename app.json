@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Ngjyhja",
+    "slug": "ngjyhja",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.keyeser33.ngjyhja"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#10152b",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.keyeser33.ngjyhja"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#10152b"
+        }
+      ]
+    ],
+    "owner": "keyeser33s-team",
+    "scheme": "ngjyhja"
+  }
+}
