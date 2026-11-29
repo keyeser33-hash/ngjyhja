@@ -36,6 +36,11 @@
       ]
     ],
     "owner": "keyeser33s-team",
-    "scheme": "ngjyhja"
+    "scheme": "ngjyhja",
+    "extra": {
+      "eas": {
+        "projectId": "3c9c5db1-8179-4b0c-9182-67ca51951b4c"
+      }
+    }
   }
 }
