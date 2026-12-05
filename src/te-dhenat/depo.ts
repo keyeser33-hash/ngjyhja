@@ -6,7 +6,7 @@ import { GabimDepoje, type CilesimetLeximit, type Depo, type LiberNeRaft, type S
 import type { Id, Liber, Pozicioni } from '../kontrata/modeli';
 import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
-  liberNeRresht, librinERi, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
+  liberNeRresht, librinERi, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   type RreshtiLiber, type RreshtiPozicion,
 } from './logjika';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
@@ -123,6 +123,7 @@ export async function hapDepon(): Promise<Depo> {
 
     const liber = librinERi(id, s.emri, lloji, shtegu);
     try {
+      liber.titulli = titullUnik(liber.titulli, (await baza.getAllAsync<{ titulli: string }>(SQL.LISTO_TITUJT)).map((x) => x.titulli));
       const r = liberNeRresht(liber);
       await baza.runAsync(SQL.SHTO_LIBRIN, [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar]);
     } catch (e) {

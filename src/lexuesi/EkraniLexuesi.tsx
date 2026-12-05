@@ -12,7 +12,7 @@ import {
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngaPozicioni, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
   rregulloCilesimet, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
-  type LlojiSkedarit, type MesazhNgaFaqja, type NgjyratTemes,
+  type LlojiSkedarit, type MesazhNgaFaqja, type NgjyratTemes, type VendiIHapjes,
 } from './logjika';
 import { ngarkoFaqen } from './skedaret';
 
@@ -37,7 +37,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; onMbyll: () => void 
 
   const host = useRef<HostiLexuesit>(null);
   const depoRef = useRef(depo); depoRef.current = depo;
-  const b64Ref = useRef<{ b64: string; lloji: LlojiSkedarit; nga: { faqja?: number; cfi?: string } | undefined } | null>(null);
+  const b64Ref = useRef<{ b64: string; lloji: LlojiSkedarit; nga: VendiIHapjes | undefined } | null>(null);
   const faqjaPergjigjur = useRef(false); // the page said faqja_gati: it can take messages
   const gatiRef = useRef(false); // the book has finished opening: only now may a position be saved
   const kufiriHapjes = useRef(0); // time after which the open timer is no longer restarted

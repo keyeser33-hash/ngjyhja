@@ -4,7 +4,7 @@ import type { Id, Liber, Pozicioni } from '../kontrata/modeli';
 import {
   bajtatENjeBase64, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
-  rreshtNePozicion, type RreshtiLiber, type RreshtiPozicion,
+  rreshtNePozicion, titullUnik, type RreshtiLiber, type RreshtiPozicion,
 } from './logjika';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
@@ -87,6 +87,8 @@ export async function hapDepon(): Promise<Depo> {
       try {
         // One transaction: the file and the row go in together or not at all, so no orphan file is left behind.
         await transaksion(baza, [LIBRA, SKEDARET], 'readwrite', async (t) => {
+          const ekzistuesit = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+          liber.titulli = titullUnik(liber.titulli, ekzistuesit.map((r) => r.titulli));
           await nga(t.objectStore(SKEDARET).put({ id, base64: b64 }));
           await nga(t.objectStore(LIBRA).add(liberNeRresht(liber)));
         });

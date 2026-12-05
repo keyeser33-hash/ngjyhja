@@ -201,7 +201,7 @@
     var n = gjendja.libri && gjendja.libri.spine && gjendja.libri.spine.length;
     if (loc && loc.start && n) {
       var d = loc.start.displayed || {}, pg = d.page || 1, tot = d.total || 1;
-      var p2 = (loc.start.index + (pg - 1) / tot) / n;
+      var p2 = (loc.start.index + (pg - 1) / tot) / n + (gjendja.kalibrimi || 0);
       if (isFinite(p2)) return Math.min(1, Math.max(0, p2));
     }
     return 0;
@@ -249,6 +249,10 @@
     gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim;
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
     gjendja.cfiFillestar = (rend.currentLocation() && rend.currentLocation().start && rend.currentLocation().start.cfi) || null;
+    // Until the location map exists the percent is only an estimate from the chapter, and it can be far from the exact value saved last time
+    // (60% saved, 40% estimated). Opened at the saved place, the estimate is shifted by that difference, so reading on never pulls the saved percent down.
+    gjendja.kalibrimi = 0;
+    if (!kthyeNeFillim && nga && typeof nga.perqind === 'number' && isFinite(nga.perqind)) gjendja.kalibrimi = nga.perqind - perqindja(rend.currentLocation());
     raportoEpub(rend.currentLocation(), true);
     // exact percentages need a location map; build it in the background (can take seconds on a big book).
     // If it fails we keep the estimate. When we fell back to the start, the exact value is still not a reading step, so it stays marked as the opening place until the user moves.

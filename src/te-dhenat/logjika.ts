@@ -35,6 +35,17 @@ export function pastroTitullin(emri: string): string {
   return t === '' ? TITULLI_BOSH : t;
 }
 
+/** A title no other book on the shelf has: the same file added twice, or a PDF and an EPUB with one name, become "Emri" and "Emri (2)".
+ *  Compared without case and surrounding spaces. */
+export function titullUnik(titulli: string, ekzistuesit: readonly string[]): string {
+  const zene = new Set(ekzistuesit.map((t) => String(t ?? '').trim().toLowerCase()));
+  if (!zene.has(titulli.trim().toLowerCase())) return titulli;
+  for (let n = 2; ; n++) {
+    const prove = `${titulli} (${n})`;
+    if (!zene.has(prove.toLowerCase())) return prove;
+  }
+}
+
 /** Decodes the first `n` bytes of a base64 string without decoding the rest. */
 export function bajtatENjeBase64(b64: string, n: number): number[] {
   const alfabeti = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

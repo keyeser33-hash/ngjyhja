@@ -27,11 +27,15 @@ export type MesazhNgaFaqja =
 /** App -> page. */
 export type MesazhPerFaqen =
   | { t: 'pjese'; i: number; d: string }
-  | { t: 'hap'; lloji: LlojiSkedarit; nga?: { faqja?: number; cfi?: string } }
+  /** `nga.perqind` (EPUB): the saved percent, so the page can line its first estimate up with it until the exact map is built. */
+  | { t: 'hap'; lloji: LlojiSkedarit; nga?: VendiIHapjes }
   | { t: 'faqja'; drejt: 'para' | 'mbrapa' }
   | { t: 'shko'; faqja?: number; cfi?: string }
   /** `shkronjat`: EPUB font percent. `zmadhimi`: PDF zoom as a factor of fit-to-width (1 = fit, 2.5 = 250%). `zgjedhja`: colour of selected text (EPUB and the PDF text layer). */
   | { t: 'pamja'; tema: TemaLeximit; ngjyrat: NgjyratTemes; shkronjat: number; zmadhimi: number; zgjedhja: string; paAnimacion: boolean };
+
+/** Where the page opens a book. */
+export type VendiIHapjes = { faqja?: number; cfi?: string; perqind?: number };
 
 export const MADHESIA_PJESES = 256 * 1024; // base64 characters per bridge message
 export const GJATESIA_MAKS_ZGJEDHJES = 1000;
@@ -79,12 +83,12 @@ export function kufizo(v: number, min: number, max: number): number {
 }
 
 /** Split base64 into bridge-sized messages, ending with the 'hap' command. */
-export function mesazhetPerHapje(base64: string, lloji: LlojiSkedarit, nga?: { faqja?: number; cfi?: string }, madhesia = MADHESIA_PJESES): MesazhPerFaqen[] {
+export function mesazhetPerHapje(base64: string, lloji: LlojiSkedarit, nga?: VendiIHapjes, madhesia = MADHESIA_PJESES): MesazhPerFaqen[] {
   return Array.from(gjeneroMesazhet(base64, lloji, nga, madhesia));
 }
 
 /** Same messages, produced one at a time so a big book is never sliced into a full second copy at once. */
-export function* gjeneroMesazhet(base64: string, lloji: LlojiSkedarit, nga?: { faqja?: number; cfi?: string }, madhesia = MADHESIA_PJESES): Generator<MesazhPerFaqen> {
+export function* gjeneroMesazhet(base64: string, lloji: LlojiSkedarit, nga?: VendiIHapjes, madhesia = MADHESIA_PJESES): Generator<MesazhPerFaqen> {
   if (!(madhesia > 0)) madhesia = MADHESIA_PJESES; // a zero or negative size would never advance
   for (let i = 0, k = 0; i < base64.length; i += madhesia, k++) yield { t: 'pjese', i: k, d: base64.slice(i, i + madhesia) };
   yield { t: 'hap', lloji, nga };
@@ -265,11 +269,11 @@ export function vendiPerShirit(m: Extract<MesazhNgaFaqja, { t: 'pozicioni' }> | 
   return vendiNeShirit(m);
 }
 
-/** Where to open: the PDF page or the EPUB CFI of a saved position; undefined (start of the book) when nothing usable is saved. */
-export function ngaPozicioni(p: Pozicioni | null, lloji: LlojiSkedarit): { faqja?: number; cfi?: string } | undefined {
+/** Where to open: the PDF page, or the EPUB CFI with its saved percent; undefined (start of the book) when nothing usable is saved. */
+export function ngaPozicioni(p: Pozicioni | null, lloji: LlojiSkedarit): VendiIHapjes | undefined {
   if (!p) return undefined;
   if (lloji === 'pdf') return typeof p.faqja === 'number' && Number.isFinite(p.faqja) && p.faqja >= 1 ? { faqja: Math.floor(p.faqja) } : undefined;
-  return typeof p.cfi === 'string' && p.cfi.length > 0 ? { cfi: p.cfi } : undefined;
+  return typeof p.cfi === 'string' && p.cfi.length > 0 ? { cfi: p.cfi, perqind: kufizo01(p.perqind) } : undefined;
 }
 
 /** A short key of a position: the same key means "nothing new to save". The percentage is rounded to 1% so the exact value that arrives after the EPUB location map is built is still saved. */

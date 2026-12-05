@@ -40,10 +40,11 @@ export default function App() {
 
   const depo = gjendja.faza === 'gati' ? gjendja.depo : null;
 
-  // "Vazhdo aty ku e le" and "is the shelf empty" are refreshed every time the user is back at the figure or at Sot.
-  // The old card is cleared first, so a book removed a moment ago cannot be opened from a stale card.
+  // "Vazhdo aty ku e le" and "is the shelf empty" are refreshed every time the user leaves a book or changes place, not only on
+  // arriving at the figure: after "Mbaro" the reader goes back to the Library, and the figure (kept mounted behind it) must already
+  // hold the book just read when the user returns, instead of showing the previous one until the list comes back.
   useEffect(() => {
-    if (!depo || (vendi.ku !== 'bota' && vendi.ku !== 'sot')) return;
+    if (!depo || vendi.ku === 'lexim') return;
     let gjalle = true;
     depo.listoLibrat().then(
       (l) => { if (!gjalle) return; vendosKaLibra(l.length > 0); vendosVazhdo(l.length > 0 && l[0].pozicioni ? l[0] : null); },

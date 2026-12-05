@@ -206,7 +206,10 @@ describe('ngaPozicioni (where to open the book)', () => {
   });
 
   test('an EPUB opens at its saved CFI', () => {
-    expect(ngaPozicioni(poz({ cfi: 'epubcfi(/6/4)' }), 'epub')).toEqual({ cfi: 'epubcfi(/6/4)' });
+    expect(ngaPozicioni(poz({ cfi: 'epubcfi(/6/4)' }), 'epub')).toEqual({ cfi: 'epubcfi(/6/4)', perqind: poz({}).perqind });
+    // the saved percent goes with the CFI, so the page can line its first estimate up with it (60% must not come back as 40%)
+    expect(ngaPozicioni(poz({ cfi: 'epubcfi(/6/4)', perqind: 0.6 }), 'epub')).toEqual({ cfi: 'epubcfi(/6/4)', perqind: 0.6 });
+    expect(ngaPozicioni(poz({ cfi: 'epubcfi(/6/4)', perqind: Number.NaN }), 'epub')).toEqual({ cfi: 'epubcfi(/6/4)', perqind: 0 });
   });
 
   test('an EPUB with no usable CFI is ignored', () => {

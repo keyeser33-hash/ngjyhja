@@ -52,7 +52,7 @@ describe('depo web: adding books', () => {
     await depo.shtoLiber({ emri: 'shembull.epub', madhesia: Buffer.from(BASE64_EPUB, 'base64').length, base64: BASE64_EPUB });
     const libra = await depo.listoLibrat();
     expect(libra.map((x) => x.liber.lloji).sort()).toEqual(['epub', 'pdf']);
-    expect(libra.map((x) => x.liber.titulli).sort()).toEqual(['shembull', 'shembull']);
+    expect(libra.map((x) => x.liber.titulli).sort()).toEqual(['shembull', 'shembull (2)']); // one file name, two books: they stay apart on the shelf
     expect(libra.every((x) => x.pozicioni === null)).toBe(true);
   });
 

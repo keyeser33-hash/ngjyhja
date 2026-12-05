@@ -33,6 +33,7 @@ export const NDEZ_CELESAT_E_HUAJ = 'PRAGMA foreign_keys = ON';
 
 export const LISTO_LIBRAT = `SELECT * FROM libra`;
 export const LISTO_POZICIONET = `SELECT * FROM pozicionet`;
+export const LISTO_TITUJT = `SELECT titulli FROM libra`;
 export const MERR_LIBRIN = `SELECT * FROM libra WHERE id = ?`;
 export const SHTO_LIBRIN = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
 export const FSHI_LIBRIN = `DELETE FROM libra WHERE id = ?`;

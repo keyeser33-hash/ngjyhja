@@ -350,3 +350,19 @@ describe('gabim wrapper', () => {
     expect(gabim('Libri nuk u shtua.', 'boom').detaji).toBe('boom');
   });
 });
+
+describe('titullUnik (two books with one file name stay apart on the shelf)', () => {
+  const { titullUnik } = require('../src/te-dhenat/logjika') as typeof import('../src/te-dhenat/logjika');
+  test('a free title stays as it is', () => {
+    expect(titullUnik('Meditime', [])).toBe('Meditime');
+    expect(titullUnik('Meditime', ['Stoikët'])).toBe('Meditime');
+  });
+  test('a taken title gets the first free number, from 2', () => {
+    expect(titullUnik('shembull', ['shembull'])).toBe('shembull (2)');
+    expect(titullUnik('shembull', ['shembull', 'shembull (2)'])).toBe('shembull (3)');
+    expect(titullUnik('shembull', ['shembull', 'shembull (3)'])).toBe('shembull (2)');
+  });
+  test('case and surrounding spaces do not make a title different', () => {
+    expect(titullUnik('Shembull', [' shembull '])).toBe('Shembull (2)');
+  });
+});
