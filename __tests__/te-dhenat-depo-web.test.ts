@@ -32,7 +32,7 @@ beforeEach(async () => {
 
 /** Raw write to the settings store, to simulate a row saved by an older version. */
 async function shkruajCilesimeteTeVjetra(vlera: string): Promise<void> {
-  const k = indexedDB.open('ngjyhja', 1);
+  const k = indexedDB.open('ngjyhja');
   const db = await new Promise<IDBDatabase>((zgjidh, refuzo) => {
     k.onsuccess = () => zgjidh(k.result);
     k.onerror = () => refuzo(k.error);

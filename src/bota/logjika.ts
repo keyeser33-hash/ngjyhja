@@ -2,6 +2,8 @@
 import { nePerqind } from '../kontrata/ndihmese';
 import type { Ana } from '../kontrata/navigimi';
 import type { Pozicioni } from '../kontrata/modeli';
+import { pastroBojen } from '../kontrata/mesazhet';
+import type { Boja, MesazhPerSkenen } from '../kontrata/mesazhet';
 
 const DITET = ['e diel', 'e hënë', 'e martë', 'e mërkurë', 'e enjte', 'e premte', 'e shtunë'] as const;
 
@@ -59,4 +61,16 @@ export function karta(vazhdo: { liber: { titulli: string }; pozicioni: Pozicioni
   }
   if (kaLibra) return { lloji: 'hap', para: 'Rafti yt të pret', titulli: 'Hap një libër', etiketa: 'Hap një libër. Rafti yt të pret' };
   return { lloji: 'shto', para: null, titulli: 'Shto librin e parë', etiketa: 'Shto librin e parë' };
+}
+
+/** The `boja` message for the scene, or null while the scene is not ready (nothing is ever sent before `gati`).
+ *  Always all four places (lesson 8), cleaned so a bad value cannot reach the scene. Hidden is fine: the scene keeps the state. */
+export function mesazhiIBojes(gati: boolean, boja: Partial<Boja>): MesazhPerSkenen | null {
+  return gati ? { t: 'boja', boja: pastroBojen(boja) } : null;
+}
+
+/** A stable key of the four values, so a new object with the same numbers does not resend. */
+export function celesiIBojes(boja: Partial<Boja>): string {
+  const b = pastroBojen(boja);
+  return `${b.koka}|${b.zemra}|${b.barku}|${b.duart}`;
 }

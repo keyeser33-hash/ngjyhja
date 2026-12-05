@@ -1,10 +1,11 @@
 // Pure logic of the reader: no React, no native modules. Unit-testable.
-import type { Pozicioni } from '../kontrata/modeli';
+import type { Ide, Pozicioni } from '../kontrata/modeli';
+import type { Vendi } from '../kontrata/mesazhet';
 import {
   CILESIMET_BAZE, KUFIJTE_E_SHKRONJAVE, KUFIJTE_E_ZMADHIMIT, MADHESIA_MAKS_LIBRIT,
   type CilesimetLeximit, type TemaLeximit,
 } from '../kontrata/depo';
-import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
+import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, VENDET, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
 import { NGJYRA } from '../kontrata/tema';
 
 // The shared sentences live in src/kontrata/ndihmese.ts; they stay importable from here under the same names.
@@ -18,6 +19,8 @@ export type MesazhNgaFaqja =
   | { t: 'gati'; lloji: LlojiSkedarit; faqeGjithsej: number | null }
   | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true }
   | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null }
+  /** The selection became empty (main document or any EPUB content document). */
+  | { t: 'zgjedhja_hiqet' }
   | { t: 'gabim'; mesazhi: string }
   /** A late, non-fatal problem inside the open book: the screen only logs it. */
   | { t: 'shenim'; mesazhi: string }
@@ -31,8 +34,14 @@ export type MesazhPerFaqen =
   | { t: 'hap'; lloji: LlojiSkedarit; nga?: VendiIHapjes }
   | { t: 'faqja'; drejt: 'para' | 'mbrapa' }
   | { t: 'shko'; faqja?: number; cfi?: string }
+  /** Clear the selection everywhere (main document and every EPUB content document). */
+  | { t: 'pastroZgjedhjen' }
+  /** EPUB only: replace every highlight this page added before with these (a CFI range each, colour of the place). Ignored for PDF. */
+  | { t: 'shenjat'; lista: ShenjeEIdes[] }
   /** `shkronjat`: EPUB font percent. `zmadhimi`: PDF zoom as a factor of fit-to-width (1 = fit, 2.5 = 250%). `zgjedhja`: colour of selected text (EPUB and the PDF text layer). */
   | { t: 'pamja'; tema: TemaLeximit; ngjyrat: NgjyratTemes; shkronjat: number; zmadhimi: number; zgjedhja: string; paAnimacion: boolean };
+
+export interface ShenjeEIdes { id: string; cfi: string; ngjyra: string }
 
 /** Where the page opens a book. */
 export type VendiIHapjes = { faqja?: number; cfi?: string; perqind?: number };
@@ -71,6 +80,7 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
       const teksti = pastroZgjedhjen(m.teksti);
       return teksti ? { t: 'zgjedhja', teksti, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi) } : null;
     }
+    case 'zgjedhja_hiqet': return { t: 'zgjedhja_hiqet' };
     case 'gabim': return { t: 'gabim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Gabim i panjohur' };
     case 'shenim': return { t: 'shenim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Shënim i panjohur' };
     case 'ecuria': return { t: 'ecuria' };
@@ -310,4 +320,70 @@ export function ruajHapjenFillestare(kaPozicionTeRuajtur: boolean, m: Pick<Extra
 export function pozicioniFillestar(p: Pozicioni | null, lloji: LlojiSkedarit, faqeGjithsej: number | null): Extract<MesazhNgaFaqja, { t: 'pozicioni' }> | null {
   if (!p) return null;
   return { t: 'pozicioni', lloji, faqja: lloji === 'pdf' ? p.faqja : null, cfi: lloji === 'epub' ? p.cfi : null, perqind: kufizo01(p.perqind), faqeGjithsej: lloji === 'pdf' ? faqeGjithsej : null };
+}
+
+// ---- Phase 2: capture in the reader
+
+/** The place's name from the contract ("Zemra"); an unknown place gives an empty string. */
+export function emriVendit(v: Vendi): string {
+  return VENDET.find((x) => x.vendi === v)?.emri ?? '';
+}
+
+/** The count in the top bar: "1 ide", "5 ide"; empty (button hidden) when there are none or the number is not usable. */
+export function tekstiNumritTeIdeve(n: number): string {
+  return typeof n === 'number' && Number.isFinite(n) && n >= 1 ? `${Math.floor(n)} ide` : '';
+}
+
+/** The notice after a capture: "U kap te Zemra". */
+export function tekstiNjoftimit(v: Vendi): string {
+  return `U kap te ${emriVendit(v)}`;
+}
+export const AFATI_NJOFTIMIT_MS = 5000;
+export const GABIM_KAPJA = 'Fjalia nuk u kap. Provo përsëri.';
+export const GABIM_ZHBERJA = 'Fjalia nuk u hoq. Provo përsëri.';
+export const GABIM_SHENIMI = 'Shënimi nuk u ruajt. Provo përsëri.';
+
+/** Colour of a place for the highlight and the edge of a card. */
+export function ngjyraEVendit(v: Vendi): string {
+  return NGJYRA[v] ?? NGJYRA.boje;
+}
+
+/** The highlights the page should show: one per idea that has a CFI (EPUB ideas), in the colour of its place. Anything else is left out. */
+export function shenjatNgaIdete(idete: ReadonlyArray<Pick<Ide, 'id' | 'vendi' | 'cfi'>>): ShenjeEIdes[] {
+  const jashte: ShenjeEIdes[] = [];
+  for (const i of idete) {
+    if (!i || typeof i.id !== 'string' || typeof i.cfi !== 'string' || i.cfi.length === 0) continue;
+    jashte.push({ id: i.id, cfi: i.cfi, ngjyra: ngjyraEVendit(i.vendi) });
+  }
+  return jashte;
+}
+
+/** What the "back" button closes first. One at a time: the note sheet, the ideas sheet, the capture bar, the "Aa" panel. Null when none is open (the shell takes the step). */
+export type PjesaQeMbyllet = 'shenimi' | 'idete' | 'shiriti' | 'paneli';
+export function cilaMbyllet(s: { shenimi: boolean; idete: boolean; shiriti: boolean; paneli: boolean }): PjesaQeMbyllet | null {
+  if (s.shenimi) return 'shenimi';
+  if (s.idete) return 'idete';
+  if (s.shiriti) return 'shiriti';
+  if (s.paneli) return 'paneli';
+  return null;
+}
+
+/** Where a tap on an idea goes: the 'shko' message for its page (PDF) or CFI (EPUB), or null when it has no usable place. */
+export function mesazhiShko(i: Pick<Ide, 'faqja' | 'cfi'>): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
+  if (typeof i.faqja === 'number' && Number.isFinite(i.faqja) && i.faqja >= 1) return { t: 'shko', faqja: Math.floor(i.faqja) };
+  if (typeof i.cfi === 'string' && i.cfi.length > 0) return { t: 'shko', cfi: i.cfi };
+  return null;
+}
+
+/** The place a book opens at when the screen was given `te` (from Thesari): a PDF page or an EPUB CFI, no percent (so no calibration).
+ *  A `te` that does not fit the book (a CFI for a PDF, a page for an EPUB, nothing usable) gives undefined: the caller then uses the saved place. */
+export function vendiNgaTe(te: { faqja?: number; cfi?: string } | undefined, lloji: LlojiSkedarit): VendiIHapjes | undefined {
+  if (!te || typeof te !== 'object') return undefined;
+  if (lloji === 'pdf') return typeof te.faqja === 'number' && Number.isFinite(te.faqja) && te.faqja >= 1 ? { faqja: Math.floor(te.faqja) } : undefined;
+  return typeof te.cfi === 'string' && te.cfi.length > 0 ? { cfi: te.cfi } : undefined;
+}
+
+/** Where the page opens: `te` when it fits the book, else the saved place (with its percent for the EPUB calibration, lesson 31). */
+export function vendiIHapjes(te: { faqja?: number; cfi?: string } | undefined, p: Pozicioni | null, lloji: LlojiSkedarit): VendiIHapjes | undefined {
+  return vendiNgaTe(te, lloji) ?? ngaPozicioni(p, lloji);
 }
