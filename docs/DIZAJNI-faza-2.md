@@ -21,7 +21,7 @@ A mban një prekje dhe e lë bojën të ndodhë menjëherë; B dhe C mbeten të 
 ## Thesari
 - Koka me "‹" si vendet e tjera, titulli "Thesari" dhe numri gjithsej.
 - Filtra si çipa: **Të gjitha · Koka · Zemra · Barku · Duart**, secili me numrin e vet.
-- Çdo ide është një kartë: buzë e majtë me ngjyrën e vendit, fjalia me shkronja serif, poshtë: titulli i librit · faqja ose përqindja nuk ruhet, prandaj vetëm "f. 42" për PDF · data ("5 dhj"). Shënimi, kur ka, në rresht më vete, i pjerrët.
+- Çdo ide është një kartë: buzë e majtë me ngjyrën e vendit, fjalia me shkronja serif, poshtë: titulli i librit · "f. 42" për PDF · data ("5 dhj"). Shënimi, kur ka, në rresht më vete, i pjerrët.
 - Butoni "…" (dhe mbajtja shtypur) hap veprimet: **Hap te libri**, **Shënim** (shto ose ndrysho), **Hiqe** (me konfirmim: "Ta heq këtë fjali nga Thesari?").
 - Një libër i hequr nga rafti: "Libër i hequr nga rafti" në vend të titullit, pa "Hap te libri".
 - Gjendjet: bosh ("Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton."), ngarkim, gabim me "Provo përsëri". Një filtër bosh: "Asnjë ide te Zemra ende."
