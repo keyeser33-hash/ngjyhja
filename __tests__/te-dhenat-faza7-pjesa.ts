@@ -2,7 +2,7 @@
 // on both stores, so one suite is run against each. Only the Depo interface is used here; what needs a store's internals is in the two files.
 // (Not a test file: jest's testMatch wants `.test.ts`.)
 import { GabimDepoje, MADHESIA_MAKS_LIBRIT, type Depo, type SkedarIZgjedhur } from '../src/kontrata/depo';
-import { PREFERENCAT_BAZE } from '../src/kontrata/aplikacioni';
+import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT } from '../src/kontrata/aplikacioni';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve } from '../src/kontrata/kopja';
 
 export interface Ndertuesi {
@@ -98,7 +98,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
 
     test('an empty store exports the envelope with seven empty lists', async () => {
       const k = await ku.eksporto(TANI);
-      expect(k).toEqual({ lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: TANI, aplikacioni: '1.0.0', libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] });
+      expect(k).toEqual({ lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: TANI, aplikacioni: VERSIONI_I_APLIKACIONIT, libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] });
     });
 
     test('export holds every row and no file path or preference; it survives JSON', async () => {
