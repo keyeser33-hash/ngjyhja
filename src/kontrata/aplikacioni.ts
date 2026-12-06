@@ -1,6 +1,7 @@
 // Contract: phase 7, ready for daily use. Owner: orchestrator. The app's own preferences (kept per device, apart from the reading look),
 // the first-steps flag and the daily reminder.
 import type { Kur } from './modeli';
+import type { FiguraEParë } from './figura';
 
 /** Must equal `version` in app.json and package.json (a test checks it). Shown under Cilësimet → Rreth. */
 export const VERSIONI_I_APLIKACIONIT = '1.0.0';
@@ -12,13 +13,20 @@ export const ORA_BAZE_E_KUJTESES: OraEKujteses = { ora: 20, minuta: 0 };
 export const HAPI_I_ORES_MINUTA = 15;
 
 /** Preferences of the app (not of the reading page). `hapatEPare`: when the first steps were finished or skipped; null = never.
- *  `kopjaEFundit`: when the last backup file was made; null = never. */
+ *  `kopjaEFundit`: when the last backup file was made; null = never.
+ *  Phase 8: `tingulli`: the figure's sound (off until the user turns it on); `dridhjet`: a light vibration when catching a sentence
+ *  and when the figure celebrates a finished book (on); `figura`: what the figure last showed, null = never (figura.ts). */
 export interface Preferencat {
   kujtesa: { ndezur: boolean; ora: OraEKujteses };
   hapatEPare: Kur | null;
   kopjaEFundit: Kur | null;
+  tingulli: boolean;
+  dridhjet: boolean;
+  figura: FiguraEParë | null;
 }
-export const PREFERENCAT_BAZE: Preferencat = { kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null };
+export const PREFERENCAT_BAZE: Preferencat = {
+  kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null,
+};
 
 /** Reminders are planned for today and the next days up to this many in all, one a day, and planned again every time the app comes
  *  to the front, goes to the back, and after reading. When the app is not opened for this long they stop by themselves: an invitation,

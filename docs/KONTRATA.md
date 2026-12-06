@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–7)
+# Kontrata (fazat 1–8)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -218,3 +218,28 @@ Rregulla shtesë të fazës 7:
 43. Kopja nuk mban skedarë librash, shtigje të pajisjes ose preferenca. Ajo shkon vetëm aty ku e dërgon njeriu (fleta e ndarjes); aplikacioni nuk e ngarkon askund vetë.
 44. Kujtesa fton, nuk qorton: një në ditë, asnjë kur qëllimi i ditës është arritur, dhe asnjë pas 14 ditësh pa e hapur aplikacionin.
 45. Versioni i aplikacionit është një vend i vetëm (`VERSIONI_I_APLIKACIONIT`), i barabartë me `app.json` dhe `package.json`; numri i ndërtimit rritet vetë nga EAS (`eas.json`, `autoIncrement`).
+
+## Faza 8: Figura e gjallë
+
+Dizajni: `docs/DIZAJNI-faza-8.md`. Llojet e reja: `src/kontrata/figura.ts` (`GjendjaBaze`, `Castja`, `figuraNgaLeximi`, `ngjarjetEFigures`, `libriIRadhes`, kufijtë), `src/kontrata/dridhja.ts` (`dridh`); te `mesazhet.ts`: `{t:'figura'}`, `{t:'castja'}` drejt skenës dhe `{t:'guri'}` nga skena; te `aplikacioni.ts`: `Preferencat.tingulli`, `dridhjet`, `figura`; te `depo.ts`: `merrGjurmetELeximit`. Paketa e re (vetëm orkestruesi): `expo-haptics`.
+
+| Dosja | Pronari | Çfarë mban në fazën 8 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Preferencat e reja (vlerat e gabuara bien te bazat), `merrGjurmetELeximit` në të dy depot. |
+| `src/bota/` | `ekranet` | Ura: urdhrat `figura` dhe `castja`, mesazhi `guri`, një rinisje e vetme për disa ndryshime, çasti që pret rinisjen. EkraniBota: kartat e pritjes dhe të kremtimit, rreshti i damarit, dridhja e kremtimit. |
+| `src/ekranet/` | `ekranet` | "Guri yt" te Sot; seksioni "Figura" te Cilësimet (tingulli, dridhjet). |
+| `src/lexuesi/` | `lexuesi` | Dridhja e lehtë kur kapet një fjali (kur `dridhjet` janë të ndezura). |
+| `App.tsx` | orkestruesi | Gjendja e figurës nga leximi, çastet një herë, libri i radhës, guri për Sot, preferencat për figurën. |
+
+Eksportet (ndryshimet):
+
+- `src/bota/index.ts`: `EkraniBota` merr edhe `figura: { baza: GjendjaBaze; damare: number; tingulli: boolean }`, `ngjarja: { id: number; castja: Castja | null; damarIRi: boolean } | null`, `pasKremtimit: { titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null`, `dridhjet: boolean`, `onGuri: (g: { emri: string; pershkrimi: string }) => void`.
+- `src/ekranet/index.ts`: `EkraniSot` merr edhe `guri: { emri: string; pershkrimi: string } | null`.
+
+Rregulla shtesë të fazës 8:
+
+46. Skena nuk ndryshohet. Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja.bota.mood`, `ngjyhja3d.seams`).
+47. Gjendja e figurës del nga leximi i ruajtur (`figuraNgaLeximi`), me ditët vendore; asnjë gjendje dhe asnjë fjalë nuk qorton.
+48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura`.
+49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.
+50. Teksti që vjen nga skena (`guri`) është vetëm tekst: pastrohet, shkurtohet dhe shfaqet si i tillë, kurrë si HTML ose urdhër.
