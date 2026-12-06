@@ -34,7 +34,15 @@
           "backgroundColor": "#10152b"
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#10152b"
+        }
+      ]
     ],
     "owner": "keyeser33s-team",
     "scheme": "ngjyhja",

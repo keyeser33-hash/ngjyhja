@@ -1,8 +1,10 @@
-// Contract: on-device storage, phases 1 to 6. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
+// Contract: on-device storage, phases 1 to 7. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
 import type { Id, Ide, Liber, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vendi } from './mesazhet';
 import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from './plani';
 import type { Kur } from './modeli';
+import type { Preferencat } from './aplikacioni';
+import type { KopjaRezerve, PermbledhjaERikthimit } from './kopja';
 
 /** Largest book file the app accepts (same limit the reader enforces). */
 export const MADHESIA_MAKS_LIBRIT = 40 * 1024 * 1024;
@@ -67,11 +69,14 @@ export interface Depo {
   /** Copies the file into the app's own folder (the original is untouched), detects PDF or EPUB with `llojiNgaKoka` (ndihmese.ts),
    *  refuses anything else and anything over MADHESIA_MAKS_LIBRIT. The title starts as the file name without its extension.
    *  Phase 5: with `prejardhja` (a downloaded book) the title and author come from it and `burimi` is kept with the book; when a book
-   *  with the same `burimi` is already on the shelf, that book is returned and nothing is copied (also when two calls race). */
+   *  with the same `burimi` is already on the shelf, that book is returned and nothing is copied (also when two calls race).
+   *  Phase 7: except when that book has no file (restored from a backup, `eshtePaSkedar`): the new file is then attached to it, as
+   *  `vendosSkedarin` does, and the book is returned with its file. */
   shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber>;
   /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. */
   fshiLiber(id: Id): Promise<void>;
-  /** The book file as base64, for the reader page. */
+  /** The book file as base64, for the reader page. Phase 7: a book without a file is refused with GabimDepoje
+   *  ("Ky libër nuk ka skedar në këtë telefon. Shtoje te Biblioteka."). */
   lexoSkedarin(id: Id): Promise<string>;
   merrPozicionin(liberId: Id): Promise<Pozicioni | null>;
   ruajPozicionin(p: Pozicioni): Promise<void>;
@@ -134,5 +139,22 @@ export interface Depo {
   /** Marks a book read (`mbaruar` = kur) or not read (null), and its pot's copy (`Vazo.mbaruar`) in the same transaction. An unknown
    *  book is refused. */
   shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void>;
+
+  // ---- Phase 7: ready for daily use (aplikacioni.ts, kopja.ts).
+  /** The app's preferences; PREFERENCAT_BAZE for anything not stored or not valid (a bad time falls back with `oraEVlefshme`). */
+  merrPreferencat(): Promise<Preferencat>;
+  /** Changes only the parts given (`kujtesa` as a whole) and returns the result. */
+  ndryshoPreferencat(n: Partial<Preferencat>): Promise<Preferencat>;
+  /** Every row of the reader's work, for the backup file. Reads only; `krijuar` = `tani`. */
+  eksporto(tani: Kur): Promise<KopjaRezerve>;
+  /** Restores from a parsed JSON value. Refuses with GabimDepoje anything that is not a backup ("Ky skedar nuk është kopje e
+   *  Ngjyhjes.") and a newer version ("Kjo kopje është bërë nga një version më i ri i Ngjyhjes. Përditëso aplikacionin."). Then, in ONE
+   *  transaction, adds only what is missing (rule 42): a book whose id is missing, or whose `burimi` matches a book already here (then
+   *  its rows follow the book already here); positions and reviews only where none exist; ideas, sessions, actions and pots by id. A pot
+   *  that would give a book a second place is skipped. Added PDF and EPUB books have no file. Damaged rows are skipped one by one. */
+  rikthe(k: unknown): Promise<PermbledhjaERikthimit>;
+  /** Attaches a file to a book that has none. Same checks as shtoLiber (size, `llojiNgaKoka`); refuses an unknown book, a book that
+   *  already has a file, and a file of the other kind ("Ky libër ishte PDF. Zgjidh skedarin PDF.", positions depend on the kind). */
+  vendosSkedarin(liberId: Id, s: SkedarIZgjedhur): Promise<Liber>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

@@ -1,4 +1,4 @@
-# Kontrata (faza 1)
+# Kontrata (fazat 1–7)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -187,3 +187,33 @@ Rregulla shtesë të fazës 6:
 38. "E lexuar" e thotë vetëm lexuesi (`shenoTeLexuar`); app-i vetëm e sugjeron mbi 95%.
 39. Rekomandimet thonë gjithmonë pse ("12 ide nga Mendja"); ftesat për një fushë të lënë nuk qortojnë.
 40. Numrat e historisë dalin nga seancat e ruajtura dhe ditët vendore (rregulli 24); asnjë numër nuk shpiket ose rrumbullakoset lart.
+
+## Faza 7: Gati për përdorim
+
+Dizajni: `docs/DIZAJNI-faza-7.md`. Llojet e reja: `src/kontrata/aplikacioni.ts` (`VERSIONI_I_APLIKACIONIT`, `Preferencat`, `KujtesaDitore`, `GjendjaEKujteses`, ora e kujtesës dhe tekstet), `src/kontrata/kopja.ts` (`KopjaRezerve`, `PermbledhjaERikthimit`, `eshtePaSkedar`, `emriISkedaritTeKopjes`); pesë metodat e reja te `depo.ts` (`merrPreferencat`, `ndryshoPreferencat`, `eksporto`, `rikthe`, `vendosSkedarin`) dhe ndryshimet te `shtoLiber`, `lexoSkedarin`; `RaftiFalas.shkarkoPerseri`; vendi `cilesimet` te `navigimi.ts`. Paketat e reja (vetëm orkestruesi): `expo-notifications`, `expo-sharing`.
+
+| Dosja | Pronari | Çfarë mban në fazën 7 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Preferencat (te tabela `cilesimet`, pa migrim), eksporti, rikthimi në një transaksion, `vendosSkedarin`, libri pa skedar. |
+| `src/kujtesa/` (e re) | `te-dhenat` | Njoftimet vendore: leja, kanali i Android-it, planifikimi i 14 ditëve, `sinkronizoKujtesen`. `index.web.ts` thotë vetëm `pa-mbeshtetje`. |
+| `src/rafti/` | `te-dhenat` | `shkarkoPerseri`; `shkarko` i jep skedarin një libri pa skedar. |
+| `src/ekranet/` | `ekranet` | Hapat e parë, Cilësimet, ruajtja dhe zgjedhja e skedarit të kopjes (`kopja.ts`, `kopja.web.ts`), libri pa skedar te Biblioteka. |
+| `src/bota/` | `ekranet` | Butoni "Cilësimet" mbi figurë. |
+| `App.tsx` | orkestruesi | Kur shfaqen hapat e parë; vendi `cilesimet`; sinkronizimi i kujtesës (hapja, kthimi përpara, pas leximit); "Vazhdo" anashkalon librat pa skedar. |
+
+Eksportet (ndryshimet):
+
+- `src/kujtesa/index.ts`: `krijoKujtesen(): KujtesaDitore` dhe `sinkronizoKujtesen(depo: Depo, k: KujtesaDitore, tani: Date): Promise<GjendjaEKujteses>` (lexon preferencat, qëllimin dhe seancat e sotme, pastaj thërret `planifiko`; nuk hedh kurrë).
+- `src/ekranet/index.ts`: shton
+  - `EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibraFalas: () => void; onBiblioteka: () => void; onMbaro: () => void; onKujtesa: () => void })`. Vetë ekrani shkruan `hapatEPare`; `onMbaro` vetëm e mbyll.
+  - `EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: () => void; onHapatEPare: () => void; onMbrapa: () => void })`. `onKujtesa`: preferencat ose qëllimi ndryshuan, App riplanifikon.
+  - `EkraniBiblioteka` merr edhe `rafti: RaftiFalas` (për "Shkarko përsëri").
+- `src/bota/index.ts`: `EkraniBota` merr edhe `onCilesimet: () => void`.
+
+Rregulla shtesë të fazës 7:
+
+41. Hapat e parë dhe kujtesa nuk kërkojnë leje pa e kërkuar njeriu: leja e njoftimeve kërkohet vetëm kur ndez kujtesën.
+42. Rikthimi vetëm shton. Asnjë rresht që është në telefon nuk ndryshohet ose fshihet; gjithçka bëhet në një transaksion, ose asgjë.
+43. Kopja nuk mban skedarë librash, shtigje të pajisjes ose preferenca. Ajo shkon vetëm aty ku e dërgon njeriu (fleta e ndarjes); aplikacioni nuk e ngarkon askund vetë.
+44. Kujtesa fton, nuk qorton: një në ditë, asnjë kur qëllimi i ditës është arritur, dhe asnjë pas 14 ditësh pa e hapur aplikacionin.
+45. Versioni i aplikacionit është një vend i vetëm (`VERSIONI_I_APLIKACIONIT`), i barabartë me `app.json` dhe `package.json`; numri i ndërtimit rritet vetë nga EAS (`eas.json`, `autoIncrement`).
