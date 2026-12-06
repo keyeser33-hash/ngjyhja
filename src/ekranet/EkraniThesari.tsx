@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar } from '../kontrata/depo';
-import type { Id } from '../kontrata/modeli';
+import type { Id, Ide } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { FletaEVeprimit } from './FletaEVeprimit';
 import { Koka } from './Koka';
 import {
   KONFIRMIMI_I_IDES, filtroIdete, mbrapaNeThesar, nentituIIdese, numratEFiltrave, tekstiIThesaritBosh, vendiPerHapje,
@@ -39,6 +40,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   const [gabimiIFletes, setGabimiIFletes] = useState<string | null>(null);
+  const [veprimIde, setVeprimIde] = useState<Ide | null>(null);
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
   /** Set synchronously (lesson 18): a second tap before the next render does nothing. */
@@ -69,7 +71,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   }, []);
 
   // Android back closes the open sheet first (rule 15), only while a sheet is open.
-  const fletaHapur = fleta !== null;
+  const fletaHapur = fleta !== null || veprimIde !== null;
   useEffect(() => {
     if (!fletaHapur || Platform.OS === 'web') return undefined;
     const ab = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -185,9 +187,9 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
         )}
       </View>
       {fleta !== null && (
-        <View style={s.mbulesa}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.mbulesa}>
           <Pressable style={s.perdele} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
-          <View style={s.flete} accessibilityViewIsModal>
+          <ScrollView style={s.flete} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
             {fleta.lloji === 'veprime' && (
               <>
                 <Text style={s.fleteTitulli} numberOfLines={3}>{fleta.ide.teksti}</Text>
@@ -199,6 +201,12 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                     <Text style={s.veprimiTekst}>Hap te libri</Text>
                   </Pressable>
                 )}
+                <Pressable
+                  onPress={() => { setVeprimIde(fleta.ide); setFleta(null); }}
+                  accessibilityRole="button" accessibilityLabel="Ktheje në veprim" style={s.veprimi}
+                >
+                  <Text style={s.veprimiTekst}>Ktheje në veprim</Text>
+                </Pressable>
                 <Pressable
                   onPress={() => { setShenimi(fleta.ide.shenimi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'shenim', ide: fleta.ide }); }}
                   accessibilityRole="button" accessibilityLabel={fleta.ide.shenimi ? 'Ndrysho shënimin' : 'Shto shënim'} style={s.veprimi}
@@ -252,8 +260,11 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                 </View>
               </>
             )}
-          </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      )}
+      {veprimIde !== null && (
+        <FletaEVeprimit depo={depo} ide={veprimIde} onMbyll={() => setVeprimIde(null)} />
       )}
     </View>
   );
@@ -307,7 +318,8 @@ const s = StyleSheet.create({
   mesazhTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
   mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  flete: { backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, padding: HAPESIRA.xl, gap: HAPESIRA.m },
+  flete: { flexGrow: 0, maxHeight: '90%', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l },
+  fletaPermbajtja: { padding: HAPESIRA.xl, gap: HAPESIRA.m },
   fleteTitulli: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
   fleteTeksti: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
   veprimi: { minHeight: PREKJA_MIN, justifyContent: 'center' },

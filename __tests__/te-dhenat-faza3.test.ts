@@ -13,8 +13,8 @@ const rr = (id: string, kapur: string, rik: { hapi: number; radha: string | null
 const seanca = (p: Partial<Seanca> = {}): Seanca => ({ id: 's', liberId: 'l', filloi: '2026-03-01T10:00:00.000Z', mbaroi: '2026-03-01T10:10:00.000Z', sekonda: 600, ngaPerqind: 0.1, deriPerqind: 0.2, ide: 1, ...p });
 
 describe('te-dhenat faza 3: SQL text', () => {
-  test('VERSIONI is 3; the new tables have no REFERENCES; the trigger removes the review', () => {
-    expect(SQL.VERSIONI).toBe(3);
+  test('VERSIONI is 4; the new tables have no REFERENCES; the trigger removes the review', () => {
+    expect(SQL.VERSIONI).toBe(4);
     const m = SQL.MIGRIMET[2];
     expect(m).toMatch(/CREATE TABLE rikujtimet/);
     expect(m).toMatch(/CHECK \(hapi BETWEEN 0 AND 4\)/);

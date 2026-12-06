@@ -1,5 +1,5 @@
 // Contract: on-device storage, phases 1 and 2. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
-import type { Id, Ide, Liber, Pozicioni, Rikujtim, Seanca } from './modeli';
+import type { Id, Ide, Liber, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vendi } from './mesazhet';
 import type { Kur } from './modeli';
 
@@ -42,6 +42,13 @@ export interface RikujtimetESotme { sot: IdePerRikujtim[]; tjetra: Kur | null; /
 /** Daily reading goal in minutes. */
 export const QELLIMET_DITORE = [10, 15, 20, 30, 45, 60] as const;
 export const QELLIMI_BAZE = 20;
+
+/** Phase 4. A new action. `veprimi` is trimmed and cut to GJATESIA_MAKS_VEPRIMIT; empty is refused. */
+export interface PlanIRi { ideId: Id; veprimi: string; afati: Kur | null; }
+/** An action with its source. `ide`: null when the idea was removed from Thesari. `liberId`: the book the idea came from, stored with the
+ *  action when it is made, so it stays even after the idea is removed. `titulliLibrit`: null when that book was removed from the shelf. */
+export interface PlanNeRruge { plan: Plan; ide: Ide | null; liberId: Id | null; titulliLibrit: string | null; }
+export const GJATESIA_MAKS_VEPRIMIT = 200;
 
 /** A failure the user can be told about in plain Albanian. `mesazhi` is ready to show; `detaji` is for logs only. */
 export class GabimDepoje extends Error {
@@ -89,5 +96,21 @@ export interface Depo {
   /** Daily goal in minutes, one of QELLIMET_DITORE (QELLIMI_BAZE when none stored or stored value is not allowed). */
   merrQellimin(): Promise<number>;
   ruajQellimin(minuta: number): Promise<void>;
+
+  // ---- Phase 4: actions. Removing an idea or a book never removes an action (rule 28).
+  /** Refuses empty text and an unknown idea (GabimDepoje). `kryer` and `siShkoi` start null. */
+  shtoPlan(p: PlanIRi): Promise<Plan>;
+  /** Every action, newest first. */
+  listoPlanet(): Promise<PlanNeRruge[]>;
+  /** Changes the text and the deadline (same rules as shtoPlan). Unknown id refused. */
+  ndryshoPlanin(id: Id, n: { veprimi: string; afati: Kur | null }): Promise<void>;
+  /** Marks done (`kryer` = a time) or open again (null; `siShkoi` is then kept). Unknown id refused. */
+  shenoKryer(id: Id, kryer: Kur | null): Promise<void>;
+  /** "Si shkoi?": trimmed, cut to GJATESIA_MAKS_SHENIMIT, empty -> null. Unknown id refused. */
+  ruajSiShkoi(id: Id, siShkoi: string | null): Promise<void>;
+  /** Unknown id is not an error. The screen confirms first. */
+  fshiPlan(id: Id): Promise<void>;
+  /** How many actions are done (each adds ink to Duart on the figure). */
+  numeroPlanetEKryera(): Promise<number>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

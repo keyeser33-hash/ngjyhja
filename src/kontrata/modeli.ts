@@ -22,6 +22,7 @@ export interface Ide {
   shenimi: string | null; faqja: number | null; cfi: string | null; kapur: Kur;
 }
 
+/** An action made from an idea (phase 4). `afati`: a soft deadline (end of that local day), null = none. `kryer`: when it was done, null = open. */
 export interface Plan { id: Id; ideId: Id; veprimi: string; afati: Kur | null; kryer: Kur | null; siShkoi: string | null; }
 
 /** Spaced review: the idea comes back after 1, 7, 30 and 90 days. */

@@ -7,6 +7,8 @@ import {
   GabimDepoje,
   GJATESIA_MAKS_IDES,
   GJATESIA_MAKS_SHENIMIT,
+  GJATESIA_MAKS_VEPRIMIT,
+  type PlanNeRruge,
   type CilesimetLeximit,
   type IdeNeThesar,
   type IdePerRikujtim,
@@ -18,7 +20,7 @@ import {
   type NumratEIdeve,
   type TemaLeximit,
 } from '../kontrata/depo';
-import type { Id, Ide, Kur, Liber, LlojiLibrit, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
 
@@ -328,4 +330,40 @@ export function pareQellimin(tekst: string | null | undefined): number {
   if (typeof tekst !== 'string' || !/^\d+$/.test(tekst.trim())) return QELLIMI_BAZE;
   const n = Number(tekst.trim());
   return qellimIVlefshem(n) ? n : QELLIMI_BAZE;
+}
+
+// ---- Phase 4: actions (plans). `krijuar` is a storage column only (ordering); Plan has no such field.
+
+export const GABIM_VEPRIMI_BOSH = 'Shkruaj çfarë do të bësh.';
+export const GABIM_PLANI_IDEJA_MUNGON = 'Ideja nuk u gjet.';
+export const GABIM_VEPRIMI_MUNGON = 'Veprimi nuk u gjet.';
+
+export interface RreshtiPlan {
+  id: string; ide_id: string; liber_id: string; veprimi: string; afati: string | null; kryer: string | null; si_shkoi: string | null; krijuar: string;
+}
+/** An action row joined with its idea row (null when gone) and the title of the book stored on the row (null when the book is gone). */
+export interface PlanMeIde { rreshti: RreshtiPlan; ide: Ide | null; titulliLibrit: string | null; }
+
+/** An action text: whitespace runs become one space, trimmed, cut to GJATESIA_MAKS_VEPRIMIT. Not a string -> ''. */
+export function pastroVeprimin(t: unknown): string {
+  if (typeof t !== 'string') return '';
+  return pritNe(t.replace(/\s+/g, ' ').trim(), GJATESIA_MAKS_VEPRIMIT).trim();
+}
+/** A time to store: only a readable time is kept, anything else is null. */
+export function pastroKohen(v: unknown): Kur | null { return kohaValide(v); }
+
+export function planNeRresht(p: Plan, krijuar: Kur, liberId: Id): RreshtiPlan {
+  return { id: p.id, ide_id: p.ideId, liber_id: liberId, veprimi: p.veprimi, afati: kohaValide(p.afati), kryer: kohaValide(p.kryer), si_shkoi: p.siShkoi ?? null, krijuar };
+}
+export function rreshtNePlan(r: RreshtiPlan): Plan {
+  return { id: r.id, ideId: r.ide_id, veprimi: r.veprimi, afati: kohaValide(r.afati), kryer: kohaValide(r.kryer), siShkoi: r.si_shkoi ?? null };
+}
+/** Newest created first; ties by id ascending. Does not mutate. */
+export function renditPlanet(lista: readonly PlanMeIde[]): PlanNeRruge[] {
+  return [...lista]
+    .sort((a, b) => {
+      if (a.rreshti.krijuar !== b.rreshti.krijuar) return a.rreshti.krijuar < b.rreshti.krijuar ? 1 : -1;
+      return a.rreshti.id < b.rreshti.id ? -1 : a.rreshti.id > b.rreshti.id ? 1 : 0;
+    })
+    .map((x) => ({ plan: rreshtNePlan(x.rreshti), ide: x.ide, liberId: x.rreshti.liber_id, titulliLibrit: x.titulliLibrit }));
 }

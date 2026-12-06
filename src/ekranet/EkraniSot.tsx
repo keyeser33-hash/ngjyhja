@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { QELLIMET_DITORE, QELLIMI_BAZE, type Depo, type LiberNeRaft, type RikujtimetESotme } from '../kontrata/depo';
-import type { Id, Seanca } from '../kontrata/modeli';
+import type { Id, Ide, Seanca } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { pasRikujtimit } from '../kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { FletaEVeprimit } from './FletaEVeprimit';
 import { Koka } from './Koka';
 import {
   GABIM_IDEJE, GABIM_LEXIMI, GABIM_QELLIMI, GABIM_RIKUJTIMI, LIBER_I_HEQUR, diteRresht, etiketaEShtylles, ideaESotme, lartesiaEShtylles,
@@ -27,6 +28,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
   const [gabimiIFletes, setGabimiIFletes] = useState<string | null>(null);
   const [gabimiIRikujtimit, setGabimiIRikujtimit] = useState<string | null>(null);
   const [zeneIdete, setZeneIdete] = useState(false);
+  const [veprimIde, setVeprimIde] = useState<Ide | null>(null);
   const gjalle = useRef(true);
   const nrLeximi = useRef(0);
   const nrIdete = useRef(0);
@@ -126,7 +128,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
 
   return (
     <View style={s.ekrani}>
-      <View style={s.pjesaKryesore} importantForAccessibility={fleta ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta}>
+      <View style={s.pjesaKryesore} importantForAccessibility={fleta || veprimIde !== null ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta || veprimIde !== null}>
         <Koka titulli="Sot" onMbrapa={onMbrapa} />
         <ScrollView contentContainerStyle={s.permbajtja}>
           <PjesaELeximit l={leximi} onQellimi={() => { setGabimiIFletes(null); setFleta(true); }} onProvo={() => void ngarkoLeximin()} />
@@ -144,12 +146,13 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
             </Pressable>
           )}
 
-          <PjesaEIdese i={idete} zene={zeneIdete} gabimi={gabimiIRikujtimit} onRikujto={(b) => void rikujto(b)} onHapTe={onHapTe} onProvo={() => void ngarkoIdete()} />
+          <PjesaEIdese i={idete} zene={zeneIdete} gabimi={gabimiIRikujtimit} onRikujto={(b) => void rikujto(b)} onHapTe={onHapTe} onVeprim={setVeprimIde} onProvo={() => void ngarkoIdete()} />
 
           {leximi.lloji === 'gati' && <Java seancat={leximi.seancat} tani={leximi.tani} />}
         </ScrollView>
       </View>
 
+      {veprimIde !== null && <FletaEVeprimit depo={depo} ide={veprimIde} onMbyll={() => setVeprimIde(null)} />}
       {fleta && (
         <View style={s.mbulesa}>
           <Pressable style={s.perdele} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
@@ -236,7 +239,7 @@ function PjesaELeximit(p: { l: Leximi; onQellimi: () => void; onProvo: () => voi
 
 function PjesaEIdese(p: {
   i: Idete; zene: boolean; gabimi: string | null; onRikujto: (eMbajMend: boolean) => void;
-  onHapTe: (liberId: Id, te: VendiNeLiber) => void; onProvo: () => void;
+  onHapTe: (liberId: Id, te: VendiNeLiber) => void; onVeprim: (ide: Ide) => void; onProvo: () => void;
 }): JSX.Element {
   const { i } = p;
   if (i.lloji === 'ngarkim') return <Po tekst="Po hapen idetë…" />;
@@ -274,6 +277,9 @@ function PjesaEIdese(p: {
           <Text style={s.butonTekst}>Përsërite</Text>
         </Pressable>
       </View>
+      <Pressable onPress={() => p.onVeprim(a.ide.ide)} accessibilityRole="button" accessibilityLabel="Ktheje në veprim" style={s.lidhja}>
+        <Text style={s.lidhjaTekst}>Ktheje në veprim</Text>
+      </Pressable>
       {te !== null && (
         <Pressable onPress={() => p.onHapTe(a.ide.ide.liberId, te)} accessibilityRole="button" accessibilityLabel="Hap te libri" style={s.lidhja}>
           <Text style={s.lidhjaTekst}>Hap te libri</Text>

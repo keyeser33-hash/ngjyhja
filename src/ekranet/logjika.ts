@@ -286,3 +286,147 @@ export function vendiPerRikujtim(i: IdePerRikujtim): VendiNeLiber | null {
 export function mbrapaNeQellim(hapur: boolean, zene: boolean): { konsumo: boolean; mbyll: boolean } {
   return hapur ? { konsumo: true, mbyll: !zene } : { konsumo: false, mbyll: false };
 }
+
+// ---- Rruga (phase 4). Deadlines are the end of a local day (rule 29): a past one is told calmly, never as "late".
+
+import type { Kur, Plan } from '../kontrata/modeli';
+import type { PlanNeRruge } from '../kontrata/depo';
+import { afatiNga, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
+
+export const PA_LIBER = 'Pa libër';
+export const FJALIA_U_HOQ = 'Fjalia u hoq nga Thesari';
+export const KONFIRMIMI_I_VEPRIMIT = 'Ta heq këtë veprim?';
+export const U_SHTUA_TE_RRUGA = 'U shtua te Rruga';
+export const GABIM_VEPRIMI = 'Veprimi nuk u ruajt. Provo përsëri.';
+export const GABIM_RRUGA = 'Rruga nuk u hap. Provo përsëri.';
+export const BOSH_RRUGA = 'Rruga nis me një veprim. Te Thesari, zgjidh një fjali dhe «Ktheje në veprim».';
+
+/** The deadline chips in the order they are shown. */
+export const AFATET: readonly { z: ZgjedhjaEAfatit; emri: string }[] = [
+  { z: 'sot', emri: 'Sot' }, { z: 'neser', emri: 'Nesër' }, { z: 'javen', emri: 'Këtë javë' }, { z: 'pa', emri: 'Pa afat' },
+];
+
+const DITET_E_JAVES = ['të dielën', 'të hënën', 'të martën', 'të mërkurën', 'të enjten', 'të premten', 'të shtunën'] as const;
+const DITET_E_ETIKETES = ['e diel', 'e hënë', 'e martë', 'e mërkurë', 'e enjte', 'e premte', 'e shtunë'] as const;
+export function emriIDites(d: Date): string { return DITET_E_ETIKETES[d.getDay()]; }
+/** "deri të premten" for the weekday of `d`. */
+export function deriNeDite(d: Date): string { return `deri ${DITET_E_JAVES[d.getDay()]}`; }
+
+/** Whole local days from the day of `a` to the day of `b` (DST-safe: both taken at noon). */
+function dikaDite(a: Date, b: Date): number {
+  const x = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const y = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((y - x) / 86400000);
+}
+
+function dataValide(k: Kur | null): Date | null {
+  if (typeof k !== 'string') return null;
+  const d = new Date(k);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
+/** "deri sot" / "deri nesër" / "deri të premten" (rest of this week, up to Sunday) / "deri më 12 dhj";
+ *  a past deadline that is not done: "afati ishte më 3 dhj". Nothing (empty) for no deadline, an unreadable one, or a past one already done. */
+export function tekstiIAfatit(afati: Kur | null, kryer: boolean, tani: Date): string {
+  const d = dataValide(afati);
+  if (d === null || kryer) return ''; // a done action needs no deadline any more
+  const dite = dikaDite(tani, d);
+  if (dite < 0) return `afati ishte më ${dataShkurter(d.toISOString())}`;
+  if (dite === 0) return 'deri sot';
+  if (dite === 1) return 'deri nesër';
+  const deriNeDiel = (7 - tani.getDay()) % 7;
+  if (dite <= deriNeDiel) return deriNeDite(d);
+  return `deri më ${dataShkurter(d.toISOString())}`;
+}
+
+/** Which chip an existing deadline matches (same local day), 'pa' for none, or 'mbaj' when it matches no chip (keep it as it is). */
+export function zgjedhjaFillestare(afati: Kur | null, tani: Date): ZgjedhjaEAfatit | 'mbaj' {
+  if (afati === null) return 'pa';
+  const d = dataValide(afati);
+  if (d === null) return 'pa';
+  for (const z of ['sot', 'neser', 'javen'] as const) {
+    const a = dataValide(afatiNga(z, tani));
+    if (a !== null && dikaDite(a, d) === 0) return z;
+  }
+  return 'mbaj';
+}
+
+/** The deadline to store for a chip; 'mbaj' keeps `aktual`. */
+export function afatiPerZgjedhjen(z: ZgjedhjaEAfatit | 'mbaj', aktual: Kur | null, tani: Date): Kur | null {
+  return z === 'mbaj' ? aktual : afatiNga(z, tani);
+}
+
+/** The deadline to save from the edit sheet: untouched chips keep the stored deadline exactly; otherwise the chosen chip, from `tani`. */
+export function afatiPerRuajtje(z: ZgjedhjaEAfatit | 'mbaj', prekur: boolean, aktual: Kur | null, tani: Date): Kur | null {
+  return prekur ? afatiPerZgjedhjen(z, aktual, tani) : aktual;
+}
+
+/** One stone: a book's actions. `veprimet` has the open ones first (the store's order is kept inside each group). */
+export interface Guri { celesi: string; liberId: string | null; titulli: string; veprimet: PlanNeRruge[]; kryera: number; gjithsej: number; pjesa: number; }
+const CELESI_PA_LIBER = '__pa-liber__';
+
+/** One stone per book that has actions, the book with the newest action first (the store lists newest first).
+ *  Actions are grouped by the book stored with them (`liberId`); only those with no book go under one stone "Pa libër"; a removed book keeps its stone, titled "Libër i hequr nga rafti". */
+export function guraEVeprimeve(lista: readonly PlanNeRruge[]): Guri[] {
+  const rendi: string[] = [];
+  const grupet = new Map<string, Guri>();
+  for (const p of lista) {
+    // The book is stored with the action, so it survives the removal of the idea; only actions with no book go under "Pa libër".
+    let celesi = CELESI_PA_LIBER, liberId: string | null = null, titulli = PA_LIBER;
+    const lid = p.liberId ?? p.ide?.liberId ?? null;
+    if (lid !== null) {
+      liberId = lid;
+      celesi = lid;
+      titulli = p.titulliLibrit === null ? LIBER_I_HEQUR : (p.titulliLibrit.trim() || 'Pa titull');
+    }
+    let g = grupet.get(celesi);
+    if (!g) { g = { celesi, liberId, titulli, veprimet: [], kryera: 0, gjithsej: 0, pjesa: 0 }; grupet.set(celesi, g); rendi.push(celesi); }
+    g.veprimet.push(p);
+  }
+  return rendi.map((c) => {
+    const g = grupet.get(c) as Guri;
+    const hapura = g.veprimet.filter((v) => v.plan.kryer === null);
+    const kryera = g.veprimet.filter((v) => v.plan.kryer !== null);
+    return { ...g, veprimet: [...hapura, ...kryera], kryera: kryera.length, gjithsej: g.veprimet.length, pjesa: g.veprimet.length === 0 ? 0 : kryera.length / g.veprimet.length };
+  });
+}
+
+/** "2 nga 3". */
+export function tekstiIGurit(g: Pick<Guri, 'kryera' | 'gjithsej'>): string { return `${g.kryera} nga ${g.gjithsej}`; }
+
+/** "3 veprime të hapura · 5 të bëra"; one reads "1 veprim i hapur" and "1 i bërë". */
+export function permbledhjaERruges(lista: readonly Pick<PlanNeRruge, 'plan'>[]): string {
+  const kryera = lista.filter((p) => p.plan.kryer !== null).length;
+  const hapura = lista.length - kryera;
+  const a = hapura === 1 ? '1 veprim i hapur' : `${hapura} veprime të hapura`;
+  const b = kryera === 1 ? '1 i bërë' : `${kryera} të bëra`;
+  return `${a} · ${b}`;
+}
+
+/** Height in px of the fill inside a stone of `lartesia` px; a stone with any done action shows at least 3 px. */
+export function mbushjaEGurit(pjesa: number, lartesia: number): number {
+  const h = Math.max(0, lartesia);
+  const f = kufizo01(pjesa);
+  if (f === 0 || h === 0) return 0;
+  return Math.min(h, Math.max(3, Math.round(f * h)));
+}
+
+/** Sheets of the Rruga screen. */
+export type FletaERruges =
+  | { lloji: 'veprime'; p: PlanNeRruge } | { lloji: 'ndrysho'; p: PlanNeRruge }
+  | { lloji: 'konfirmo'; p: PlanNeRruge } | { lloji: 'sishkoi'; plan: Plan };
+
+/** Android back on the Rruga screen: with any sheet open it is consumed (rule 15); the sheet closes unless a save is running. */
+export function mbrapaNeRruge(f: FletaERruges | null, zene: boolean): { konsumo: boolean; mbyll: boolean } {
+  if (f === null) return { konsumo: false, mbyll: false };
+  return { konsumo: true, mbyll: !zene };
+}
+
+/** Same for the action sheet itself (it owns its back handler). */
+export function mbrapaNeFleteVeprimi(zene: boolean): { konsumo: boolean; mbyll: boolean } { return { konsumo: true, mbyll: !zene }; }
+
+/** Where "Hap te libri" goes for an action: needs the idea and its book, and a page or position in the idea. */
+export function vendiPerVeprim(p: PlanNeRruge): VendiNeLiber | null {
+  if (p.ide === null || p.titulliLibrit === null) return null;
+  return vendiPerHapje({ ide: p.ide, titulliLibrit: p.titulliLibrit });
+}
