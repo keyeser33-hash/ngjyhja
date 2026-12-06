@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
@@ -11,7 +13,9 @@ import { figuraNgaLeximi, libriIRadhes, ngjarjetEFigures } from './src/kontrata/
 import type { Castja, FiguraTani, GjendjaBaze } from './src/kontrata/figura';
 import { eshtePaSkedar } from './src/kontrata/kopja';
 import { bojaNgaIdete } from './src/kontrata/ndihmese';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
+import { HAPESIRA, KALIMI, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from './src/kontrata/tema';
+import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
+import { SHKRONJAT } from './src/kontrata/shkronjat';
 import { EkraniBota } from './src/bota';
 import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
@@ -19,12 +23,35 @@ import { hapDepon } from './src/te-dhenat';
 import { krijoRaftinFalas } from './src/rafti';
 import { krijoKujtesen, sinkronizoKujtesen } from './src/kujtesa';
 
+// The splash stays until Literata has loaded (or failed), so the first screen never shows in the wrong font or as a blank page.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
 // The shell: the figure is the centre, four places around it. It owns the current place, the safe areas,
 // the Android back button and the on-device store.
 type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza: 'gabim'; mesazhi: string };
 
 const BOTA: Vendndodhja = { ku: 'bota' };
 const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
+
+/** Phase 9: where a place arrives from. The four places come from their side of the figure (Sot ahead, Thesari left, Rruga behind,
+ *  Biblioteka right); a place inside another comes from the right, and from the left when going back to it; a book rises. */
+function drejtimiIVendit(v: Vendndodhja, para: Vendndodhja): Drejtimi {
+  switch (v.ku) {
+    case 'sot': return para.ku === 'historia' ? 'majtas' : 'lart';
+    case 'thesari': return 'majtas';
+    case 'rruga': return 'poshte';
+    case 'lexim': return 'poshte';
+    case 'biblioteka': return para.ku === 'rafti' || para.ku === 'plani' ? 'majtas' : 'djathtas';
+    case 'plani': return para.ku === 'fusha' ? 'majtas' : 'djathtas';
+    default: return 'djathtas';
+  }
+}
+
+/** A place as it arrives (useHyrja); a new key mounts a new arrival. */
+function Kalimi({ nga, children }: { nga: Drejtimi; children: ReactNode }) {
+  const h = useHyrja(nga);
+  return <Animated.View style={[s.plot, h]}>{children}</Animated.View>;
+}
 
 /** One step back towards the figure (phases 5 and 6 add places inside Biblioteka and Sot; settings go straight back). Reading is
  *  handled by the caller. */
@@ -38,8 +65,21 @@ function njeHapMbrapa(v: Vendndodhja): Vendndodhja {
 }
 
 export default function App() {
+  // Phase 9: Literata before the first screen (it is in the app, so this is quick); a failure falls back to the phone's fonts.
+  const [shkronjatGati, gabimShkronjash] = useFonts(SHKRONJAT);
+  useEffect(() => { if (gabimShkronjash) console.warn('shkronjat', gabimShkronjash); }, [gabimShkronjash]);
+  const shkronjatPerfunduan = shkronjatGati || gabimShkronjash !== null;
+  useEffect(() => { if (shkronjatPerfunduan) SplashScreen.hideAsync().catch(() => undefined); }, [shkronjatPerfunduan]);
+  useEffect(() => { const k = setTimeout(() => { SplashScreen.hideAsync().catch(() => undefined); }, 3000); return () => clearTimeout(k); }, []); // never held longer than 3 s
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
   const [vendi, vendosVendin] = useState<Vendndodhja>(BOTA);
+  // The place shown before this one decides where the new one arrives from (a render with the same place changes nothing).
+  const iFundit = useRef<Vendndodhja>(BOTA);
+  const ngaPara = useRef<Vendndodhja>(BOTA);
+  if (iFundit.current !== vendi) { ngaPara.current = iFundit.current; iFundit.current = vendi; }
+  // Back at the figure, it fades in (it stayed mounted behind the place); nothing moves with less motion.
+  const reduktuar = useLevizjaEReduktuar();
+  const dukjaEFigures = useRef(new Animated.Value(1)).current;
   const [vazhdo, vendosVazhdo] = useState<LiberNeRaft | null>(null);
   const [kaLibra, vendosKaLibra] = useState(false);
   // Ideas per place: the figure's ink. Refreshed with the shelf, so a sentence caught while reading shows on the figure on return.
@@ -212,10 +252,14 @@ export default function App() {
   const hapFushen = useCallback((fusha: KodiFushes) => vendosVendin({ ku: 'fusha', fusha }), []);
   const hapHistorine = useCallback(() => vendosVendin({ ku: 'historia' }), []);
   const hapCilesimet = useCallback(() => vendosVendin({ ku: 'cilesimet' }), []);
+  // Phase 9: the ways forward from an empty Thesari and an empty Rruga (each is a place beside the figure).
+  const hapThesarin = useCallback(() => vendosVendin({ ku: 'thesari' }), []);
+  const hapBibliotekenNgaThesari = useCallback(() => vendosVendin(BIBLIOTEKA), []);
   const mbyllHapat = useCallback(() => vendosHapatShfaqur(false), []);
   const hapatTeRaftiFalas = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'rafti' }); }, []);
   const hapatTeBiblioteka = useCallback(() => { vendosHapatShfaqur(false); vendosVendin(BIBLIOTEKA); }, []);
   const rihapHapat = useCallback(() => { vendosVendin(BOTA); vendosHapatShfaqur(true); }, []);
+  const neBoteTani = vendi.ku === 'bota';
   const figuraPerSkenen = useMemo(() => (figura ? { ...figura, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
   // The figure played the event: now it counts as seen, and the shell forgets it (a remounted figure must not play it again).
   const ngjarjaULuajt = useCallback((id: number) => {
@@ -226,6 +270,15 @@ export default function App() {
     depo.ndryshoPreferencat({ figura: pr.tani }).catch((e: unknown) => console.warn('figura', e));
   }, [depo]);
   const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
+
+  useEffect(() => {
+    if (!neBoteTani) return;
+    if (reduktuar || ngaPara.current.ku === 'bota') { dukjaEFigures.setValue(1); return; }
+    dukjaEFigures.setValue(0);
+    const an = Animated.timing(dukjaEFigures, { toValue: 1, duration: KALIMI.ms, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    an.start();
+    return () => an.stop();
+  }, [neBoteTani, reduktuar, dukjaEFigures]);
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {
@@ -243,9 +296,9 @@ export default function App() {
   let ekrani = null;
   if (vendi.ku === 'bota') ekrani = null;
   else if (!depo) ekrani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} guri={guri} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'biblioteka' && rafti) ekrani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rafti' && rafti) ekrani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'plani' && rafti) ekrani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
@@ -254,28 +307,31 @@ export default function App() {
   else if (vendi.ku === 'cilesimet') ekrani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} onHapatEPare={rihapHapat} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
   const neBote = vendi.ku === 'bota';
+  const celesiIVendit = vendi.ku === 'fusha' ? `fusha|${vendi.fusha}` : vendi.ku === 'lexim' ? `lexim|${vendi.liberId}` : vendi.ku;
   const meHapat = neBote && hapatShfaqur && depo !== null;
   const figuraEArritshme = neBote && !meHapat; // while the first steps show, only their panel speaks to the screen reader
+
+  if (!shkronjatGati && !gabimShkronjash) return <View style={s.rrenja} />;
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.rrenja}>
         <StatusBar style="light" />
         {vendi.ku !== 'lexim' && (
-          <View style={neBote ? s.plot : s.fshehur} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
+          <Animated.View style={[neBote ? s.plot : s.fshehur, { opacity: dukjaEFigures }]} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
             <EkraniBota
               vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} sotPret={sotPret} aktiv={neBote}
               figura={figuraPerSkenen} ngjarja={ngjarja} pasKremtimit={pasKremtimit} dridhjet={preferencat?.dridhjet ?? true} onGuri={vendosGurin} onNgjarja={ngjarjaULuajt}
               onShko={shko} onVazhdo={vazhdoLibrin} onCilesimet={hapCilesimet}
             />
-          </View>
+          </Animated.View>
         )}
         {meHapat && depo && (
           <View style={StyleSheet.absoluteFill}>
             <EkraniHapatEPare depo={depo} kujtesa={kujtesa} onLibraFalas={hapatTeRaftiFalas} onBiblioteka={hapatTeBiblioteka} onMbaro={mbyllHapat} onKujtesa={riplanifiko} />
           </View>
         )}
-        {ekrani && <View style={s.plot}>{ekrani}</View>}
+        {ekrani && <Kalimi key={celesiIVendit} nga={drejtimiIVendit(vendi, ngaPara.current)}>{ekrani}</Kalimi>}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -288,7 +344,7 @@ function PritjaERaftit({ gjendja, onProvo, onMbrapa }: { gjendja: GjendjaDepos; 
       {gjendja.faza === 'gabim' ? (
         <>
           <Text style={s.tekst} accessibilityRole="alert">{gjendja.mesazhi}</Text>
-          <Pressable style={s.buton} onPress={onProvo} accessibilityRole="button"><Text style={s.butonTekst}>Provo përsëri</Text></Pressable>
+          <Pressable style={({ pressed }) => [s.buton, pressed && SHTYPUR]} onPress={onProvo} accessibilityRole="button"><Text style={s.butonTekst}>Provo përsëri</Text></Pressable>
         </>
       ) : (
         <>
@@ -296,7 +352,7 @@ function PritjaERaftit({ gjendja, onProvo, onMbrapa }: { gjendja: GjendjaDepos; 
           <Text style={s.tekst}>Po hapet rafti…</Text>
         </>
       )}
-      <Pressable style={s.butonIDyte} onPress={onMbrapa} accessibilityRole="button"><Text style={s.tekst}>Kthehu</Text></Pressable>
+      <Pressable style={({ pressed }) => [s.butonIDyte, pressed && SHTYPUR]} onPress={onMbrapa} accessibilityRole="button"><Text style={s.tekst}>Kthehu</Text></Pressable>
     </View>
   );
 }

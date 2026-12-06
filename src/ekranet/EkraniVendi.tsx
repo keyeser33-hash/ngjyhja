@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { LiberNeRaft } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { EMRAT_E_ANEVE } from '../kontrata/navigimi';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { Koka } from './Koka';
 import { TEKSTET_E_VENDEVE, VJEN_ME_VONE, perqindjaPerKarten } from './logjika';
 
@@ -21,7 +21,7 @@ export function EkraniVendi(p: { ana: AnaEVendit; vazhdo: LiberNeRaft | null; on
             onPress={() => p.onVazhdo(p.vazhdo!.liber.id)}
             accessibilityRole="button"
             accessibilityLabel={`Vazhdo leximin e «${p.vazhdo.liber.titulli}», ${perqindjaPerKarten(p.vazhdo.pozicioni)}`}
-            style={({ pressed }) => [s.karta, pressed && s.shtypur]}
+            style={({ pressed }) => [s.karta, pressed && SHTYPUR]}
           >
             <Text style={s.etikete}>Vazhdo</Text>
             <Text style={s.kartaTitulli} numberOfLines={2}>{p.vazhdo.liber.titulli}</Text>
@@ -41,7 +41,6 @@ export function EkraniVendi(p: { ana: AnaEVendit; vazhdo: LiberNeRaft | null; on
 const s = StyleSheet.create({
   ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
   permbajtja: { padding: HAPESIRA.l, gap: HAPESIRA.xl, flexGrow: 1 },
-  shtypur: { opacity: 0.7 },
   karta: { minHeight: PREKJA_MIN, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.l, borderWidth: 1, borderColor: NGJYRA.vijeHolle, padding: HAPESIRA.l, gap: HAPESIRA.xs },
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
   kartaTitulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },

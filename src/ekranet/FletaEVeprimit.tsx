@@ -5,7 +5,8 @@ import { GabimDepoje, GJATESIA_MAKS_VEPRIMIT, type Depo } from '../kontrata/depo
 import type { Id, Kur, Plan } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { ZgjedhjaEAfatit } from '../kontrata/ndihmese';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { FletaScroll } from './FletaHyrese';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import {
   AFATET, GABIM_VEPRIMI, U_SHTUA_TE_RRUGA, afatiPerRuajtje, dataShkurter, mbrapaNeFleteVeprimi, zgjedhjaFillestare,
 } from './logjika';
@@ -77,8 +78,8 @@ export function FletaEVeprimit(p: {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
-      <Pressable style={s.perdele} onPress={mbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <ScrollView style={s.flete} contentContainerStyle={s.permbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
+      <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={mbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
+      <FletaScroll style={s.flete} contentContainerStyle={s.permbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
         {ruajtur ? (
           <Text style={s.konfirmim} accessibilityRole="alert" accessibilityLiveRegion="polite">{U_SHTUA_TE_RRUGA}</Text>
         ) : (
@@ -108,7 +109,7 @@ export function FletaEVeprimit(p: {
                   accessibilityRole="radio"
                   accessibilityLabel={`Afati aktual, ${dataShkurter(plan.afati)}`}
                   accessibilityState={{ selected: zgjedhja === 'mbaj' }}
-                  style={[s.cipa, zgjedhja === 'mbaj' && s.cipaZgjedhur]}
+                  style={({ pressed }) => [s.cipa, zgjedhja === 'mbaj' && s.cipaZgjedhur, pressed && SHTYPUR]}
                 >
                   <Text style={[s.cipaTekst, zgjedhja === 'mbaj' && s.cipaTekstZgjedhur]}>Deri më {dataShkurter(plan.afati)}</Text>
                 </Pressable>
@@ -123,7 +124,7 @@ export function FletaEVeprimit(p: {
                     accessibilityRole="radio"
                     accessibilityLabel={`Afati: ${emri}`}
                     accessibilityState={{ selected: zgjedhur }}
-                    style={[s.cipa, zgjedhur && s.cipaZgjedhur]}
+                    style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && SHTYPUR]}
                   >
                     <Text style={[s.cipaTekst, zgjedhur && s.cipaTekstZgjedhur]}>{emri}</Text>
                   </Pressable>
@@ -132,16 +133,16 @@ export function FletaEVeprimit(p: {
             </View>
             {gabimi !== null && <Text style={s.gabim} accessibilityRole="alert">{gabimi}</Text>}
             <View style={s.rresht}>
-              <Pressable onPress={mbyll} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.gjysme]}>
+              <Pressable onPress={mbyll} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>Anulo</Text>
               </Pressable>
-              <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj" accessibilityState={{ busy: zene }} style={[s.buton, s.gjysme, s.ruaj]}>
+              <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj" accessibilityState={{ busy: zene }} style={({ pressed }) => [s.buton, s.gjysme, s.ruaj, pressed && SHTYPUR]}>
                 <Text style={s.ruajTekst}>{zene ? 'Po ruhet…' : 'Ruaj'}</Text>
               </Pressable>
             </View>
           </>
         )}
-      </ScrollView>
+      </FletaScroll>
     </KeyboardAvoidingView>
   );
 }

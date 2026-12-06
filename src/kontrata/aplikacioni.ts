@@ -4,7 +4,7 @@ import type { Kur } from './modeli';
 import type { FiguraEPare } from './figura';
 
 /** Must equal `version` in app.json and package.json (a test checks it). Shown under Cilësimet → Rreth. */
-export const VERSIONI_I_APLIKACIONIT = '1.1.0';
+export const VERSIONI_I_APLIKACIONIT = '1.2.0';
 
 /** A local time of day on the phone. `ora` 0..23, `minuta` 0..59. */
 export interface OraEKujteses { ora: number; minuta: number; }

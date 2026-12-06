@@ -3,7 +3,7 @@ import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Linking, Plat
 import { type Depo } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { RAFTI_I_KURUAR, emriIGjuhes, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { Koka } from './Koka';
 import {
   BURIMET, EMRAT_E_BURIMEVE, MESAZHET_E_RAFTIT, etiketaEButonit, gjendjaEKartes, kerkimiMeRezultate, mesazhiIGabimit, meLiberin, meShkarkim,
@@ -151,7 +151,7 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
             accessibilityRole="button"
             accessibilityLabel="Kërko"
             accessibilityState={{ disabled: !kaPyetje }}
-            style={({ pressed }) => [s.buton, !kaPyetje && s.ceket, pressed && s.shtypur]}
+            style={({ pressed }) => [s.buton, !kaPyetje && s.ceket, pressed && SHTYPUR]}
           >
             <Text style={s.butonTekst}>Kërko</Text>
           </Pressable>
@@ -166,7 +166,7 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
                 accessibilityRole="button"
                 accessibilityLabel={EMRAT_E_BURIMEVE[b]}
                 accessibilityState={{ selected: zgjedhur }}
-                style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && s.shtypur]}
+                style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && SHTYPUR]}
               >
                 <Text style={[s.cipaTekst, zgjedhur && s.cipaTekstZgjedhur]}>{EMRAT_E_BURIMEVE[b]}</Text>
               </Pressable>
@@ -198,7 +198,7 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
               {kerkimi.lloji === 'gabim' && (
                 <>
                   <Text style={s.teksti} accessibilityRole="alert">{kerkimi.mesazhi}</Text>
-                  <Pressable onPress={() => void nisKerkimin(tekst, burimi)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+                  <Pressable onPress={() => void nisKerkimin(tekst, burimi)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
                     <Text style={s.butonTekst}>Provo përsëri</Text>
                   </Pressable>
                 </>
@@ -229,7 +229,7 @@ function Karta(p: { l: LiberFalas; g: GjendjaEKartes; onShkarko: (l: LiberFalas)
           accessibilityRole="button"
           accessibilityLabel={etiketaEButonit(g, l.titulli)}
           accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-          style={({ pressed }) => [s.buton, g.lloji === 'neRaft' && s.butonLexo, pressed && s.shtypur]}
+          style={({ pressed }) => [s.buton, g.lloji === 'neRaft' && s.butonLexo, pressed && SHTYPUR]}
         >
           {shkarkim ? (
             <View style={s.brenda} accessibilityLiveRegion="polite">
@@ -241,7 +241,7 @@ function Karta(p: { l: LiberFalas; g: GjendjaEKartes; onShkarko: (l: LiberFalas)
           )}
         </Pressable>
         {g.lloji === 'gabim' && (
-          <Pressable onPress={() => p.onHapFaqen(l)} accessibilityRole="button" accessibilityLabel={`Hape faqen e «${l.titulli}»`} style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+          <Pressable onPress={() => p.onHapFaqen(l)} accessibilityRole="button" accessibilityLabel={`Hape faqen e «${l.titulli}»`} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
             <Text style={s.butonTekst}>Hape faqen</Text>
           </Pressable>
         )}
@@ -253,9 +253,9 @@ function Karta(p: { l: LiberFalas; g: GjendjaEKartes; onShkarko: (l: LiberFalas)
 const s = StyleSheet.create({
   ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
   kerkimi: { paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s, gap: HAPESIRA.s },
-  rreshtiKerkimit: { flexDirection: 'row', gap: HAPESIRA.s, alignItems: 'center' },
-  fusha: { flex: 1, minHeight: PREKJA_MIN, color: NGJYRA.vije, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.l, fontSize: SHKRONJA.madhesi.m },
-  cipat: { flexDirection: 'row', gap: HAPESIRA.s },
+  rreshtiKerkimit: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s, alignItems: 'center' },
+  fusha: { flexGrow: 1, flexBasis: 200, minWidth: 160, minHeight: PREKJA_MIN, color: NGJYRA.vije, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.l, fontSize: SHKRONJA.madhesi.m },
+  cipat: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s },
   cipa: { minHeight: PREKJA_MIN, justifyContent: 'center', paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   cipaZgjedhur: { backgroundColor: NGJYRA.nateLart, borderColor: NGJYRA.koka },
   cipaTekst: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
@@ -274,7 +274,6 @@ const s = StyleSheet.create({
   butonLexo: { borderColor: NGJYRA.duart },
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   ceket: { opacity: 0.5 },
-  shtypur: { opacity: 0.7 },
   qender: { alignItems: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, textAlign: 'center' },
   atribuimi: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, textAlign: 'center', paddingTop: HAPESIRA.xl },

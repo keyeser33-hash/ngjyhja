@@ -6,8 +6,9 @@ import { eshtePaSkedar } from '../kontrata/kopja';
 import type { RaftiFalas } from '../kontrata/rafti';
 import type { KodiFushes, VazoNeFushe } from '../kontrata/plani';
 import type { Id } from '../kontrata/modeli';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEFushes } from './FletaEFushes';
+import { FletaView } from './FletaHyrese';
 import { Koka } from './Koka';
 import { etiketaEVeprimitTeFusha, njoftimIVendosjes, vazoELibrit } from './logjikaEPlanit';
 import { Shishja } from './Shishja';
@@ -260,7 +261,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           onPress={onRaftiFalas}
           accessibilityRole="button"
           accessibilityLabel="Libra falas. Gutenberg dhe Wikisource."
-          style={({ pressed }) => [s.falas, pressed && s.shtypur]}
+          style={({ pressed }) => [s.falas, pressed && SHTYPUR]}
         >
           <Text style={s.falasTekst}>Libra falas · Gutenberg dhe Wikisource</Text>
           <Text style={s.falasShigjeta}>›</Text>
@@ -269,7 +270,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           onPress={onPlani}
           accessibilityRole="button"
           accessibilityLabel="Plani i zhvillimit. 7 fusha."
-          style={({ pressed }) => [s.falas, pressed && s.shtypur]}
+          style={({ pressed }) => [s.falas, pressed && SHTYPUR]}
         >
           <Text style={s.falasTekst}>Plani i zhvillimit · 7 fusha</Text>
           <Text style={s.falasShigjeta}>›</Text>
@@ -283,7 +284,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
         {gjendja.lloji === 'gabim' && (
           <View style={s.qender}>
             <Text style={s.teksti} accessibilityRole="alert">{MESAZHET.gabimNgarkimi}</Text>
-            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={s.buton}>
+            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Provo përsëri</Text>
             </Pressable>
           </View>
@@ -373,13 +374,13 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                   accessibilityRole="button"
                   accessibilityLabel="Shto një libër. PDF ose EPUB nga telefoni, skedari mbetet në telefon."
                   accessibilityState={{ disabled: p.zene, busy: p.zene }}
-                  style={({ pressed }) => [s.qeliza, pressed && s.shtypur]}
+                  style={({ pressed }) => [s.qeliza, pressed && SHTYPUR]}
                 >
                   <View style={[s.zona, { height: zonaL }]}>
                     <Shishja pjesa={0} ngjyra={NGJYRA.vije} gjeresia={sh.gjeresia} bosh levizjaEReduktuar={p.levizjaEReduktuar} />
                   </View>
-                  <Text style={s.titulliLibrit} numberOfLines={1}>Shto një libër</Text>
-                  <Text style={s.nentitulli} numberOfLines={3}>PDF ose EPUB nga telefoni · skedari mbetet në telefon</Text>
+                  <Text style={s.titulliLibrit}>Shto një libër</Text>
+                  <Text style={s.nentitulli}>PDF ose EPUB nga telefoni · skedari mbetet në telefon</Text>
                 </Pressable>
               </View>
             );
@@ -394,7 +395,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                 accessibilityRole="button"
                 accessibilityLabel={paSkedar ? etiketaEPaSkedar(q.l.liber.titulli) : `Hap «${q.l.liber.titulli}», ${tekstiPerqindjes}`}
                 accessibilityHint={paSkedar ? undefined : 'Mbaje shtypur për të hequr nga rafti'}
-                style={({ pressed }) => [s.qeliza, pressed && s.shtypur]}
+                style={({ pressed }) => [s.qeliza, pressed && SHTYPUR]}
               >
                 <View style={[s.zona, { height: zonaL }, paSkedar && s.zbehur]}>
                   <Shishja pjesa={pjesaELexuar(q.l.pozicioni)} ngjyra={ngjyraEShishes(q.indeksi)} gjeresia={sh.gjeresia} levizjaEReduktuar={p.levizjaEReduktuar} />
@@ -406,9 +407,9 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                 onPress={() => p.onVeprime(q.l)}
                 accessibilityRole="button"
                 accessibilityLabel={`Veprime për «${q.l.liber.titulli}»`}
-                style={({ pressed }) => [s.tripika, pressed && s.shtypur]}
+                style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}
               >
-                <Text style={s.tripikaTekst}>…</Text>
+                <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
               </Pressable>
             </View>
           );
@@ -422,19 +423,19 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShka
   const titulli = p.veprimi.liber.liber.titulli;
   return (
     <View style={s.mbulesa}>
-      <Pressable style={s.perdele} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <View style={s.flete} accessibilityViewIsModal>
+      <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
+      <FletaView style={s.flete} accessibilityViewIsModal>
         {p.veprimi.hapi === 'veprime' ? (
           <>
-            <Text style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
+            <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
             {p.paSkedar && (
               <>
                 <Text style={s.fleteTeksti}>Ky libër nuk ka skedar në këtë telefon.</Text>
-                <Pressable onPress={p.onZgjidhSkedarin} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel="Zgjidh skedarin" accessibilityState={{ disabled: p.skedariZene !== null, busy: p.skedariZene === 'zgjidh' }} style={s.fleteVeprimi}>
+                <Pressable onPress={p.onZgjidhSkedarin} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel="Zgjidh skedarin" accessibilityState={{ disabled: p.skedariZene !== null, busy: p.skedariZene === 'zgjidh' }} style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}>
                   <Text style={s.butonTekst}>{p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : 'Zgjidh skedarin'}</Text>
                 </Pressable>
                 {p.mundShkarkim && (
-                  <Pressable onPress={p.onShkarkoPerseri} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel="Shkarko përsëri" accessibilityState={{ disabled: p.skedariZene !== null, busy: p.skedariZene === 'shkarko' }} style={s.fleteVeprimi}>
+                  <Pressable onPress={p.onShkarkoPerseri} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel="Shkarko përsëri" accessibilityState={{ disabled: p.skedariZene !== null, busy: p.skedariZene === 'shkarko' }} style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}>
                     <Text style={s.butonTekst}>{p.skedariZene === 'shkarko' ? 'Po shkarkohet…' : 'Shkarko përsëri'}</Text>
                   </Pressable>
                 )}
@@ -442,13 +443,13 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShka
                 {p.gabimiSkedarit !== null && <Text style={s.fleteGabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.gabimiSkedarit}</Text>}
               </>
             )}
-            <Pressable onPress={p.onFusha} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} accessibilityState={{ disabled: p.skedariZene !== null }} style={[s.fleteVeprimi, p.skedariZene !== null && s.zbehur]}>
+            <Pressable onPress={p.onFusha} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} accessibilityState={{ disabled: p.skedariZene !== null }} style={({ pressed }) => [s.fleteVeprimi, p.skedariZene !== null && s.zbehur, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>{p.etiketaEFushes}</Text>
             </Pressable>
-            <Pressable onPress={p.onKonfirmo} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} accessibilityState={{ disabled: p.skedariZene !== null }} style={[s.fleteVeprimi, p.skedariZene !== null && s.zbehur]}>
+            <Pressable onPress={p.onKonfirmo} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} accessibilityState={{ disabled: p.skedariZene !== null }} style={({ pressed }) => [s.fleteVeprimi, p.skedariZene !== null && s.zbehur, pressed && SHTYPUR]}>
               <Text style={s.fleteVeprimiTekst}>Hiqe nga rafti</Text>
             </Pressable>
-            <Pressable onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Anulo" style={s.fleteVeprimi}>
+            <Pressable onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}>
               <Text style={s.butonTekstVije}>Anulo</Text>
             </Pressable>
           </>
@@ -456,16 +457,16 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShka
           <>
             <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli, p.kaVend)}</Text>
             <View style={s.fleteRresht}>
-              <Pressable onPress={p.onMbrapaNgaKonfirmimi} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
+              <Pressable onPress={p.onMbrapaNgaKonfirmimi} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.fleteButon, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>Anulo</Text>
               </Pressable>
-              <Pressable onPress={p.onHiq} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: p.zene }} style={[s.buton, s.fleteButon, s.rrezik]}>
+              <Pressable onPress={p.onHiq} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: p.zene }} style={({ pressed }) => [s.buton, s.fleteButon, s.rrezik, pressed && SHTYPUR]}>
                 <Text style={s.rrezikTekst}>{p.zene ? 'Po hiqet…' : 'Hiqe'}</Text>
               </Pressable>
             </View>
           </>
         )}
-      </View>
+      </FletaView>
     </View>
   );
 }
@@ -485,7 +486,6 @@ const s = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: NGJYRA.vijeHolle,
     borderBottomWidth: 4, borderBottomColor: NGJYRA.nateThelle,
   },
-  shtypur: { opacity: 0.7 },
   // Only the bottle is dimmed, never the text (lesson 49).
   zbehur: { opacity: 0.4 },
   falas: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: ANESORE, marginTop: HAPESIRA.xs, paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.m, backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle },

@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { QELLIMET_DITORE } from '../kontrata/depo';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 
 /** The daily goal chips (QELLIMET_DITORE). `qellimi` null while it is still being read: nothing is selected and nothing can be tapped. */
 export function ChipetEQellimit(p: { qellimi: number | null; zene: boolean; onZgjidh: (minuta: number) => void }): JSX.Element {
@@ -17,9 +17,9 @@ export function ChipetEQellimit(p: { qellimi: number | null; zene: boolean; onZg
             accessibilityRole="radio"
             accessibilityLabel={`${m} minuta në ditë`}
             accessibilityState={{ selected: zgjedhur, disabled: p.zene || p.qellimi === null }}
-            style={({ pressed }) => [s.chip, zgjedhur && s.chipZgjedhur, pressed && s.shtypur]}
+            style={({ pressed }) => [s.chip, zgjedhur && s.chipZgjedhur, pressed && SHTYPUR]}
           >
-            <Text style={[s.tekst, zgjedhur && s.tekstZgjedhur]}>{m} min</Text>
+            <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={[s.tekst, zgjedhur && s.tekstZgjedhur]}>{m} min</Text>
           </Pressable>
         );
       })}
@@ -33,5 +33,4 @@ const s = StyleSheet.create({
   chipZgjedhur: { backgroundColor: NGJYRA.vije, borderColor: NGJYRA.vije },
   tekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
   tekstZgjedhur: { color: NGJYRA.nate, fontWeight: '600' },
-  shtypur: { opacity: 0.7 },
 });

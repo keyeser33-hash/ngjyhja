@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Id, Pozicioni } from '../kontrata/modeli';
 import { CILESIMET_BAZE, GJATESIA_MAKS_SHENIMIT, GabimDepoje, type CilesimetLeximit, type Depo, type IdeNeThesar, type TemaLeximit } from '../kontrata/depo';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import type { Vendi } from '../kontrata/mesazhet';
 import { GABIM_JO_LIBER, VENDET, ditaVendore } from '../kontrata/ndihmese';
-import { useLevizjaEReduktuar } from '../kontrata/levizja';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useHyrja, useLevizjaEReduktuar } from '../kontrata/levizja';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { dridh } from '../kontrata/dridhja';
 import { Host } from './Host';
 import type { HostiLexuesit } from './host.types';
@@ -30,6 +31,7 @@ type Njoftimi = { ideId: Id; vendi: Vendi };
 
 export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; onMbyll: () => void }): JSX.Element {
   const { depo, liberId, onMbyll } = p;
+  const { top: siper } = useSafeAreaInsets(); // the note sheet sits below the safe area: KeyboardAvoidingView needs that offset on a notched iPhone (lesson 48)
   const [faqjaHtml, setFaqjaHtml] = useState<string | null>(null);
   const [faza, setFaza] = useState<Faza>('ngarkim');
   const [gabimi, setGabimi] = useState<string | null>(null);
@@ -412,17 +414,17 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     <View style={st.rrenja} testID="ekrani-lexuesi">
       <View style={st.krye}>
         <View style={st.titulliKuti}>
-          <Text style={st.titulli} numberOfLines={1} accessibilityRole="header" testID="titulli">{titulli}</Text>
-          {vendi !== '' && <Text style={st.vendi} accessibilityLabel={`Vendi: ${vendi}`} testID="vendi">{vendi}</Text>}
+          <Text style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={2} accessibilityRole="header" testID="titulli">{titulli}</Text>
+          {vendi !== '' && <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLabel={`Vendi: ${vendi}`} testID="vendi">{vendi}</Text>}
         </View>
         {idete.length > 0 && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Idetë e këtij libri" accessibilityHint={tekstiNumritTeIdeve(idete.length)} testID="btn-idete"
-            onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={st.butoni}>
-            <Text style={st.tekstButoni}>{tekstiNumritTeIdeve(idete.length)}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Idetë e këtij libri: ${tekstiNumritTeIdeve(idete.length)}`} testID="btn-idete"
+            onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
+            <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>{tekstiNumritTeIdeve(idete.length)}</Text>
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Mbaro leximin" testID="btn-mbaro" onPress={mbaro} style={st.butoni}>
-          <Text style={st.tekstButoni}>Mbaro</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mbaro leximin" testID="btn-mbaro" onPress={mbaro} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
+          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Mbaro</Text>
         </Pressable>
       </View>
 
@@ -432,14 +434,14 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         )}
         {faza === 'ngarkim' && (
           <View style={st.mbulese} testID="gjendje-ngarkim">
-            <ActivityIndicator size="large" color={n.teksti} />
+            <ActivityIndicator size="large" color={n.teksti} accessibilityElementsHidden importantForAccessibility="no" />
             <Text style={st.mesazhi} accessibilityLiveRegion="polite">Po hapet libri…</Text>
           </View>
         )}
         {faza === 'mungon' && (
           <View style={st.mbulese} testID="gjendje-mungon">
             <Text style={st.mesazhi} accessibilityRole="alert">{GABIM_JO_NE_RAFT}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={st.butoniKryesor}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
               <Text style={st.tekstKryesor}>Kthehu</Text>
             </Pressable>
           </View>
@@ -449,11 +451,11 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
             <Text style={st.mesazhi} accessibilityRole="alert">{gabimi}</Text>
             <View style={st.rreshtiButonash}>
               {mundetProvohet(gabimi ?? '') && (
-                <Pressable accessibilityRole="button" accessibilityLabel="Provo përsëri" testID="btn-provo" onPress={() => setProvo((k) => k + 1)} style={st.butoniKryesor}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Provo përsëri" testID="btn-provo" onPress={() => setProvo((k) => k + 1)} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
                   <Text style={st.tekstKryesor}>Provo përsëri</Text>
                 </Pressable>
               )}
-              <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={mundetProvohet(gabimi ?? '') ? st.butoni : st.butoniKryesor}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={({ pressed }) => [mundetProvohet(gabimi ?? '') ? st.butoni : st.butoniKryesor, pressed && SHTYPUR]}>
                 <Text style={mundetProvohet(gabimi ?? '') ? st.tekstButoni : st.tekstKryesor}>Kthehu</Text>
               </Pressable>
             </View>
@@ -461,143 +463,149 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         )}
 
         {gati && zgj !== null && (
-          <View style={st.shiriti} testID="shiriti-kapjes">
+          <HyrjaPoshte style={st.shiriti} testID="shiriti-kapjes">
             <View style={st.rreshtiFjalise}>
               <Text style={st.fjalia} numberOfLines={2} testID="fjalia-zgjedhur">{`«${zgj.teksti}»`}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Mbyll zgjedhjen" testID="btn-hiq-zgjedhjen" onPress={hiqZgjedhjen} style={st.butoniX}>
-                <Text style={st.tekstButoni}>×</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Mbyll zgjedhjen" testID="btn-hiq-zgjedhjen" onPress={hiqZgjedhjen} style={({ pressed }) => [st.butoniX, pressed && SHTYPUR]}>
+                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>×</Text>
               </Pressable>
             </View>
             {gabimiKapjes !== null && <Text style={st.gabimiKapjes} accessibilityRole="alert" testID="gabim-kapjes">{gabimiKapjes}</Text>}
             <View style={st.rreshtiVendeve}>
               {VENDET.map((v) => (
-                <Pressable key={v.vendi} accessibilityRole="button" accessibilityLabel={`Kap te ${v.emri}`} accessibilityHint={v.cilesia} testID={`kap-${v.vendi}`}
-                  onPress={() => { void kap(v.vendi); }} style={st.vendi_}>
+                <Pressable key={v.vendi} accessibilityRole="button" accessibilityLabel={`Kap te ${v.emri}: ${v.cilesia}`} testID={`kap-${v.vendi}`}
+                  onPress={() => { void kap(v.vendi); }} style={({ pressed }) => [st.vendi_, pressed && SHTYPUR]}>
                   <View style={[st.rrethi, { backgroundColor: ngjyraEVendit(v.vendi) }]} />
-                  <Text style={st.emriVendit}>{v.emri}</Text>
-                  <Text style={st.cilesia}>{v.cilesia}</Text>
+                  <Text style={st.emriVendit} maxFontSizeMultiplier={SHKALLA_MAKS}>{v.emri}</Text>
+                  <Text style={st.cilesia} maxFontSizeMultiplier={SHKALLA_MAKS}>{v.cilesia}</Text>
                 </Pressable>
               ))}
             </View>
-          </View>
+          </HyrjaPoshte>
         )}
         {gati && zgj === null && njoftimi !== null && (
-          <View style={st.shiriti} testID="njoftimi-kapjes">
+          <HyrjaPoshte style={st.shiriti} testID="njoftimi-kapjes">
             <Text style={st.njoftimi} accessibilityLiveRegion="polite">{tekstiNjoftimit(njoftimi.vendi)}</Text>
             {gabimiKapjes !== null && <Text style={st.gabimiKapjes} accessibilityRole="alert" testID="gabim-kapjes">{gabimiKapjes}</Text>}
             <View style={st.rreshtiPanelit}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Shënim" testID="btn-shenim" onPress={hapShenimin} style={[st.butoni, st.i_gjere]}>
-                <Text style={st.tekstButoni}>Shënim</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Shënim" testID="btn-shenim" onPress={hapShenimin} style={({ pressed }) => [[st.butoni, st.i_gjere], pressed && SHTYPUR]}>
+                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Shënim</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Zhbëj" testID="btn-zhbej" onPress={() => { void zhbej(); }} style={[st.butoni, st.i_gjere]}>
-                <Text style={st.tekstButoni}>Zhbëj</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Zhbëj" testID="btn-zhbej" onPress={() => { void zhbej(); }} style={({ pressed }) => [[st.butoni, st.i_gjere], pressed && SHTYPUR]}>
+                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Zhbëj</Text>
               </Pressable>
             </View>
-          </View>
+          </HyrjaPoshte>
         )}
 
         {gati && paneliHapur && (
-          <View style={st.paneli} testID="paneli-pamjes">
+          <HyrjaPoshte style={st.paneli} testID="paneli-pamjes">
             <View style={st.rreshtiPanelit}>
               <Pressable accessibilityRole="button" accessibilityLabel={llojiAktual === 'pdf' ? 'Zvogëlo faqen' : 'Zvogëlo shkronjat'} testID="btn-zvogelo"
                 accessibilityState={{ disabled: madh <= kuf.min }} disabled={madh <= kuf.min} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, -1))}
-                style={[st.butoniKatror, madh <= kuf.min && st.joAktiv]}><Text style={st.tekstButoni}>A−</Text></Pressable>
-              <Text style={st.vlera} accessibilityLiveRegion="polite" testID="vlera-madhesise">{tekstiMadhesise(llojiAktual, cil)}</Text>
+                style={({ pressed }) => [st.butoniKatror, madh <= kuf.min && st.joAktiv, pressed && SHTYPUR]}><Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>A−</Text></Pressable>
+              <Text style={st.vlera} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLiveRegion="polite" testID="vlera-madhesise">{tekstiMadhesise(llojiAktual, cil)}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel={llojiAktual === 'pdf' ? 'Zmadho faqen' : 'Zmadho shkronjat'} testID="btn-zmadho"
                 accessibilityState={{ disabled: madh >= kuf.max }} disabled={madh >= kuf.max} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, 1))}
-                style={[st.butoniKatror, madh >= kuf.max && st.joAktiv]}><Text style={st.tekstButoni}>A+</Text></Pressable>
+                style={({ pressed }) => [st.butoniKatror, madh >= kuf.max && st.joAktiv, pressed && SHTYPUR]}><Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>A+</Text></Pressable>
             </View>
             <View style={st.rreshtiPanelit}>
               {TEMAT.map((t) => (
                 <TemaButon key={t.tema} tema={t.tema} emri={t.emri} aktive={cil.tema === t.tema} onZgjidh={() => ndrysho({ tema: t.tema })} stilet={st} />
               ))}
             </View>
-          </View>
+          </HyrjaPoshte>
         )}
       </View>
 
       <View style={st.fundi}>
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja e mëparshme" testID="btn-mbrapa" disabled={!gati} accessibilityState={{ disabled: !gati }}
-          onPress={() => kthe('mbrapa')} style={[st.butoniFaqes, !gati && st.joAktiv]}>
-          <Text style={st.tekstButoni}>‹ Mbrapa</Text>
+          onPress={() => kthe('mbrapa')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>‹ Mbrapa</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Pamja e faqes" accessibilityState={{ expanded: paneliHapur, disabled: !gati }} testID="btn-aa"
-          disabled={!gati} onPress={() => setPaneliHapur((v) => !v)} style={[st.butoniAa, paneliHapur && st.aktive, !gati && st.joAktiv]}>
-          <Text style={[st.tekstButoni, paneliHapur && st.tekstAktive]}>Aa</Text>
+          disabled={!gati} onPress={() => setPaneliHapur((v) => !v)} style={({ pressed }) => [st.butoniAa, paneliHapur && st.aktive, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          <Text style={[st.tekstButoni, paneliHapur && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja tjetër" testID="btn-para" disabled={!gati} accessibilityState={{ disabled: !gati }}
-          onPress={() => kthe('para')} style={[st.butoniFaqes, !gati && st.joAktiv]}>
-          <Text style={st.tekstButoni}>Para ›</Text>
+          onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Para ›</Text>
         </Pressable>
       </View>
 
       {ideteHapur && (
         <View style={st.mbuleseFletes} testID="fleta-idete">
-          <Pressable accessibilityRole="button" accessibilityLabel="Mbyll listën e ideve" style={st.perde} onPress={() => setIdeteHapur(false)} />
-          <View style={st.fleta}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mbyll listën e ideve" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => setIdeteHapur(false)} />
+          <HyrjaPoshte style={st.fleta} accessibilityViewIsModal>
             <View style={st.rreshtiPanelit}>
               <Text style={st.titulliFletes} accessibilityRole="header">Idetë e këtij libri</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Mbyll listën e ideve" testID="btn-mbyll-idete" onPress={() => setIdeteHapur(false)} style={st.butoniX}>
-                <Text style={st.tekstButoni}>×</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Mbyll listën e ideve" testID="btn-mbyll-idete" onPress={() => setIdeteHapur(false)} style={({ pressed }) => [st.butoniX, pressed && SHTYPUR]}>
+                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>×</Text>
               </Pressable>
             </View>
             <ScrollView style={st.lista} contentContainerStyle={st.listaPerbrenda}>
               {idete.map((x) => (
                 <Pressable key={x.ide.id} accessibilityRole="button" accessibilityLabel={`Shko te fjalia: ${x.ide.teksti}`} testID={`ide-${x.ide.id}`}
-                  onPress={() => shkoTeIdeja(x)} style={[st.karta, { borderLeftColor: ngjyraEVendit(x.ide.vendi) }]}>
+                  onPress={() => shkoTeIdeja(x)} style={({ pressed }) => [st.karta, { borderLeftColor: ngjyraEVendit(x.ide.vendi) }, pressed && SHTYPUR]}>
                   <Text style={st.fjaliaKartes}>{x.ide.teksti}</Text>
                   {x.ide.shenimi ? <Text style={st.shenimiKartes}>{x.ide.shenimi}</Text> : null}
                 </Pressable>
               ))}
             </ScrollView>
-          </View>
+          </HyrjaPoshte>
         </View>
       )}
 
       {shenimiId !== null && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.mbuleseFletes} testID="fleta-shenimit">
-          <Pressable accessibilityRole="button" accessibilityLabel="Mbyll shënimin" style={st.perde} onPress={() => mbyllPjesen('shenimi')} />
-          <View style={st.fleta}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit">
+          <Pressable accessibilityRole="button" accessibilityLabel="Mbyll shënimin" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => mbyllPjesen('shenimi')} />
+          <HyrjaPoshte style={st.fleta}>
             <Text style={st.titulliFletes} accessibilityRole="header">Shënim</Text>
             <TextInput value={shenimiTeksti} onChangeText={setShenimiTeksti} multiline maxLength={GJATESIA_MAKS_SHENIMIT} autoFocus
               accessibilityLabel="Shënimi" placeholder="Shkruaj një shënim" placeholderTextColor={n.zbehte} style={st.fusha} testID="fusha-shenimit" />
             {gabimiShenimit !== null && <Text style={st.gabimiKapjes} accessibilityRole="alert" testID="gabim-shenimit">{gabimiShenimit}</Text>}
             <View style={st.rreshtiPanelit}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Anulo" testID="btn-anulo-shenimin" onPress={() => mbyllPjesen('shenimi')} style={[st.butoni, st.i_gjere]}>
-                <Text style={st.tekstButoni}>Anulo</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Anulo" testID="btn-anulo-shenimin" onPress={() => mbyllPjesen('shenimi')} style={({ pressed }) => [[st.butoni, st.i_gjere], pressed && SHTYPUR]}>
+                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Anulo</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Ruaj" testID="btn-ruaj-shenimin" onPress={() => { void ruajShenimin(); }} style={[st.butoniKryesor, st.i_gjere]}>
-                <Text style={st.tekstKryesor}>Ruaj</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Ruaj" testID="btn-ruaj-shenimin" onPress={() => { void ruajShenimin(); }} style={({ pressed }) => [[st.butoniKryesor, st.i_gjere], pressed && SHTYPUR]}>
+                <Text style={st.tekstKryesor} maxFontSizeMultiplier={SHKALLA_MAKS}>Ruaj</Text>
               </Pressable>
             </View>
-          </View>
+          </HyrjaPoshte>
         </KeyboardAvoidingView>
       )}
 
       {karta !== null && (
         <View style={st.mbuleseFletes} testID="karta-seances">
           <View style={st.perde} />
-          <View style={st.kartaSeances} accessibilityViewIsModal>
+          <HyrjaPoshte style={st.kartaSeances} accessibilityViewIsModal>
             <Text style={st.etiketaSeances} accessibilityRole="header" accessibilityLabel="Mbyllja e seancës">Seanca</Text>
             <Text style={st.kohaSeances} testID="seanca-koha">{karta.koha}</Text>
             <Text style={st.rrugaSeances} testID="seanca-rruga">{karta.rruga}</Text>
             {karta.ide !== null && <Text style={st.rrugaSeances} testID="seanca-ide">{karta.ide}</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu-seance" onPress={onMbyll} style={st.butoniKryesor}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu-seance" onPress={onMbyll} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
               <Text style={st.tekstKryesor}>Kthehu</Text>
             </Pressable>
-          </View>
+          </HyrjaPoshte>
         </View>
       )}
     </View>
   );
 }
 
+/** A sheet or card that arrives from below (phase 9, rule 52): a short slide and fade, none with reduced motion. */
+function HyrjaPoshte(p: { style: StyleProp<ViewStyle>; children: ReactNode; testID?: string; accessibilityViewIsModal?: boolean }) {
+  const hyrja = useHyrja('poshte');
+  return <Animated.View style={[p.style, hyrja]} testID={p.testID} accessibilityViewIsModal={p.accessibilityViewIsModal}>{p.children}</Animated.View>;
+}
+
 function TemaButon(p: { tema: TemaLeximit; emri: string; aktive: boolean; onZgjidh: () => void; stilet: ReturnType<typeof stilet> }) {
   const st = p.stilet;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Tema ${p.emri}`} accessibilityState={{ selected: p.aktive }} testID={`tema-${p.tema}`}
-      onPress={p.onZgjidh} style={[st.butoniTema, p.aktive && st.aktive]}>
-      <Text style={[st.tekstButoni, p.aktive && st.tekstAktive]}>{p.emri}</Text>
+      onPress={p.onZgjidh} style={({ pressed }) => [st.butoniTema, p.aktive && st.aktive, pressed && SHTYPUR]}>
+      <Text style={[st.tekstButoni, p.aktive && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.emri}</Text>
     </Pressable>
   );
 }
@@ -608,7 +616,7 @@ function stilet(n: NgjyratTemes) {
     rrenja: { flex: 1, backgroundColor: n.fonu },
     krye: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, gap: HAPESIRA.m, minHeight: PREKJA_MIN + HAPESIRA.s },
     titulliKuti: { flex: 1, minWidth: 0 },
-    titulli: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
+    titulli: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l },
     vendi: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s },
     lexuesi: { flex: 1 },
     mbulese: { ...StyleSheet.absoluteFill as object, backgroundColor: n.fonu, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
@@ -630,7 +638,7 @@ function stilet(n: NgjyratTemes) {
     rreshtiPanelit: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, justifyContent: 'space-between' },
     shiriti: { position: 'absolute', left: HAPESIRA.m, right: HAPESIRA.m, bottom: HAPESIRA.s, backgroundColor: n.fonu, borderWidth: 1, borderColor: n.vija, borderRadius: RREZE.l, padding: HAPESIRA.m, gap: HAPESIRA.m },
     rreshtiFjalise: { flexDirection: 'row', alignItems: 'flex-start', gap: HAPESIRA.s },
-    fjalia: { flex: 1, color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m, lineHeight: 22 },
+    fjalia: { flex: 1, color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
     butoniX: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
     rreshtiVendeve: { flexDirection: 'row', gap: HAPESIRA.xs },
     vendi_: { flex: 1, minHeight: PREKJA_MIN, alignItems: 'center', gap: HAPESIRA.xs },
@@ -643,12 +651,12 @@ function stilet(n: NgjyratTemes) {
     mbuleseFletes: { ...StyleSheet.absoluteFill as object, justifyContent: 'flex-end' },
     perde: { ...StyleSheet.absoluteFill as object, backgroundColor: NGJYRA.xham },
     fleta: { backgroundColor: n.fonu, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderWidth: 1, borderColor: n.vija, padding: HAPESIRA.l, gap: HAPESIRA.m, maxHeight: '75%' },
-    titulliFletes: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
+    titulliFletes: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l },
     lista: { flexGrow: 0 },
     listaPerbrenda: { gap: HAPESIRA.s },
     karta: { minHeight: PREKJA_MIN, borderLeftWidth: 4, borderRadius: RREZE.s, backgroundColor: n.vija, paddingVertical: HAPESIRA.m, paddingHorizontal: HAPESIRA.m, gap: HAPESIRA.xs },
     fjaliaKartes: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
-    shenimiKartes: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s, fontStyle: 'italic' },
+    shenimiKartes: { color: n.zbehte, fontFamily: SHKRONJA.serifPjerret, fontSize: SHKRONJA.madhesi.s },
     fusha: { minHeight: PREKJA_MIN * 2, borderWidth: 1, borderColor: n.vija, borderRadius: RREZE.m, padding: HAPESIRA.m, color: n.teksti, fontSize: SHKRONJA.madhesi.m, textAlignVertical: 'top' },
     kartaSeances: { backgroundColor: n.fonu, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderWidth: 1, borderColor: n.vija, padding: HAPESIRA.xl, gap: HAPESIRA.m, alignItems: 'center' },
     etiketaSeances: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', textTransform: 'uppercase' },

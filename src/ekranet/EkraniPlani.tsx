@@ -4,7 +4,7 @@ import { type Depo, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo'
 import type { Id, Seanca } from '../kontrata/modeli';
 import { FUSHAT, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, type RaftiFalas } from '../kontrata/rafti';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { Koka } from './Koka';
 import { meShkarkim, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
@@ -151,7 +151,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
       {gjendja.lloji === 'gabim' && (
         <View style={s.qender}>
           <Text style={s.teksti} accessibilityRole="alert" accessibilityLiveRegion="polite">{MESAZHET_E_PLANIT.gabimNgarkimi}</Text>
-          <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+          <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
             <Text style={s.butonTekst}>Provo përsëri</Text>
           </Pressable>
         </View>
@@ -178,7 +178,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
                           accessibilityRole="button"
                           accessibilityLabel={etiketaEKartes(v, g?.lloji === 'gabim')}
                           accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-                          style={({ pressed }) => [s.buton, v.lloji !== 'shkarko' && s.butonLexo, pressed && s.shtypur]}
+                          style={({ pressed }) => [s.buton, v.lloji !== 'shkarko' && s.butonLexo, pressed && SHTYPUR]}
                         >
                           {shkarkim ? (
                             <View style={s.brenda} accessibilityLiveRegion="polite">
@@ -194,7 +194,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
                         onPress={() => onFusha(k.fusha)}
                         accessibilityRole="button"
                         accessibilityLabel={`Hape fushën ${FUSHAT.find((f) => f.kodi === k.fusha)?.emri ?? ''}`}
-                        style={({ pressed }) => [s.buton, pressed && s.shtypur]}
+                        style={({ pressed }) => [s.buton, pressed && SHTYPUR]}
                       >
                         <Text style={s.butonTekst}>Hape fushën</Text>
                       </Pressable>
@@ -214,7 +214,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
                 onPress={() => onFusha(f.kodi)}
                 accessibilityRole="button"
                 accessibilityLabel={etiketaEFushes(f.kodi, numrat)}
-                style={({ pressed }) => [s.fusha, !hapur && s.fushaNeMjegull, pressed && s.shtypur]}
+                style={({ pressed }) => [s.fusha, !hapur && s.fushaNeMjegull, pressed && SHTYPUR]}
               >
                 <View style={s.fushaTrupi}>
                   <Text style={s.fushaEmri}>{f.emri}</Text>
@@ -248,13 +248,12 @@ const s = StyleSheet.create({
   buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nate, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   butonLexo: { borderColor: NGJYRA.duart },
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  shtypur: { opacity: 0.7 },
   fusha: { minHeight: PREKJA_MIN + HAPESIRA.l, flexDirection: 'row', alignItems: 'center', backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, paddingVertical: HAPESIRA.m, paddingHorizontal: HAPESIRA.l, marginBottom: HAPESIRA.s, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   // A field in mist is dimmed only where there is no text: a dashed border and a faint bar. The row's opacity is not used, because it
   // would drag the text under 4.5:1 (secondary text on the card is 5.9:1 at full opacity, about 2.7:1 at 0.55).
   fushaNeMjegull: { borderStyle: 'dashed' },
   fushaTrupi: { flex: 1, gap: HAPESIRA.xs },
-  fushaEmri: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
+  fushaEmri: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l },
   fushaNumrat: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
   shiriti: { height: 4, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vijeHolle, overflow: 'hidden', marginTop: HAPESIRA.xs },
   shiritiMbushur: { height: 4, backgroundColor: NGJYRA.duart },
