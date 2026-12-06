@@ -14,5 +14,6 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | 7 | **Gati për përdorim**: hapat e parë, kopja rezervë dhe eksporti, kujtesa ditore, versioni 1.0.0 | e bërë |
 | 8 | **Figura e gjallë**: akulli kur mungon, avulli kur kap, kremtimi kur mbaron një libër, damarët e arit, guri te Sot, tingulli dhe dridhjet (plani i 6 dhj, vendimi "vazhdojme") | e bërë |
 | 9 | **Lustrimi dhe ndjesia**: kalimet drejt vendeve, Literata te titujt dhe te EPUB-i, ekranet bosh me figurën, shkronjat e mëdha, aksesueshmëria | e bërë |
+| 10 | **Shpejtësia dhe qëndrueshmëria**: matjet nga ky mjedis (skena e fshehur nuk vizaton; libri 40 MB hapet), "Matjet" te Cilësimet; matjet në telefon (nisja, kuadri, libri 40 MB, bateria) i bën pronari | pjesa e kodit e bërë; presin matjet në telefon |
 
 Jashtë planit derisa pronari të vendosë: lidhja e Kodrës me app-in, ndryshimet në skenë (gjendjet e ujit, gurët e çmuar), përkthimi me Claude (kërkon një shërbyes me çelës, jo në telefon), sinkronizimi me Supabase, publikimi në dyqane (kredencialet).

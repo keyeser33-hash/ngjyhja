@@ -1,3 +1,4 @@
+import './src/kontrata/matjet'; // first: its clock is the start of the app's JavaScript (phase 10)
 import { registerRootComponent } from 'expo';
 
 import App from './App';

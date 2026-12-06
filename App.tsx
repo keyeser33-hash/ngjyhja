@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { shenoButonat } from './src/kontrata/matjet';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
@@ -70,6 +71,7 @@ export default function App() {
   useEffect(() => { if (gabimShkronjash) console.warn('shkronjat', gabimShkronjash); }, [gabimShkronjash]);
   const shkronjatPerfunduan = shkronjatGati || gabimShkronjash !== null;
   useEffect(() => { if (shkronjatPerfunduan) SplashScreen.hideAsync().catch(() => undefined); }, [shkronjatPerfunduan]);
+  useEffect(() => { if (shkronjatPerfunduan) shenoButonat(); }, [shkronjatPerfunduan]); // phase 10: the figure screen and its buttons show once the fonts are settled
   useEffect(() => { const k = setTimeout(() => { SplashScreen.hideAsync().catch(() => undefined); }, 3000); return () => clearTimeout(k); }, []); // never held longer than 3 s
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
   const [vendi, vendosVendin] = useState<Vendndodhja>(BOTA);

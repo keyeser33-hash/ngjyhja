@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–9)
+# Kontrata (fazat 1–10)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -264,3 +264,16 @@ Rregullat:
 54. Shkronjat serif vijnë vetëm nga `SHKRONJA` (pa `fontWeight`/`fontStyle` mbi to); faqet EPUB përdorin Literata të futur në faqe, pa rrjet.
 55. Një vend bosh tregon `Bosh`: figura, një rresht i ngrohtë, të shumtën një rrugë përpara; kurrë faj.
 56. Faqja e leximit dërgon `gati` për një EPUB vetëm pasi shkronjat e kornizës kanë ardhur dhe vendi i ruajtur është treguar sërish (mësimi 71). Vetëm kthimi i faqes dhe kërcimi (`shko`) janë lëvizje; para tyre çdo `pozicioni` është `fillestar`.
+
+## Faza 10: Shpejtësia dhe qëndrueshmëria
+Burimi: plani "Ngjyhja: plani deri te aplikacioni i përsosur", faza 10 (matje në telefon; ndreqje vetëm ku matja tregon problem, MESIMET-skena 15).
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/matjet.ts` (i ri: `KOHA_E_NISJES`, `shenoButonat`, `shenoSkenen`, `nderpritSkenen`, `shenoLibrin`, `merrMatjet`, `rreshtatEMatjeve`), importi i parë te `index.ts`, shënimi i butonave te `App.tsx` |
+| ekranet | `src/bota/EkraniBota.tsx`: `shenoSkenen()` te `gati`, `nderpritSkenen()` kur skena dështon ose çmontohet para `gati`; "Matjet" te Cilësimet → Rreth |
+| lexuesi | `shenoLibrin()` nga hapja e lexuesit deri te `gati` i faqes |
+
+Rregullat:
+57. Matjet mbahen vetëm në kujtesë, për nisjen e tanishme; asgjë nuk ruhet dhe asgjë nuk dërgohet jashtë telefonit.
+58. Koha e figurës është vetëm e skenës së parë; nëse ajo ndërpritet para `gati`, nuk tregohet (një skenë e mëvonshme do numëronte kohën e kaluar gjetiu).

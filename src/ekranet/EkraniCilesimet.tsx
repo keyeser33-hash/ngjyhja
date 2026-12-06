@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { VERSIONI_I_APLIKACIONIT, type KujtesaDitore } from '../kontrata/aplikacioni';
+import { merrMatjet, rreshtatEMatjeve } from '../kontrata/matjet';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Kur } from '../kontrata/modeli';
@@ -44,6 +45,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const [kopja, setKopja] = useState<Kopja>({ lloji: 'bosh' });
   const [kopjaEFundit, setKopjaEFundit] = useState<Kur | null | undefined>(undefined);
   const [konfirmim, setKonfirmim] = useState(false);
+  const [matjet, setMatjet] = useState(() => rreshtatEMatjeve(merrMatjet())); // the numbers of this run (phase 10)
+  useEffect(() => { // the scene keeps loading behind this screen: read the numbers again each second while it is open
+    const k = setInterval(() => { const r = rreshtatEMatjeve(merrMatjet()); setMatjet((v) => (v.join('|') === r.join('|') ? v : r)); }, 1000);
+    return () => clearInterval(k);
+  }, []);
   const gjalle = useRef(true);
   const kopjaRef = useRef(false);
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
@@ -237,6 +243,10 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
             <Seksion titulli="Rreth">
               <Text style={s.emriIAplikacionit}>Ngjyhja {VERSIONI_I_APLIKACIONIT}</Text>
               <Text style={s.teksti}>{PRIVATESIA}</Text>
+              <View accessible accessibilityLabel={`Matjet. ${matjet.join(' ')}`} testID="matjet">
+                <Text style={s.etiketaMatjeve}>Matjet</Text>
+                {matjet.map((r) => <Text key={r} style={s.teksti}>{r}</Text>)}
+              </View>
               <Pressable onPress={onHapatEPare} accessibilityRole="button" accessibilityLabel="Hapat e parë" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>Hapat e parë</Text>
               </Pressable>
@@ -284,6 +294,7 @@ const s = StyleSheet.create({
   rreshtSwitch: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
   etiketaSwitch: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s + 1, lineHeight: 22 },
+  etiketaMatjeve: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.s },
   emriIAplikacionit: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
   kuti: { gap: HAPESIRA.s, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, backgroundColor: NGJYRA.nateLart, padding: HAPESIRA.m },
   rezultati: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s + 1, lineHeight: 22 },
