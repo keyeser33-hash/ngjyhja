@@ -1,6 +1,7 @@
-// Contract: on-device storage, phases 1 to 5. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
+// Contract: on-device storage, phases 1 to 6. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
 import type { Id, Ide, Liber, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vendi } from './mesazhet';
+import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from './plani';
 import type { Kur } from './modeli';
 
 /** Largest book file the app accepts (same limit the reader enforces). */
@@ -119,5 +120,18 @@ export interface Depo {
   fshiPlan(id: Id): Promise<void>;
   /** How many actions are done (each adds ink to Duart on the figure). */
   numeroPlanetEKryera(): Promise<number>;
+
+  // ---- Phase 6: the development plan (plani.ts). Pots never remove books, and removing a book never removes its pot.
+  /** Puts a book or a title in a field. Refuses an unknown field or subdivision, an unknown `liberId`, and a pot with no title.
+   *  When the book (or its `celesiFalas`) already has a pot, that pot moves to the new place and is returned: one pot per book. */
+  shtoVazo(v: VazoERe): Promise<Vazo>;
+  /** Oldest first. Optional filter: one field. */
+  listoVazot(f?: { fusha?: KodiFushes }): Promise<VazoNeFushe[]>;
+  /** Moves a pot; an unknown id, field or subdivision is refused. */
+  zhvendosVazon(id: Id, fusha: KodiFushes, nendarja: string): Promise<void>;
+  /** Takes the pot out of the field. The book stays on the shelf. */
+  fshiVazo(id: Id): Promise<void>;
+  /** Marks a book read (`mbaruar` = kur) or not read (null). An unknown book is refused. */
+  shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

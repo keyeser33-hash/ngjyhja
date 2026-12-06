@@ -162,3 +162,28 @@ Rregulla shtesë të fazës 5:
 33. Asgjë nuk hyn në depo pa kaluar kufirin e madhësisë dhe kontrollin `llojiNgaKoka`; një përgjigje që s'është EPUB nuk shkruhet askund.
 34. Burimi tregohet në çdo kartë te "Libra falas" ("Gutenberg", "Wikisource") dhe vetë skedari e mban (Gutenberg dhe WS Export e vendosin faqen e burimit brenda librit); teksti nuk paraqitet kurrë si i aplikacionit. Rafti i kuruar mban vetëm libra ku autori dhe përkthyesi kanë vdekur para më shumë se 70 vjetësh (MESIMET 44).
 35. Kërkesat nuk dërgojnë cookie (`credentials: 'omit'`); në telefon dërgojnë vetëm `User-Agent` të aplikacionit.
+
+## Faza 6: Plani i zhvillimit dhe historia
+
+Dizajni: `docs/DIZAJNI-faza-6.md`. Llojet e reja: `src/kontrata/plani.ts` (`FUSHAT`, `KodiFushes`, `Vazo`, `VazoERe`, `VazoNeFushe`, `gjendjaELibrit`, kufijtë); pesë metodat e reja te `depo.ts`; `LiberFalas.vendi` te `rafti.ts`; vendet `plani`, `fusha`, `historia` te `navigimi.ts`. `Liber.mbaruar` ishte te modeli që në fazën 0 dhe tani shkruhet.
+
+| Dosja | Pronari | Çfarë mban në fazën 6 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Tabela `vazot` (migrimi 5 → 6; IndexedDB versioni 6), pa lidhje fshirjeje me librin; `shenoTeLexuar`. |
+| `src/ekranet/` | `ekranet` | Ekranet Plani, Fusha, Historia; fleta e fushës; rreshtat e rinj te Biblioteka dhe Sot. |
+| `App.tsx` | orkestruesi | Vendet e reja dhe rruga mbrapa: fusha → plani → biblioteka; historia → sot. |
+
+Eksportet (ndryshimet), te `src/ekranet/index.ts`:
+
+- `EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: KodiFushes) => void; onLexo: (liberId: Id) => void; onMbrapa: () => void })`.
+- `EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushes; onLexo: (liberId: Id) => void; onMbrapa: () => void })`.
+- `EkraniHistoria(p: { depo: Depo; onMbrapa: () => void })`.
+- `EkraniBiblioteka` merr edhe `onPlani: () => void`; `EkraniSot` merr edhe `onHistoria: () => void`.
+
+Rregulla shtesë të fazës 6:
+
+36. Një libër zë një vend të vetëm në plan. Vendosja e tij diku tjetër e zhvendos, nuk e dyfishon.
+37. Heqja e një libri nga rafti nuk heq vazon; heqja e një vazoje nuk heq librin.
+38. "E lexuar" e thotë vetëm lexuesi (`shenoTeLexuar`); app-i vetëm e sugjeron mbi 95%.
+39. Rekomandimet thonë gjithmonë pse ("12 ide nga Mendja"); ftesat për një fushë të lënë nuk qortojnë.
+40. Numrat e historisë dalin nga seancat e ruajtura dhe ditët vendore (rregulli 24); asnjë numër nuk shpiket ose rrumbullakoset lart.

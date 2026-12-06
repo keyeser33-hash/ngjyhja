@@ -4,6 +4,7 @@
 // `https://wikisource.org/w/api.php` and exported as EPUB by WS Export: `https://ws-export.wmcloud.org/?format=epub-3&lang=mul&page=<title>`
 // (only `page` starts an export; `title` alone shows the form).
 import type { Liber } from './modeli';
+import type { KodiFushes } from './plani';
 
 export type BurimiFalas = 'gutenberg' | 'wikisource';
 export const EMRI_I_BURIMIT: Record<BurimiFalas, string> = { gutenberg: 'Gutenberg', wikisource: 'Wikisource' };
@@ -22,6 +23,8 @@ export interface LiberFalas {
   pershkrimi?: string;
   /** The book's page on the source's site, for a person to open in the browser when the download fails. */
   faqja: string;
+  /** Curated books only (phase 6): the field and subdivision the book belongs to, for the plan's suggestions. */
+  vendi?: { fusha: KodiFushes; nendarja: string };
 }
 
 export interface SeksionIRaftit { titulli: string; librat: LiberFalas[]; }
@@ -51,12 +54,14 @@ export function emriIGjuhes(kodi: string | null): string | null {
   return GJUHET[kodi.toLowerCase()] ?? kodi.toUpperCase();
 }
 
-const gutenberg = (id: number, titulli: string, autori: string, pershkrimi: string): LiberFalas => ({
-  celesi: `gutenberg:${id}`, burimi: 'gutenberg', titulli, autori, gjuha: 'en', pershkrimi, faqja: `https://www.gutenberg.org/ebooks/${id}`,
+type Ku = `${KodiFushes}/${string}`;
+const vendiNga = (ku: Ku) => { const [fusha, nendarja] = ku.split('/'); return { fusha: fusha as KodiFushes, nendarja }; };
+const gutenberg = (id: number, titulli: string, autori: string, pershkrimi: string, ku: Ku): LiberFalas => ({
+  celesi: `gutenberg:${id}`, burimi: 'gutenberg', titulli, autori, gjuha: 'en', pershkrimi, faqja: `https://www.gutenberg.org/ebooks/${id}`, vendi: vendiNga(ku),
 });
-const wikisource = (faqja: string, autori: string, pershkrimi: string): LiberFalas => ({
+const wikisource = (faqja: string, autori: string, pershkrimi: string, ku: Ku): LiberFalas => ({
   celesi: `wikisource:mul:${faqja}`, burimi: 'wikisource', titulli: faqja, autori, gjuha: 'sq', pershkrimi,
-  faqja: `https://wikisource.org/wiki/${encodeURIComponent(faqja.replace(/ /g, '_'))}`,
+  faqja: `https://wikisource.org/wiki/${encodeURIComponent(faqja.replace(/ /g, '_'))}`, vendi: vendiNga(ku),
 });
 
 /** The curated shelf. Every Gutenberg number was checked against its catalogue page on 6 Dec 2026; the Wikisource titles are pages of
@@ -67,33 +72,33 @@ export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
   {
     titulli: 'Në shqip',
     librat: [
-      wikisource('Bagëti e Bujqësija', 'Naim Frashëri', 'Poema e fshatit dhe e dashurisë për vendin (1886).'),
-      wikisource('Fjalët e Qiririt', 'Naim Frashëri', 'Qiriri që digjet për të ndriçuar të tjerët.'),
-      wikisource('Historia e Skënderbeut', 'Naim Frashëri', 'Epopeja e Naimit për Skënderbeun (1898).'),
+      wikisource('Bagëti e Bujqësija', 'Naim Frashëri', 'Poema e fshatit dhe e dashurisë për vendin (1886).', 'bota/natyra'),
+      wikisource('Fjalët e Qiririt', 'Naim Frashëri', 'Qiriri që digjet për të ndriçuar të tjerët.', 'mendja/kuptimi'),
+      wikisource('Historia e Skënderbeut', 'Naim Frashëri', 'Epopeja e Naimit për Skënderbeun (1898).', 'bota/historia'),
     ],
   },
   {
     titulli: 'Mendja e qetë',
     librat: [
-      gutenberg(2680, 'Meditations', 'Marcus Aurelius', 'Shënimet e një perandori për veten: si të jesh i qetë dhe i drejtë.'),
-      gutenberg(45109, 'The Enchiridion', 'Epiktet', 'Doracaku i stoikëve: dallo çfarë varet nga ti dhe çfarë jo.'),
-      gutenberg(4507, 'As a Man Thinketh', 'James Allen', 'Libër i shkurtër: mendimet tona i japin formë jetës.'),
+      gutenberg(2680, 'Meditations', 'Marcus Aurelius', 'Shënimet e një perandori për veten: si të jesh i qetë dhe i drejtë.', 'mendja/qetesia'),
+      gutenberg(45109, 'The Enchiridion', 'Epiktet', 'Doracaku i stoikëve: dallo çfarë varet nga ti dhe çfarë jo.', 'mendja/qetesia'),
+      gutenberg(4507, 'As a Man Thinketh', 'James Allen', 'Libër i shkurtër: mendimet tona i japin formë jetës.', 'mendja/psikologjia'),
     ],
   },
   {
     titulli: 'Koha dhe puna',
     librat: [
-      gutenberg(2274, 'How to Live on 24 Hours a Day', 'Arnold Bennett', 'Si ta përdorësh kohën pas punës për të rritur mendjen.'),
-      gutenberg(148, 'The Autobiography of Benjamin Franklin', 'Benjamin Franklin', 'Jeta e Franklinit dhe plani i tij me 13 virtyte.'),
-      gutenberg(2944, 'Essays — First Series', 'Ralph Waldo Emerson', 'Ese, mes tyre "Mbështetja te vetja" (Self-Reliance).'),
-      gutenberg(205, 'Walden', 'Henry David Thoreau', 'Dy vjet pranë një liqeni: të jetosh thjesht dhe me vëmendje.'),
+      gutenberg(2274, 'How to Live on 24 Hours a Day', 'Arnold Bennett', 'Si ta përdorësh kohën pas punës për të rritur mendjen.', 'produktiviteti/zakonet'),
+      gutenberg(148, 'The Autobiography of Benjamin Franklin', 'Benjamin Franklin', 'Jeta e Franklinit dhe plani i tij me 13 virtyte.', 'produktiviteti/disiplina'),
+      gutenberg(2944, 'Essays — First Series', 'Ralph Waldo Emerson', 'Ese, mes tyre "Mbështetja te vetja" (Self-Reliance).', 'mendja/kuptimi'),
+      gutenberg(205, 'Walden', 'Henry David Thoreau', 'Dy vjet pranë një liqeni: të jetosh thjesht dhe me vëmendje.', 'bota/natyra'),
     ],
   },
   {
     titulli: 'Pushteti dhe qyteti',
     librat: [
-      gutenberg(1232, 'The Prince', 'Niccolò Machiavelli', 'Si fitohet dhe si mbahet pushteti.'),
-      gutenberg(1497, 'The Republic', 'Platoni', 'Çfarë është drejtësia dhe si do të ishte qyteti i mirë.'),
+      gutenberg(1232, 'The Prince', 'Niccolò Machiavelli', 'Si fitohet dhe si mbahet pushteti.', 'biznesi/drejtimi'),
+      gutenberg(1497, 'The Republic', 'Platoni', 'Çfarë është drejtësia dhe si do të ishte qyteti i mirë.', 'mendja/kuptimi'),
     ],
   },
 ];
