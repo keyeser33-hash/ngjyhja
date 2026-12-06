@@ -18,7 +18,7 @@ import { ETIKETAT_E_ANEVE, KOHA_E_DAMARIT_MS, TEKSTI_I_DAMARIT, celesiIBojes, ce
 import type { NgjarjaEFigures, PasKremtimit } from './logjika';
 import { gjeometria } from './gjeometria';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
-import { shenoSkenen } from '../kontrata/matjet';
+import { nderpritSkenen, shenoSkenen } from '../kontrata/matjet';
 
 const KOHA_MAKS_MS = 30000;
 const ANET: Ana[] = ['sot', 'thesari', 'rruga', 'biblioteka'];
@@ -85,7 +85,8 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const [ky, setKy] = useState(0);
   const [faza, setFazaState] = useState<Faza>('ngarkim');
   const fazaRef = useRef<Faza>('ngarkim');
-  const setFaza = useCallback((f: Faza) => { fazaRef.current = f; setFazaState(f); }, []);
+  const setFaza = useCallback((f: Faza) => { fazaRef.current = f; setFazaState(f); if (f === 'gabim') nderpritSkenen(); }, []);
+  useEffect(() => () => { if (fazaRef.current !== 'gati') nderpritSkenen(); }, []); // phase 10: left before it was ready, so its time is not a start
   const [gabimi, setGabimi] = useState('');
   const [varianti, setVarianti] = useState<Varianti | null>(null);
   const [ms, setMs] = useState<number | null>(null);

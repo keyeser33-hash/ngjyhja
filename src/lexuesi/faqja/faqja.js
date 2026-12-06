@@ -30,13 +30,6 @@
   // progress while a big book is parsed: the app restarts its open timer on it (at most twice a second)
   function ecuria() { var k = Date.now(); if (k - gjendja.ecuriaKoha < 500) return; gjendja.ecuriaKoha = k; dergo({ t: 'ecuria' }); }
 
-  function bashkoPjeset(pjeset) {
-    var n = 0, i;
-    for (i = 0; i < pjeset.length; i++) { if (!pjeset[i]) throw new Error('Mungon një pjesë e librit (' + i + ')'); n += pjeset[i].length; }
-    var u = new Uint8Array(n), k = 0;
-    for (i = 0; i < pjeset.length; i++) { u.set(pjeset[i], k); k += pjeset[i].length; }
-    return u;
-  }
   function nga64(b64) {
     var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
     for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
@@ -367,14 +360,13 @@
   window.__nga = function (m) {
     try {
       if (!m || typeof m !== 'object') return;
-      // each chunk is decoded as it arrives (every chunk but the last is a whole number of 4-character groups: MADHESIA_PJESES),
-      // so the base64 text of a big book is never held whole, joined, and decoded at once (MESIMET 75)
-      if (m.t === 'pjese') { pjesetE[m.i] = nga64(m.d); return; }
+      if (m.t === 'pjese') { pjesetE[m.i] = m.d; return; }
       if (m.t === 'pamja') { aplikoPamjen(m); return; }
       if (m.t === 'hap') {
-        // one buffer from the decoded chunks; the chunks are released at once (a big book is held twice only for this copy)
+        // release the chunk array and the joined string as soon as the bytes exist (a big book is held only once more)
         ecuria();
-        var bytes = bashkoPjeset(pjesetE); pjesetE = [];
+        var teksti = pjesetE.join(''); pjesetE = [];
+        var bytes = nga64(teksti); teksti = null;
         ecuria();
         (m.lloji === 'epub' ? hapEpub(bytes, m.nga) : hapPdf(bytes, m.nga)).catch(gabim); // before 'gati' this is fatal, after it only a note
       } else if (m.t === 'faqja') {

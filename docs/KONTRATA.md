@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–9)
+# Kontrata (fazat 1–10)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -270,11 +270,10 @@ Burimi: plani "Ngjyhja: plani deri te aplikacioni i përsosur", faza 10 (matje n
 
 | Pronari | Çfarë |
 |---|---|
-| orkestruesi | `src/kontrata/matjet.ts` (i ri: `KOHA_E_NISJES`, `shenoButonat`, `shenoSkenen`, `shenoLibrin`, `merrMatjet`, `rreshtatEMatjeve`), importi i parë te `index.ts`, shënimi i butonave te `App.tsx` |
-| bota | `shenoSkenen()` kur skena thotë `gati` |
-| lexuesi | `shenoLibrin()` nga hapja e lexuesit deri te `gati`; faqja kthen çdo pjesë base64 kur arrin |
-| ekranet | "Matjet" te Cilësimet → Rreth |
+| orkestruesi | `src/kontrata/matjet.ts` (i ri: `KOHA_E_NISJES`, `shenoButonat`, `shenoSkenen`, `nderpritSkenen`, `shenoLibrin`, `merrMatjet`, `rreshtatEMatjeve`), importi i parë te `index.ts`, shënimi i butonave te `App.tsx` |
+| ekranet | `src/bota/EkraniBota.tsx`: `shenoSkenen()` te `gati`, `nderpritSkenen()` kur skena dështon ose çmontohet para `gati`; "Matjet" te Cilësimet → Rreth |
+| lexuesi | `shenoLibrin()` nga hapja e lexuesit deri te `gati` i faqes |
 
 Rregullat:
-57. Faqja e leximit e kthen çdo `pjese` në bajte kur arrin dhe i bashkon një herë te `hap`; teksti base64 i librit nuk mbahet i plotë. Prandaj `MADHESIA_PJESES` mbetet shumëfish i 4-së (mësimi 75).
-58. Matjet mbahen vetëm në kujtesë, për nisjen e tanishme; asgjë nuk ruhet dhe asgjë nuk dërgohet jashtë telefonit.
+57. Matjet mbahen vetëm në kujtesë, për nisjen e tanishme; asgjë nuk ruhet dhe asgjë nuk dërgohet jashtë telefonit.
+58. Koha e figurës është vetëm e skenës së parë; nëse ajo ndërpritet para `gati`, nuk tregohet (një skenë e mëvonshme do numëronte kohën e kaluar gjetiu).

@@ -45,7 +45,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const [kopja, setKopja] = useState<Kopja>({ lloji: 'bosh' });
   const [kopjaEFundit, setKopjaEFundit] = useState<Kur | null | undefined>(undefined);
   const [konfirmim, setKonfirmim] = useState(false);
-  const matjet = rreshtatEMatjeve(merrMatjet()); // read when the screen opens: the numbers of this run (phase 10)
+  const [matjet, setMatjet] = useState(() => rreshtatEMatjeve(merrMatjet())); // the numbers of this run (phase 10)
+  useEffect(() => { // the scene keeps loading behind this screen: read the numbers again each second while it is open
+    const k = setInterval(() => { const r = rreshtatEMatjeve(merrMatjet()); setMatjet((v) => (v.join('|') === r.join('|') ? v : r)); }, 1000);
+    return () => clearInterval(k);
+  }, []);
   const gjalle = useRef(true);
   const kopjaRef = useRef(false);
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);

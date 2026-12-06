@@ -71,6 +71,7 @@ export default function App() {
   useEffect(() => { if (gabimShkronjash) console.warn('shkronjat', gabimShkronjash); }, [gabimShkronjash]);
   const shkronjatPerfunduan = shkronjatGati || gabimShkronjash !== null;
   useEffect(() => { if (shkronjatPerfunduan) SplashScreen.hideAsync().catch(() => undefined); }, [shkronjatPerfunduan]);
+  useEffect(() => { if (shkronjatPerfunduan) shenoButonat(); }, [shkronjatPerfunduan]); // phase 10: the figure screen and its buttons show once the fonts are settled
   useEffect(() => { const k = setTimeout(() => { SplashScreen.hideAsync().catch(() => undefined); }, 3000); return () => clearTimeout(k); }, []); // never held longer than 3 s
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
   const [vendi, vendosVendin] = useState<Vendndodhja>(BOTA);
@@ -124,7 +125,6 @@ export default function App() {
   useEffect(hap, [hap]);
 
   const depo = gjendja.faza === 'gati' ? gjendja.depo : null;
-  useEffect(() => { if (shkronjatPerfunduan && depo !== null) shenoButonat(); }, [shkronjatPerfunduan, depo]); // phase 10: start to the buttons
   // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
   const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
 

@@ -61,7 +61,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const faqjaPergjigjur = useRef(false); // the page said faqja_gati: it can take messages
   const gatiRef = useRef(false); // the book has finished opening: only now may a position be saved
   const kufiriHapjes = useRef(0); // time after which the open timer is no longer restarted
-  const matjaEHapjes = useRef<{ filloi: number; mb: number; lloji: LlojiSkedarit } | null>(null); // phase 10: tap to first page, shown in Cilësimet
+  const matjaEHapjes = useRef<{ filloi: number; mb: number; lloji: LlojiSkedarit } | null>(null); // phase 10: reader opening to first page, shown in Cilësimet
   const pozRef = useRef<Pozicioni | null>(null);
   const ruajtur = useRef<string | null>(null);
   const kaPozicionTeRuajtur = useRef(false); // the store had a position for this book when it was opened
