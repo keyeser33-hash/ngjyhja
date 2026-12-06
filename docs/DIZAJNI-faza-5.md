@@ -1,0 +1,36 @@
+# Dizajni i fazës 5: Libra falas
+
+Burimi: përmbledhja e pronarit, "Vendimet": "Librat falas: raft i kuruar në app plus kërkim i drejtpërdrejtë (Wikisource, Gutenberg)". Përkthimi në shqip me Claude kërkon një shërbyes me çelës dhe mbetet jashtë planit derisa pronari të vendosë (`docs/PLANI.md`).
+
+## Parimi
+Një libër i mirë duhet të jetë dy prekje larg: "Shkarko", pastaj "Lexo". Asnjë llogari, asnjë pagesë. Libri shkon te rafti si çdo libër tjetër dhe kapja e fjalive punon njësoj.
+
+## Hyrja
+- Te **Biblioteka**, nën kokë, një rresht: "Libra falas · Gutenberg dhe Wikisource" me shigjetë. Kur rafti është bosh, teksti poshtë thotë: "Rafti është bosh. Shto librin e parë ose merr një libër falas."
+- Mbrapa nga "Libra falas" të kthen te Biblioteka.
+
+## Ekrani "Libra falas"
+- Koka "Libra falas".
+- Fusha e kërkimit: "Kërko titull ose autor", me dy çipa poshtë saj: **Gutenberg** (i zgjedhur) dhe **Wikisource**. Kërkimi nis me "Enter" ose me butonin "Kërko". Pastrimi i fushës të kthen te rafti i kuruar.
+- Pa kërkim: **rafti i kuruar**, në katër grupe: "Në shqip" (Naim Frashëri, nga Wikisource), "Mendja e qetë", "Koha dhe puna", "Strategjia". Lista është te `src/kontrata/rafti.ts`; çdo numër i Gutenberg-ut u kontrollua te faqja e tij më 6 dhj 2026.
+- Çdo kartë: titulli (serif), autori · gjuha ("anglisht", "shqip"), rreshti shqip i përshkrimit (vetëm te të kuruarit), dhe një buton:
+  - **Shkarko**;
+  - gjatë shkarkimit: rrotullues dhe "Po shkarkohet…" (butoni i kartave të tjera mbetet aktiv: një shkarkim nuk bllokon tjetrin);
+  - kur libri është në raft: **Lexo** (hap librin).
+- Gabimi i një karte shfaqet brenda saj, me "Provo përsëri" dhe "Hape faqen" (faqja e librit në shfletues, që njeriu ta shkarkojë vetë dhe ta shtojë me "Shto").
+- Rezultatet: të njëjtat karta. Bosh: "Asnjë libër nuk u gjet." Pa internet ose burim që nuk përgjigjet: "Nuk u lidh dot me Gutenberg. Kontrollo internetin dhe provo përsëri." me "Provo përsëri".
+- Poshtë: "Librat vijnë nga Project Gutenberg dhe Wikisource, në domen publik." (atribuim, pa logo).
+
+## Si shkarkohet
+- Gutenberg: kërkimi te Gutendex; vetëm librat pa të drejta autori (`copyright: false`) që kanë EPUB. Skedari nga `www.gutenberg.org/ebooks/<id>.epub3.images`.
+- Wikisource: kërkimi te `wikisource.org` (veprat shqip janë atje, s'ka `sq.wikisource.org`), vetëm faqet kryesore (pa "Titulli/Kapitulli"). Skedari nga WS Export (`lang=mul`, `page=`).
+- Para depos: kufiri 40 MB (edhe nga `Content-Length`) dhe kontrolli që skedari është EPUB. Një faqe HTML (p.sh. kontrolli kundër robotëve i WS Export) refuzohet me: "Wikisource nuk e dha librin. Provo përsëri më vonë ose hape faqen."
+- Depoja ruan `burimi` te libri (migrimi 4 → 5). I njëjti libër nuk shkarkohet dy herë.
+
+## Çfarë nuk dihet ende [S]
+- WS Export ka mbrojtje kundër robotëve (Anubis); nga ky mjedis u refuzua. Në telefon mund të kalojë ose jo: atëherë "Hape faqen" është rruga.
+- Në versionin web, Gutenberg mund ta ndalojë shkarkimin (CORS). Aplikacioni i vërtetë është në telefon, ku ky kufi nuk vlen.
+- Gutendex është shërbim falas i një personi; kur bie, kërkimi te Gutenberg tregon gabimin, ndërsa rafti i kuruar shkarkon drejtpërdrejt nga Gutenberg.
+
+## Jashtë kësaj faze
+Përkthimi në shqip; librat e shkurtër të përkthyer të plotë; kopertinat.

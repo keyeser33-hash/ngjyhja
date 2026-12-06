@@ -137,3 +137,26 @@ Rregulla shtesë të fazës 4:
 28. Heqja e një ideje ose e një libri nuk heq veprimet e lidhura me to.
 29. Afati është gjithmonë fundi i një dite vendore (`afatiNga`). Një afat i kaluar nuk shfaqet me të kuqe dhe nuk quhet "vonesë".
 30. Shënimi "U bë" ruhet me një prekje; "Si shkoi?" është gjithmonë opsionale.
+
+## Faza 5: Libra falas
+
+Dizajni: `docs/DIZAJNI-faza-5.md`. Llojet e reja: `src/kontrata/rafti.ts` (`LiberFalas`, `RaftiFalas`, `RAFTI_I_KURUAR`, `emriIGjuhes`); te `depo.ts`: `PrejardhjaELibrit`, `GJATESIA_MAKS_TITULLIT` dhe parametri i dytë i `shtoLiber`; te `modeli.ts`: `Liber.burimi`; te `navigimi.ts`: vendi `{ ku: 'rafti' }`.
+
+| Dosja | Pronari | Çfarë mban në fazën 5 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Kolona `libra.burimi` me indeks unik (migrimi 4 → 5; IndexedDB versioni 5); `shtoLiber` me prejardhje. |
+| `src/rafti/` (e re) | `te-dhenat` | Kërkimi dhe shkarkimi (Gutendex, Gutenberg, Wikisource, WS Export). Nuk importon nga `src/ekranet/`. |
+| `src/ekranet/` | `ekranet` | Ekrani "Libra falas"; rreshti "Libra falas" te Biblioteka. |
+| `App.tsx` | orkestruesi | Krijon `RaftiFalas` një herë; vendi `rafti`; mbrapa nga `rafti` te Biblioteka. |
+
+Eksportet (ndryshimet):
+
+- `src/rafti/index.ts`: `krijoRaftinFalas(depo: Depo, o?: { fetch?: typeof fetch }): RaftiFalas`. `fetch` zëvendësohet vetëm në teste.
+- `src/ekranet/index.ts`: shton `EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element`. `EkraniBiblioteka` merr edhe `onRaftiFalas: () => void`.
+
+Rregulla shtesë të fazës 5:
+
+31. Rrjeti përdoret vetëm kur njeriu kërkon ose shkarkon. Asnjë thirrje në sfond, asnjë gjurmim.
+32. Çdo pritje në rrjet ka kufi kohe (`KOHA_MAKS_KERKIMIT_MS`, `KOHA_MAKS_SHKARKIMIT_MS`) dhe mund të ndërpritet kur njeriu largohet nga ekrani.
+33. Asgjë nuk hyn në depo pa kaluar kufirin e madhësisë dhe kontrollin `llojiNgaKoka`; një përgjigje që s'është EPUB nuk shkruhet askund.
+34. Burimi i librit tregohet gjithmonë ("Gutenberg", "Wikisource"); teksti nuk paraqitet si i aplikacionit.
