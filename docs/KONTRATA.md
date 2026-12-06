@@ -12,6 +12,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 | `src/lexuesi/` | `lexuesi` | Hapja e PDF dhe EPUB, kalimi i faqeve, zgjedhja e një fjalie. |
 | `src/te-dhenat/` | `te-dhenat` | Bosh në fazën 0. |
 | `src/rafti/` | `te-dhenat` | Që nga faza 5: kërkimi dhe shkarkimi i librave falas (Gutenberg, Wikisource). |
+| `src/kujtesa/` | `te-dhenat` | Që nga faza 7: kujtesa ditore me njoftime vendore. |
 | `__tests__/`, `jest.config.js`, skriptet e testimit | `testuesi` | Testet dhe komanda e vetme `npm run kontroll`. |
 | `assets/skena/ngjyhja-bota.html` | askush | Skena, versioni 9. Nuk ndryshohet. |
 | `assets/logo/` | askush | Logoja përfundimtare. |
