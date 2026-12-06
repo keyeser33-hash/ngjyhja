@@ -87,3 +87,14 @@ describe('hapja te `te` (rregulli 21, mësimi 23, 31)', () => {
     expect(vendiIHapjes(undefined, null, 'pdf')).toBeUndefined();
   });
 });
+
+describe('vendiIKercimit (a jump to an idea is compared without the percent)', () => {
+  const { vendiIKercimit } = require('../src/lexuesi/logjika') as typeof import('../src/lexuesi/logjika');
+  test('the same CFI or page with another percent is the same place', () => {
+    expect(vendiIKercimit({ faqja: null, cfi: 'epubcfi(/6/4!/4/2)' })).toBe(vendiIKercimit({ faqja: null, cfi: 'epubcfi(/6/4!/4/2)' }));
+    expect(vendiIKercimit({ faqja: 7, cfi: null })).toBe('7|');
+  });
+  test('another page is another place', () => {
+    expect(vendiIKercimit({ faqja: 7, cfi: null })).not.toBe(vendiIKercimit({ faqja: 8, cfi: null }));
+  });
+});

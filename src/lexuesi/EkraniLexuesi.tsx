@@ -10,7 +10,7 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { Host } from './Host';
 import type { HostiLexuesit } from './host.types';
 import {
-  AFATI_NJOFTIMIT_MS, AFATI_RUAJTJES_MS, GABIM_AFATI, GABIM_KAPJA, GABIM_SHENIMI, GABIM_ZHBERJA, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, GABIM_LIBER_LETRE, TEMAT,
+  AFATI_NJOFTIMIT_MS, AFATI_RUAJTJES_MS, VONESA_E_NJOFTIMIT_MS, vendiIKercimit, GABIM_AFATI, GABIM_KAPJA, GABIM_SHENIMI, GABIM_ZHBERJA, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, GABIM_LIBER_LETRE, TEMAT,
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64, cilaMbyllet, mesazhiShko, ngjyraEVendit, shenjatNgaIdete, tekstiNjoftimit, tekstiNumritTeIdeve, vendiIHapjes,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
   rregulloCilesimet, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
@@ -67,6 +67,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const teRef = useRef(p.te); teRef.current = p.te; // read once per opening, never a reason to reopen the book
   const kapjaRef = useRef(false); // a capture, an undo or a note save is running: a second tap does nothing (lesson 18)
   const njoftimiAfati = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const njoftimiKoha = useRef(0); // when the notice appeared: its buttons ignore taps in the first moments (a double tap on a place must not hit "Zhbëj")
+  const gjalleRef = useRef(true); useEffect(() => { gjalleRef.current = true; return () => { gjalleRef.current = false; }; }, []);
+  // A jump (opening at an idea with `te`, or a tap in the book's idea list) is not a reading step (rule 21): the place it lands on is
+  // never saved. `kercim` holds the landing place key ('' = not reported yet); the first real move ends the jump and saving resumes.
+  const kercim = useRef<string | null>(null);
+  const seriaIdeve = useRef(0); // only the newest list refresh may set the list
 
   // ---- saving the position
   const ruaj = useCallback((kaluarMs: number, menjehere: boolean) => {
@@ -160,6 +166,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       setLloji(l);
       setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
       b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(teRef.current, pozRuajtur, l) };
+      kercim.current = teRef.current && (teRef.current.cfi || teRef.current.faqja) ? '' : null;
       kufiriHapjes.current = Date.now() + AFATI_MAKS_MS; setHostiNdez(true); filloAfatin();
     })().catch((e) => deshtim(e));
     return () => { gjalle = false; };
@@ -169,7 +176,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
 
   // ---- ideas of this book: the count, the list and (EPUB) the highlights
   const rifreskoIdete = useCallback(async () => {
-    try { setIdete(await depoRef.current.listoIdete({ liberId })); }
+    const nr = ++seriaIdeve.current;
+    try { const l = await depoRef.current.listoIdete({ liberId }); if (nr === seriaIdeve.current && gjalleRef.current) setIdete(l); }
     catch (e) { console.warn('lexuesi: idetë nuk u lexuan:', detajiGabimit(e)); }
   }, [liberId]);
   useEffect(() => { setIdete([]); void rifreskoIdete(); }, [rifreskoIdete, provo]);
@@ -200,6 +208,14 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       if (!gatiRef.current) return; // never before the book has opened
       setPoz(m);
       const pz = pozicioniNgaMesazhi(liberId, m);
+      if (kercim.current !== null) {
+        const vk = vendiIKercimit(pz);
+        if (kercim.current === '' || kercim.current === vk || m.fillestar) {
+          // still where the jump landed (also the exact percent arriving later): shown, never saved
+          kercim.current = vk; pozRef.current = pz; ruajtur.current = celesiPozicionit(pz); return;
+        }
+        kercim.current = null; // the user moved on from the idea: this is reading again
+      }
       pozRef.current = pz;
       if (m.fillestar) {
         if (ruajHapjenFillestare(kaPozicionTeRuajtur.current, m)) { kaPozicionTeRuajtur.current = true; ruaj(0, true); return; } // no saved place yet: the opening place is saved once, so the shelf shows the book as started
@@ -235,6 +251,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     if (njoftimiAfati.current !== null) { clearTimeout(njoftimiAfati.current); njoftimiAfati.current = null; }
     setNjoftimi(null);
   }, []);
+  const prekjeEHershme = () => Date.now() - njoftimiKoha.current < VONESA_E_NJOFTIMIT_MS;
   const kap = async (vendi: Vendi) => {
     const z = zgjRef.current;
     if (!z || kapjaRef.current) return;
@@ -244,12 +261,16 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       ide = await depoRef.current.shtoIde({ liberId, vendi, teksti: z.teksti, faqja: z.faqja, cfi: z.cfi });
     } catch (e) {
       console.warn('lexuesi: fjalia nuk u kap:', detajiGabimit(e));
+      if (!gjalleRef.current) return;
+      if (!zgjRef.current) setZgj(z); // the selection may have gone meanwhile: bring the bar back, it is where the error shows
       setGabimiKapjes(GABIM_KAPJA); // the bar stays so the user can try again
       kapjaRef.current = false; return;
     }
-    setZgj(null); setGabimiKapjes(null);
+    if (!gjalleRef.current) return;
+    zgjRef.current = null; setZgj(null); setGabimiKapjes(null);
     host.current?.dergo({ t: 'pastroZgjedhjen' });
     if (njoftimiAfati.current !== null) clearTimeout(njoftimiAfati.current);
+    njoftimiKoha.current = Date.now();
     setNjoftimi({ ideId: ide.id, vendi });
     njoftimiAfati.current = setTimeout(() => { njoftimiAfati.current = null; setNjoftimi(null); }, AFATI_NJOFTIMIT_MS);
     kapjaRef.current = false;
@@ -258,7 +279,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const hiqZgjedhjen = () => mbyllPjesen('shiriti');
   const zhbej = async () => {
     const n = njoftimi;
-    if (!n || kapjaRef.current) return;
+    if (!n || kapjaRef.current || prekjeEHershme()) return;
     kapjaRef.current = true;
     try {
       await depoRef.current.fshiIde(n.ideId);
@@ -271,7 +292,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     await rifreskoIdete();
   };
   const hapShenimin = () => {
-    if (!njoftimi) return;
+    if (!njoftimi || prekjeEHershme()) return;
     setShenimiTeksti(idete.find((x) => x.ide.id === njoftimi.ideId)?.ide.shenimi ?? ''); setGabimiShenimit(null); setShenimiId(njoftimi.ideId);
   };
   const ruajShenimin = async () => {
@@ -290,7 +311,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const shkoTeIdeja = (i: IdeNeThesar) => {
     const m = mesazhiShko(i.ide);
     setIdeteHapur(false);
-    if (m) host.current?.dergo(m);
+    if (!m) return;
+    ruaj(0, true); // the place the reader was at is saved first; the jump itself is not (rule 21)
+    kercim.current = '';
+    host.current?.dergo(m);
   };
 
   // ---- actions

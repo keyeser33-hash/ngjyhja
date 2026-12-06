@@ -4,13 +4,19 @@ import { IDE_NE_BOJE_PLOTE } from '../src/kontrata/ndihmese';
 
 describe('boja sent to the scene', () => {
   test('nothing before ready', () => {
-    expect(mesazhiIBojes(false, { koka: 1, zemra: 0, barku: 0, duart: 0 })).toBeNull();
+    expect(mesazhiIBojes(false, true, { koka: 1, zemra: 0, barku: 0, duart: 0 })).toBeNull();
+  });
+  test('nothing while the figure is hidden: the new ink drops in when the user comes back', () => {
+    expect(mesazhiIBojes(true, false, { koka: 1 })).toBeNull();
+  });
+  test('nothing before the real counts are known (never an empty figure first)', () => {
+    expect(mesazhiIBojes(true, true, null)).toBeNull();
   });
   test('ready: always all four places', () => {
-    expect(mesazhiIBojes(true, { zemra: 0.5 })).toEqual({ t: 'boja', boja: { koka: 0, zemra: 0.5, barku: 0, duart: 0 } });
+    expect(mesazhiIBojes(true, true, { zemra: 0.5 })).toEqual({ t: 'boja', boja: { koka: 0, zemra: 0.5, barku: 0, duart: 0 } });
   });
   test('bad values are cleaned', () => {
-    const m = mesazhiIBojes(true, { koka: NaN, zemra: 9, barku: -1, duart: 0.2 });
+    const m = mesazhiIBojes(true, true, { koka: NaN, zemra: 9, barku: -1, duart: 0.2 });
     expect(m).toEqual({ t: 'boja', boja: { koka: 0, zemra: 1, barku: 0, duart: 0.2 } });
   });
   test('the key is the same for equal values', () => {

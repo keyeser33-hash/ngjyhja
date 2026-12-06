@@ -23,7 +23,7 @@ type Faza = 'ngarkim' | 'gati' | 'gabim';
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
-export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): ReactElement {
+export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): ReactElement {
   const { vazhdo, kaLibra, aktiv, onShko, onVazhdo } = p;
   const bojaPara = p.boja;
   const bojaPareRef = useRef(bojaPara);
@@ -32,9 +32,14 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
   aktivRef.current = aktiv;
   const skena = useRef<SkenaRef>(null);
   const boja = useRef<Boja>({ ...BOJA_BOSH });
+  const bojaDerguar = useRef<string | null>(null); // key of the ink the live scene has; reset on every scene start
   const dergoBojen = useCallback(() => {
-    const m = mesazhiIBojes(fazaRef.current === 'gati', bojaPareRef.current);
-    if (m) skena.current?.dergo(m);
+    const m = mesazhiIBojes(fazaRef.current === 'gati', aktivRef.current, bojaPareRef.current);
+    if (!m || m.t !== 'boja') return;
+    const k = celesiIBojes(m.boja);
+    if (k === bojaDerguar.current) return;
+    bojaDerguar.current = k;
+    skena.current?.dergo(m);
   }, []);
   const [ky, setKy] = useState(0);
   const [faza, setFazaState] = useState<Faza>('ngarkim');
@@ -63,9 +68,9 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
     skena.current?.dergo({ t: 'diag', aktiv: aktiv && diagRef.current });
   }, [aktiv]);
 
-  // The ink follows the prop while the scene is ready (also hidden: the scene keeps the state). Before ready, `gati` sends it.
-  const celesi = celesiIBojes(bojaPara);
-  useEffect(() => { dergoBojen(); }, [celesi, dergoBojen]);
+  // The ink follows the prop while the scene is ready and shown; hidden, it waits and is sent when the figure is shown again.
+  const celesi = bojaPara ? celesiIBojes(bojaPara) : null;
+  useEffect(() => { dergoBojen(); }, [celesi, aktiv, dergoBojen]);
 
   // The glass layer fades in softly; with reduced motion it is simply there.
   useEffect(() => {
@@ -95,6 +100,7 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
       // The page is new after every start: tell it again whether the line is wanted.
       skena.current?.dergo({ t: 'diag', aktiv: aktivRef.current && diagRef.current });
       // Same for the ink: the page forgot nothing in its storage, but the live state is new, so tell it all four places.
+      bojaDerguar.current = null;
       dergoBojen();
     } else if (m.t === 'diag') {
       setMs(m.msKuader);

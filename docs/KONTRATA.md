@@ -80,7 +80,7 @@ Dizajni: `docs/DIZAJNI-faza-2.md`. Llojet e reja të përbashkëta: te `src/kont
 
 Çfarë eksporton secila dosje (ndryshimet nga faza 1):
 
-- `src/bota/index.ts`: `EkraniBota(p: { ...si në fazën 1; boja: Boja })`. Dërgon `{ t: 'boja', boja }` kur skena është gati dhe sa herë ndryshon `boja`; me skenën e fshehur e dërgon kur shfaqet sërish.
+- `src/bota/index.ts`: `EkraniBota(p: { ...si në fazën 1; boja: Boja | null })`. `null` = numrat nuk dihen ende: nuk dërgohet asgjë. Dërgon `{ t: 'boja', boja }` kur skena është gati dhe e dukshme, dhe sa herë ndryshon `boja`; me skenën e fshehur pret dhe e dërgon kur figura shfaqet sërish, që boja e re të bjerë para syve të përdoruesit.
 - `src/ekranet/index.ts`: shton `export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void }): JSX.Element`. `EkraniVendi` mbetet për `sot` dhe `rruga`.
 - `src/lexuesi/index.ts`: `EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; onMbyll: () => void })`.
 - `src/te-dhenat/index.ts`: `hapDepon()` pa ndryshim; `Depo` ka metodat e reja.

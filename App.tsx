@@ -17,7 +17,6 @@ import { hapDepon } from './src/te-dhenat';
 type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza: 'gabim'; mesazhi: string };
 
 const BOTA: Vendndodhja = { ku: 'bota' };
-const ASNJE_IDE: NumratEIdeve = { koka: 0, zemra: 0, barku: 0, duart: 0 };
 
 export default function App() {
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
@@ -25,7 +24,7 @@ export default function App() {
   const [vazhdo, vendosVazhdo] = useState<LiberNeRaft | null>(null);
   const [kaLibra, vendosKaLibra] = useState(false);
   // Ideas per place: the figure's ink. Refreshed with the shelf, so a sentence caught while reading shows on the figure on return.
-  const [numrat, vendosNumrat] = useState<NumratEIdeve>(ASNJE_IDE);
+  const [numrat, vendosNumrat] = useState<NumratEIdeve | null>(null); // null until the store answers: the figure keeps its own ink meanwhile
   // Where "Mbaro" and the back button return to after reading.
   const ngaErdha = useRef<Vendndodhja>(BOTA);
 
@@ -69,7 +68,7 @@ export default function App() {
     vendosVendin((v) => { if (v.ku !== 'lexim') ngaErdha.current = v; return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId }; });
   }, []);
   const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
-  const boja = useMemo(() => bojaNgaIdete(numrat), [numrat]);
+  const boja = useMemo(() => (numrat ? bojaNgaIdete(numrat) : null), [numrat]);
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {

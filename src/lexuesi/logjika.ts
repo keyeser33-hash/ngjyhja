@@ -387,3 +387,11 @@ export function vendiNgaTe(te: { faqja?: number; cfi?: string } | undefined, llo
 export function vendiIHapjes(te: { faqja?: number; cfi?: string } | undefined, p: Pozicioni | null, lloji: LlojiSkedarit): VendiIHapjes | undefined {
   return vendiNgaTe(te, lloji) ?? ngaPozicioni(p, lloji);
 }
+
+/** Taps on the "U kap" notice are ignored this long after it appears: it shows where the place buttons were. */
+export const VONESA_E_NJOFTIMIT_MS = 450;
+
+/** The place of a position without its percent: the key a jump is compared with (the exact EPUB percent arrives later and is not a move). */
+export function vendiIKercimit(p: Pick<Pozicioni, 'faqja' | 'cfi'>): string {
+  return `${p.faqja ?? ''}|${p.cfi ?? ''}`;
+}
