@@ -213,6 +213,8 @@ const TRUPI_URES = String.raw`
   // One restart for any number of requests made close together (ink + seams + material...). The page is replaced afterwards.
   function kerkoRinis() {
     rinisPritet = true;
+    // A moment playing now would be cut by the new page: keep it, so it plays again after the next ready (luajTeRuajturin).
+    if (castjaVlera) { shkruaj(K.castja, JSON.stringify({ l: castjaVlera, ska: new Date().getTime() + KOHA_E_CASTIT })); }
     if (rinisT) { return; }
     rinisT = setTimeout(function () { dergo({ t: 'rinis' }); }, 250);
   }

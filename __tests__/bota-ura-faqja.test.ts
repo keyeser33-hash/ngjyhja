@@ -149,6 +149,21 @@ describe('the bridge in a page', () => {
     expect(c.ska - Date.now()).toBeLessThanOrEqual(15000);
   });
 
+  test('a moment already playing when a restart is requested is kept for the next page', () => {
+    nis();
+    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
+    merr({ k: 'castja', v: 'idea' });
+    expect(ndrysh()).toEqual(['idea']);
+    expect(localStorage.getItem(CELESAT.castja)).toBeNull();
+    // the seams change right after (same visit): the page will be replaced, so the moment must survive it
+    merr({ k: 'figura', baza: 'today', damare: 1, tingulli: false });
+    const c = JSON.parse(localStorage.getItem(CELESAT.castja) as string);
+    expect(c.l).toBe('idea');
+    expect(c.ska - Date.now()).toBeGreaterThan(14000);
+    jest.advanceTimersByTime(300);
+    expect(llojet('rinis')).toHaveLength(1);
+  });
+
   test('a stored moment plays after the next ready, then is deleted; an expired one is dropped', () => {
     jest.useFakeTimers();
     faqeRe();
