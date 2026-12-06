@@ -1,7 +1,7 @@
 // Store for a browser (used only for checks): IndexedDB, book files kept as base64. Does not import expo-sqlite.
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
-import type { Id, Ide, Kur, Liber, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   bajtatENjeBase64, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
@@ -10,6 +10,7 @@ import {
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet, seancatNga,
+  GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, planNeRresht, renditPlanet, type RreshtiPlan,
 } from './logjika';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
@@ -22,6 +23,7 @@ const SKEDARET = 'skedaret';
 const IDETE = 'idete';
 const RIKUJTIMET = 'rikujtimet';
 const SEANCAT = 'seancat';
+const PLANET = 'planet';
 const CELESI_LEXIMI = 'leximi';
 const CELESI_QELLIMI = 'qellimi';
 
@@ -41,6 +43,12 @@ const MIGRIMET: readonly ((db: IDBDatabase) => void)[] = [
   (db) => {
     db.createObjectStore(RIKUJTIMET, { keyPath: 'ide_id' });
     db.createObjectStore(SEANCAT, { keyPath: 'id' }).createIndex('mbaroi', 'mbaroi');
+  },
+  // 3 -> 4: actions. No link to ideas or books: removing either keeps its actions.
+  (db) => {
+    const s = db.createObjectStore(PLANET, { keyPath: 'id' });
+    s.createIndex('ide_id', 'ide_id');
+    s.createIndex('liber_id', 'liber_id');
   },
 ];
 const VERSIONI = MIGRIMET.length;
@@ -85,6 +93,16 @@ export async function hapDepon(): Promise<Depo> {
       for (const r of poz) sipasId.set(r.liber_id, rreshtNePozicion(r));
       return renditLibrat(libra.map((r) => ({ liber: rreshtNeLiber(r), pozicioni: sipasId.get(r.id) ?? null })));
     });
+  }
+
+  async function ndryshoRreshtin(id: Id, ndryshimet: Partial<RreshtiPlan>, mesazhi: string): Promise<void> {
+    try {
+      await transaksion(baza, [PLANET], 'readwrite', async (t) => {
+        const r = await nga(t.objectStore(PLANET).get(id) as IDBRequest<RreshtiPlan | undefined>);
+        if (!r) throw new GabimDepoje(GABIM_VEPRIMI_MUNGON, `id=${id}`);
+        await nga(t.objectStore(PLANET).put({ ...r, ...ndryshimet }));
+      });
+    } catch (e) { throw gabim(mesazhi, e); }
   }
 
   return {
@@ -265,6 +283,62 @@ export async function hapDepon(): Promise<Depo> {
       if (!qellimIVlefshem(minuta)) throw new GabimDepoje(GABIM_QELLIMI, `minuta=${String(minuta)} jo nga ${QELLIMET_DITORE.join(',')}`);
       try { await transaksion(baza, [CILESIMET], 'readwrite', (t) => nga(t.objectStore(CILESIMET).put({ celesi: CELESI_QELLIMI, vlera: String(minuta) }))); }
       catch (e) { throw gabim(GABIM_QELLIMI, e); }
+    },
+
+    async shtoPlan(p: PlanIRi): Promise<Plan> {
+      const veprimi = pastroVeprimin(p.veprimi);
+      if (veprimi === '') throw new GabimDepoje(GABIM_VEPRIMI_BOSH, 'veprimi bosh');
+      const plan: Plan = { id: krijoId(), ideId: p.ideId, veprimi, afati: pastroKohen(p.afati), kryer: null, siShkoi: null };
+      try {
+        await transaksion(baza, [IDETE, PLANET], 'readwrite', async (t) => {
+          const ide = await nga(t.objectStore(IDETE).get(plan.ideId) as IDBRequest<RreshtiIde | undefined>);
+          if (!ide) throw new GabimDepoje(GABIM_PLANI_IDEJA_MUNGON, `ide_id=${plan.ideId}`);
+          await nga(t.objectStore(PLANET).add(planNeRresht(plan, tani(), ide.liber_id)));
+        });
+      } catch (e) { throw gabim('Veprimi nuk u ruajt. Provo përsëri.', e); }
+      return plan;
+    },
+
+    async listoPlanet(): Promise<PlanNeRruge[]> {
+      try {
+        return await transaksion(baza, [LIBRA, IDETE, PLANET], 'readonly', async (t) => {
+          const rr = await nga(t.objectStore(PLANET).getAll() as IDBRequest<RreshtiPlan[]>);
+          const ideteRr = await nga(t.objectStore(IDETE).getAll() as IDBRequest<RreshtiIde[]>);
+          const libra = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+          const ideSipasId = new Map(ideteRr.map((r) => [r.id, r]));
+          const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+          return renditPlanet(rr.map((r) => {
+            const i = ideSipasId.get(r.ide_id);
+            return { rreshti: r, ide: i ? rreshtNeIde(i) : null, titulliLibrit: titujt.get(r.liber_id) ?? null };
+          }));
+        });
+      } catch (e) { throw gabim('Veprimet nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async ndryshoPlanin(id: Id, n: { veprimi: string; afati: Kur | null }): Promise<void> {
+      const veprimi = pastroVeprimin(n.veprimi);
+      if (veprimi === '') throw new GabimDepoje(GABIM_VEPRIMI_BOSH, 'veprimi bosh');
+      await ndryshoRreshtin(id, { veprimi, afati: pastroKohen(n.afati) }, 'Veprimi nuk u ruajt. Provo përsëri.');
+    },
+
+    async shenoKryer(id: Id, kryer: Kur | null): Promise<void> {
+      await ndryshoRreshtin(id, { kryer: pastroKohen(kryer) }, 'Veprimi nuk u ruajt. Provo përsëri.');
+    },
+
+    async ruajSiShkoi(id: Id, siShkoi: string | null): Promise<void> {
+      await ndryshoRreshtin(id, { si_shkoi: pastroShenimin(siShkoi) }, 'Shënimi nuk u ruajt. Provo përsëri.');
+    },
+
+    async fshiPlan(id: Id): Promise<void> {
+      try { await transaksion(baza, [PLANET], 'readwrite', (t) => nga(t.objectStore(PLANET).delete(id))); }
+      catch (e) { throw gabim('Veprimi nuk u fshi. Provo përsëri.', e); }
+    },
+
+    async numeroPlanetEKryera(): Promise<number> {
+      try {
+        const rr = await transaksion(baza, [PLANET], 'readonly', (t) => nga(t.objectStore(PLANET).getAll() as IDBRequest<RreshtiPlan[]>));
+        return rr.filter((r) => r.kryer !== null && r.kryer !== undefined).length;
+      } catch (e) { throw gabim('Veprimet nuk u numëruan.', e); }
     },
   };
 }

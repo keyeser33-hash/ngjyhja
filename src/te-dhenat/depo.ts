@@ -2,9 +2,9 @@
 // Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type * as FileSystemModuli from 'expo-file-system';
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
-import type { Id, Ide, Kur, Liber, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
@@ -12,6 +12,7 @@ import {
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
+  GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, renditPlanet, type RreshtiPlan,
 } from './logjika';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
 import * as SQL from './sql';
@@ -289,6 +290,64 @@ export async function hapDepon(): Promise<Depo> {
       if (!qellimIVlefshem(minuta)) throw new GabimDepoje(GABIM_QELLIMI, `minuta=${String(minuta)} jo nga ${QELLIMET_DITORE.join(',')}`);
       try { await baza.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_QELLIMI, String(minuta)]); }
       catch (e) { throw gabim(GABIM_QELLIMI, e); }
+    },
+
+    async shtoPlan(p: PlanIRi): Promise<Plan> {
+      const veprimi = pastroVeprimin(p.veprimi);
+      if (veprimi === '') throw new GabimDepoje(GABIM_VEPRIMI_BOSH, 'veprimi bosh');
+      const krijuar = tani();
+      const plan: Plan = { id: krijoId(), ideId: p.ideId, veprimi, afati: pastroKohen(p.afati), kryer: null, siShkoi: null };
+      let ndryshime: number;
+      try {
+        // One statement: it inserts only when the idea is stored, and copies the idea's book id.
+        ndryshime = (await baza.runAsync(SQL.SHTO_PLANIN, [plan.id, plan.veprimi, plan.afati, krijuar, plan.ideId])).changes;
+      } catch (e) { throw gabim('Veprimi nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_PLANI_IDEJA_MUNGON, `ide_id=${plan.ideId}`);
+      return plan;
+    },
+
+    async listoPlanet(): Promise<PlanNeRruge[]> {
+      try {
+        const rr = await baza.getAllAsync<RreshtiPlan & { i_id: string | null; i_liber_id: string | null; i_vendi: string | null; i_teksti: string | null; i_shenimi: string | null; i_faqja: number | null; i_cfi: string | null; i_kapur: string | null; titulli_librit: string | null }>(SQL.LISTO_PLANET);
+        return renditPlanet(rr.map((r) => ({
+          rreshti: r,
+          ide: r.i_id === null ? null : rreshtNeIde({ id: r.i_id, liber_id: r.i_liber_id as string, vendi: r.i_vendi as string, teksti: r.i_teksti as string, shenimi: r.i_shenimi, faqja: r.i_faqja, cfi: r.i_cfi, kapur: r.i_kapur as string }),
+          titulliLibrit: r.titulli_librit ?? null,
+        })));
+      } catch (e) { throw gabim('Veprimet nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async ndryshoPlanin(id: Id, n: { veprimi: string; afati: Kur | null }): Promise<void> {
+      const veprimi = pastroVeprimin(n.veprimi);
+      if (veprimi === '') throw new GabimDepoje(GABIM_VEPRIMI_BOSH, 'veprimi bosh');
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.NDRYSHO_PLANIN, [veprimi, pastroKohen(n.afati), id])).changes; }
+      catch (e) { throw gabim('Veprimi nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_VEPRIMI_MUNGON, `id=${id}`);
+    },
+
+    async shenoKryer(id: Id, kryer: Kur | null): Promise<void> {
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.SHENO_KRYER, [pastroKohen(kryer), id])).changes; }
+      catch (e) { throw gabim('Veprimi nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_VEPRIMI_MUNGON, `id=${id}`);
+    },
+
+    async ruajSiShkoi(id: Id, siShkoi: string | null): Promise<void> {
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.RUAJ_SI_SHKOI, [pastroShenimin(siShkoi), id])).changes; }
+      catch (e) { throw gabim('Shënimi nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_VEPRIMI_MUNGON, `id=${id}`);
+    },
+
+    async fshiPlan(id: Id): Promise<void> {
+      try { await baza.runAsync(SQL.FSHI_PLANIN, [id]); }
+      catch (e) { throw gabim('Veprimi nuk u fshi. Provo përsëri.', e); }
+    },
+
+    async numeroPlanetEKryera(): Promise<number> {
+      try { return (await baza.getFirstAsync<{ n: number }>(SQL.NUMERO_PLANET_E_KRYERA))?.n ?? 0; }
+      catch (e) { throw gabim('Veprimet nuk u numëruan.', e); }
     },
   };
 }

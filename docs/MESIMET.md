@@ -43,3 +43,5 @@
 39. **Rikujtimi vinte në minutë, jo në ditë.** Një ide e kapur në 21:00 nuk dilte në mëngjes. "Sot" llogaritet me ditën vendore (`ditaVendore`), jo me 24 orë.
 40. **Një seancë e lënë hapur natën kalonte e gjitha te dita tjetër dhe prishte ditët rresht.** Kur app-i kthehet nga sfondi në një ditë tjetër, seanca e vjetër mbetet në ditën e vet dhe nis një e re.
 41. **Dritarja e leximit të seancave (60 ditë) e priste numrin e ditëve rresht.** Lexohen 400 ditë pas.
+42. **Një veprim mbante vetëm idenë, jo librin; kur ideja hiqej, veprimi humbte gurin e vet.** Çdo lidhje që duhet të mbetet pas një fshirjeje ruhet në rreshtin vetë (`planet.liber_id`), jo vetëm përmes një rreshti tjetër që mund të hiqet.
+43. **Fletët poshtë ekranit me fushë teksti fshiheshin nga tastiera në iPhone.** Çdo fletë me `TextInput` mbështillet me `KeyboardAvoidingView` (iOS: `padding`) dhe `ScrollView` me `keyboardShouldPersistTaps="handled"`.

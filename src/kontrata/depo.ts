@@ -45,7 +45,8 @@ export const QELLIMI_BAZE = 20;
 
 /** Phase 4. A new action. `veprimi` is trimmed and cut to GJATESIA_MAKS_VEPRIMIT; empty is refused. */
 export interface PlanIRi { ideId: Id; veprimi: string; afati: Kur | null; }
-/** An action with its source: the idea (null when it was removed from Thesari) and its book (null when removed from the shelf). */
+/** An action with its source. `ide`: null when the idea was removed from Thesari. `liberId`: the book the idea came from, stored with the
+ *  action when it is made, so it stays even after the idea is removed. `titulliLibrit`: null when that book was removed from the shelf. */
 export interface PlanNeRruge { plan: Plan; ide: Ide | null; liberId: Id | null; titulliLibrit: string | null; }
 export const GJATESIA_MAKS_VEPRIMIT = 200;
 
@@ -96,7 +97,7 @@ export interface Depo {
   merrQellimin(): Promise<number>;
   ruajQellimin(minuta: number): Promise<void>;
 
-  // ---- Phase 4: actions. Removing an idea or a book never removes an action (rule 19).
+  // ---- Phase 4: actions. Removing an idea or a book never removes an action (rule 28).
   /** Refuses empty text and an unknown idea (GabimDepoje). `kryer` and `siShkoi` start null. */
   shtoPlan(p: PlanIRi): Promise<Plan>;
   /** Every action, newest first. */

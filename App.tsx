@@ -8,7 +8,7 @@ import type { Ana, VendiNeLiber, Vendndodhja } from './src/kontrata/navigimi';
 import { bojaNgaIdete } from './src/kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
 import { EkraniBota } from './src/bota';
-import { EkraniBiblioteka, EkraniSot, EkraniThesari, EkraniVendi } from './src/ekranet';
+import { EkraniBiblioteka, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
 
@@ -26,6 +26,8 @@ export default function App() {
   // Ideas per place: the figure's ink. Refreshed with the shelf, so a sentence caught while reading shows on the figure on return.
   // Ideas due for review today: the dot on the figure's "Sot" button.
   const [sotPret, vendosSotPret] = useState(0);
+  // Done actions (Rruga): each adds ink to Duart, like an idea caught there. null until the store answers.
+  const [kryera, vendosKryera] = useState<number | null>(null);
   const [numrat, vendosNumrat] = useState<NumratEIdeve | null>(null); // null until the store answers: the figure keeps its own ink meanwhile
   // Where "Mbaro" and the back button return to after reading.
   const ngaErdha = useRef<Vendndodhja>(BOTA);
@@ -59,6 +61,10 @@ export default function App() {
       (n) => { if (gjalle) vendosNumrat(n); },
       (e: unknown) => console.warn('numeroIdete', e), // the figure keeps its last ink
     );
+    depo.numeroPlanetEKryera().then(
+      (n) => { if (gjalle) vendosKryera(n); },
+      (e: unknown) => { console.warn('numeroPlanetEKryera', e); if (gjalle) vendosKryera((k) => k ?? 0); }, // a failed count must not hold the ink back
+    );
     depo.rikujtimet(new Date().toISOString()).then(
       (r) => { if (gjalle) vendosSotPret(r.sot.length); },
       (e: unknown) => console.warn('rikujtimet', e),
@@ -74,7 +80,7 @@ export default function App() {
     vendosVendin((v) => { if (v.ku !== 'lexim') ngaErdha.current = v; return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId }; });
   }, []);
   const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
-  const boja = useMemo(() => (numrat ? bojaNgaIdete(numrat) : null), [numrat]);
+  const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {
@@ -91,8 +97,8 @@ export default function App() {
   // During reading it is unmounted: a reading session is long and the scene would only use memory and battery.
   let ekrani = null;
   if (vendi.ku === 'bota') ekrani = null;
-  else if (vendi.ku === 'rruga') ekrani = <EkraniVendi ana={vendi.ku} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (!depo) ekrani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onMbrapa={mbrapa} />;

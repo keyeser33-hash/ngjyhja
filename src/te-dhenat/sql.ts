@@ -59,6 +59,19 @@ export const MIGRIMET: readonly string[] = [
    BEGIN
      DELETE FROM rikujtimet WHERE ide_id = OLD.id;
    END;`,
+  // 3 -> 4: actions. No foreign keys and no trigger: removing an idea or a book keeps its actions (contract rule 28).
+  `CREATE TABLE planet (
+     id TEXT PRIMARY KEY NOT NULL,
+     ide_id TEXT NOT NULL,
+     liber_id TEXT NOT NULL,
+     veprimi TEXT NOT NULL,
+     afati TEXT,
+     kryer TEXT,
+     si_shkoi TEXT,
+     krijuar TEXT NOT NULL
+   );
+   CREATE INDEX planet_ide_id ON planet (ide_id);
+   CREATE INDEX planet_liber_id ON planet (liber_id);`,
 ];
 export const VERSIONI = MIGRIMET.length;
 
@@ -110,3 +123,17 @@ export const RUAJ_SEANCEN = `INSERT OR REPLACE INTO seancat (id, liber_id, fillo
 /** Sessions that ended at or after ?, oldest first (ISO UTC strings sort as times). */
 export const LISTO_SEANCAT = `SELECT * FROM seancat WHERE mbaroi >= ? ORDER BY mbaroi ASC, id ASC`;
 export const CELESI_QELLIMI = 'qellimi';
+
+// Phase 4. Each write is one statement. The insert checks the idea inside the same statement.
+export const SHTO_PLANIN = `INSERT INTO planet (id, ide_id, liber_id, veprimi, afati, kryer, si_shkoi, krijuar)
+  SELECT ?, i.id, i.liber_id, ?, ?, NULL, NULL, ? FROM idete i WHERE i.id = ?`;
+export const NDRYSHO_PLANIN = `UPDATE planet SET veprimi = ?, afati = ? WHERE id = ?`;
+export const SHENO_KRYER = `UPDATE planet SET kryer = ? WHERE id = ?`;
+export const RUAJ_SI_SHKOI = `UPDATE planet SET si_shkoi = ? WHERE id = ?`;
+export const FSHI_PLANIN = `DELETE FROM planet WHERE id = ?`;
+export const NUMERO_PLANET_E_KRYERA = `SELECT COUNT(*) AS n FROM planet WHERE kryer IS NOT NULL`;
+/** Actions with their idea (i_* are NULL when the idea is gone) and the title of the book stored on the action (NULL when the book is gone), newest first, ties by id. */
+export const LISTO_PLANET = `SELECT p.*, i.id AS i_id, i.liber_id AS i_liber_id, i.vendi AS i_vendi, i.teksti AS i_teksti, i.shenimi AS i_shenimi,
+  i.faqja AS i_faqja, i.cfi AS i_cfi, i.kapur AS i_kapur, l.titulli AS titulli_librit
+  FROM planet p LEFT JOIN idete i ON i.id = p.ide_id LEFT JOIN libra l ON l.id = p.liber_id
+  ORDER BY p.krijuar DESC, p.id ASC`;
