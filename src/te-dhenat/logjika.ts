@@ -390,12 +390,14 @@ export function renditPlanet(lista: readonly PlanMeIde[]): PlanNeRruge[] {
 export const GABIM_VAZO_FUSHA = 'Fusha nuk njihet. Provo përsëri.';
 export const GABIM_VAZO_NENDARJA = 'Nënndarja nuk i përket kësaj fushe.';
 export const GABIM_VAZO_TITULLI_BOSH = 'Shkruaj titullin e librit.';
-export const GABIM_VAZO_MUNGON = 'Kjo vazo nuk është më në plan.';
+export const GABIM_VAZO_MUNGON = 'Ky libër nuk është më në plan.';
 export const GABIM_VAZO_LIBRI_MUNGON = 'Ky libër nuk është më në raft.';
 export const GABIM_KOHA_E_LEXUAR = 'Koha e leximit nuk u kuptua.';
 
 export interface RreshtiVazo {
   id: string; fusha: string; nendarja: string; liber_id: string | null; titulli: string; autori: string | null; celesi_falas: string | null; shtuar: string;
+  /** Copy of the book's read mark (Vazo.mbaruar). Rows stored before the column existed read as null. */
+  mbaruar: string | null;
 }
 
 /** Refuses an unknown field or a subdivision that is not in the field. */
@@ -425,13 +427,13 @@ export function vazoERe(v: VazoERe, liber: RreshtiLiber | null, id: Id, shtuar: 
     id, fusha: v.fusha, nendarja: v.nendarja, liber_id: liber ? liber.id : null, titulli,
     autori: tekstOseNull(v.autori) ?? (liber ? tekstOseNull(liber.autori) : null),
     celesi_falas: tekstOseNull(v.celesiFalas) ?? (liber ? tekstOseNull(liber.burimi) : null),
-    shtuar,
+    shtuar, mbaruar: liber ? liber.mbaruar ?? null : null,
   };
 }
 export function rreshtNeVazo(r: RreshtiVazo): Vazo {
   return {
     id: r.id, fusha: (fushaMeKod(r.fusha)?.kodi ?? r.fusha) as KodiFushes, nendarja: r.nendarja, liberId: r.liber_id ?? null,
-    titulli: r.titulli, autori: r.autori ?? null, celesiFalas: r.celesi_falas ?? null, shtuar: r.shtuar,
+    titulli: r.titulli, autori: r.autori ?? null, celesiFalas: r.celesi_falas ?? null, shtuar: r.shtuar, mbaruar: r.mbaruar ?? null,
   };
 }
 /** A pot with the id of the book it stands for: its own book when still on the shelf, else the book whose `burimi` is its key, else null. */

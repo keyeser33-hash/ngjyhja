@@ -78,8 +78,9 @@ export const TEKSTET_E_VENDEVE = {
 } as const;
 export const VJEN_ME_VONE = 'Vjen në një fazë të mëvonshme.';
 
-export function konfirmimiIHeqjes(titulli: string): string {
-  return `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.`;
+export function konfirmimiIHeqjes(titulli: string, kaVendNePlan = false): string {
+  const baza = `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.`;
+  return kaVendNePlan ? `${baza} Vendi i tij në plan mbetet.` : baza;
 }
 
 // ---- Thesari (phase 2)

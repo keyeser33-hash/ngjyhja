@@ -86,7 +86,8 @@ export const MIGRIMET: readonly string[] = [
      titulli TEXT NOT NULL,
      autori TEXT,
      celesi_falas TEXT,
-     shtuar TEXT NOT NULL
+     shtuar TEXT NOT NULL,
+     mbaruar TEXT
    );
    CREATE UNIQUE INDEX vazot_liber_id ON vazot (liber_id) WHERE liber_id IS NOT NULL;
    CREATE UNIQUE INDEX vazot_celesi_falas ON vazot (celesi_falas) WHERE celesi_falas IS NOT NULL;
@@ -165,9 +166,9 @@ export const MERR_VAZON = `SELECT * FROM vazot WHERE id = ?`;
 export const MERR_VAZON_NGA_LIBRI = `SELECT * FROM vazot WHERE liber_id = ?`;
 export const MERR_VAZON_NGA_CELESI = `SELECT * FROM vazot WHERE celesi_falas = ?`;
 /** Inserts only when the book is on the shelf: the book id is read from `libra` in the same statement (0 changes = unknown book). Last parameter: the book id. */
-export const SHTO_VAZON_ME_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar)
-  SELECT ?, ?, ?, l.id, ?, ?, ?, ? FROM libra l WHERE l.id = ?`;
-export const SHTO_VAZON_PA_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`;
+export const SHTO_VAZON_ME_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar)
+  SELECT ?, ?, ?, l.id, ?, ?, ?, ?, l.mbaruar FROM libra l WHERE l.id = ?`;
+export const SHTO_VAZON_PA_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, NULL)`;
 /** Moves a pot. Parameters: fusha, nendarja, new book id (or NULL), new book id again, id. The book id is filled only when the pot has none
  *  or its book is gone (a pot found by its free-book key, then downloaded). A CHECK failure means an unknown field. */
 export const ZHVENDOS_VAZON = `UPDATE vazot SET fusha = ?, nendarja = ?,
@@ -175,6 +176,9 @@ export const ZHVENDOS_VAZON = `UPDATE vazot SET fusha = ?, nendarja = ?,
   WHERE id = ?`;
 export const FSHI_VAZON = `DELETE FROM vazot WHERE id = ?`;
 export const SHENO_TE_LEXUAR = `UPDATE libra SET mbaruar = ? WHERE id = ?`;
+/** The pot's copy of the mark (rule 37): the pot of this book (by id) or the pot with the book's free-book key. Parameters: kur, book id, book id. */
+export const SHENO_TE_LEXUAR_VAZON = `UPDATE vazot SET mbaruar = ? WHERE liber_id = ?
+  OR (celesi_falas IS NOT NULL AND celesi_falas = (SELECT burimi FROM libra WHERE id = ?))`;
 /** Pots oldest first with the book each stands for: l1 = its own book if still on the shelf, l2 = the book whose burimi is its key.
  *  The caller picks `COALESCE(l1_id, l2_id)`. The filter on the field is a bound parameter. */
 export function listoVazotSql(fusha?: string): { sql: string; parametrat: string[] } {

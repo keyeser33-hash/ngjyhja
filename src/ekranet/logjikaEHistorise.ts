@@ -2,7 +2,7 @@
 // Time comes from stored sessions, attributed to the local day the session ended (rules 24, 40).
 // Minutes are always whole and rounded down; nothing is rounded up.
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
-import { JAVE_NE_HISTORI } from '../kontrata/plani';
+import { JAVE_NE_HISTORI, type VazoNeFushe } from '../kontrata/plani';
 import { ditaVendore } from '../kontrata/ndihmese';
 import { LIBER_I_HEQUR, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
 
@@ -31,15 +31,14 @@ export function tekstiKohesNgaSekondat(sek: number): string {
   return ka && m === 0 ? 'nën 1 min' : tekstiKohes(m);
 }
 
-/** Short label above a bar: "45m" under an hour, "2,1o" (hours, tenths cut not rounded) from an hour. Empty for no time. */
+/** Short label above one of 12 narrow bars: whole minutes with a prime under an hour ("45'"), "H:MM" from an hour ("2:05"), both cut
+ *  not rounded. No unit letters: "m", "o" and "h" are not Albanian, and "min" does not fit a 27 px column. Empty for no time. */
 export function etiketaESipermeJaves(minuta: number): string {
   if (!(minuta > 0)) return '';
   const m = Math.floor(minuta);
-  if (m < 60) return `${m}m`;
-  const d = Math.floor(m / 6); // tenths of an hour, cut
-  const o = Math.floor(d / 10);
-  const t = d % 10;
-  return t === 0 ? `${o}o` : `${o},${t}o`;
+  if (m < 60) return `${m}'`;
+  const r = m % 60;
+  return `${Math.floor(m / 60)}:${r < 10 ? '0' : ''}${r}`;
 }
 
 function ditaMesditeJave(d: Date, n: number): Date { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12, 0, 0, 0); }
@@ -110,13 +109,23 @@ export function etiketaEJaves(x: JavaNeHistori): string {
   return `Java e ${dataNeGjinore(x.nga)}, ${k}${x.eKetije ? ', kjo javë' : ''}`;
 }
 
+/** Pots whose book is off the shelf but that still carry a read mark (`Vazo.mbaruar`): they count as finished books, once.
+ *  A pot whose book is on the shelf is skipped: the book's own `mbaruar` speaks for it (no double counting). */
+export function vazotETeLexuaraPaLiber(vazot: readonly VazoNeFushe[], libra: readonly Liber[]): VazoNeFushe[] {
+  const neRaft = new Set(libra.map((l) => l.id));
+  return vazot.filter((v) => dataE(v.vazo.mbaruar) !== null && !(v.liberId !== null && neRaft.has(v.liberId)));
+}
+
 export interface LiberNeMuaj { liberId: string; titulli: string; eHequr: boolean; sekonda: number; ide: number; }
 export interface MbaruarNeMuaj { liberId: string; titulli: string; data: string; }
 export interface MuajNeHistori { celesi: string; emri: string; sekonda: number; libra: LiberNeMuaj[]; mbaruar: MbaruarNeMuaj[]; }
 
 /** Months newest first. A month shows when it has a session or a finished book. Ideas count by the month they were caught, per book. */
-export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[]): MuajNeHistori[] {
+export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[], vazot: readonly VazoNeFushe[] = []): MuajNeHistori[] {
   const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+  // A removed book's sessions take the title of the pot that still holds it (the pot keeps its own copy of the title).
+  const titujtEVazove = new Map<string, string>();
+  for (const v of vazot) for (const id of [v.vazo.liberId, v.liberId]) if (id !== null && !titujtEVazove.has(id)) titujtEVazove.set(id, v.vazo.titulli);
   const muaj = new Map<string, { sek: Map<string, number>; mbaruar: MbaruarNeMuaj[] }>();
   const merr = (k: string) => { let m = muaj.get(k); if (!m) { m = { sek: new Map(), mbaruar: [] }; muaj.set(k, m); } return m; };
   for (const s of seancat) {
@@ -130,6 +139,10 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
     if (d === null) continue;
     merr(celesiIMuajit(d)).mbaruar.push({ liberId: l.id, titulli: l.titulli.trim() || 'Pa titull', data: dataShkurter(l.mbaruar) });
   }
+  for (const v of vazotETeLexuaraPaLiber(vazot, libra)) {
+    const kur = v.vazo.mbaruar as string;
+    merr(celesiIMuajit(dataE(kur) as Date)).mbaruar.push({ liberId: `vazo:${v.vazo.id}`, titulli: v.vazo.titulli.trim() || 'Pa titull', data: dataShkurter(kur) });
+  }
   const ide = new Map<string, number>(); // "month|book" -> ideas caught
   for (const i of idete) {
     const d = dataE(i.kapur);
@@ -140,8 +153,8 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
   return [...muaj.keys()].sort().reverse().map((celesi) => {
     const m = muaj.get(celesi)!;
     const lista: LiberNeMuaj[] = [...m.sek.entries()].map(([liberId, sekonda]) => {
-      const t = titujt.get(liberId);
-      return { liberId, titulli: t === undefined ? LIBER_I_HEQUR : (t.trim() || 'Pa titull'), eHequr: t === undefined, sekonda, ide: ide.get(`${celesi}|${liberId}`) ?? 0 };
+      const t = titujt.get(liberId) ?? titujtEVazove.get(liberId);
+      return { liberId, titulli: t === undefined ? LIBER_I_HEQUR : (t.trim() || 'Pa titull'), eHequr: !titujt.has(liberId), sekonda, ide: ide.get(`${celesi}|${liberId}`) ?? 0 };
     }).sort((a, b) => b.sekonda - a.sekonda || a.titulli.localeCompare(b.titulli));
     const mbaruar = [...m.mbaruar].sort((a, b) => a.titulli.localeCompare(b.titulli));
     return { celesi, emri: emriIMuajit(celesi), sekonda: lista.reduce((n, x) => n + x.sekonda, 0), libra: lista, mbaruar };
@@ -163,7 +176,7 @@ export function rreshtiIMbaruar(x: MbaruarNeMuaj): string {
 export interface NumratEHistorise { keteJave: number; keteMuaj: number; libraTeLexuar: number; ide: number; veprimeTeBera: number; }
 
 /** The four top numbers and the actions done. Minutes are whole, rounded down. */
-export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], numriIdeve: number, veprimeTeBera: number, tani: Date): NumratEHistorise {
+export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], numriIdeve: number, veprimeTeBera: number, tani: Date, vazot: readonly VazoNeFushe[] = []): NumratEHistorise {
   const hena = henaEJaves(tani).getTime();
   const muaji = celesiIMuajit(tani);
   let javaSek = 0, muajSek = 0;
@@ -176,7 +189,7 @@ export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Lib
   return {
     keteJave: minutatNgaSekondat(javaSek),
     keteMuaj: minutatNgaSekondat(muajSek),
-    libraTeLexuar: libra.filter((l) => dataE(l.mbaruar) !== null).length,
+    libraTeLexuar: libra.filter((l) => dataE(l.mbaruar) !== null).length + vazotETeLexuaraPaLiber(vazot, libra).length,
     ide: Math.max(0, Math.floor(numriIdeve)),
     veprimeTeBera: Math.max(0, Math.floor(veprimeTeBera)),
   };

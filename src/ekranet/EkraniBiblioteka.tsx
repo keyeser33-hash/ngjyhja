@@ -241,6 +241,8 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
           veprimi={veprimi}
           zene={dukeHequr}
           etiketaEFushes={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id))}
+          etiketaPerLexues={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id), true)}
+          kaVend={vazoELibrit(vazot, veprimi.liber.liber.id) !== undefined}
           onMbyll={() => { if (!hiqjaRef.current) setVeprimi(null); }}
           onFusha={() => { setGabimiFushes(null); setVeprimi({ liber: veprimi.liber, hapi: 'fusha' }); }}
           onKonfirmo={() => setVeprimi({ liber: veprimi.liber, hapi: 'konfirmo' })}
@@ -325,7 +327,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
   );
 }
 
-function Fleta(p: { veprimi: Veprimi; zene: boolean; etiketaEFushes: string; onMbyll: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
+function Fleta(p: { veprimi: Veprimi; zene: boolean; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
   const titulli = p.veprimi.liber.liber.titulli;
   return (
     <View style={s.mbulesa}>
@@ -334,7 +336,7 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; etiketaEFushes: string; onM
         {p.veprimi.hapi === 'veprime' ? (
           <>
             <Text style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
-            <Pressable onPress={p.onFusha} accessibilityRole="button" accessibilityLabel={p.etiketaEFushes} style={s.fleteVeprimi}>
+            <Pressable onPress={p.onFusha} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} style={s.fleteVeprimi}>
               <Text style={s.butonTekst}>{p.etiketaEFushes}</Text>
             </Pressable>
             <Pressable onPress={p.onKonfirmo} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} style={s.fleteVeprimi}>
@@ -346,7 +348,7 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; etiketaEFushes: string; onM
           </>
         ) : (
           <>
-            <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli)}</Text>
+            <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli, p.kaVend)}</Text>
             <View style={s.fleteRresht}>
               <Pressable onPress={p.onMbyll} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
                 <Text style={s.butonTekst}>Anulo</Text>

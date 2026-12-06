@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_VEPRIMIT, type Depo } from '../kontrata/depo';
 import type { Id, Kur, Plan } from '../kontrata/modeli';
@@ -18,6 +19,9 @@ export function FletaEVeprimit(p: {
   depo: Depo; ide: { id: Id; teksti: string; vendi: Vendi }; plan?: Plan; onMbyll: () => void; onRuajtur?: () => void;
 }): JSX.Element {
   const { depo, ide, plan, onMbyll, onRuajtur } = p;
+  // The sheet sits below the top safe-area inset and KeyboardAvoidingView measures its place through its parent, so it needs that inset as
+  // `keyboardVerticalOffset` or the keyboard covers the bottom of the sheet on an iPhone with a notch (lesson 48).
+  const { top } = useSafeAreaInsets();
   const [teksti, setTeksti] = useState(plan?.veprimi ?? '');
   const [tani] = useState(() => new Date()); // one "now" for preselecting and saving
   const [zgjedhja, setZgjedhja] = useState<ZgjedhjaEAfatit | 'mbaj'>(() => (plan ? zgjedhjaFillestare(plan.afati, tani) : 'javen'));
@@ -72,7 +76,7 @@ export function FletaEVeprimit(p: {
   }, [depo, ide.id, plan, teksti, zgjedhja, prekur, tani, onMbyll, onRuajtur]);
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.mbulesa}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
       <Pressable style={s.perdele} onPress={mbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
       <ScrollView style={s.flete} contentContainerStyle={s.permbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
         {ruajtur ? (

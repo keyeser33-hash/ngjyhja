@@ -183,7 +183,7 @@ Eksportet (ndryshimet), te `src/ekranet/index.ts`:
 Rregulla shtesë të fazës 6:
 
 36. Një libër zë një vend të vetëm në plan. Vendosja e tij diku tjetër e zhvendos, nuk e dyfishon.
-37. Heqja e një libri nga rafti nuk heq vazon; heqja e një vazoje nuk heq librin.
+37. Heqja e një libri nga rafti nuk heq vazon; heqja e një vazoje nuk heq librin. Vazoja mban edhe kopjen e "e lexuar" (`Vazo.mbaruar`), që rregullimi i raftit të mos fshijë historinë.
 38. "E lexuar" e thotë vetëm lexuesi (`shenoTeLexuar`); app-i vetëm e sugjeron mbi 95%.
 39. Rekomandimet thonë gjithmonë pse ("12 ide nga Mendja"); ftesat për një fushë të lënë nuk qortojnë.
 40. Numrat e historisë dalin nga seancat e ruajtura dhe ditët vendore (rregulli 24); asnjë numër nuk shpiket ose rrumbullakoset lart.

@@ -232,15 +232,111 @@ nese('depo e telefonit, faza 6: vazot', () => {
     expect((await depo.listoLibrat())[0].liber.mbaruar).toBeNull();
   });
 
-  test('removing a read book keeps nothing of it but leaves its pot and the other phases untouched', async () => {
+  test('removing a read book leaves its pot with the read mark, the ideas and the actions untouched', async () => {
+    const kur = '2026-12-06T10:00:00.000Z';
     const l = await liber('gutenberg:2680');
-    await depo.shenoTeLexuar(l.id, '2026-12-06T10:00:00.000Z');
     await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+    await depo.shenoTeLexuar(l.id, kur);
     const i = await depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'Fjali', faqja: null, cfi: null });
     await depo.shtoPlan({ ideId: i.id, veprimi: 'Bej dicka', afati: null });
     await depo.fshiLiber(l.id);
     expect(rreshtat('vazot')).toHaveLength(1);
+    expect(rreshtat('vazot')[0]).toMatchObject({ liber_id: l.id, mbaruar: kur });
+    expect((await depo.listoVazot())[0]).toMatchObject({ liberId: null, vazo: { mbaruar: kur } });
     expect(await depo.listoIdete()).toHaveLength(1);
     expect(await depo.listoPlanet()).toHaveLength(1);
   });
+
+  test('shenoTeLexuar writes the book and its pot in one go; the copy survives fshiLiber; unmarking clears both', async () => {
+    const l = await liber('gutenberg:2680');
+    const v = await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+    expect(v.mbaruar).toBeNull();
+    const kur = '2026-12-06T10:00:00.000Z';
+    await depo.shenoTeLexuar(l.id, kur);
+    expect((await depo.listoLibrat())[0].liber.mbaruar).toBe(kur);
+    expect((await depo.listoVazot())[0].vazo.mbaruar).toBe(kur);
+    expect((rreshtat('vazot'))[0]).toMatchObject({ mbaruar: kur });
+    await depo.fshiLiber(l.id);
+    const mbetur = await depo.listoVazot();
+    expect(mbetur).toHaveLength(1);
+    expect(mbetur[0]).toMatchObject({ liberId: null, vazo: { id: v.id, mbaruar: kur } });
+    // a new download of the book takes the pot back; unmarking clears the book and the pot together
+    const l2 = await liber('gutenberg:2680');
+    await depo.shenoTeLexuar(l2.id, kur);
+    await depo.shenoTeLexuar(l2.id, null);
+    expect((await depo.listoLibrat())[0].liber.mbaruar).toBeNull();
+    expect((await depo.listoVazot())[0].vazo.mbaruar).toBeNull();
+  });
+
+  test('shenoTeLexuar finds the pot by the book id or by the free-book key; a book without a pot only updates the book; other pots untouched', async () => {
+    const kur = '2026-12-06T10:00:00.000Z';
+    const a = await liber('gutenberg:1', 'Pare');
+    const b = await liber('gutenberg:2', 'Dyte');
+    const c = await liber(undefined, 'Pa pot');
+    const vKey = await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', titulli: 'Me celes', celesiFalas: 'gutenberg:1' });
+    const vBook = await depo.shtoVazo({ fusha: 'trupi', nendarja: 'gjumi', liberId: b.id });
+    const vTjeter = await depo.shtoVazo({ fusha: 'bota', nendarja: 'natyra', titulli: 'Tjeter' });
+    await depo.shenoTeLexuar(a.id, kur);
+    await depo.shenoTeLexuar(c.id, kur);
+    const sipasId = new Map((await depo.listoVazot()).map((x) => [x.vazo.id, x.vazo]));
+    expect(sipasId.get(vKey.id)!.mbaruar).toBe(kur);
+    expect(sipasId.get(vBook.id)!.mbaruar).toBeNull();
+    expect(sipasId.get(vTjeter.id)!.mbaruar).toBeNull();
+    expect((await depo.listoLibrat()).find((x) => x.liber.id === c.id)!.liber.mbaruar).toBe(kur);
+    await expect(depo.shenoTeLexuar('ska', kur)).rejects.toBeInstanceOf(GabimDepoje);
+    expect([...(await depo.listoVazot())].filter((x) => x.vazo.mbaruar !== null)).toHaveLength(1);
+  });
+
+  test('a pot made for an already read book copies the mark; without a book it is null; moving a pot keeps it', async () => {
+    const kur = '2026-12-06T10:00:00.000Z';
+    const l = await liber('gutenberg:2680');
+    await depo.shenoTeLexuar(l.id, kur);
+    const v = await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+    expect(v.mbaruar).toBe(kur);
+    expect((await depo.shtoVazo({ fusha: 'trupi', nendarja: 'gjumi', titulli: 'Pa liber' })).mbaruar).toBeNull();
+    await depo.zhvendosVazon(v.id, 'paraja', 'kursimi');
+    expect((await depo.listoVazot()).find((x) => x.vazo.id === v.id)!.vazo).toMatchObject({ fusha: 'paraja', mbaruar: kur });
+    const w = await depo.shtoVazo({ fusha: 'bota', nendarja: 'natyra', liberId: l.id }); // the same book again moves its pot
+    expect(w).toMatchObject({ id: v.id, fusha: 'bota', mbaruar: kur });
+  });
+
+  test('a pot row stored before the column existed reads as not read', async () => {
+    const v = await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', titulli: 'Vjeter' });
+    mockDb.prepare('UPDATE vazot SET mbaruar = NULL WHERE id = ?').run(v.id);
+    expect((await depo.listoVazot())[0].vazo.mbaruar).toBeNull();
+  });
+
+  test('no user-facing message mentions a vase', async () => {
+    const mesazhet: string[] = [];
+    const kap = async (p: Promise<unknown>) => { try { await p; } catch (e) { if (e instanceof GabimDepoje) mesazhet.push(e.mesazhi); } };
+    await kap(depo.zhvendosVazon('ska', 'paraja', 'kursimi'));
+    await kap(depo.zhvendosVazon('ska', 'paraja', 'gjumi'));
+    await kap(depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: 'ska' }));
+    await kap(depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia' }));
+    await kap(depo.shenoTeLexuar('ska', null));
+    expect(mesazhet.length).toBeGreaterThanOrEqual(4);
+    for (const m of mesazhet) expect(m).not.toMatch(/vazo/i);
+    expect(mesazhet).toContain('Ky libër nuk është më në plan.');
+    // the wording of the failures that need a broken database is checked in the source: no Albanian text of the store says "vazo"
+    for (const f of ['depo.ts', 'depo.web.ts', 'logjika.ts', 'sql.ts']) {
+      const burimi = readFileSync(join(__dirname, '..', 'src', 'te-dhenat', f), 'utf8');
+      const tekstet = burimi.match(/'(?:[^'\\\n]|\\.)*'|`[^`]*`/g) ?? [];
+      for (const t of tekstet) if (/[ëç]|nuk |Provo/.test(t) && !/^'\w+: /.test(t) && !/^`\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER)/i.test(t)) expect(t).not.toMatch(/vazo/i);
+    }
+    for (const t of ['Libri nuk u vendos në fushë. Provo përsëri.', 'Libri nuk u zhvendos. Provo përsëri.', 'Libri nuk u hoq nga fusha. Provo përsëri.', 'Plani nuk u lexua. Provo përsëri.']) {
+      for (const f of ['depo.ts', 'depo.web.ts']) expect(readFileSync(join(__dirname, '..', 'src', 'te-dhenat', f), 'utf8')).toContain(t);
+    }
+  });
+
+  test('shenoTeLexuar is atomic: when the pot cannot be written, the book keeps its old mark', async () => {
+    const l = await liber('gutenberg:2680');
+    await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+    mockDb.exec("CREATE TRIGGER pengo BEFORE UPDATE ON vazot BEGIN SELECT RAISE(ABORT, 'pengo'); END");
+    await expect(depo.shenoTeLexuar(l.id, '2026-12-06T10:00:00.000Z')).rejects.toMatchObject({ mesazhi: 'Libri nuk u shënua. Provo përsëri.' });
+    expect((await depo.listoLibrat())[0].liber.mbaruar).toBeNull();
+    mockDb.exec('DROP TRIGGER pengo');
+    await depo.shenoTeLexuar(l.id, '2026-12-06T10:00:00.000Z');
+    expect((await depo.listoVazot())[0].vazo.mbaruar).toBe('2026-12-06T10:00:00.000Z');
+  });
+
 });

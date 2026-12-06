@@ -396,7 +396,7 @@ export async function hapDepon(): Promise<Depo> {
         });
       } catch (e) {
         if (e instanceof GabimDepoje) throw e;
-        throw gabim('Vazoja nuk u ruajt. Provo përsëri.', e);
+        throw gabim('Libri nuk u vendos në fushë. Provo përsëri.', e);
       }
     },
 
@@ -427,22 +427,31 @@ export async function hapDepon(): Promise<Depo> {
         });
       } catch (e) {
         if (e instanceof GabimDepoje) throw e;
-        throw gabim('Vazoja nuk u zhvendos. Provo përsëri.', e);
+        throw gabim('Libri nuk u zhvendos. Provo përsëri.', e);
       }
     },
 
     async fshiVazo(id: Id): Promise<void> {
       try { await transaksion(baza, [VAZOT], 'readwrite', (t) => nga(t.objectStore(VAZOT).delete(id))); }
-      catch (e) { throw gabim('Vazoja nuk u hoq. Provo përsëri.', e); }
+      catch (e) { throw gabim('Libri nuk u hoq nga fusha. Provo përsëri.', e); }
     },
 
     async shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void> {
       const koha = kohaELexuar(kur);
       try {
-        await transaksion(baza, [LIBRA], 'readwrite', async (t) => {
+        await transaksion(baza, [LIBRA, VAZOT], 'readwrite', async (t) => {
           const r = await nga(t.objectStore(LIBRA).get(liberId) as IDBRequest<RreshtiLiber | undefined>);
           if (!r) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
           await nga(t.objectStore(LIBRA).put({ ...r, mbaruar: koha }));
+          const vz = t.objectStore(VAZOT);
+          const vazot = new Map<string, RreshtiVazo>();
+          const sipasLibrit = await nga(vz.index('liber_id').get(liberId) as IDBRequest<RreshtiVazo | undefined>);
+          if (sipasLibrit) vazot.set(sipasLibrit.id, sipasLibrit);
+          if (r.burimi) {
+            const sipasCelesit = await nga(vz.index('celesi_falas').get(r.burimi) as IDBRequest<RreshtiVazo | undefined>);
+            if (sipasCelesit) vazot.set(sipasCelesit.id, sipasCelesit);
+          }
+          for (const v of vazot.values()) await nga(vz.put({ ...v, mbaruar: koha }));
         });
       } catch (e) {
         if (e instanceof GabimDepoje) throw e;

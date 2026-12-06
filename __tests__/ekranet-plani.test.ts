@@ -5,7 +5,8 @@ import { RAFTI_I_KURUAR, type LiberFalas } from '../src/kontrata/rafti';
 import {
   celesiNePlan, diteMidis, etiketaEFushes, etiketaEVendit, etiketaEVeprimitTeFusha, falasPerFushe, fushaEHapur, gjendjaEVazos, hartaEBurimeve,
   hartaELibrave, idetePerFushe, leximiIFundPerFushe, libraPaVend, mesazhiIGabimit, numratPerFushe, pjesaELexuarEFushes, rekomandimet,
-  sugjeroMbarimin, tekstiIGjendjes, tekstiINumrave, vazotENendarjes, veprimiIVazos, titulliIVazos,
+  sugjeroMbarimin, tekstiIGjendjes, tekstiINumrave, vazotENendarjes, veprimiIVazos, titulliIVazos, konfirmimiIHeqjesSeVazos, njoftimIHeqjes,
+  kaKuruarPerFushe, tekstiBoshFalas, kaLiberNeRaft,
 } from '../src/ekranet/logjikaEPlanit';
 
 // Local-time dates, so the tests hold in any time zone (rule 24).
@@ -17,8 +18,8 @@ const liber = (id: string, o: { burimi?: string; mbaruar?: string | null; perqin
   pozicioni: o.perqind == null ? null : { liberId: id, faqja: null, cfi: null, perqind: o.perqind, ndryshuar: o.ndryshuar ?? '2026-12-01T10:00:00.000Z' },
 });
 let n = 0;
-const vazo = (fusha: KodiFushes, nendarja: string, liberId: string | null, o: { titulli?: string; celesiFalas?: string | null } = {}): VazoNeFushe => ({
-  vazo: { id: `v${++n}`, fusha, nendarja, liberId, titulli: o.titulli ?? `Titull ${n}`, autori: null, celesiFalas: o.celesiFalas ?? null, shtuar: '2026-01-01T00:00:00.000Z' },
+const vazo = (fusha: KodiFushes, nendarja: string, liberId: string | null, o: { titulli?: string; celesiFalas?: string | null; mbaruar?: string | null } = {}): VazoNeFushe => ({
+  vazo: { id: `v${++n}`, fusha, nendarja, liberId, titulli: o.titulli ?? `Titull ${n}`, autori: null, celesiFalas: o.celesiFalas ?? null, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: o.mbaruar ?? null },
   liberId,
 });
 const ide = (id: string, liberId: string): IdeNeThesar => ({ ide: { id, liberId, vendi: 'koka', teksti: 't', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: null });
@@ -34,6 +35,20 @@ describe('gjendja dhe etiketat e vazos', () => {
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'c'), h))).toBe('Në radhë');
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', null), h))).toBe('Në radhë');
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'zzz'), h))).toBe('Në radhë');
+  });
+  it('libri i hequr nga rafti mbetet "E lexuar" nga kopja në vazo; libri në raft vendos vetë', () => {
+    const h = hartaELibrave([liber('a', { perqind: 0.4 })]);
+    const e = d(2026, 12, 4).toISOString();
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', null, { mbaruar: e }), h))).toBe('E lexuar · 4 dhj');
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'zzz', { mbaruar: e }), h))).toBe('E lexuar · 4 dhj');
+    // The book is on the shelf: its own mark rules, the pot's copy is ignored.
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'a', { mbaruar: e }), h))).toBe('Në lexim · 40%');
+  });
+  it('përqindja në lexim priret poshtë: 99,5% nuk thotë 100%', () => {
+    expect(tekstiIGjendjes({ lloji: 'lexim', perqind: 0.995 })).toBe('Në lexim · 99%');
+    expect(tekstiIGjendjes({ lloji: 'lexim', perqind: 0.29 })).toBe('Në lexim · 29%');
+    expect(tekstiIGjendjes({ lloji: 'lexim', perqind: 1 })).toBe('Në lexim · 100%');
+    expect(tekstiIGjendjes({ lloji: 'lexim', perqind: 0 })).toBe('Në lexim · 0%');
   });
   it('"E lexuar" ka datën vendore në shqip', () => {
     const h = hartaELibrave([liber('b', { mbaruar: d(2026, 12, 4).toISOString() })]);
@@ -62,6 +77,20 @@ describe('gjendja dhe etiketat e vazos', () => {
     expect(etiketaEVeprimitTeFusha(vazo('mendja', 'qetesia', 'a'))).toBe('Fusha: Mendja · Qetësia');
     expect(etiketaEVeprimitTeFusha(undefined)).toBe('Vendose në një fushë');
   });
+  it('etiketa për lexuesin e ekranit ka presje, jo "·"', () => {
+    expect(etiketaEVeprimitTeFusha(vazo('mendja', 'qetesia', 'a'), true)).toBe('Fusha: Mendja, Qetësia');
+  });
+  it('konfirmimi i heqjes nga fusha: "Libri mbetet në raft" vetëm kur ka libër në raft', () => {
+    const h = hartaELibrave([liber('a')]);
+    const meLiber = vazo('mendja', 'qetesia', 'a'), paLiber = vazo('mendja', 'qetesia', null);
+    expect(kaLiberNeRaft(meLiber, h)).toBe(true);
+    expect(kaLiberNeRaft(paLiber, h)).toBe(false);
+    expect(kaLiberNeRaft(vazo('mendja', 'qetesia', 'zzz'), h)).toBe(false);
+    expect(konfirmimiIHeqjesSeVazos('X', true)).toBe('Ta heq «X» nga fusha? Libri mbetet në raft.');
+    expect(konfirmimiIHeqjesSeVazos('X', false)).toBe('Ta heq «X» nga fusha?');
+    expect(njoftimIHeqjes('X', true)).toBe('«X» u hoq nga fusha. Libri mbetet në raft.');
+    expect(njoftimIHeqjes('X', false)).toBe('«X» u hoq nga fusha.');
+  });
   it('vazot e nënndarjes dhe librat pa vend', () => {
     const a = vazo('mendja', 'qetesia', 'a'), b = vazo('mendja', 'kuptimi', 'b'), c = vazo('trupi', 'gjumi', null);
     expect(vazotENendarjes([a, b, c], 'mendja', 'qetesia')).toEqual([a]);
@@ -78,6 +107,10 @@ describe('numrat dhe rregulli i hapjes', () => {
     expect(numrat.njerezit).toEqual({ gjithsej: 1, neLexim: 0, teLexuara: 0 });
     expect(numrat.trupi).toEqual({ gjithsej: 0, neLexim: 0, teLexuara: 0 });
     expect(Object.keys(numrat)).toHaveLength(7);
+  });
+  it('një vazo e lexuar pa libër në raft numërohet si e lexuar (kopja në vazo)', () => {
+    const r = numratPerFushe([vazo('trupi', 'gjumi', null, { mbaruar: '2026-12-01T10:00:00.000Z' }), vazo('trupi', 'gjumi', 'a')], h);
+    expect(r.trupi).toEqual({ gjithsej: 2, neLexim: 1, teLexuara: 1 });
   });
   it('tekstet e numrave', () => {
     expect(tekstiINumrave(numrat.mendja)).toBe('4 libra · 1 në lexim · 2 të lexuar');
@@ -96,8 +129,9 @@ describe('numrat dhe rregulli i hapjes', () => {
     expect(fushaEHapur('bota', numrat)).toBe(false);
   });
   it('etiketa e fushës në mjegull dhe e hapur', () => {
-    expect(etiketaEFushes('paraja', numrat)).toBe('Paraja. Në mjegull · hapet me librin e parë.');
-    expect(etiketaEFushes('mendja', numrat)).toBe('Mendja. 4 libra · 1 në lexim · 2 të lexuar.');
+    expect(etiketaEFushes('paraja', numrat)).toBe('Paraja. Në mjegull, hapet me librin e parë.');
+    expect(etiketaEFushes('mendja', numrat)).toBe('Mendja. 4 libra, 1 në lexim, 2 të lexuar.');
+    expect(etiketaEFushes('mendja', numrat)).not.toContain('·');
   });
 });
 
@@ -120,6 +154,12 @@ describe('libra falas', () => {
   });
   it('një fushë pa libra të kuruar jep listë bosh', () => {
     expect(falasPerFushe(kuruar, 'paraja', [], new Map())).toEqual([]);
+  });
+  it('"Libra falas për këtë fushë" ofrohet vetëm kur fusha ka libra të kuruar; teksti bosh pa "të tjerë" kur s\'ka pasur kurrë', () => {
+    expect(kaKuruarPerFushe(kuruar, 'mendja')).toBe(true);
+    expect(kaKuruarPerFushe(kuruar, 'paraja')).toBe(false);
+    expect(tekstiBoshFalas(true)).toBe('Nuk ka libra falas të tjerë për këtë fushë.');
+    expect(tekstiBoshFalas(false)).toBe('Nuk ka libra falas për këtë fushë.');
   });
   it('hartaEBurimeve', () => {
     expect([...hartaEBurimeve([liber('a', { burimi: 'gutenberg:1' }), liber('b')]).entries()]).toEqual([['gutenberg:1', 'a']]);
@@ -162,16 +202,33 @@ describe('rekomandimet', () => {
     expect(r[0].rreshti2).toBe('Një libër falas për Mendjen: «Meditations»');
     expect(r[0].veprimi).toMatchObject({ lloji: 'shkarko', shtoNe: { fusha: 'mendja', nendarja: 'qetesia' } });
   });
-  it('plani bosh me Meditations në raft pa vazo: Lexo', () => {
+  it('plani bosh me Meditations në raft pa vazo: e vë në vendin e kuruar, pastaj e hap (jo "Lexo" i thjeshtë)', () => {
     const r = rekomandimet({ ...baza, vazot: [], libra: [liber('m', { burimi: 'gutenberg:2680' })] });
-    expect(r[0].veprimi).toMatchObject({ lloji: 'lexo', liberId: 'm' });
+    expect(r[0].veprimi).toEqual({ lloji: 'vendos', liberId: 'm', titulli: 'Meditations', shtoNe: { fusha: 'mendja', nendarja: 'qetesia' }, etiketa: 'Lexo' });
+  });
+  it('libri falas i fushës që ndodhet në raft pa vazo vihet në vendin e vet', () => {
+    const a = liber('a', { mbaruar: '2026-12-01T10:00:00.000Z' });
+    const r = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'a')], libra: [a, liber('m', { burimi: 'gutenberg:2680' })], idete: [ide('1', 'a')] });
+    expect(r[0].veprimi).toMatchObject({ lloji: 'vendos', liberId: 'm', shtoNe: { fusha: 'mendja' } });
+  });
+  it('"Vazhdo" nuk merr libër nga PRAGU_I_MBARIMIT; kalon te libri i radhës', () => {
+    const libra = [liber('a', { perqind: 0.97, titulli: 'Pothuaj mbaruar' }), liber('b', { titulli: 'Tjetri' })];
+    const vazot = [vazo('mendja', 'qetesia', 'a'), vazo('mendja', 'kuptimi', 'b')];
+    const r = rekomandimet({ ...baza, vazot, libra, idete: [ide('1', 'a')] });
+    expect(r[0].rreshti2).toBe('Libri i radhës: «Tjetri»');
+    expect(r[0].veprimi).toMatchObject({ lloji: 'lexo', liberId: 'b', titulli: 'Tjetri' });
+  });
+  it('një vazo e lexuar nga kopja (libri i hequr) nuk është "e radhës" dhe nuk merr "Vazhdo"', () => {
+    const vazot = [vazo('mendja', 'qetesia', null, { titulli: 'I hequr', mbaruar: '2026-12-01T10:00:00.000Z' }), vazo('mendja', 'kuptimi', 'b')];
+    const r = rekomandimet({ ...baza, vazot, libra: [liber('b', { titulli: 'Tjetri' })], idete: [ide('1', 'b')] });
+    expect(r[0].rreshti2).toBe('Libri i radhës: «Tjetri»');
   });
   it('karta e ideve: fusha me më shumë ide, libri në lexim ("Vazhdo")', () => {
     const libra = [liber('a', { perqind: 0.3, titulli: 'Zakonet' }), liber('b', { perqind: 0.5 })];
     const vazot = [vazo('mendja', 'qetesia', 'a'), vazo('trupi', 'gjumi', 'b')];
     const r = rekomandimet({ ...baza, vazot, libra, idete: [ide('1', 'a'), ide('2', 'a'), ide('3', 'b')] });
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ celesi: 'ide', fusha: 'mendja', tekst: 'Mendja ka 2 ide nga librat e tu.', rreshti2: 'Vazhdo «Zakonet»', veprimi: { lloji: 'lexo', liberId: 'a' } });
+    expect(r[0]).toMatchObject({ celesi: 'ide', fusha: 'mendja', tekst: 'Mendja ka 2 ide nga librat e tu.', rreshti2: 'Vazhdo «Zakonet»', veprimi: { lloji: 'lexo', liberId: 'a', titulli: 'Zakonet', etiketa: 'Vazhdo' } });
   });
   it('barazim ideje: fusha e parë në FUSHAT', () => {
     const libra = [liber('a'), liber('b')];
@@ -233,11 +290,12 @@ describe('rekomandimet', () => {
   it('një seancë e një libri pa vazo nuk bën ftesë', () => {
     expect(rekomandimet({ ...baza, vazot: [vazo('trupi', 'gjumi', 'a')], libra: [liber('a')], seancat: [seanca('zzz', d(2026, 1, 1))] })).toEqual([]);
   });
-  it('kurrë më shumë se 3 karta, në radhën ide, ftesë', () => {
-    const vazot = [vazo('mendja', 'qetesia', 'a'), vazo('trupi', 'gjumi', 'b')];
-    const r = rekomandimet({ ...baza, vazot, libra: [liber('a', { perqind: 0.2 }), liber('b')], idete: [ide('1', 'a')], seancat: [seanca('b', d(2026, 10, 1))] });
-    expect(r.map((x) => x.celesi)).toEqual(['ide', 'ftese']);
-    expect(r.length).toBeLessThanOrEqual(3);
+  it('radha ide, ftesë; "Fillo me një fushë" vetëm kur plani nuk ka asnjë vazo (pra kurrë bashkë me dy të parat)', () => {
+    const me = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'a'), vazo('trupi', 'gjumi', 'b')], libra: [liber('a', { perqind: 0.2 }), liber('b')], idete: [ide('1', 'a')], seancat: [seanca('b', d(2026, 10, 1))] });
+    expect(me.map((x) => x.celesi)).toEqual(['ide', 'ftese']);
+    // An empty plan: ideas and sessions of books with no pot count nowhere, so only the start card is left.
+    const bosh = rekomandimet({ ...baza, vazot: [], libra: [liber('x')], idete: [ide('1', 'x')], seancat: [seanca('x', d(2020, 1, 1))] });
+    expect(bosh.map((x) => x.celesi)).toEqual(['fillim']);
   });
   it('asnjë ide, asnjë seancë, por plan me libra: asnjë kartë (nuk shpikim)', () => {
     expect(rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'a')], libra: [liber('a')] })).toEqual([]);

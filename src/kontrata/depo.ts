@@ -131,7 +131,8 @@ export interface Depo {
   zhvendosVazon(id: Id, fusha: KodiFushes, nendarja: string): Promise<void>;
   /** Takes the pot out of the field. The book stays on the shelf. */
   fshiVazo(id: Id): Promise<void>;
-  /** Marks a book read (`mbaruar` = kur) or not read (null). An unknown book is refused. */
+  /** Marks a book read (`mbaruar` = kur) or not read (null), and its pot's copy (`Vazo.mbaruar`) in the same transaction. An unknown
+   *  book is refused. */
   shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

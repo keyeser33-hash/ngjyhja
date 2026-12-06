@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Depo } from '../kontrata/depo';
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
+import type { VazoNeFushe } from '../kontrata/plani';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 import { Koka } from './Koka';
-import { lartesiaEShtylles, ngaPerSeancat } from './logjika';
+import { lartesiaEShtylles } from './logjika';
 import {
   BOSH_HISTORIA, GABIM_HISTORIA, HISTORIA_U_HAP, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
   etiketaEJaves, etiketaESipermeJaves, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, numratEHistorise,
-  permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, type JavaNeHistori, type MuajNeHistori, type NumratEHistorise,
+  permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat, type JavaNeHistori, type MuajNeHistori, type NumratEHistorise,
 } from './logjikaEHistorise';
 
 type Gjendja =
@@ -17,6 +18,7 @@ type Gjendja =
   | { lloji: 'gati'; seancat: Seanca[]; javet: JavaNeHistori[]; muajt: MuajNeHistori[]; numrat: NumratEHistorise };
 
 const SHTYLLA_MAKS = 88;
+const NGA_FILLIMI = '1970-01-01T00:00:00.000Z';
 
 export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Element {
   const { depo, onMbrapa } = p;
@@ -31,8 +33,11 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
     setG({ lloji: 'ngarkim' });
     try {
       const tani = new Date();
-      const [seancat, librat, idete, veprime] = await Promise.all([
-        depo.listoSeancat(ngaPerSeancat(tani)), depo.listoLibrat(), depo.listoIdete(), depo.numeroPlanetEKryera(),
+      // Every session, not a window: the history lists months back to the first one, and a cut month would show a smaller time (rule 40).
+      // Pots only add the books that were read and later removed from the shelf; without them the rest of the history still opens.
+      const [seancat, librat, idete, veprime, vazot] = await Promise.all([
+        depo.listoSeancat(NGA_FILLIMI), depo.listoLibrat(), depo.listoIdete(), depo.numeroPlanetEKryera(),
+        depo.listoVazot().catch((e: unknown): VazoNeFushe[] => { console.warn('vazot nuk u lexuan', e); return []; }),
       ]);
       if (!gjalle.current || k !== nr.current) return;
       const libra: Liber[] = librat.map((x) => x.liber);
@@ -40,8 +45,8 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
       setG({
         lloji: 'gati', seancat,
         javet: javetEHistorise(seancat, tani),
-        muajt: muajtEHistorise(seancat, libra, ide),
-        numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani),
+        muajt: muajtEHistorise(seancat, libra, ide, vazot),
+        numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani, vazot),
       });
       AccessibilityInfo.announceForAccessibility(HISTORIA_U_HAP);
     } catch (e) {
@@ -112,7 +117,7 @@ function Permbajtja(p: { g: Extract<Gjendja, { lloji: 'gati' }> }): JSX.Element 
             <View style={s.grafiku}>
               {javet.map((x) => (
                 <View key={x.dita} style={s.java} accessible accessibilityLabel={etiketaEJaves(x)}>
-                  <Text style={[s.sipermja, x.eKetije && s.sipermjaKetije]} numberOfLines={1}>{etiketaESipermeJaves(x.minuta)}</Text>
+                  <Text style={[s.sipermja, x.eKetije && s.sipermjaKetije]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{etiketaESipermeJaves(x.minuta)}</Text>
                   <View style={s.shtyllaVend}>
                     <View style={[s.shtylla, x.eKetije && s.shtyllaKetije, { height: Math.max(3, Math.round(lartesiaEShtylles(x.minuta, maks) * SHTYLLA_MAKS)) }]} />
                   </View>
@@ -124,11 +129,12 @@ function Permbajtja(p: { g: Extract<Gjendja, { lloji: 'gati' }> }): JSX.Element 
             {permbledhja !== null && <Text style={s.vogel}>{permbledhja}</Text>}
           </View>
 
+          <Text accessibilityRole="header" style={s.etikete}>Sipas muajve</Text>
           {muajt.map((m) => (
             <View key={m.celesi} style={s.bllok}>
               <View style={s.rreshtSpace}>
                 <Text accessibilityRole="header" style={s.muajiTitulli}>{m.emri}</Text>
-                {m.sekonda > 0 && <Text style={s.vogel}>{tekstiKohes(Math.floor(m.sekonda / 60))}</Text>}
+                {m.sekonda > 0 && <Text style={s.vogel}>{tekstiKohesNgaSekondat(m.sekonda)}</Text>}
               </View>
               {m.libra.map((l) => (
                 <Text key={l.liberId} style={s.libri}>{rreshtiILibrit(l)}</Text>
@@ -161,7 +167,7 @@ const s = StyleSheet.create({
   numriEtiketa: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
   grafiku: { flexDirection: 'row', justifyContent: 'space-between', gap: 2 },
   java: { flex: 1, alignItems: 'center', gap: HAPESIRA.xs },
-  sipermja: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, minHeight: 16 },
+  sipermja: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, minHeight: 16, alignSelf: 'stretch', textAlign: 'center' },
   sipermjaKetije: { color: NGJYRA.horizont, fontWeight: '600' },
   shtyllaVend: { height: SHTYLLA_MAKS, justifyContent: 'flex-end' },
   shtylla: { width: 14, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vijeHolle },

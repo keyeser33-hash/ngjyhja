@@ -8,9 +8,16 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { Koka } from './Koka';
 import { meShkarkim, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
-  MESAZHET_E_PLANIT, etiketaEFushes, fushaEHapur, hartaELibrave, mesazhiIGabimit, ngaPerSeancat, njoftimIShkarkimit, numratPerFushe,
+  MESAZHET_E_PLANIT, etiketaEFushes, etiketaEVendit, fushaEHapur, hartaELibrave, mesazhiIGabimit, ngaPerSeancat, njoftimIShkarkimit, numratPerFushe,
   pjesaELexuarEFushes, rekomandimet, tekstiINumrave, type VeprimiIKartes,
 } from './logjikaEPlanit';
+
+/** One label per card action, saying the verb once: "Vazhdo «X»", "Lexo «X»", "Shkarko «X»". */
+function etiketaEKartes(v: VeprimiIKartes, gabim: boolean): string {
+  if (v.lloji === 'lexo') return `${v.etiketa} «${v.titulli}»`;
+  if (v.lloji === 'vendos') return `${gabim ? 'Provo përsëri: vendose' : 'Vendose'} te ${etiketaEVendit(v.shtoNe.fusha, v.shtoNe.nendarja).split(' · ').join(', ')} dhe lexo «${v.titulli}»`;
+  return gabim ? `Provo ta shkarkosh përsëri «${v.liber.titulli}»` : `Shkarko «${v.liber.titulli}»`;
+}
 
 /** iPhone has no live regions: every late result is announced (lesson 45). */
 function njofto(tekst: string | null): void {
@@ -20,6 +27,7 @@ function njofto(tekst: string | null): void {
 interface TeDhenat { vazot: VazoNeFushe[]; libra: LiberNeRaft[]; idete: IdeNeThesar[]; seancat: Seanca[]; tani: Date; }
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; t: TeDhenat };
 type Shkarkimi = Extract<VeprimiIKartes, { lloji: 'shkarko' }>;
+type Vendosja = Extract<VeprimiIKartes, { lloji: 'vendos' }>;
 
 export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: KodiFushes) => void; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
   const { depo, rafti, onFusha, onLexo, onMbrapa } = p;
@@ -62,6 +70,29 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
   }, [depo]);
 
   useEffect(() => { void ngarko(true); }, [ngarko]);
+
+  /** A card for a shelf book that stands in no pot: put it in its place first, then open it. A failed write opens nothing. */
+  const vendosELexo = useCallback(async (v: Vendosja) => {
+    const celesi = `v:${v.liberId}`;
+    if (abortet.current.has(celesi)) return;
+    const ac = new AbortController();
+    abortet.current.set(celesi, ac);
+    setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'shkarkim' }));
+    try {
+      await depo.shtoVazo({ fusha: v.shtoNe.fusha, nendarja: v.shtoNe.nendarja, liberId: v.liberId });
+      if (!gjalle.current) return;
+      setShkarkimet((r) => meShkarkim(r, celesi, null));
+      onLexo(v.liberId);
+    } catch (e) {
+      console.warn('vazoja nuk u shtua', e);
+      if (!gjalle.current) return;
+      const mesazhi = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes);
+      setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
+      njofto(mesazhi);
+    } finally {
+      if (abortet.current.get(celesi) === ac) abortet.current.delete(celesi);
+    }
+  }, [depo, onLexo]);
 
   const shkarko = useCallback(async (v: Shkarkimi) => {
     const celesi = v.liber.celesi;
@@ -132,7 +163,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
               <Text accessibilityRole="header" style={s.seksioni}>{MESAZHET_E_PLANIT.perTy}</Text>
               {kartat.map((k) => {
                 const v = k.veprimi;
-                const g = v?.lloji === 'shkarko' ? shkarkimet[v.liber.celesi] : undefined;
+                const g = v?.lloji === 'shkarko' ? shkarkimet[v.liber.celesi] : v?.lloji === 'vendos' ? shkarkimet[`v:${v.liberId}`] : undefined;
                 const shkarkim = g?.lloji === 'shkarkim';
                 return (
                   <View key={k.celesi} style={s.karta}>
@@ -142,12 +173,12 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
                     <View style={s.veprimet}>
                       {v !== null && (
                         <Pressable
-                          onPress={() => (v.lloji === 'lexo' ? onLexo(v.liberId) : void shkarko(v))}
+                          onPress={() => (v.lloji === 'lexo' ? onLexo(v.liberId) : v.lloji === 'vendos' ? void vendosELexo(v) : void shkarko(v))}
                           disabled={shkarkim}
                           accessibilityRole="button"
-                          accessibilityLabel={v.lloji === 'lexo' ? `${v.etiketa}: ${k.rreshti2 ?? ''}` : g?.lloji === 'gabim' ? `Provo ta shkarkosh përsëri «${v.liber.titulli}»` : `Shkarko «${v.liber.titulli}»`}
+                          accessibilityLabel={etiketaEKartes(v, g?.lloji === 'gabim')}
                           accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-                          style={({ pressed }) => [s.buton, v.lloji === 'lexo' && s.butonLexo, pressed && s.shtypur]}
+                          style={({ pressed }) => [s.buton, v.lloji !== 'shkarko' && s.butonLexo, pressed && s.shtypur]}
                         >
                           {shkarkim ? (
                             <View style={s.brenda} accessibilityLiveRegion="polite">
@@ -155,7 +186,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
                               <Text style={s.butonTekst}>{MESAZHET_E_PLANIT.poShkarkohet}</Text>
                             </View>
                           ) : (
-                            <Text style={s.butonTekst}>{v.lloji === 'shkarko' && g?.lloji === 'gabim' ? 'Provo përsëri' : v.etiketa}</Text>
+                            <Text style={s.butonTekst}>{g?.lloji === 'gabim' ? 'Provo përsëri' : v.etiketa}</Text>
                           )}
                         </Pressable>
                       )}
@@ -183,13 +214,13 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
                 onPress={() => onFusha(f.kodi)}
                 accessibilityRole="button"
                 accessibilityLabel={etiketaEFushes(f.kodi, numrat)}
-                style={({ pressed }) => [s.fusha, !hapur && s.fushaZbehte, pressed && s.shtypur]}
+                style={({ pressed }) => [s.fusha, !hapur && s.fushaNeMjegull, pressed && s.shtypur]}
               >
                 <View style={s.fushaTrupi}>
                   <Text style={s.fushaEmri}>{f.emri}</Text>
                   <Text style={s.fushaNumrat}>{hapur ? tekstiINumrave(n) : MESAZHET_E_PLANIT.mjegull}</Text>
                   <View style={s.shiriti} accessible={false}>
-                    <View style={[s.shiritiMbushur, { width: `${Math.round(pjesaELexuarEFushes(n) * 100)}%` }]} />
+                    <View style={[s.shiritiMbushur, !hapur && s.shiritiNeMjegull, { width: `${Math.round(pjesaELexuarEFushes(n) * 100)}%` }]} />
                   </View>
                 </View>
                 <Text style={s.shigjeta}>›</Text>
@@ -219,11 +250,14 @@ const s = StyleSheet.create({
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   shtypur: { opacity: 0.7 },
   fusha: { minHeight: PREKJA_MIN + HAPESIRA.l, flexDirection: 'row', alignItems: 'center', backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, paddingVertical: HAPESIRA.m, paddingHorizontal: HAPESIRA.l, marginBottom: HAPESIRA.s, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  fushaZbehte: { opacity: 0.55 },
+  // A field in mist is dimmed only where there is no text: a dashed border and a faint bar. The row's opacity is not used, because it
+  // would drag the text under 4.5:1 (secondary text on the card is 5.9:1 at full opacity, about 2.7:1 at 0.55).
+  fushaNeMjegull: { borderStyle: 'dashed' },
   fushaTrupi: { flex: 1, gap: HAPESIRA.xs },
   fushaEmri: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
   fushaNumrat: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
   shiriti: { height: 4, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vijeHolle, overflow: 'hidden', marginTop: HAPESIRA.xs },
   shiritiMbushur: { height: 4, backgroundColor: NGJYRA.duart },
+  shiritiNeMjegull: { opacity: 0.45 },
   shigjeta: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xl, paddingLeft: HAPESIRA.m },
 });

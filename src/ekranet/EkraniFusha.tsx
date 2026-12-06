@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX, type ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AccessibilityInfo, ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
@@ -11,7 +12,8 @@ import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
 import { meShkarkim, rreshtiAutorGjuhe, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
-  MESAZHET_E_PLANIT, autoriIVazos, falasPerFushe, gjendjaEVazos, hartaELibrave, libraPaVend, mesazhiIGabimit, njoftimIHeqjes, njoftimIShenimit,
+  MESAZHET_E_PLANIT, autoriIVazos, falasPerFushe, gjendjaEVazos, hartaELibrave, kaKuruarPerFushe, kaLiberNeRaft, konfirmimiIHeqjesSeVazos, libraPaVend,
+  mesazhiIGabimit, njoftimIHeqjes, njoftimIShenimit, tekstiBoshFalas,
   njoftimIShkarkimit, njoftimIShtimit, njoftimIVendosjes, sugjeroMbarimin, tekstiIGjendjes, titulliIPastruar, titulliIVazos, veprimiIVazos,
   vazotENendarjes,
 } from './logjikaEPlanit';
@@ -26,7 +28,8 @@ type Fleta =
   | { lloji: 'vazo'; id: Id }
   | { lloji: 'hiq'; id: Id }
   | { lloji: 'zhvendos'; id: Id }
-  | { lloji: 'shto'; nendarja: string; hapi: 'zgjedh' | 'raft' | 'vone' | 'falas' };
+  /** `sesioni` names this opening of the sheet: a download that ends later closes only the sheet it came from. */
+  | { lloji: 'shto'; nendarja: string; hapi: 'zgjedh' | 'raft' | 'vone' | 'falas'; sesioni: number };
 
 const KURUAR = RAFTI_I_KURUAR.map((x) => ({ titulli: x.titulli, librat: [...x.librat] }));
 
@@ -43,6 +46,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
   const ngarkimi = useRef(0);
   const zeneRef = useRef(false); // set at once, so a second tap before the next render does nothing (lesson 18)
   const abortet = useRef(new Map<string, AbortController>());
+  const sesioniFletes = useRef(0);
 
   useEffect(() => {
     gjalle.current = true;
@@ -94,7 +98,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
     }
   }, [ngarko]);
 
-  const shkarko = useCallback(async (l: LiberFalas, shtoNe: string | null) => {
+  const shkarko = useCallback(async (l: LiberFalas, shtoNe: string | null, sesioni: number | null = null) => {
     if (abortet.current.has(l.celesi)) return;
     const ac = new AbortController();
     abortet.current.set(l.celesi, ac);
@@ -115,7 +119,9 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
           void ngarko(false);
           return;
         }
-        setFleta(null);
+        // Only the sheet this download came from: the user may have closed it and opened another one while it ran.
+        if (!gjalle.current) return;
+        setFleta((x) => (x?.lloji === 'shto' && x.sesioni === sesioni ? null : x));
       }
       if (!gjalle.current) return;
       setShkarkimet((r) => meShkarkim(r, l.celesi, null));
@@ -180,7 +186,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                   <View style={s.seksioniKreu}>
                     <Text accessibilityRole="header" style={s.seksioniTitulli}>{n.emri}</Text>
                     <Pressable
-                      onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'shto', nendarja: n.kodi, hapi: 'zgjedh' }); }}
+                      onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'shto', nendarja: n.kodi, hapi: 'zgjedh', sesioni: ++sesioniFletes.current }); }}
                       accessibilityRole="button"
                       accessibilityLabel={`Shto një libër te ${n.emri}`}
                       style={({ pressed }) => [s.shto, pressed && s.shtypur]}
@@ -289,15 +295,14 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
 
       {t && harta && fleta?.lloji === 'hiq' && vazoEFletes && (
         <FleteBaze onMbyll={mbyllFleten}>
-          <Text style={s.fleteTeksti} accessibilityRole="alert">{MESAZHET_E_PLANIT.konfirmoHeqjen}</Text>
-          <Text style={s.fleteTitulli} numberOfLines={2}>{titulliIVazos(vazoEFletes, harta)}</Text>
+          <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjesSeVazos(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta))}</Text>
           {gabimiFletes !== null && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{gabimiFletes}</Text>}
           <View style={s.fleteRresht}>
             <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.gjysme]}>
               <Text style={s.butonTekst}>Anulo</Text>
             </Pressable>
             <Pressable
-              onPress={() => void veprim(() => depo.fshiVazo(vazoEFletes.vazo.id), njoftimIHeqjes(titulliIVazos(vazoEFletes, harta)), true)}
+              onPress={() => void veprim(() => depo.fshiVazo(vazoEFletes.vazo.id), njoftimIHeqjes(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta)), true)}
               disabled={zene}
               accessibilityRole="button"
               accessibilityLabel="Hiqe nga fusha"
@@ -334,7 +339,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
           zene={zene}
           gabimi={gabimiFletes}
           shkarkimet={shkarkimet}
-          onHapi={(hapi) => setFleta({ lloji: 'shto', nendarja: fleta.nendarja, hapi })}
+          onHapi={(hapi) => setFleta({ ...fleta, hapi })}
           onMbyll={mbyllFleten}
           onRaft={(l) => void veprim(
             () => depo.shtoVazo({ fusha, nendarja: fleta.nendarja, liberId: l.liber.id }).then(() => undefined),
@@ -344,17 +349,20 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
             () => depo.shtoVazo({ fusha, nendarja: fleta.nendarja, liberId: null, titulli, autori }).then(() => undefined),
             njoftimIShtimit(titulli, fleta.nendarja, fusha), true,
           )}
-          onShkarko={(l) => void shkarko(l, fleta.nendarja)}
+          onShkarko={(l) => void shkarko(l, fleta.nendarja, fleta.sesioni)}
         />
       )}
     </View>
   );
 }
 
-/** The bottom sheet frame: backdrop, rounded panel, keyboard avoiding and scrolling for text fields (lesson 43). */
+/** The bottom sheet frame: backdrop, rounded panel, keyboard avoiding and scrolling for text fields (lesson 43).
+ *  `keyboardVerticalOffset` is the top safe-area inset: the sheet sits below it, and KeyboardAvoidingView measures its distance from
+ *  the screen's top through its parent, so without the offset it pads too little on an iPhone with a notch (lesson 48). */
 function FleteBaze(p: { onMbyll: () => void; children: ReactNode }): JSX.Element {
+  const { top } = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.mbulesa}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
       <Pressable style={s.perdele} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
       <ScrollView style={s.flete} contentContainerStyle={s.fletePermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
         {p.children}
@@ -388,10 +396,18 @@ function FleteShtimi(p: {
   const [titulli, setTitulli] = useState('');
   const [autori, setAutori] = useState('');
   const [kerkohet, setKerkohet] = useState(false);
+  const autoriRef = useRef<ComponentRef<typeof TextInput>>(null);
   const emriINendarjes = fushaMeKod(fusha)?.nendarjet.find((x) => x.kodi === nendarja)?.emri ?? '';
   const raft = useMemo(() => libraPaVend(t.libra, t.vazot), [t]);
   const falas = useMemo(() => falasPerFushe(KURUAR, fusha, t.vazot, harta, nendarja), [fusha, t, harta, nendarja]);
+  const kaKuruar = useMemo(() => kaKuruarPerFushe(KURUAR, fusha), [fusha]);
   const mbrapa = hapi !== 'zgjedh';
+  /** The one save path, for the button and for the keyboard: an empty title is said out loud both ways. */
+  const ruaj = (): void => {
+    const t0 = titulliIPastruar(titulli);
+    if (t0 === '') { setKerkohet(true); AccessibilityInfo.announceForAccessibility('Shkruaj titullin e librit.'); return; }
+    p.onVone(t0, autori.trim() === '' ? null : autori.trim());
+  };
 
   return (
     <FleteBaze onMbyll={p.onMbyll}>
@@ -400,7 +416,7 @@ function FleteShtimi(p: {
         <>
           <Rreshti tekst="Nga rafti" onPress={() => p.onHapi('raft')} />
           <Rreshti tekst="Libër për më vonë" onPress={() => p.onHapi('vone')} />
-          <Rreshti tekst="Libra falas për këtë fushë" onPress={() => p.onHapi('falas')} />
+          {kaKuruar && <Rreshti tekst="Libra falas për këtë fushë" onPress={() => p.onHapi('falas')} />}
         </>
       )}
       {hapi === 'raft' && (
@@ -434,9 +450,12 @@ function FleteShtimi(p: {
             editable={!zene}
             autoFocus
             returnKeyType="next"
+            blurOnSubmit={false}
+            onSubmitEditing={() => autoriRef.current?.focus()}
             style={s.fushe}
           />
           <TextInput
+            ref={autoriRef}
             value={autori}
             onChangeText={setAutori}
             maxLength={GJATESIA_MAKS_TITULLIT}
@@ -445,12 +464,12 @@ function FleteShtimi(p: {
             accessibilityLabel="Autori, nuk është i detyrueshëm"
             editable={!zene}
             returnKeyType="done"
-            onSubmitEditing={() => { if (titulliIPastruar(titulli) === '') setKerkohet(true); else p.onVone(titulliIPastruar(titulli), autori.trim() === '' ? null : autori.trim()); }}
+            onSubmitEditing={ruaj}
             style={s.fushe}
           />
           {kerkohet && <Text style={s.gabim} accessibilityRole="alert">Shkruaj titullin e librit.</Text>}
           <Pressable
-            onPress={() => { if (titulliIPastruar(titulli) === '') { setKerkohet(true); AccessibilityInfo.announceForAccessibility('Shkruaj titullin e librit.'); } else p.onVone(titulliIPastruar(titulli), autori.trim() === '' ? null : autori.trim()); }}
+            onPress={ruaj}
             disabled={zene}
             accessibilityRole="button"
             accessibilityLabel="Ruaj"
@@ -463,7 +482,7 @@ function FleteShtimi(p: {
       )}
       {hapi === 'falas' && (
         <>
-          {falas.length === 0 && <Text style={s.fleteTeksti}>{MESAZHET_E_PLANIT.boshFalas}</Text>}
+          {falas.length === 0 && <Text style={s.fleteTeksti}>{tekstiBoshFalas(kaKuruar)}</Text>}
           {falas.map((l) => {
             const sh = p.shkarkimet[l.celesi];
             const shkarkim = sh?.lloji === 'shkarkim';

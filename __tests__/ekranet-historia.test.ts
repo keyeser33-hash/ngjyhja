@@ -1,4 +1,5 @@
 import type { Ide, Liber, Seanca } from '../src/kontrata/modeli';
+import type { VazoNeFushe } from '../src/kontrata/plani';
 import { JAVE_NE_HISTORI } from '../src/kontrata/plani';
 import {
   dataNeGjinore, emriIMuajit, etiketaEJaves, etiketaESipermeJaves, historiaEshteBosh, javetEHistorise, muajtEHistorise, numratEHistorise,
@@ -12,6 +13,9 @@ function se(y: number, m: number, d: number, sekonda: number, liberId = 'l1', or
 }
 function li(id: string, titulli: string, mbaruar: Date | null = null): Liber {
   return { id, titulli, mbaruar: mbaruar === null ? null : mbaruar.toISOString() } as unknown as Liber;
+}
+function va(id: string, liberId: string | null, titulli: string, mbaruar: Date | null = null): VazoNeFushe {
+  return { vazo: { id, fusha: 'mendja', nendarja: 'qetesia', liberId, titulli, autori: null, celesiFalas: null, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: mbaruar === null ? null : mbaruar.toISOString() }, liberId };
 }
 function ide(id: string, liberId: string, kapur: Date): Ide {
   return { id, liberId, vendi: 'koka', teksti: 'F', shenimi: null, faqja: null, cfi: null, kapur: kapur.toISOString() };
@@ -32,12 +36,15 @@ describe('Historia: time text', () => {
     expect(tekstiKohesNgaSekondat(30)).toBe('nën 1 min');
     expect(tekstiKohesNgaSekondat(0)).toBe('0 min');
   });
-  test('bar label cuts tenths of an hour', () => {
+  test('bar label: whole minutes with a prime, then H:MM; cut, no unit letters', () => {
     expect(etiketaESipermeJaves(0)).toBe('');
-    expect(etiketaESipermeJaves(45)).toBe('45m');
-    expect(etiketaESipermeJaves(60)).toBe('1o');
-    expect(etiketaESipermeJaves(119)).toBe('1,9o');
-    expect(etiketaESipermeJaves(125)).toBe('2o');
+    expect(etiketaESipermeJaves(Number.NaN)).toBe('');
+    expect(etiketaESipermeJaves(45)).toBe("45'");
+    expect(etiketaESipermeJaves(59.9)).toBe("59'");
+    expect(etiketaESipermeJaves(60)).toBe('1:00');
+    expect(etiketaESipermeJaves(119)).toBe('1:59');
+    expect(etiketaESipermeJaves(125)).toBe('2:05');
+    expect(etiketaESipermeJaves(125)).not.toMatch(/[a-z]/i);
   });
   test('Albanian names', () => {
     expect(emriIMuajit('2026-12')).toBe('Dhjetor 2026');
@@ -109,6 +116,23 @@ describe('Historia: months', () => {
     expect(m[0].libra).toEqual([]);
     expect(rreshtiILibrit({ liberId: 'x', titulli: 'T', eHequr: false, sekonda: 600, ide: 0 })).toBe('T · 10 min');
   });
+  test('a finished book removed from the shelf still counts through its pot, once', () => {
+    const kur = new Date(2026, 11, 2, 9);
+    const vazot = [va('p1', null, 'Libri i hequr', kur)];
+    const m = muajtEHistorise([], [], [], vazot);
+    expect(m.map((x) => x.celesi)).toEqual(['2026-12']);
+    expect(m[0].mbaruar.map(rreshtiIMbaruar)).toEqual(['Libri i hequr · E mbarove më 2 dhj']);
+    // Same book still on the shelf (with its own mark) and a pot copy: one row, the book's.
+    const meLiber = muajtEHistorise([], [li('l1', 'Meditations', kur)], [], [va('p2', 'l1', 'Meditations', kur)]);
+    expect(meLiber[0].mbaruar).toHaveLength(1);
+    // A pot not marked read adds nothing.
+    expect(muajtEHistorise([], [], [], [va('p3', null, 'Pa mbaruar')])).toEqual([]);
+  });
+  test('sessions of a removed book show the pot title when a pot still holds it', () => {
+    const m = muajtEHistorise([se(2026, 12, 1, 600, 'l9'), se(2026, 12, 1, 300, 'l8')], [], [], [va('p1', 'l9', 'Titulli në vazo')]);
+    expect(m[0].libra.map((x) => x.titulli)).toEqual(['Titulli në vazo', 'Libër i hequr nga rafti']);
+    expect(m[0].libra.every((x) => x.eHequr)).toBe(true);
+  });
   test('empty only without sessions and finished books', () => {
     expect(historiaEshteBosh([], muajtEHistorise([], [li('a', 'A')], []))).toBe(true);
     expect(historiaEshteBosh([], muajtEHistorise([], libra, []))).toBe(false);
@@ -122,6 +146,19 @@ describe('Historia: top numbers', () => {
     const seancat = [se(2026, 12, 2, 1199), se(2026, 12, 1, 1), se(2026, 11, 29, 6000), se(2026, 12, 6, 61, 'l1', 23)];
     const r = numratEHistorise(seancat, libra, 41, 6, SOT);
     expect(r).toEqual({ keteJave: 21, keteMuaj: 21, libraTeLexuar: 2, ide: 41, veprimeTeBera: 6 });
+  });
+  test('books read: shelf marks plus removed books kept by their pots, never twice', () => {
+    const libra = [li('l1', 'A', new Date(2026, 11, 4))];
+    const vazot = [va('p1', 'l1', 'A', new Date(2026, 11, 4)), va('p2', null, 'B', new Date(2026, 10, 1)), va('p3', 'zzz', 'C', new Date(2026, 9, 1)), va('p4', null, 'D')];
+    expect(numratEHistorise([], libra, 0, 0, SOT, vazot).libraTeLexuar).toBe(3);
+    expect(numratEHistorise([], libra, 0, 0, SOT).libraTeLexuar).toBe(1);
+  });
+  test('the clock is Europe/Tirane in every run (jest.config.js), so local-time tests really test local time', () => {
+    expect(process.env.TZ).toBe('Europe/Tirane');
+    // 23:30 on 30 Nov in Tirane (UTC+1) is 22:30 UTC, still November in both; 00:30 on 1 Dec local is 23:30 UTC on 30 Nov.
+    const r = numratEHistorise([se(2026, 12, 1, 600, 'l1', 0)], [], 0, 0, SOT);
+    expect(r.keteMuaj).toBe(10);
+    expect(new Date(2026, 11, 1, 0, 30).toISOString()).toBe('2026-11-30T23:30:00.000Z');
   });
   test('month starts on the local first, not UTC', () => {
     const r = numratEHistorise([se(2026, 11, 30, 6000, 'l1', 23), se(2026, 12, 1, 600, 'l1', 0)], [], 0, 0, SOT);

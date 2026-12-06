@@ -376,7 +376,7 @@ export async function hapDepon(): Promise<Depo> {
       let liber: RreshtiLiber | null = null;
       if (v.liberId !== undefined && v.liberId !== null) {
         try { liber = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [v.liberId])) ?? null; }
-        catch (e) { throw gabim('Vazoja nuk u ruajt. Provo përsëri.', e); }
+        catch (e) { throw gabim('Libri nuk u vendos në fushë. Provo përsëri.', e); }
         if (!liber) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${String(v.liberId)}`);
       }
       const r = vazoERe(v, liber, krijoId(), tani());
@@ -410,7 +410,7 @@ export async function hapDepon(): Promise<Depo> {
         throw new Error('shtoVazo: nuk u zgjidh');
       } catch (e) {
         if (e instanceof GabimDepoje) throw e;
-        throw gabim('Vazoja nuk u ruajt. Provo përsëri.', e);
+        throw gabim('Libri nuk u vendos në fushë. Provo përsëri.', e);
       }
     },
 
@@ -426,21 +426,28 @@ export async function hapDepon(): Promise<Depo> {
       kontrolloVendinEVazos(fusha, nendarja);
       let ndryshime: number;
       try { ndryshime = (await baza.runAsync(SQL.ZHVENDOS_VAZON, [fusha, nendarja, null, null, id])).changes; }
-      catch (e) { throw gabim('Vazoja nuk u zhvendos. Provo përsëri.', e); }
+      catch (e) { throw gabim('Libri nuk u zhvendos. Provo përsëri.', e); }
       if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${id}`);
     },
 
     async fshiVazo(id: Id): Promise<void> {
       try { await baza.runAsync(SQL.FSHI_VAZON, [id]); }
-      catch (e) { throw gabim('Vazoja nuk u hoq. Provo përsëri.', e); }
+      catch (e) { throw gabim('Libri nuk u hoq nga fusha. Provo përsëri.', e); }
     },
 
     async shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void> {
       const koha = kohaELexuar(kur);
-      let ndryshime: number;
-      try { ndryshime = (await baza.runAsync(SQL.SHENO_TE_LEXUAR, [koha, liberId])).changes; }
-      catch (e) { throw gabim('Libri nuk u shënua. Provo përsëri.', e); }
-      if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
+      try {
+        // One transaction: the book and its pot's copy are written together or not at all. An unknown book rolls back and is refused.
+        await baza.withTransactionAsync(async () => {
+          const ndryshime = (await baza.runAsync(SQL.SHENO_TE_LEXUAR, [koha, liberId])).changes;
+          if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
+          await baza.runAsync(SQL.SHENO_TE_LEXUAR_VAZON, [koha, liberId, liberId]);
+        });
+      } catch (e) {
+        if (e instanceof GabimDepoje) throw e;
+        throw gabim('Libri nuk u shënua. Provo përsëri.', e);
+      }
     },
   };
 }

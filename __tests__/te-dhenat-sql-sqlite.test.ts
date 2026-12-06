@@ -241,5 +241,24 @@ nese('SQL-i i telefonit në SQLite të vërtetë', () => {
     expect(ndr(d.prepare(S.SHENO_TE_LEXUAR).run(null, 'R1'))).toBe(1);
     expect(d.prepare(S.MERR_LIBRIN).get('R1').mbaruar).toBeNull();
     expect(ndr(d.prepare(S.SHENO_TE_LEXUAR).run('2026-12-06T10:00:00.000Z', 'ska'))).toBe(0);
+
+    // the pot's copy (rule 37): the column exists, a new pot copies the book's mark, and SHENO_TE_LEXUAR_VAZON reaches the pot by book id or by key
+    expect(d.prepare("SELECT name FROM pragma_table_info('vazot') WHERE name = 'mbaruar'").all()).toHaveLength(1);
+    const kur = '2026-12-06T10:00:00.000Z';
+    d.prepare(S.SHTO_LIBRIN_ME_BURIM).run('R2', 'Me celes', null, 'epub', 'librat/R2.bin', null, '2026-11-01T00:00:00.000Z', kur, 'gutenberg:77');
+    expect(ndr(d.prepare(S.SHTO_VAZON_ME_LIBER).run('VR2', 'mendja', 'qetesia', 'Me celes', null, 'gutenberg:77', '2026-12-07T00:00:00.000Z', 'R2'))).toBe(1);
+    expect(d.prepare(S.MERR_VAZON).get('VR2').mbaruar).toBe(kur); // copied from the book in the same statement
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR).run(null, 'R2'))).toBe(1);
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR_VAZON).run(null, 'R2', 'R2'))).toBe(1);
+    expect(d.prepare(S.MERR_VAZON).get('VR2').mbaruar).toBeNull();
+    // a pot with only the key (its book was removed and downloaded again as R4) is reached through the book's burimi; an unrelated pot is not
+    d.prepare(S.FSHI_VAZON).run('VR2');
+    d.prepare(S.SHTO_VAZON_PA_LIBER).run('VK', 'bota', 'natyra', 'Vetem celes', null, 'gutenberg:77', '2026-12-08T00:00:00.000Z');
+    d.prepare(S.SHTO_VAZON_PA_LIBER).run('VT', 'bota', 'natyra', 'Tjeter', null, null, '2026-12-08T00:00:00.000Z');
+    d.prepare(S.SHTO_LIBRIN).run('R3', 'Pa pot', null, 'pdf', 'librat/R3.bin', null, '2026-11-01T00:00:00.000Z', null);
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR_VAZON).run(kur, 'R3', 'R3'))).toBe(0); // a book with a null burimi never matches a pot with a null key
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR_VAZON).run(kur, 'R2', 'R2'))).toBe(1);
+    expect(d.prepare(S.MERR_VAZON).get('VK').mbaruar).toBe(kur);
+    expect(d.prepare(S.MERR_VAZON).get('VT').mbaruar).toBeNull();
   });
 });
