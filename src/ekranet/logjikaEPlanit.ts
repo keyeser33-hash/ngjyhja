@@ -322,7 +322,9 @@ function kartaEIdeve(
   if (lexim !== null && lexim.vf.liberId !== null) {
     return { celesi: 'ide', fusha, tekst, rreshti2: `Vazhdo «${titulliIVazos(lexim.vf, harta)}»`, veprimi: { lloji: 'lexo', liberId: lexim.vf.liberId, etiketa: 'Vazhdo' } };
   }
-  const radha = vazot.find((v) => gjendjaEVazos(v, harta).lloji === 'radhe');
+  // Next in line: a book that can be opened now first, then a free book that can be downloaded, then a plain title.
+  const radhet = vazot.filter((v) => gjendjaEVazos(v, harta).lloji === 'radhe');
+  const radha = radhet.find((v) => v.liberId !== null) ?? radhet.find((v) => veprimiIVazos(v, harta, h.kuruar) !== null) ?? radhet[0];
   if (radha) {
     const v = veprimiIVazos(radha, harta, h.kuruar);
     const veprimi: VeprimiIKartes | null = v === null ? null

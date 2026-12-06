@@ -195,6 +195,15 @@ describe('rekomandimet', () => {
     expect(r3[0].rreshti2).toBe('Libri i radhës: «Për më vonë»');
     expect(r3[0].veprimi).toBeNull();
   });
+  it('libri i radhës: më parë ai që hapet tani, pastaj ai falas, pastaj titulli (edhe kur titulli u shtua më herët)', () => {
+    const a = liber('a', { mbaruar: '2026-12-01T10:00:00.000Z' }), m = liber('m', { titulli: 'Meditations' });
+    const titull = vazo('mendja', 'psikologjia', null, { titulli: 'Për më vonë' });
+    const falas = vazo('mendja', 'kuptimi', null, { titulli: 'The Republic', celesiFalas: 'gutenberg:1497' });
+    const r1 = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'a'), titull, falas, vazo('mendja', 'qetesia', 'm')], libra: [a, m], idete: [ide('1', 'a')] });
+    expect(r1[0]).toMatchObject({ rreshti2: 'Libri i radhës: «Meditations»', veprimi: { lloji: 'lexo', liberId: 'm' } });
+    const r2 = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'a'), titull, falas], libra: [a], idete: [ide('1', 'a')] });
+    expect(r2[0]).toMatchObject({ rreshti2: 'Libri i radhës: «The Republic»', veprimi: { lloji: 'shkarko' } });
+  });
   it('gjithçka e lexuar: një libër falas i fushës që s\'është në plan', () => {
     const a = liber('a', { mbaruar: '2026-12-01T10:00:00.000Z' });
     const r = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'a')], libra: [a], idete: [ide('1', 'a')] });
