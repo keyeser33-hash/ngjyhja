@@ -28,8 +28,8 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
-  const { depo, onHap, onMbrapa } = p;
+export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void }): JSX.Element {
+  const { depo, onHap, onMbrapa, onRaftiFalas } = p;
   const { width } = useWindowDimensions();
   const levizjaEReduktuar = useLevizjaEReduktuar();
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
@@ -139,6 +139,15 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
         accessibilityElementsHidden={fletaHapur}
       >
         <Koka titulli="Biblioteka" onMbrapa={onMbrapa} />
+        <Pressable
+          onPress={onRaftiFalas}
+          accessibilityRole="button"
+          accessibilityLabel="Libra falas. Gutenberg dhe Wikisource."
+          style={({ pressed }) => [s.falas, pressed && s.shtypur]}
+        >
+          <Text style={s.falasTekst}>Libra falas · Gutenberg dhe Wikisource</Text>
+          <Text style={s.falasShigjeta}>›</Text>
+        </Pressable>
         {gjendja.lloji === 'ngarkim' && (
           <View style={s.qender} accessibilityLiveRegion="polite">
             <ActivityIndicator color={NGJYRA.vije} size="large" />
@@ -159,7 +168,7 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
             data={rreshtat}
             keyExtractor={(r) => r.map((q) => (q.lloji === 'liber' ? q.l.liber.id : q.lloji)).join('|')}
             ListHeaderComponent={kreu ?? undefined}
-            ListFooterComponent={gjendja.libra.length === 0 ? <Text style={[s.teksti, s.bosh]}>Rafti është bosh. Shto librin e parë.</Text> : undefined}
+            ListFooterComponent={gjendja.libra.length === 0 ? <Text style={[s.teksti, s.bosh]}>Rafti është bosh. Shto librin e parë ose merr një libër falas.</Text> : undefined}
             contentContainerStyle={s.lista}
             initialNumToRender={6}
             windowSize={7}
@@ -311,6 +320,9 @@ const s = StyleSheet.create({
     borderBottomWidth: 4, borderBottomColor: NGJYRA.nateThelle,
   },
   shtypur: { opacity: 0.7 },
+  falas: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: ANESORE, marginTop: HAPESIRA.xs, paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.m, backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
+  falasTekst: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
+  falasShigjeta: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xl },
   buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   butonTekstVije: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m },

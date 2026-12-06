@@ -179,7 +179,7 @@ describe('librinERi', () => {
     const l = librinERi('id-1', 'Dr. Zhivago.epub', 'epub', 'skedar/dr.epub', '2026-11-01T08:00:00.000Z');
     expect(l).toEqual({
       id: 'id-1', titulli: 'Dr. Zhivago', autori: null, lloji: 'epub', skedari: 'skedar/dr.epub',
-      faqeGjithsej: null, shtuar: '2026-11-01T08:00:00.000Z', mbaruar: null,
+      faqeGjithsej: null, shtuar: '2026-11-01T08:00:00.000Z', mbaruar: null, burimi: null,
     });
   });
 });
@@ -193,14 +193,14 @@ describe('row <-> model mapping', () => {
   test('a row becomes a model with camelCase fields', () => {
     expect(rreshtNeLiber(rresht)).toEqual({
       id: 'a', titulli: 'Libri', autori: 'Autori', lloji: 'epub', skedari: 'x.epub',
-      faqeGjithsej: 120, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: null,
+      faqeGjithsej: 120, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: null, burimi: null,
     });
   });
 
   test('a model becomes a row and back to the same model', () => {
     const l = rreshtNeLiber(rresht);
     expect(rreshtNeLiber(liberNeRresht(l))).toEqual(l);
-    expect(liberNeRresht(l)).toEqual(rresht);
+    expect(liberNeRresht(l)).toEqual({ ...rresht, burimi: null });
   });
 
   test('an unknown file type in the row becomes pdf', () => {

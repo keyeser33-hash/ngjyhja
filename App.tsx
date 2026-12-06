@@ -8,15 +8,17 @@ import type { Ana, VendiNeLiber, Vendndodhja } from './src/kontrata/navigimi';
 import { bojaNgaIdete } from './src/kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
 import { EkraniBota } from './src/bota';
-import { EkraniBiblioteka, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
+import { EkraniBiblioteka, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
+import { krijoRaftinFalas } from './src/rafti';
 
 // The shell: the figure is the centre, four places around it. It owns the current place, the safe areas,
 // the Android back button and the on-device store.
 type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza: 'gabim'; mesazhi: string };
 
 const BOTA: Vendndodhja = { ku: 'bota' };
+const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
 
 export default function App() {
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
@@ -46,6 +48,8 @@ export default function App() {
   useEffect(hap, [hap]);
 
   const depo = gjendja.faza === 'gati' ? gjendja.depo : null;
+  // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
+  const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
 
   // "Vazhdo aty ku e le" and "is the shelf empty" are refreshed every time the user leaves a book or changes place, not only on
   // arriving at the figure: after "Mbaro" the reader goes back to the Library, and the figure (kept mounted behind it) must already
@@ -73,13 +77,14 @@ export default function App() {
   }, [depo, vendi]);
 
   const mbrapa = useCallback(() => {
-    vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : BOTA));
+    vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : v.ku === 'rafti' ? BIBLIOTEKA : BOTA));
   }, []);
   const shko = useCallback((a: Ana) => vendosVendin({ ku: a }), []);
   const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber) => {
     vendosVendin((v) => { if (v.ku !== 'lexim') ngaErdha.current = v; return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId }; });
   }, []);
   const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
+  const hapRaftinFalas = useCallback(() => vendosVendin({ ku: 'rafti' }), []);
   const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
@@ -101,7 +106,8 @@ export default function App() {
   else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'rafti' && rafti) ekrani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
   const neBote = vendi.ku === 'bota';
 
