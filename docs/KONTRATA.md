@@ -92,3 +92,28 @@ Rregulla shtesë të fazës 2:
 21. Hapja te një ide (`te`) nuk është hap leximi: nuk e mbishkruan vendin e ruajtur (si rregulli i hapjes fillestare, mësimi 23).
 22. Teksti i kapur ruhet siç e zgjodhi përdoruesi (hapësirat e bashkuara); aplikacioni nuk shpik dhe nuk shkurton fjali përveç kufirit 1000 shkronja.
 23. Mesazhet e reja faqe ↔ lexues jetojnë te `src/lexuesi/logjika.ts` dhe kontrollohen në hyrje (mësimi 9).
+
+## Faza 3: Sot
+
+Dizajni: `docs/DIZAJNI-faza-3.md`. Plani i të gjitha fazave: `docs/PLANI.md`. Llojet e reja: `Seanca` dhe komenti i `Rikujtim` te `modeli.ts`; `IdePerRikujtim`, `RikujtimetESotme`, `QELLIMET_DITORE`, `QELLIMI_BAZE`, `SEANCA_MIN_SEKONDA` dhe gjashtë metodat e reja te `depo.ts`; `rikujtimiFillestar`, `pasRikujtimit`, `ditaVendore` te `ndihmese.ts`.
+
+| Dosja | Pronari | Çfarë mban në fazën 3 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Tabelat `rikujtimet` dhe `seancat` (migrimi 2 → 3; IndexedDB versioni 3), qëllimi ditor te `cilesimet` me çelësin `qellimi`. |
+| `src/lexuesi/` | `lexuesi` | Matja e seancës, ruajtja e saj, karta e mbylljes së seancës. |
+| `src/ekranet/` | `ekranet` | Ekrani Sot. `EkraniVendi` mbetet vetëm për `rruga`. |
+| `src/bota/` | `ekranet` | Pika te butoni "Sot" kur ka ide për sot. |
+| `App.tsx` | orkestruesi | Sot me depon; `sotPret` për figurën. |
+
+Eksportet (ndryshimet):
+
+- `src/ekranet/index.ts`: shton `EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void }): JSX.Element`.
+- `src/bota/index.ts`: `EkraniBota(p: { ...faza 2; sotPret: number })`.
+- `src/lexuesi/index.ts`: pa ndryshim nënshkrimi.
+
+Rregulla shtesë të fazës 3:
+
+24. Ditët, "sot" dhe ditët rresht llogariten gjithmonë sipas orës së telefonit (`ditaVendore`), kurrë sipas UTC.
+25. Koha e leximit është vetëm koha aktive: jo kur app-i është në sfond, jo pas 5 minutash pa lëvizje.
+26. Asnjë mesazh faji. Një ditë e humbur nis numërimin nga e para pa koment.
+27. Një ide pa rresht në `rikujtimet` sillet si `rikujtimiFillestar(id, kapur)`; asnjë shkrim nuk bëhet në kohën e kapjes.

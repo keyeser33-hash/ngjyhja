@@ -1,0 +1,16 @@
+# Plani i fazave
+
+Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan është rindërtuar nga përmbledhja e pronarit ("Çfarë është aplikacioni", "Vendimet") dhe nga ajo që dizajnet e fazave 1 dhe 2 lanë "jashtë kësaj faze". Pronari (6 dhj 2026): vazhdo pa pritur leje, fazë pas faze, deri te një aplikacion gati për përdorim.
+
+| Faza | Çfarë sjell | Gjendja |
+|---|---|---|
+| 0 | Themeli: skena në WebView, lexuesi PDF/EPUB, testet | e bërë |
+| 1 | Figura në qendër, Biblioteka, leximi, depoja në pajisje | e bërë |
+| 2 | Kapja e fjalive, Thesari, boja te figura | e bërë |
+| 3 | **Sot**: ideja e ditës me rikujtim (1, 7, 30, 90 ditë), seanca e leximit dhe mbyllja e saj, qëllimi ditor dhe ditët rresht | |
+| 4 | **Rruga**: një ide bëhet veprim (Duart, zbatimi), me afat; "si shkoi"; një gur për çdo libër | |
+| 5 | **Rafti falas**: raft i kuruar plus kërkim te Gutenberg; shkarkimi në depo | |
+| 6 | **Plani i zhvillimit dhe gjurmimi**: fushat (lista librash sipas fushës), historia e leximit, statistikat, rekomandime nga idetë | |
+| 7 | **Gati për përdorim**: hapat e parë, kopja rezervë dhe eksporti, kujtesa ditore, versioni 1.0.0 | |
+
+Jashtë planit derisa pronari të vendosë: lidhja e Kodrës me app-in, ndryshimet në skenë (gjendjet e ujit, gurët e çmuar), përkthimi me Claude (kërkon një shërbyes me çelës, jo në telefon), sinkronizimi me Supabase, publikimi në dyqane (kredencialet).
