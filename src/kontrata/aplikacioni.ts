@@ -20,8 +20,9 @@ export interface Preferencat {
 }
 export const PREFERENCAT_BAZE: Preferencat = { kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null };
 
-/** Reminders are planned this many days ahead, one a day, and planned again every time the app comes to the front. When the app is
- *  not opened for this long they stop by themselves: an invitation, not nagging (rule 39). */
+/** Reminders are planned for today and the next days up to this many in all, one a day, and planned again every time the app comes
+ *  to the front, goes to the back, and after reading. When the app is not opened for this long they stop by themselves: an invitation,
+ *  not nagging (rule 44). */
 export const DITE_KUJTESE_PERPARA = 14;
 /** Notification texts, picked by the day so they do not repeat two days in a row. Never a reproach. */
 export const TEKSTET_E_KUJTESES = [
@@ -32,15 +33,19 @@ export const TEKSTET_E_KUJTESES = [
 ] as const;
 export const TITULLI_I_KUJTESES = 'Ngjyhja';
 
-/** What happened when the reminder was switched on or planned. `pa-leje`: the phone refuses notifications for the app (the screen
- *  offers the phone's settings). `pa-mbeshtetje`: this platform has no local notifications (the web check build). */
-export type GjendjaEKujteses = 'ok' | 'pa-leje' | 'pa-mbeshtetje';
+/** What happened when the reminder was switched on or planned.
+ *  `pa-pyetur`: the app has not asked yet and may ask (the switch asks when turned on; no warning is shown).
+ *  `pa-leje`: the phone refuses notifications for the app and will not ask again (the screen offers the phone's settings).
+ *  `pa-mbeshtetje`: this platform or build has no local notifications (the web check build, a build without the module).
+ *  `gabim`: the phone failed for another reason (the screen says "Kujtesa nuk u vendos. Provo përsëri."). */
+export type GjendjaEKujteses = 'ok' | 'pa-pyetur' | 'pa-leje' | 'pa-mbeshtetje' | 'gabim';
 
 /** Implemented by `src/kujtesa/` (te-dhenat). Every method resolves; failures come back as a state, never as a throw. */
 export interface KujtesaDitore {
   /** Without asking: may this app show notifications now? */
   gjendja(): Promise<GjendjaEKujteses>;
-  /** Asks the phone for permission (the system dialog shows at most once; after a refusal it only reports `pa-leje`). */
+  /** Asks the phone for permission (the system dialog shows at most once; after a refusal it only reports `pa-leje`). Calls to
+   *  `kerkoLeje` and `planifiko` run one after another, never interleaved, so the last call always wins. */
   kerkoLeje(): Promise<GjendjaEKujteses>;
   /** Cancels this app's planned reminders and, when the reminder is on and allowed, plans the next DITE_KUJTESE_PERPARA days at its
    *  time. Today is skipped when the time has passed or `sotMjafton` (today's reading already reached the goal). Never asks for

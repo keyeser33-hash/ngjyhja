@@ -76,7 +76,7 @@ export interface Depo {
   /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. */
   fshiLiber(id: Id): Promise<void>;
   /** The book file as base64, for the reader page. Phase 7: a book without a file is refused with GabimDepoje
-   *  ("Ky libër nuk ka skedar në këtë telefon. Shtoje te Biblioteka."). */
+   *  ("Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin."). */
   lexoSkedarin(id: Id): Promise<string>;
   merrPozicionin(liberId: Id): Promise<Pozicioni | null>;
   ruajPozicionin(p: Pozicioni): Promise<void>;
@@ -145,13 +145,14 @@ export interface Depo {
   merrPreferencat(): Promise<Preferencat>;
   /** Changes only the parts given (`kujtesa` as a whole) and returns the result. */
   ndryshoPreferencat(n: Partial<Preferencat>): Promise<Preferencat>;
-  /** Every row of the reader's work, for the backup file. Reads only; `krijuar` = `tani`. */
+  /** Every row of the reader's work, for the backup file, read as one snapshot (one read transaction). `krijuar` = `tani`. */
   eksporto(tani: Kur): Promise<KopjaRezerve>;
   /** Restores from a parsed JSON value. Refuses with GabimDepoje anything that is not a backup ("Ky skedar nuk është kopje e
    *  Ngjyhjes.") and a newer version ("Kjo kopje është bërë nga një version më i ri i Ngjyhjes. Përditëso aplikacionin."). Then, in ONE
    *  transaction, adds only what is missing (rule 42): a book whose id is missing, or whose `burimi` matches a book already here (then
    *  its rows follow the book already here); positions and reviews only where none exist; ideas, sessions, actions and pots by id. A pot
-   *  that would give a book a second place is skipped. Added PDF and EPUB books have no file. Damaged rows are skipped one by one. */
+   *  that would give a book a second place is skipped (`vazotMeVend`). Added PDF and EPUB books have no file. Damaged rows are skipped one
+   *  by one. No other write of this store may land inside the restore: multi-statement writes wait in the store's one queue. */
   rikthe(k: unknown): Promise<PermbledhjaERikthimit>;
   /** Attaches a file to a book that has none. Same checks as shtoLiber (size, `llojiNgaKoka`); refuses an unknown book, a book that
    *  already has a file, and a file of the other kind ("Ky libër ishte PDF. Zgjidh skedarin PDF.", positions depend on the kind). */

@@ -78,7 +78,12 @@ export default function App() {
   useEffect(() => {
     if (!depo) return;
     riplanifiko();
-    const a = AppState.addEventListener('change', (st) => { if (st === 'active') riplanifiko(); });
+    // Going to the back counts too: someone who reads, then locks the phone, must not get today's reminder. The reader saves its
+    // session in its own listener, registered after this one, so the plan waits one turn for that write to be on its way.
+    const a = AppState.addEventListener('change', (st) => {
+      if (st === 'active') riplanifiko();
+      else setTimeout(riplanifiko, 0);
+    });
     return () => a.remove();
   }, [depo, riplanifiko]);
   // Someone who opens a place from the figure while the first steps show has found the way alone: the steps count as seen.
