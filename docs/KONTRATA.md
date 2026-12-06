@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–8)
+# Kontrata (fazat 1–9)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -243,3 +243,23 @@ Rregulla shtesë të fazës 8:
 48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura` vetëm pasi figura e luan (`onNgjarja`). Pas rikthimit të një kopjeje `figura` bëhet null: asgjë e vjetër nuk luhet.
 49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.
 50. Teksti që vjen nga skena (`guri`) është vetëm tekst: pastrohet, shkurtohet dhe shfaqet si i tillë, kurrë si HTML ose urdhër.
+
+## Faza 9: Lustrimi dhe ndjesia
+Dizajni: `docs/DIZAJNI-faza-9.md`.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/tema.ts` (`SHKRONJA.serif`, `serifTitull`, `serifPjerret`, `SHTYPUR`, `KALIMI`, `SHKALLA_MAKS`), `src/kontrata/levizja.ts` (`useHyrja`, `Drejtimi`), `src/kontrata/shkronjat.ts`, `App.tsx` (shkronjat para ekranit të parë, kalimet e vendeve, zbehja e figurës), `assets/bosh/figura.png` |
+| ekranet | `src/ekranet/Bosh.tsx` (i ri), shtypja te çdo buton, fletët që ngjiten, ekranet bosh, shkronjat e mëdha dhe aksesueshmëria në `src/ekranet` dhe `src/bota` |
+| lexuesi | Literata te faqet EPUB (`src/lexuesi/faqja/shkronjat/`, brenda faqes së ndërtuar), shtypja, fletët dhe shkronjat e mëdha te lexuesi |
+
+Eksportet e reja:
+- `src/ekranet/index.ts`: `Bosh` (props `{ titulli: string; teksti: string; veprimi?: { etiketa: string; onPress: () => void } }`).
+- `EkraniThesari` merr edhe `onBiblioteka: () => void`; `EkraniRruga` merr edhe `onThesari: () => void` (rruga përpara nga ekrani bosh).
+
+Rregullat:
+51. Çdo `Pressable` merr `SHTYPUR` nën gisht.
+52. Vendet vijnë nga ana e tyre (App); fletët ngjiten me `useHyrja('poshte')`; me lëvizje të reduktuar asgjë nuk lëviz.
+53. Teksti ndjek shkallën e telefonit; vetëm hapësirat e fiksuara kufizohen me `SHKALLA_MAKS`; rreshtat thyhen, asgjë nuk pritet; lartësitë e rreshtave me tekst janë `minHeight`.
+54. Shkronjat serif vijnë vetëm nga `SHKRONJA` (pa `fontWeight`/`fontStyle` mbi to); faqet EPUB përdorin Literata të futur në faqe, pa rrjet.
+55. Një vend bosh tregon `Bosh`: figura, një rresht i ngrohtë, të shumtën një rrugë përpara; kurrë faj.

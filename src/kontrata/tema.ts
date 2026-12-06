@@ -19,9 +19,26 @@ export const RREZE = { s: 10, m: 14, l: 22, rreth: 999 } as const;
 export const PREKJA_MIN = 48;
 
 export const SHKRONJA = {
-  /** Reading and titles: the phone's serif. */
-  serif: 'serif',
+  /** Phase 9: Literata (OFL), the owner's choice on 6 Dec 2026; loaded by App before the first screen (src/kontrata/shkronjat.ts).
+   *  Custom fonts do not take `fontWeight`/`fontStyle` on Android: pick the family instead and leave those out. */
+  /** Reading text and quiet serif lines. */
+  serif: 'Literata_400Regular',
+  /** Screen titles and names (size xl and up, or anything that was serif + bold). */
+  serifTitull: 'Literata_600SemiBold',
+  /** A serif line in italics. */
+  serifPjerret: 'Literata_400Regular_Italic',
   madhesi: { xs: 12, s: 14, m: 16, l: 19, xl: 24, xxl: 32 },
   /** Small capital labels like "SOT · E DIEL". */
   etikete: { fontSize: 12, letterSpacing: 2, fontWeight: '600' as const, textTransform: 'uppercase' as const },
 } as const;
+
+/** Phase 9: the look of anything pressed, under the finger (opacity only, so nothing moves). Use as
+ *  `style={({ pressed }) => [s.buton, pressed && SHTYPUR]}` on every Pressable. */
+export const SHTYPUR = { opacity: 0.72 } as const;
+
+/** Phase 9: how places and sheets arrive. Nothing moves when the phone asks for less motion (rule 5). */
+export const KALIMI = { ms: 240, zhvendosja: 28 } as const;
+
+/** Phase 9: the largest text scale where the space is fixed (the buttons and the card over the figure, chips in a row). Everywhere else
+ *  text follows the phone's setting without a cap, and rows wrap instead of cutting. */
+export const SHKALLA_MAKS = 1.3;
