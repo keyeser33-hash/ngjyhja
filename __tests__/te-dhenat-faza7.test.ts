@@ -6,6 +6,7 @@ import { join } from 'path';
 import * as SQL from '../src/te-dhenat/sql';
 import { GabimDepoje, type Depo, type SkedarIZgjedhur } from '../src/kontrata/depo';
 import { PREFERENCAT_BAZE } from '../src/kontrata/aplikacioni';
+import { statistika } from './te-dhenat-sqlite-mock';
 import { gabimi, klono, mbushe, suiteEFazes7, TANI, type Ndertuesi } from './te-dhenat-faza7-pjesa';
 
 type Db = { exec(s: string): void; prepare(s: string): { run(...a: unknown[]): { changes: number | bigint }; get(...a: unknown[]): unknown; all(...a: unknown[]): unknown[] }; close(): void };
@@ -26,17 +27,7 @@ const mockUri = (a: unknown, b?: string): string => {
 
 jest.mock('expo-sqlite', () => ({
   // The database is taken when the store opens, so two stores in one test stay apart.
-  openDatabaseAsync: async () => {
-    const d = mockDb;
-    return {
-      execAsync: async (s: string) => { d.exec(s); },
-      getFirstAsync: async (s: string, p: unknown[] = []) => d.prepare(s).get(...p) ?? null,
-      getAllAsync: async (s: string, p: unknown[] = []) => d.prepare(s).all(...p),
-      runAsync: async (s: string, p: unknown[] = []) => ({ changes: Number(d.prepare(s).run(...p).changes) }),
-      withTransactionAsync: async (f: () => Promise<void>) => { d.exec('BEGIN'); try { await f(); d.exec('COMMIT'); } catch (e) { d.exec('ROLLBACK'); throw e; } },
-      closeAsync: async () => undefined,
-    };
-  },
+  openDatabaseAsync: async () => (require('./te-dhenat-sqlite-mock') as typeof import('./te-dhenat-sqlite-mock')).krijoDbMock(mockDb),
 }), { virtual: true });
 
 jest.mock('expo-file-system', () => {
@@ -176,6 +167,79 @@ nese('depo e telefonit, faza 7', () => {
       await ku.fshiLiber(ids.epub);
       expect((await ku.listoLibrat()).map((x) => x.liber.id)).toEqual([ids.pdf]);
       expect(await ku.listoIdete({ liberId: ids.epub })).toHaveLength(1);
+    });
+
+    describe('izolimi i rikthimit dhe kopjes', () => {
+      const plote = async () => { const b = await ndertuesi.hap(); const ids = await mbushe(b, ndertuesi); return { k: klono(await b.eksporto(TANI)), ids }; };
+      beforeEach(() => { statistika.ekskluzive = 0; statistika.pergatitur = 0; statistika.finalizuar = 0; });
+
+      test('rikthe and eksporto each run in one exclusive transaction; every query goes through it (the main connection waits while it is open, so a stray query would hang)', async () => {
+        const { k } = await plote();
+        const ku = await ndertuesi.hap();
+        statistika.ekskluzive = 0;
+        await ku.rikthe(k);
+        expect(statistika.ekskluzive).toBe(1);
+        await ku.eksporto(TANI);
+        expect(statistika.ekskluzive).toBe(2);
+      });
+
+      test('shenoTeLexuar next to a restore does not open a transaction inside it: both finish and the restore is whole', async () => {
+        const { k, ids } = await plote();
+        const ku = await ndertuesi.hap();
+        await ku.rikthe({ ...k, idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] });
+        const r = await Promise.allSettled([ku.rikthe(k), ku.shenoTeLexuar(ids.epub, TANI), ku.shenoTeLexuar(ids.pdf, null)]);
+        expect(r.map((x) => x.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+        expect(nr('idete')).toBe(2);
+        expect(nr('vazot')).toBe(2);
+        expect(nr('seancat')).toBe(1);
+        expect((await ku.listoLibrat()).find((x) => x.liber.id === ids.epub)?.liber.mbaruar).toBe(TANI);
+      });
+
+      test('two shenoTeLexuar at once, one for an unknown book: the good one is written, the bad one is refused and rolls back alone', async () => {
+        const { k, ids } = await plote();
+        const ku = await ndertuesi.hap();
+        await ku.rikthe(k);
+        const r = await Promise.allSettled([ku.shenoTeLexuar('nuk-ka', TANI), ku.shenoTeLexuar(ids.epub, TANI)]);
+        expect(r.map((x) => x.status)).toEqual(['rejected', 'fulfilled']);
+        expect((r[0] as PromiseRejectedResult).reason).toBeInstanceOf(GabimDepoje);
+        expect((await ku.listoLibrat()).find((x) => x.liber.id === ids.epub)?.liber.mbaruar).toBe(TANI);
+      });
+
+      test('a restore writes with one prepared statement per table and finalizes every one, also when it fails', async () => {
+        const { k } = await plote();
+        const ku = await ndertuesi.hap();
+        await ku.rikthe(k);
+        expect(statistika.pergatitur).toBe(7);
+        expect(statistika.finalizuar).toBe(7);
+        const ku2 = await ndertuesi.hap();
+        mockDb.exec("CREATE TRIGGER prish BEFORE INSERT ON seancat BEGIN SELECT RAISE(ABORT, 'provë'); END");
+        statistika.pergatitur = 0; statistika.finalizuar = 0;
+        await gabimi(ku2.rikthe(k));
+        expect(statistika.pergatitur).toBeGreaterThan(0);
+        expect(statistika.finalizuar).toBe(statistika.pergatitur);
+        expect(nr('libra')).toBe(0);
+      });
+
+      test('a restore of a table with many rows is correct (the prepared statement is reused)', async () => {
+        const { k } = await plote();
+        const shume = Array.from({ length: 300 }, (_, i) => ({ id: `ide-${i}`, liberId: k.libra[0].id, vendi: 'koka' as const, teksti: `Ideja ${i}`, shenimi: null, faqja: null, cfi: null, kapur: TANI }));
+        const ku = await ndertuesi.hap();
+        expect(await ku.rikthe({ ...k, idete: [...k.idete, ...shume] })).toMatchObject({ idete: 302 });
+        expect(nr('idete')).toBe(302);
+      });
+
+      test.each(['fshi-para', 'skedari-para'] as const)('fshiLiber and vendosSkedarin at once (%s) never leave a stored file nobody points at', async (radha) => {
+        const { k, ids } = await plote();
+        const ku = await ndertuesi.hap();
+        await ku.rikthe(k); // the EPUB is here without its file
+        const ruajtura = () => [...mockSkedaret.keys()].filter((u) => u.startsWith('file:///doc/librat/')).length;
+        const para = ruajtura();
+        const fshi = () => ku.fshiLiber(ids.epub);
+        const vendos = () => ku.vendosSkedarin(ids.epub, ndertuesi.skedar('epub', 'vone.epub'));
+        await Promise.allSettled(radha === 'fshi-para' ? [fshi(), vendos()] : [vendos(), fshi()]);
+        expect(nr('libra WHERE id = \'' + ids.epub + '\'')).toBe(0);
+        expect(ruajtura()).toBe(para);
+      });
     });
   });
 });

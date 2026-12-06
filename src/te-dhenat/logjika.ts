@@ -496,7 +496,7 @@ export const GABIM_KOPJA_E_RE = 'Kjo kopje është bërë nga një version më i
 export const GABIM_SKEDARI_PA_LIBER = 'Libri nuk u gjet.';
 export const GABIM_KA_SKEDAR = 'Ky libër ka tashmë skedar.';
 export const GABIM_LIBRI_NE_LETER = 'Ky libër është në letër dhe nuk ka skedar.';
-export const GABIM_PA_SKEDAR = 'Ky libër nuk ka skedar në këtë telefon. Shtoje te Biblioteka.';
+export const GABIM_PA_SKEDAR = 'Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.';
 
 /** "Ky libër ishte PDF. Zgjidh skedarin PDF." The kind of the book decides where its position makes sense. */
 export function gabimLlojiTjeter(lloji: 'pdf' | 'epub'): string {
@@ -633,12 +633,12 @@ function leroVazo(x: unknown): RreshtiVazo | null {
 
 /** Decides what a restore adds, row by row, from the backup and what is on the phone (rule 42: only what is missing, never a change).
  *  A row whose id is already here is left alone and not counted. A damaged row, and a pot that would give a book a second place, is
- *  skipped and counted in `teAnashkaluara`; nothing here throws for a row. A position, review or session whose parent is missing is
+ *  skipped (a pot with a place already here is counted in `vazotMeVend`, a damaged row in `teAnashkaluara`); nothing here throws for a row. A position, review or session whose parent is missing is
  *  left out without a count (the parent was never on this phone). Pure: the caller writes the rows in one transaction. */
 export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit): PlaniIRikthimit {
   const plan: PlaniIRikthimit = {
     libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [],
-    permbledhja: { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, teAnashkaluara: 0 },
+    permbledhja: { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0 },
   };
   const p = plan.permbledhja;
   const libraId = new Set<string>(), sipasBurimit = new Map<string, string>();
@@ -708,7 +708,7 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     if (!r) { p.teAnashkaluara++; continue; }
     if (vazotId.has(r.id)) continue;
     const liberId = r.liber_id === null ? null : harta(r.liber_id);
-    if ((liberId !== null && vazotLiber.has(liberId)) || (r.celesi_falas !== null && vazotCelesi.has(r.celesi_falas))) { p.teAnashkaluara++; continue; } // rule 36
+    if ((liberId !== null && vazotLiber.has(liberId)) || (r.celesi_falas !== null && vazotCelesi.has(r.celesi_falas))) { p.vazotMeVend++; continue; } // rule 36
     vazotId.add(r.id);
     if (liberId !== null) vazotLiber.add(liberId);
     if (r.celesi_falas !== null) vazotCelesi.add(r.celesi_falas);

@@ -125,22 +125,46 @@ describe('kujtesa: sinkronizoKujtesen', () => {
     await sinkronizoKujtesen(depo, k, tani);
     expect(k.planifiko.mock.calls[0][2]).toBe(true);
   });
-  test('never throws: a failing store is logged and the permission state is returned; planifiko failing too gives a state as well', async () => {
+  test('a store that cannot be read: this app\'s reminders are cancelled (planned as switched off) and the permission state is returned; never a throw', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     for (const gabim of ['preferencat', 'qellimi', 'seancat'] as const) {
       const { depo, k } = bej({ gabim });
-      k.gjendja.mockResolvedValueOnce('pa-leje');
+      k.planifiko.mockResolvedValueOnce('pa-leje');
       expect(await sinkronizoKujtesen(depo, k, tani)).toBe('pa-leje');
-      expect(k.planifiko).not.toHaveBeenCalled();
+      expect(k.planifiko).toHaveBeenCalledTimes(1);
+      expect(k.planifiko.mock.calls[0][0].ndezur).toBe(false);
     }
+    const { depo: d1, k: k1 } = bej({ gabim: 'preferencat' });
+    k1.planifiko.mockRejectedValueOnce(new Error('prish'));
+    k1.gjendja.mockResolvedValueOnce('pa-pyetur');
+    expect(await sinkronizoKujtesen(d1, k1, tani)).toBe('pa-pyetur');
     const { depo, k } = bej();
     k.planifiko.mockRejectedValueOnce(new Error('prish'));
     expect(await sinkronizoKujtesen(depo, k, tani)).toBe('ok');
     const { depo: d2, k: k2 } = bej({ gabim: 'preferencat' });
+    k2.planifiko.mockRejectedValueOnce(new Error('edhe ky'));
     k2.gjendja.mockRejectedValueOnce(new Error('edhe ky'));
-    expect(await sinkronizoKujtesen(d2, k2, tani)).toBe('pa-mbeshtetje');
+    expect(await sinkronizoKujtesen(d2, k2, tani)).toBe('gabim');
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+  test('two quick syncs: the second reads the store only after the first has planned, so the newest preferences are planned last', async () => {
+    let ndezurTani = true;
+    const ngjarjet: string[] = [];
+    const depo = {
+      merrPreferencat: jest.fn(async () => { const v = ndezurTani; ngjarjet.push(`lexo:${v}`); await new Promise((z) => setTimeout(z, 5)); return { kujtesa: { ndezur: v, ora: { ora: 20, minuta: 0 } }, hapatEPare: null, kopjaEFundit: null }; }),
+      merrQellimin: async () => 20, listoSeancat: async () => [],
+    } as unknown as Depo;
+    const k = {
+      gjendja: async () => 'ok', kerkoLeje: async () => 'ok',
+      planifiko: jest.fn(async (p: Preferencat['kujtesa']) => { await new Promise((z) => setTimeout(z, 20)); ngjarjet.push(`planifiko:${p.ndezur}`); return 'ok'; }),
+    } as unknown as KujtesaDitore;
+    const e1 = sinkronizoKujtesen(depo, k, tani);
+    while (ngjarjet.length === 0) await new Promise((z) => setTimeout(z, 1)); // the first sync has read "on"
+    ndezurTani = false; // the person switches it off while the first sync is still running
+    const e2 = sinkronizoKujtesen(depo, k, tani);
+    await Promise.all([e1, e2]);
+    expect(ngjarjet).toEqual(['lexo:true', 'planifiko:true', 'lexo:false', 'planifiko:false']);
   });
 });
 
@@ -164,6 +188,7 @@ const uebi = () => require('../src/kujtesa/index.web.ts') as typeof import('../s
 /* eslint-enable @typescript-eslint/no-require-imports */
 const lejuar = { granted: true, status: 'granted', canAskAgain: true, expires: 'never' };
 const refuzuar = { granted: false, status: 'denied', canAskAgain: false, expires: 'never' };
+const paPyetur = { granted: false, status: 'undetermined', canAskAgain: true, expires: 'never' };
 const nePune = (id: string) => ({ identifier: id, content: {}, trigger: null });
 
 describe.each(['android', 'ios'] as const)('kujtesa e telefonit (%s)', (sistemi) => {
@@ -191,6 +216,12 @@ describe.each(['android', 'ios'] as const)('kujtesa e telefonit (%s)', (sistemi)
     expect(await k.gjendja()).toBe('pa-leje');
     mockN.getPermissionsAsync.mockResolvedValue({ ...refuzuar, ios: { status: 3 } }); // provisional: delivered quietly, allowed
     expect(await k.gjendja()).toBe('ok');
+    mockN.getPermissionsAsync.mockResolvedValue({ ...refuzuar, ios: { status: 4 } }); // ephemeral: allowed
+    expect(await k.gjendja()).toBe('ok');
+    mockN.getPermissionsAsync.mockResolvedValue(paPyetur); // never asked: the switch will ask, nothing is warned about
+    expect(await k.gjendja()).toBe('pa-pyetur');
+    mockN.getPermissionsAsync.mockResolvedValue({ granted: false, status: 'denied', canAskAgain: true, expires: 'never' }); // Android: one more ask allowed
+    expect(await k.gjendja()).toBe('pa-pyetur');
     asnjeKerkese();
   });
 
@@ -204,6 +235,32 @@ describe.each(['android', 'ios'] as const)('kujtesa e telefonit (%s)', (sistemi)
     } else expect(mockN.setNotificationChannelAsync).not.toHaveBeenCalled();
     mockN.requestPermissionsAsync.mockResolvedValue(refuzuar);
     expect(await k.kerkoLeje()).toBe('pa-leje');
+    mockN.requestPermissionsAsync.mockResolvedValue({ ...paPyetur, status: 'denied' }); // asked just now and not granted: a refusal, never "not asked"
+    expect(await k.kerkoLeje()).toBe('pa-leje');
+  });
+
+  test('planifiko when the phone was never asked plans nothing, cancels the old ones, says pa-pyetur and never asks', async () => {
+    mockN.getPermissionsAsync.mockResolvedValue(paPyetur);
+    mockN.getAllScheduledNotificationsAsync.mockResolvedValue([nePune('kujtesa-2026-12-07')]);
+    expect(await k.planifiko(ndezur(), tani, false)).toBe('pa-pyetur');
+    expect(mockN.cancelScheduledNotificationAsync).toHaveBeenCalledWith('kujtesa-2026-12-07');
+    expect(mockN.scheduleNotificationAsync).not.toHaveBeenCalled();
+    asnjeKerkese();
+  });
+
+  test('kerkoLeje and planifiko run one after another: a planifiko(off) called after a slow planifiko(on) finishes last and leaves nothing planned', async () => {
+    const planifikuar = new Set<string>();
+    mockN.scheduleNotificationAsync.mockImplementation(async (r: unknown) => { await new Promise((z) => setTimeout(z, 2)); planifikuar.add((r as { identifier: string }).identifier); return 'id'; });
+    mockN.getAllScheduledNotificationsAsync.mockImplementation(async () => [...planifikuar].map(nePune));
+    mockN.cancelScheduledNotificationAsync.mockImplementation(async (i: string) => { planifikuar.delete(i); });
+    const para = k.planifiko(ndezur(), tani, false);
+    const pas = k.planifiko({ ndezur: false, ora: { ora: 20, minuta: 0 } }, tani, false);
+    const leje = k.kerkoLeje();
+    await Promise.all([para, pas, leje]);
+    expect(planifikuar.size).toBe(0);
+    // the asking came after both plans
+    expect(mockN.requestPermissionsAsync.mock.invocationCallOrder[0]).toBeGreaterThan(mockN.cancelScheduledNotificationAsync.mock.invocationCallOrder.at(-1)!);
+    mockN.scheduleNotificationAsync.mockImplementation(async () => 'id');
   });
 
   test('planifiko: cancels only this app\'s reminders, then plans one DATE notification per day with the channel, title and a text', async () => {
@@ -247,16 +304,17 @@ describe.each(['android', 'ios'] as const)('kujtesa e telefonit (%s)', (sistemi)
     asnjeKerkese();
   });
 
-  test('every method resolves when the module fails: the error becomes a state and is logged', async () => {
+  test('every method resolves when the module fails: the error becomes `gabim` (not pa-mbeshtetje) and is logged; the chain goes on', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     mockN.getPermissionsAsync.mockRejectedValue(new Error('prish'));
-    expect(await k.gjendja()).toBe('pa-mbeshtetje');
-    expect(await k.planifiko(ndezur(), tani, false)).toBe('pa-mbeshtetje');
+    expect(await k.gjendja()).toBe('gabim');
+    expect(await k.planifiko(ndezur(), tani, false)).toBe('gabim');
     mockN.requestPermissionsAsync.mockRejectedValue(new Error('prish'));
-    expect(await k.kerkoLeje()).toBe('pa-mbeshtetje');
+    expect(await k.kerkoLeje()).toBe('gabim');
     mockN.getPermissionsAsync.mockResolvedValue(lejuar);
     mockN.scheduleNotificationAsync.mockRejectedValueOnce(new Error('prish'));
-    expect(await k.planifiko(ndezur(), tani, false)).toBe('pa-mbeshtetje');
+    expect(await k.planifiko(ndezur(), tani, false)).toBe('gabim');
+    expect(await k.planifiko(ndezur(), tani, false)).toBe('ok');
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });

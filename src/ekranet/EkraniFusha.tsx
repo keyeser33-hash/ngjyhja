@@ -12,7 +12,7 @@ import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
 import { meShkarkim, rreshtiAutorGjuhe, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
-  MESAZHET_E_PLANIT, autoriIVazos, falasPerFushe, gjendjaEVazos, hartaELibrave, kaKuruarPerFushe, kaLiberNeRaft, konfirmimiIHeqjesSeVazos, libraPaVend,
+  MESAZHET_E_PLANIT, autoriIVazos, falasPerFushe, gjendjaEVazos, gjendjaPaSkedar, hartaELibrave, kaKuruarPerFushe, kaLiberNeRaft, konfirmimiIHeqjesSeVazos, libraPaVend,
   mesazhiIGabimit, njoftimIHeqjes, njoftimIShenimit, tekstiBoshFalas,
   njoftimIShkarkimit, njoftimIShtimit, njoftimIVendosjes, sugjeroMbarimin, tekstiIGjendjes, titulliIPastruar, titulliIVazos, veprimiIVazos,
   vazotENendarjes,
@@ -208,7 +208,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                           <View style={s.vazoTrupi}>
                             <Text style={s.vazoTitulli}>{titulli}</Text>
                             {autori !== null && autori !== '' && <Text style={s.vazoAutori}>{autori}</Text>}
-                            <Text style={s.vazoGjendja}>{tekstiIGjendjes(g)}</Text>
+                            <Text style={s.vazoGjendja}>{gjendjaPaSkedar(v, harta) ?? tekstiIGjendjes(g)}</Text>
                           </View>
                           <Pressable
                             onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'vazo', id: v.vazo.id }); }}

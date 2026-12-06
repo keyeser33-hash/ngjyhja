@@ -1,9 +1,9 @@
 // The goal and the reminder, as one hook for the first steps and the settings: reading, the permission question, saving, and telling the shell.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { levizOren, type GjendjaEKujteses, type KujtesaDitore, type Preferencat } from '../kontrata/aplikacioni';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
-import { ndezurNeFakt, pasKerkeses } from './logjikaECilesimeve';
+import { ndezurNeFakt, pasKerkeses, type VendiIKerkeses } from './logjikaECilesimeve';
 
 export const GABIMI_I_RUAJTJES = 'Nuk u ruajt. Provo përsëri.';
 
@@ -28,7 +28,7 @@ export interface Cilesimet {
 
 function njofto(m: string): void { AccessibilityInfo.announceForAccessibility(m); }
 
-export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: () => void): Cilesimet {
+export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: () => void, ku: VendiIKerkeses = 'cilesimet'): Cilesimet {
   const [gjendja, setGjendja] = useState<GjendjaECilesimeve>({ lloji: 'ngarkim' });
   const [leja, setLeja] = useState<GjendjaEKujteses | null>(null);
   const [zene, setZene] = useState(false);
@@ -58,6 +58,18 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
   }, [depo, kujtesa]);
 
   useEffect(() => { void ngarko(); }, [ngarko]);
+
+  // Coming back from the phone's settings: the permission may have changed there. Read it again, without asking.
+  useEffect(() => {
+    const ab = AppState.addEventListener('change', (g) => {
+      if (g !== 'active') return;
+      void kujtesa.gjendja().then(
+        (l) => { if (gjalle.current && !zeneRef.current) setLeja(l); },
+        (e: unknown) => console.warn('kujtesa.gjendja dështoi', e),
+      );
+    });
+    return () => ab.remove();
+  }, [kujtesa]);
 
   /** Runs one change at a time; a second tap before the first ends does nothing. */
   const punoj = useCallback(async (pune: () => Promise<void>) => {
@@ -101,7 +113,7 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
         const pergjigjja = await kujtesa.kerkoLeje();
         if (!gjalle.current) return;
         setLeja(pergjigjja);
-        const r = pasKerkeses(pergjigjja);
+        const r = pasKerkeses(pergjigjja, ku);
         ndezur = r.ndezur;
         if (r.mesazhi !== null) { setMesazhi(r.mesazhi); njofto(r.mesazhi); }
       }
@@ -111,7 +123,7 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
       setGjendja({ lloji: 'gati', prefs, qellimi: g.qellimi });
       onKujtesaRef.current();
     });
-  }, [depo, kujtesa, gjendja, punoj]);
+  }, [depo, kujtesa, gjendja, punoj, ku]);
 
   const levizOra = useCallback((hapa: number) => {
     if (gjendja.lloji !== 'gati') return;

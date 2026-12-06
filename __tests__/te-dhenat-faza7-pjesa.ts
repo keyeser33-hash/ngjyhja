@@ -19,7 +19,7 @@ export async function gabimi(p: Promise<unknown>): Promise<GabimDepoje> {
   try { await p; } catch (e) { expect(e).toBeInstanceOf(GabimDepoje); return e as GabimDepoje; }
   throw new Error('pritej gabim');
 }
-export const PA_ASGJE = { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, teAnashkaluara: 0 };
+export const PA_ASGJE = { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0 };
 
 export interface Burimi { epub: string; pdf: string; idete: string[]; plan: string; vazo: string; }
 /** A phone with some work in it: a free EPUB (with position, two ideas, a review, a session, a done action, a pot) and a picked PDF. */
@@ -127,7 +127,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
     test('restore into an empty store gives the same rows, books without a file; the second restore adds nothing', async () => {
       const k = klono(await burimi.eksporto(TANI));
       const p = await ku.rikthe(k);
-      expect(p).toEqual({ libra: 2, idete: 2, planet: 1, seancat: 1, vazot: 2, libraPaSkedar: 2, teAnashkaluara: 0 });
+      expect(p).toEqual({ libra: 2, idete: 2, planet: 1, seancat: 1, vazot: 2, libraPaSkedar: 2, vazotMeVend: 0, teAnashkaluara: 0 });
       expect(await ku.eksporto(TANI)).toEqual(k);
       const librat = await ku.listoLibrat();
       expect(librat).toHaveLength(2);
@@ -143,7 +143,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
     test('a restored book has no file: reading it says so in plain Albanian; the restored plan and pot work', async () => {
       await ku.rikthe(klono(await burimi.eksporto(TANI)));
       const e = await gabimi(ku.lexoSkedarin(b.epub));
-      expect(e.mesazhi).toBe('Ky libër nuk ka skedar në këtë telefon. Shtoje te Biblioteka.');
+      expect(e.mesazhi).toBe('Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.');
       expect((await gabimi(ku.lexoSkedarin('nuk-ekziston'))).mesazhi).not.toBe(e.mesazhi);
       const vazot = await ku.listoVazot();
       expect(vazot.map((x) => x.liberId).sort()).toEqual([b.epub, null].sort());
@@ -184,7 +184,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
       const k = klono(await burimi.eksporto(TANI));
       const aty = await ku.shtoLiber(n.skedar('epub'), { titulli: 'Meditations (kopja ime)', autori: null, burimi: 'gutenberg:2680' });
       const p = await ku.rikthe(k);
-      expect(p).toEqual({ libra: 1, idete: 2, planet: 1, seancat: 1, vazot: 2, libraPaSkedar: 1, teAnashkaluara: 0 });
+      expect(p).toEqual({ libra: 1, idete: 2, planet: 1, seancat: 1, vazot: 2, libraPaSkedar: 1, vazotMeVend: 0, teAnashkaluara: 0 });
       const librat = await ku.listoLibrat();
       expect(librat).toHaveLength(2);
       const mePrejardhje = librat.find((x) => x.liber.burimi === 'gutenberg:2680')!;
@@ -213,7 +213,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
       const celes = await ku.shtoVazo({ fusha: 'paraja', nendarja: 'puna', titulli: 'Why We Sleep', celesiFalas: 'gutenberg:777' });
       k.vazot[k.vazot.findIndex((v) => v.titulli === 'Why We Sleep')].celesiFalas = 'gutenberg:777'; // second clash: the key
       const p = await ku.rikthe(k);
-      expect(p).toMatchObject({ vazot: 0, teAnashkaluara: 2, idete: 2, libra: 1 });
+      expect(p).toMatchObject({ vazot: 0, vazotMeVend: 2, teAnashkaluara: 0, idete: 2, libra: 1 });
       const vazot = await ku.listoVazot();
       expect(vazot.map((x) => x.vazo.id).sort()).toEqual([poteAty.id, celes.id].sort());
       expect(vazot.find((x) => x.vazo.id === poteAty.id)?.vazo).toMatchObject({ fusha: 'bota', nendarja: 'natyra' });
@@ -224,7 +224,8 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
       k.vazot.push({ ...k.vazot.find((v) => v.liberId)!, id: 'vazo-dyfishe', fusha: 'bota', nendarja: 'historia' });
       const p = await ku.rikthe(k);
       expect(p.vazot).toBe(2);
-      expect(p.teAnashkaluara).toBe(1);
+      expect(p.vazotMeVend).toBe(1);
+      expect(p.teAnashkaluara).toBe(0);
     });
 
     test('damaged rows are skipped one by one and counted; the good rows come in and nothing aborts', async () => {
@@ -241,7 +242,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
       const sa = Object.values(demtuar).reduce((s, l) => s + l.length, 0);
       const p = await ku.rikthe({ ...k, libra: [...k.libra, ...demtuar.libra], pozicionet: [...k.pozicionet, ...demtuar.pozicionet], idete: [...k.idete, ...demtuar.idete],
         rikujtimet: [...k.rikujtimet, ...demtuar.rikujtimet], seancat: [...k.seancat, ...demtuar.seancat], planet: [...k.planet, ...demtuar.planet], vazot: [...k.vazot, ...demtuar.vazot] });
-      expect(p).toEqual({ libra: 2, idete: 2, planet: 1, seancat: 1, vazot: 2, libraPaSkedar: 2, teAnashkaluara: sa });
+      expect(p).toEqual({ libra: 2, idete: 2, planet: 1, seancat: 1, vazot: 2, libraPaSkedar: 2, vazotMeVend: 0, teAnashkaluara: sa });
       expect(await ku.eksporto(TANI)).toEqual(k);
     });
 

@@ -11,12 +11,17 @@ import {
 
 const l1: LiberFalas = { celesi: 'gutenberg:1', burimi: 'gutenberg', titulli: 'A', autori: null, gjuha: 'en', faqja: 'https://x/1' };
 const l2: LiberFalas = { ...l1, celesi: 'gutenberg:2', titulli: 'B' };
-const neRaft = (id: string, burimi?: string | null) => ({ liber: { id, burimi } } as unknown as LiberNeRaft);
+const neRaft = (id: string, burimi?: string | null, skedari: string | null = 'x') => ({ liber: { id, burimi, lloji: 'epub', skedari } } as unknown as LiberNeRaft);
 
 describe('harta e raftit', () => {
   it('ndërton celesi -> id vetëm nga librat me burim', () => {
     const h = ndertoHartenERaftit([neRaft('a', 'gutenberg:1'), neRaft('b'), neRaft('c', null), neRaft('d', '')]);
     expect([...h.entries()]).toEqual([['gutenberg:1', 'a']]);
+  });
+  it('një libër pa skedar nuk hyn në hartë: karta e tij thotë Shkarko', () => {
+    const h = ndertoHartenERaftit([neRaft('a', 'gutenberg:1', null), neRaft('b', 'gutenberg:2')]);
+    expect([...h.keys()]).toEqual(['gutenberg:2']);
+    expect(gjendjaEKartes(l1, h, {})).toEqual({ lloji: 'gati' });
   });
   it('meLiberin nuk ndryshon hartën e vjetër', () => {
     const h = new Map([['x', '1']]);

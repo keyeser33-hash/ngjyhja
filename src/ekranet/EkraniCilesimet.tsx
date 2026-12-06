@@ -9,7 +9,7 @@ import { ChipetEQellimit } from './ChipetEQellimit';
 import { Koka } from './Koka';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
-  KUJTESA_VETEM_NE_TELEFON, PA_LEJE_BUTONI, PA_LEJE_TITULLI, fjaliaEKujteses, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
+  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from './logjikaECilesimeve';
 import { perdorCilesimet } from './perdorCilesimet';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
@@ -23,6 +23,8 @@ const GABIMI_I_RIKTHIMIT = 'Rikthimi nuk u krye. Asgjë nuk ndryshoi. Provo për
 type Kopja =
   | { lloji: 'bosh' }
   | { lloji: 'ruan' }
+  /** The share sheet closed on a phone: it does not say whether the file was sent, so the person is asked. */
+  | { lloji: 'pyet'; kur: Kur }
   | { lloji: 'ruajtur' }
   | { lloji: 'rikthen' }
   | { lloji: 'rikthyer'; permbledhja: PermbledhjaERikthimit }
@@ -50,12 +52,13 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
 
   const zene = kopja.lloji === 'ruan' || kopja.lloji === 'rikthen';
 
-  // Android back closes the confirmation first.
+  // Android back: during a restore it does nothing (leaving would hide the result of a write that is still running); else it closes the confirmation.
+  const rikthen = kopja.lloji === 'rikthen';
   useEffect(() => {
-    if (!konfirmim || Platform.OS === 'web') return undefined;
-    const ab = BackHandler.addEventListener('hardwareBackPress', () => { setKonfirmim(false); return true; });
+    if ((!konfirmim && !rikthen) || Platform.OS === 'web') return undefined;
+    const ab = BackHandler.addEventListener('hardwareBackPress', () => { if (!rikthen) setKonfirmim(false); return true; });
     return () => ab.remove();
-  }, [konfirmim]);
+  }, [konfirmim, rikthen]);
 
   const ruaj = useCallback(async () => {
     if (kopjaRef.current) return;
@@ -64,12 +67,38 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     try {
       const tani = new Date().toISOString();
       await ndajKopjen(await depo.eksporto(tani));
-      // The share sheet has closed without an error: the backup went where the person sent it.
-      await depo.ndryshoPreferencat({ kopjaEFundit: tani });
       if (!gjalle.current) return;
-      setKopjaEFundit(tani);
+      if (kopjaDuhetPyetur(Platform.OS)) {
+        // The sheet resolves the same way when the file was sent and when it was dismissed: only the person knows.
+        setKopja({ lloji: 'pyet', kur: tani });
+        AccessibilityInfo.announceForAccessibility(PYETJA_E_KOPJES);
+      } else {
+        // The browser download has been made.
+        await depo.ndryshoPreferencat({ kopjaEFundit: tani });
+        if (!gjalle.current) return;
+        setKopjaEFundit(tani);
+        setKopja({ lloji: 'ruajtur' });
+        AccessibilityInfo.announceForAccessibility('Kopja u përgatit.');
+      }
+    } catch (e) {
+      if (!gjalle.current) return;
+      const m = mesazhiNga(e, GABIMI_I_KOPJES);
+      setKopja({ lloji: 'gabim', mesazhi: m });
+      AccessibilityInfo.announceForAccessibility(m);
+    } finally {
+      kopjaRef.current = false;
+    }
+  }, [depo]);
+
+  const konfirmoRuajtjen = useCallback(async (kur: Kur) => {
+    if (kopjaRef.current) return;
+    kopjaRef.current = true;
+    try {
+      await depo.ndryshoPreferencat({ kopjaEFundit: kur });
+      if (!gjalle.current) return;
+      setKopjaEFundit(kur);
       setKopja({ lloji: 'ruajtur' });
-      AccessibilityInfo.announceForAccessibility('Kopja u përgatit.');
+      AccessibilityInfo.announceForAccessibility('Kopja e fundit u shënua.');
     } catch (e) {
       if (!gjalle.current) return;
       const m = mesazhiNga(e, GABIMI_I_KOPJES);
@@ -89,11 +118,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       const vlera = await zgjidhKopjen();
       if (vlera === null) { if (gjalle.current) setKopja({ lloji: 'bosh' }); return; }
       const permbledhja = await depo.rikthe(vlera);
+      // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
+      onKujtesa();
       if (!gjalle.current) return;
       setKopja({ lloji: 'rikthyer', permbledhja });
       AccessibilityInfo.announceForAccessibility(rreshtatERikthimit(permbledhja).join(' '));
-      // Restored sessions can change whether today's goal is reached.
-      onKujtesa();
     } catch (e) {
       if (!gjalle.current) return;
       const m = mesazhiNga(e, GABIMI_I_RIKTHIMIT);
@@ -129,18 +158,18 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
           <ScrollView contentContainerStyle={s.lista} keyboardShouldPersistTaps="handled">
             <Seksion titulli="Qëllimi ditor">
               <Text style={s.teksti}>Sa minuta lexim në ditë.</Text>
-              <ChipetEQellimit qellimi={g.qellimi} zene={c.zene} onZgjidh={c.zgjidhQellimin} />
+              <ChipetEQellimit qellimi={g.qellimi} zene={c.zene || rikthen} onZgjidh={c.zgjidhQellimin} />
             </Seksion>
 
             <Seksion titulli="Kujtesa ditore">
-              {shfaqja === 'pa-mbeshtetje' && <Text style={s.teksti}>{KUJTESA_VETEM_NE_TELEFON}</Text>}
-              {shfaqja !== 'pa-mbeshtetje' && (
+              {shfaqja.rreshti && (
                 <>
-                  <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene} onNdez={c.ndezKujtesen} onOra={c.levizOra} />
+                  <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene || rikthen} onNdez={c.ndezKujtesen} onOra={c.levizOra} />
                   {c.ndezur && <Text style={s.teksti}>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Text>}
                 </>
               )}
-              {shfaqja === 'pa-leje' && (
+              {shfaqja.mesazhi !== null && <Text style={s.teksti} accessibilityRole={shfaqja.rreshti ? 'alert' : undefined}>{shfaqja.mesazhi}</Text>}
+              {shfaqja.kutiaPaLeje && (
                 <View style={s.kuti}>
                   <Text style={s.teksti} accessibilityRole="alert">{PA_LEJE_TITULLI}</Text>
                   <Pressable onPress={() => { Linking.openSettings().catch((e: unknown) => console.warn('openSettings dështoi', e)); }} accessibilityRole="button" accessibilityLabel={PA_LEJE_BUTONI} style={s.buton}>
@@ -148,7 +177,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                   </Pressable>
                 </View>
               )}
-              {c.mesazhi !== null && <Text style={s.mesazhi} accessibilityRole="alert" accessibilityLiveRegion="polite">{c.mesazhi}</Text>}
+              {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Text style={s.mesazhi} accessibilityRole="alert" accessibilityLiveRegion="polite">{c.mesazhi}</Text>}
             </Seksion>
 
             <Seksion titulli="Kopja rezervë">
@@ -160,6 +189,19 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
               <Pressable onPress={() => setKonfirmim(true)} disabled={zene} accessibilityRole="button" accessibilityLabel="Rikthe nga një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'rikthen' }} style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
                 <Text style={s.butonTekst}>{kopja.lloji === 'rikthen' ? 'Po rikthehet…' : 'Rikthe nga një kopje'}</Text>
               </Pressable>
+              {kopja.lloji === 'pyet' && (
+                <View style={s.kuti} accessibilityLiveRegion="polite">
+                  <Text style={s.rezultati}>{PYETJA_E_KOPJES}</Text>
+                  <View style={s.fleteRresht}>
+                    <Pressable onPress={() => void konfirmoRuajtjen(kopja.kur)} accessibilityRole="button" accessibilityLabel="Po, kopja u ruajt" style={[s.buton, s.fleteButon, s.kryesor]}>
+                      <Text style={s.kryesorTekst}>Po, u ruajt</Text>
+                    </Pressable>
+                    <Pressable onPress={() => setKopja({ lloji: 'bosh' })} accessibilityRole="button" accessibilityLabel="Jo, kopja nuk u ruajt" style={[s.buton, s.fleteButon]}>
+                      <Text style={s.butonTekst}>Jo</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
               {kopja.lloji === 'rikthyer' && (
                 <View style={s.kuti} accessibilityRole="alert" accessibilityLiveRegion="polite">
                   {rreshtatERikthimit(kopja.permbledhja).map((r) => <Text key={r} style={s.rezultati}>{r}</Text>)}

@@ -1,7 +1,7 @@
 // Pure logic of the daily reminder (phase 7): which moments, which text, and the sync that reads the store. No notification module here.
 import type { Depo } from '../kontrata/depo';
 import {
-  DITE_KUJTESE_PERPARA, TEKSTET_E_KUJTESES, type GjendjaEKujteses, type KujtesaDitore, type Preferencat,
+  DITE_KUJTESE_PERPARA, PREFERENCAT_BAZE, TEKSTET_E_KUJTESES, type GjendjaEKujteses, type KujtesaDitore, type Preferencat,
 } from '../kontrata/aplikacioni';
 import { ditaVendore } from '../kontrata/ndihmese';
 
@@ -33,17 +33,36 @@ export function tekstiPerDiten(data: Date): string {
 /** "kujtesa-2026-12-06": one planned reminder per local day. */
 export function identifikuesiPerDiten(data: Date): string { return `${PARAPREFIKSI_I_KUJTESES}${ditaVendore(data)}`; }
 
-/** Reads the preferences, the goal and today's sessions, then asks `k` to plan. Never throws: a failure is logged and the permission state is
- *  returned when it can be read. */
-export async function sinkronizoKujtesen(depo: Depo, k: KujtesaDitore, tani: Date): Promise<GjendjaEKujteses> {
+const radhaPerKujtesen = new WeakMap<KujtesaDitore, Promise<unknown>>();
+
+/** Reads the preferences, the goal and today's sessions, then asks `k` to plan. Never throws.
+ *  Syncs for the same `k` run one after another and each reads the store only when its turn comes, so two quick syncs end with the newest
+ *  preferences applied (a sync that read "on" can never plan after a newer one that read "off"). When the store cannot be read, this app's
+ *  reminders are cancelled (planned as switched off) rather than left to fire from old settings, and the permission state is returned. */
+export function sinkronizoKujtesen(depo: Depo, k: KujtesaDitore, tani: Date): Promise<GjendjaEKujteses> {
+  const para = radhaPerKujtesen.get(k) ?? Promise.resolve();
+  const ky = para.then(() => sinkronizo(depo, k, tani));
+  radhaPerKujtesen.set(k, ky);
+  return ky;
+}
+
+async function sinkronizo(depo: Depo, k: KujtesaDitore, tani: Date): Promise<GjendjaEKujteses> {
+  let p: Preferencat; let sotMjafton: boolean;
   try {
-    const p = await depo.merrPreferencat();
+    p = await depo.merrPreferencat();
     const fillimiIDites = new Date(tani.getFullYear(), tani.getMonth(), tani.getDate()).toISOString();
     const [qellimi, seancat] = await Promise.all([depo.merrQellimin(), depo.listoSeancat(fillimiIDites)]);
     const sekonda = seancat.reduce((s, x) => s + (Number.isFinite(x.sekonda) ? x.sekonda : 0), 0);
-    return await k.planifiko(p.kujtesa, tani, sekonda >= qellimi * 60);
+    sotMjafton = sekonda >= qellimi * 60;
   } catch (e) {
-    console.warn('Kujtesa nuk u sinkronizua', e);
-    try { return await k.gjendja(); } catch { return 'pa-mbeshtetje'; }
+    console.warn('Kujtesa nuk u sinkronizua: rafti nuk u lexua, kujtesat e planifikuara hiqen', e);
+    try { return await k.planifiko({ ...PREFERENCAT_BAZE.kujtesa, ndezur: false }, tani, false); }
+    catch { /* fall through to the permission state */ }
+    try { return await k.gjendja(); } catch { return 'gabim'; }
+  }
+  try { return await k.planifiko(p.kujtesa, tani, sotMjafton); }
+  catch (e) {
+    console.warn('Kujtesa nuk u planifikua', e);
+    try { return await k.gjendja(); } catch { return 'gabim'; }
   }
 }

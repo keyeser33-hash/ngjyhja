@@ -98,6 +98,10 @@ export const VERSIONI = MIGRIMET.length;
 export const LEXO_VERSIONIN = 'PRAGMA user_version';
 export const VENDOS_VERSIONIN = (n: number) => `PRAGMA user_version = ${Math.trunc(n)}`;
 export const NDEZ_CELESAT_E_HUAJ = 'PRAGMA foreign_keys = ON';
+/** A write that meets another connection's transaction waits up to this long before it fails (set on every connection, also the ones of exclusive transactions). */
+export const KOHA_PRITJES = 'PRAGMA busy_timeout = 5000';
+/** Writes nothing, but starts the write lock: an exclusive transaction that will write takes it before it reads. */
+export const PRENO_SHKRIMIN = 'DELETE FROM cilesimet WHERE 1 = 0';
 
 export const LISTO_LIBRAT = `SELECT * FROM libra`;
 export const LISTO_POZICIONET = `SELECT * FROM pozicionet`;

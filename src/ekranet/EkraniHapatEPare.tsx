@@ -11,6 +11,7 @@ import {
   NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_RRETH_FIGURES,
   etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, type Hapi,
 } from './logjikaEHapave';
+import { shfaqjaEKujteses } from './logjikaECilesimeve';
 import { perdorCilesimet } from './perdorCilesimet';
 
 type Mbarimi = 'mbaro' | 'libraFalas' | 'biblioteka';
@@ -24,7 +25,7 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
   const [duke, setDuke] = useState(false);
   const gjalle = useRef(true);
   const mbyllurRef = useRef(false);
-  const c = perdorCilesimet(depo, kujtesa, onKujtesa);
+  const c = perdorCilesimet(depo, kujtesa, onKujtesa, 'hapat');
   const fade = useRef(new Animated.Value(1)).current;
 
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
@@ -172,13 +173,14 @@ function Hapi3({ c }: { c: ReturnType<typeof perdorCilesimet> }): JSX.Element {
     );
   }
   // On the web build there are no local notifications: the reminder row is not shown at all.
-  const kaKujtese = c.leja !== 'pa-mbeshtetje';
+  const shfaqja = shfaqjaEKujteses(c.leja);
   return (
     <View style={{ gap: HAPESIRA.l }}>
       <Text style={s.teksti}>Sa minuta lexim në ditë të ndihmojnë? Zgjidh një qëllim të vogël.</Text>
       <ChipetEQellimit qellimi={g.qellimi} zene={c.zene} onZgjidh={c.zgjidhQellimin} />
-      {kaKujtese && <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene} onNdez={c.ndezKujtesen} onOra={c.levizOra} />}
-      {c.mesazhi !== null && <Text style={s.mesazhi} accessibilityRole="alert" accessibilityLiveRegion="polite">{c.mesazhi}</Text>}
+      {shfaqja.rreshti && <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene} onNdez={c.ndezKujtesen} onOra={c.levizOra} />}
+      {shfaqja.mesazhi !== null && <Text style={s.mesazhi} accessibilityLiveRegion="polite">{shfaqja.mesazhi}</Text>}
+      {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Text style={s.mesazhi} accessibilityRole="alert" accessibilityLiveRegion="polite">{c.mesazhi}</Text>}
     </View>
   );
 }
@@ -186,7 +188,7 @@ function Hapi3({ c }: { c: ReturnType<typeof perdorCilesimet> }): JSX.Element {
 const s = StyleSheet.create({
   ekrani: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   siper: { flex: 1 },
-  paneli: { maxHeight: '72%', backgroundColor: 'rgba(9,12,27,0.92)', borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderTopWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.s, gap: HAPESIRA.m },
+  paneli: { maxHeight: '72%', backgroundColor: NGJYRA.paneliMbiFigure, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderTopWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.s, gap: HAPESIRA.m },
   kreu: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: PREKJA_MIN },
   pikat: { flexDirection: 'row', gap: HAPESIRA.s, alignItems: 'center' },
   pika: { width: 8, height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vijeHolle },

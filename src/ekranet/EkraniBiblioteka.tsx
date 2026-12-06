@@ -192,13 +192,16 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     shkarkimiAbort.current = ac;
     try {
       await rafti.shkarkoPerseri(l.liber, ac.signal);
-      if (!gjalle.current || ac.signal.aborted) return;
+      if (!gjalle.current) return;
+      // Closed during the download: the file may have been attached anyway, so the shelf is read again either way.
+      if (ac.signal.aborted) { await ngarko(false); return; }
       setVeprimi(null);
       // accessibilityLiveRegion works on Android only; VoiceOver is told in words (lesson 45).
       AccessibilityInfo.announceForAccessibility(njoftimIShkarkimitPerseri(l.liber.titulli, null));
       await ngarko(false);
     } catch (e) {
-      if (!gjalle.current || ac.signal.aborted) return;
+      if (!gjalle.current) return;
+      if (ac.signal.aborted) { await ngarko(false); return; }
       const m = tekstiGabimit(e, 'Libri nuk u shkarkua. Provo përsëri.');
       setGabimiSkedarit(m);
       AccessibilityInfo.announceForAccessibility(njoftimIShkarkimitPerseri(l.liber.titulli, m));
@@ -332,6 +335,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           onMbyll={mbyllFleten}
           onFusha={() => { setGabimiFushes(null); setVeprimi({ liber: veprimi.liber, hapi: 'fusha' }); }}
           onKonfirmo={() => setVeprimi({ liber: veprimi.liber, hapi: 'konfirmo' })}
+          onMbrapaNgaKonfirmimi={() => setVeprimi({ liber: veprimi.liber, hapi: 'veprime' })}
           onHiq={() => void hiq(veprimi.liber)}
         />
       )}
@@ -414,7 +418,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
   );
 }
 
-function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
+function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
   const titulli = p.veprimi.liber.liber.titulli;
   return (
     <View style={s.mbulesa}>
@@ -438,10 +442,10 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShka
                 {p.gabimiSkedarit !== null && <Text style={s.fleteGabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.gabimiSkedarit}</Text>}
               </>
             )}
-            <Pressable onPress={p.onFusha} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} style={s.fleteVeprimi}>
+            <Pressable onPress={p.onFusha} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} accessibilityState={{ disabled: p.skedariZene !== null }} style={[s.fleteVeprimi, p.skedariZene !== null && s.zbehur]}>
               <Text style={s.butonTekst}>{p.etiketaEFushes}</Text>
             </Pressable>
-            <Pressable onPress={p.onKonfirmo} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} style={s.fleteVeprimi}>
+            <Pressable onPress={p.onKonfirmo} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} accessibilityState={{ disabled: p.skedariZene !== null }} style={[s.fleteVeprimi, p.skedariZene !== null && s.zbehur]}>
               <Text style={s.fleteVeprimiTekst}>Hiqe nga rafti</Text>
             </Pressable>
             <Pressable onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Anulo" style={s.fleteVeprimi}>
@@ -452,7 +456,7 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShka
           <>
             <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli, p.kaVend)}</Text>
             <View style={s.fleteRresht}>
-              <Pressable onPress={p.onMbyll} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
+              <Pressable onPress={p.onMbrapaNgaKonfirmimi} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
                 <Text style={s.butonTekst}>Anulo</Text>
               </Pressable>
               <Pressable onPress={p.onHiq} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: p.zene }} style={[s.buton, s.fleteButon, s.rrezik]}>

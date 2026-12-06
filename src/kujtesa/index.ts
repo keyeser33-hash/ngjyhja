@@ -31,10 +31,13 @@ async function krijoKanalin(n: Moduli, sistemi: string): Promise<void> {
   await n.setNotificationChannelAsync(KANALI_I_KUJTESES, { name: EMRI_I_KANALIT, importance: n.AndroidImportance.DEFAULT });
 }
 
-/** granted, or iOS "provisional" / "ephemeral" (delivered quietly): allowed. Anything else: refused or not asked. */
+/** granted, or iOS "provisional" / "ephemeral" (delivered quietly): `ok`. Not granted and the phone may still be asked (never asked, or Android
+ *  allows one more ask): `pa-pyetur`. Refused and the phone will not ask again: `pa-leje`. */
 function nga(p: Njoftimet.NotificationPermissionsStatus): GjendjaEKujteses {
   const ios = p.ios?.status;
-  return p.granted || ios === 3 || ios === 4 ? 'ok' : 'pa-leje';
+  if (p.granted || ios === 3 || ios === 4) return 'ok';
+  if (p.status === 'undetermined' || p.canAskAgain) return 'pa-pyetur';
+  return 'pa-leje';
 }
 
 async function gjendja(n: Moduli): Promise<GjendjaEKujteses> { return nga(await n.getPermissionsAsync()); }
@@ -46,22 +49,31 @@ export function krijoKujtesenMe(sistemi: string): KujtesaDitore {
   // The handler goes on at start-up, before any notification can arrive; a failure here is not fatal.
   try { const n = ngarko(); if (n) vendosDriten(n); } catch (e) { console.warn('Dëgjuesi i njoftimeve nuk u vendos', e); }
 
-  /** Runs `pune` with the module; the module missing is `pa-mbeshtetje`, any other failure is logged and also `pa-mbeshtetje` (never a throw). */
+  /** Runs `pune` with the module; the module missing is `pa-mbeshtetje`, any other failure is logged and is `gabim` (never a throw). */
   async function mbroj(pune: (n: Moduli) => Promise<GjendjaEKujteses>): Promise<GjendjaEKujteses> {
     const n = ngarko();
     if (!n) return 'pa-mbeshtetje';
-    try { vendosDriten(n); return await pune(n); } catch (e) { console.warn('Kujtesa dështoi', e); return 'pa-mbeshtetje'; }
+    try { vendosDriten(n); return await pune(n); } catch (e) { console.warn('Kujtesa dështoi', e); return 'gabim'; }
+  }
+
+  /** `kerkoLeje` and `planifiko` run one after another: a later call starts only when the earlier one has finished, so the last call wins. */
+  let radha: Promise<unknown> = Promise.resolve();
+  function neRadhe(pune: () => Promise<GjendjaEKujteses>): Promise<GjendjaEKujteses> {
+    const rezultati = radha.then(pune, pune);
+    radha = rezultati;
+    return rezultati;
   }
 
   return {
     gjendja: () => mbroj((n) => gjendja(n)),
 
-    kerkoLeje: () => mbroj(async (n) => {
+    kerkoLeje: () => neRadhe(() => mbroj(async (n) => {
       await krijoKanalin(n, sistemi);
-      return nga(await n.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } }));
-    }),
+      const gj = nga(await n.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } }));
+      return gj === 'pa-pyetur' ? 'pa-leje' : gj; // the phone was just asked: an answer that is not "yes" is a refusal
+    })),
 
-    planifiko: (k: Preferencat['kujtesa'], tani: Date, sotMjafton: boolean) => mbroj(async (n) => {
+    planifiko: (k: Preferencat['kujtesa'], tani: Date, sotMjafton: boolean) => neRadhe(() => mbroj(async (n) => {
       // Always clear this app's own reminders first (the person may have switched it off); other notifications are left alone.
       for (const x of await n.getAllScheduledNotificationsAsync()) {
         if (x.identifier.startsWith(PARAPREFIKSI_I_KUJTESES)) await n.cancelScheduledNotificationAsync(x.identifier);
@@ -77,6 +89,6 @@ export function krijoKujtesenMe(sistemi: string): KujtesaDitore {
         });
       }
       return 'ok';
-    }),
+    })),
   };
 }

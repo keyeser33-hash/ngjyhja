@@ -303,6 +303,14 @@ export function duhetRuajtur(s: { gati: boolean; pozicioni: Pozicioni | null; ce
 
 export const GABIM_JO_NE_RAFT = 'Ky libër nuk është më në raft.';
 export const GABIM_LIBER_LETRE = 'Ky libër është në letër dhe nuk ka skedar për t’u hapur këtu.';
+export const GABIM_PA_SKEDAR = 'Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.';
+
+/** Why a book cannot be opened without reading its file: a paper book, or a PDF/EPUB restored from a backup without its file. null = openable. */
+export function pengesaPaSkedar(l: { lloji: string; skedari: string | null }): string | null {
+  if (l.lloji === 'leter') return GABIM_LIBER_LETRE;
+  if (!l.skedari) return GABIM_PA_SKEDAR; // same rule as eshtePaSkedar in kontrata/kopja
+  return null;
+}
 export const GABIM_DEPOJA = 'Libri nuk u mor nga rafti. Provo përsëri.';
 
 /** The look message for the page: theme colours, EPUB font size, PDF zoom factor (from its own setting), selection colour, reduced motion. */

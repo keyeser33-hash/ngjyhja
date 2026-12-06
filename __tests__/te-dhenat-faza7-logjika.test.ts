@@ -51,7 +51,7 @@ describe('planifikoRikthimin', () => {
     expect(gabimLlojiTjeter('epub')).toBe('Ky libër ishte EPUB. Zgjidh skedarin EPUB.');
   });
   test('an empty backup adds nothing', () => {
-    expect(planifikoRikthimin(kopje() as never, zbrazet).permbledhja).toEqual({ libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, teAnashkaluara: 0 });
+    expect(planifikoRikthimin(kopje() as never, zbrazet).permbledhja).toEqual({ libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0 });
   });
   test('it only decides: a book that is here is not added and its rows are not touched; the state given is not changed', () => {
     const gjendja: GjendjaERikthimit = { ...zbrazet, libra: [['A', 'gutenberg:1']] };
@@ -64,5 +64,14 @@ describe('planifikoRikthimin', () => {
     expect(p.idete[0].liber_id).toBe('A'); // B has the key of A
     expect(p.libra.every((l) => l.skedari === null)).toBe(true);
     expect(p.libra[1].burimi).toBe('gutenberg:9');
+  });
+  test('a pot that would give a book a second place is counted in vazotMeVend, a damaged pot in teAnashkaluara, never both', () => {
+    const vazo = (id: string, o: Record<string, unknown> = {}) => ({ id, fusha: 'bota', nendarja: 'natyra', liberId: 'A', titulli: 'T', autori: null, celesiFalas: null, shtuar: '2026-12-01T00:00:00.000Z', mbaruar: null, ...o });
+    const p = planifikoRikthimin(kopje({
+      libra: [liber('A')],
+      vazot: [vazo('V1'), vazo('V2', { nendarja: 'historia' }), vazo('V3', { liberId: null, celesiFalas: 'k:1' }), vazo('V4', { liberId: null, celesiFalas: 'k:1' }), vazo('V5', { fusha: 'nuk-ekziston' }), vazo('V6', { titulli: '' })],
+    }) as never, zbrazet);
+    expect(p.vazot.map((v) => v.id)).toEqual(['V1', 'V3']);
+    expect(p.permbledhja).toMatchObject({ vazot: 2, vazotMeVend: 2, teAnashkaluara: 2 });
   });
 });

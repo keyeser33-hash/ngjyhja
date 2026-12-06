@@ -1,10 +1,10 @@
 import { ORA_BAZE_E_KUJTESES } from '../src/kontrata/aplikacioni';
 import type { PermbledhjaERikthimit } from '../src/kontrata/kopja';
 import {
-  ASGJE_E_RE, KUJTESA_VETEM_NE_TELEFON, LEJA_E_REFUZUAR, fjaliaEKujteses, ndezurNeFakt, numriMeEmrin, pasKerkeses, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
+  ASGJE_E_RE, KUJTESA_GABIM, KUJTESA_VETEM_NE_TELEFON, LEJA_E_REFUZUAR, LEJA_E_REFUZUAR_NE_CILESIME, kopjaDuhetPyetur, fjaliaEKujteses, ndezurNeFakt, numriMeEmrin, pasKerkeses, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from '../src/ekranet/logjikaECilesimeve';
 
-const p = (o: Partial<PermbledhjaERikthimit> = {}): PermbledhjaERikthimit => ({ libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, teAnashkaluara: 0, ...o });
+const p = (o: Partial<PermbledhjaERikthimit> = {}): PermbledhjaERikthimit => ({ libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0, ...o });
 
 describe('numriMeEmrin', () => {
   it('uses the singular only for one', () => {
@@ -56,24 +56,58 @@ describe('fjaliaEKujteses', () => {
   });
 });
 
+describe('vazot me vend', () => {
+  it('thotë një rresht të vetën, jo si dëm', () => {
+    expect(rreshtatERikthimit(p({ vazot: 1, vazotMeVend: 1 }))).toEqual(['U shtuan 1 vazo.', '1 libër e kishte tashmë vendin në plan; u la ashtu.']);
+    expect(rreshtatERikthimit(p({ vazotMeVend: 3 }))).toEqual([ASGJE_E_RE, '3 libra e kishin tashmë vendin në plan; u lanë ashtu.']);
+  });
+  it('vihet para rreshtave të dëmtuar dhe i mban të ndarë', () => {
+    const r = rreshtatERikthimit(p({ idete: 1, vazotMeVend: 2, teAnashkaluara: 1 }));
+    expect(r).toEqual(['U shtuan 1 ide.', '2 libra e kishin tashmë vendin në plan; u lanë ashtu.', '1 rresht i dëmtuar u la jashtë.']);
+  });
+  it('zero nuk shfaqet', () => {
+    expect(rreshtatERikthimit(p({ idete: 1 }))).toHaveLength(1);
+  });
+});
+
 describe('leja e kujtesës', () => {
   it('leaves the switch on only when the phone allows', () => {
     expect(pasKerkeses('ok')).toEqual({ ndezur: true, mesazhi: null });
-    expect(pasKerkeses('pa-leje')).toEqual({ ndezur: false, mesazhi: LEJA_E_REFUZUAR });
-    expect(LEJA_E_REFUZUAR).toBe('Pa problem. Mund ta ndezësh më vonë te Cilësimet.');
     expect(pasKerkeses('pa-mbeshtetje')).toEqual({ ndezur: false, mesazhi: KUJTESA_VETEM_NE_TELEFON });
+    expect(pasKerkeses('gabim')).toEqual({ ndezur: false, mesazhi: KUJTESA_GABIM });
+    expect(KUJTESA_GABIM).toBe('Kujtesa nuk u vendos. Provo përsëri.');
   });
-  it('shows pa-leje when a stored "on" lost its permission', () => {
+  it('refusal text: the first-steps text never shows in Cilësimet', () => {
+    expect(pasKerkeses('pa-leje', 'hapat')).toEqual({ ndezur: false, mesazhi: LEJA_E_REFUZUAR });
+    expect(LEJA_E_REFUZUAR).toBe('Pa problem. Mund ta ndezësh më vonë te Cilësimet.');
+    expect(pasKerkeses('pa-leje')).toEqual({ ndezur: false, mesazhi: LEJA_E_REFUZUAR_NE_CILESIME });
+    expect(pasKerkeses('pa-leje', 'cilesimet').mesazhi).toBe("Njoftimet nuk u lejuan. Mund t'i lejosh te cilësimet e telefonit.");
+  });
+  it('shows the switch for a stored "on" only when the phone allows or errs', () => {
     expect(ndezurNeFakt(true, 'ok')).toBe(true);
     expect(ndezurNeFakt(true, 'pa-leje')).toBe(false);
     expect(ndezurNeFakt(true, 'pa-mbeshtetje')).toBe(false);
+    expect(ndezurNeFakt(true, 'pa-pyetur')).toBe(false);
+    expect(ndezurNeFakt(true, 'gabim')).toBe(true);
     expect(ndezurNeFakt(false, 'ok')).toBe(false);
     expect(ndezurNeFakt(true, null)).toBe(true);
   });
-  it('picks the section to show', () => {
-    expect(shfaqjaEKujteses('ok')).toBe('normale');
-    expect(shfaqjaEKujteses(null)).toBe('normale');
-    expect(shfaqjaEKujteses('pa-leje')).toBe('pa-leje');
-    expect(shfaqjaEKujteses('pa-mbeshtetje')).toBe('pa-mbeshtetje');
+  it('what the section shows for each of the five states (and before the phone answered)', () => {
+    const normale = { rreshti: true, kutiaPaLeje: false, mesazhi: null };
+    expect(shfaqjaEKujteses('ok')).toEqual(normale);
+    expect(shfaqjaEKujteses(null)).toEqual(normale);
+    // Not asked yet: the switch asks when turned on; no warning box.
+    expect(shfaqjaEKujteses('pa-pyetur')).toEqual(normale);
+    expect(shfaqjaEKujteses('pa-leje')).toEqual({ rreshti: true, kutiaPaLeje: true, mesazhi: null });
+    expect(shfaqjaEKujteses('pa-mbeshtetje')).toEqual({ rreshti: false, kutiaPaLeje: false, mesazhi: 'Kujtesa punon vetëm në telefon.' });
+    expect(shfaqjaEKujteses('gabim')).toEqual({ rreshti: true, kutiaPaLeje: false, mesazhi: 'Kujtesa nuk u vendos. Provo përsëri.' });
+  });
+});
+
+describe('kopja e fundit', () => {
+  it('on a phone the person is asked; the web download counts at once', () => {
+    expect(kopjaDuhetPyetur('ios')).toBe(true);
+    expect(kopjaDuhetPyetur('android')).toBe(true);
+    expect(kopjaDuhetPyetur('web')).toBe(false);
   });
 });

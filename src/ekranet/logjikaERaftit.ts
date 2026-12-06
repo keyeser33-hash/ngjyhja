@@ -1,5 +1,6 @@
 // Pure logic for the free-books screen (phase 5). No React, no native modules: tested on its own.
 import { GabimDepoje, type LiberNeRaft } from '../kontrata/depo';
+import { eshtePaSkedar } from '../kontrata/kopja';
 import type { Id } from '../kontrata/modeli';
 import { EMRI_I_BURIMIT, type BurimiFalas, type LiberFalas, type SeksionIRaftit } from '../kontrata/rafti';
 
@@ -19,10 +20,12 @@ export const BURIMET: readonly BurimiFalas[] = ['gutenberg', 'wikisource'];
 /** key (`LiberFalas.celesi`) -> id of the book on the shelf. */
 export type HartaERaftit = ReadonlyMap<string, Id>;
 
-/** Books on the shelf that came from a free source, keyed by their `burimi`. */
+/** Books on the shelf that came from a free source and can be opened, keyed by their `burimi`. A book restored without its file is left
+ *  out: its card says "Shkarko", and the download attaches the file to that same book. */
 export function ndertoHartenERaftit(libra: readonly LiberNeRaft[]): Map<string, Id> {
   const h = new Map<string, Id>();
   for (const l of libra) {
+    if (eshtePaSkedar(l.liber)) continue;
     const b = l.liber.burimi;
     if (typeof b === 'string' && b !== '') h.set(b, l.liber.id);
   }
