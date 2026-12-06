@@ -76,6 +76,22 @@ export const MIGRIMET: readonly string[] = [
   // so any number of picked files may stay NULL while one downloaded book can never be stored twice.
   `ALTER TABLE libra ADD COLUMN burimi TEXT;
    CREATE UNIQUE INDEX libra_burimi ON libra (burimi) WHERE burimi IS NOT NULL;`,
+  // 5 -> 6: the development plan. A pot is a book (or a title) in a field. NO foreign key to libra: a pot outlives its book (contract rule 37),
+  // and removing a book never touches this table. liber_id and celesi_falas are each unique when present (one pot per book, rule 36).
+  `CREATE TABLE vazot (
+     id TEXT PRIMARY KEY NOT NULL,
+     fusha TEXT NOT NULL CHECK (fusha IN ('mendja','produktiviteti','trupi','biznesi','njerezit','paraja','bota')),
+     nendarja TEXT NOT NULL,
+     liber_id TEXT,
+     titulli TEXT NOT NULL,
+     autori TEXT,
+     celesi_falas TEXT,
+     shtuar TEXT NOT NULL,
+     mbaruar TEXT
+   );
+   CREATE UNIQUE INDEX vazot_liber_id ON vazot (liber_id) WHERE liber_id IS NOT NULL;
+   CREATE UNIQUE INDEX vazot_celesi_falas ON vazot (celesi_falas) WHERE celesi_falas IS NOT NULL;
+   CREATE INDEX vazot_fusha ON vazot (fusha);`,
 ];
 export const VERSIONI = MIGRIMET.length;
 
@@ -144,3 +160,33 @@ export const LISTO_PLANET = `SELECT p.*, i.id AS i_id, i.liber_id AS i_liber_id,
   i.faqja AS i_faqja, i.cfi AS i_cfi, i.kapur AS i_kapur, l.titulli AS titulli_librit
   FROM planet p LEFT JOIN idete i ON i.id = p.ide_id LEFT JOIN libra l ON l.id = p.liber_id
   ORDER BY p.krijuar DESC, p.id ASC`;
+
+// Phase 6. Each write is one statement.
+export const MERR_VAZON = `SELECT * FROM vazot WHERE id = ?`;
+export const MERR_VAZON_NGA_LIBRI = `SELECT * FROM vazot WHERE liber_id = ?`;
+export const MERR_VAZON_NGA_CELESI = `SELECT * FROM vazot WHERE celesi_falas = ?`;
+/** Inserts only when the book is on the shelf: the book id is read from `libra` in the same statement (0 changes = unknown book). Last parameter: the book id. */
+export const SHTO_VAZON_ME_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar)
+  SELECT ?, ?, ?, l.id, ?, ?, ?, ?, l.mbaruar FROM libra l WHERE l.id = ?`;
+export const SHTO_VAZON_PA_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, NULL)`;
+/** Moves a pot. Parameters: fusha, nendarja, new book id (or NULL), new book id again, id. The book id is filled only when the pot has none
+ *  or its book is gone (a pot found by its free-book key, then downloaded). A CHECK failure means an unknown field. */
+export const ZHVENDOS_VAZON = `UPDATE vazot SET fusha = ?, nendarja = ?,
+  liber_id = CASE WHEN ? IS NOT NULL AND (liber_id IS NULL OR NOT EXISTS (SELECT 1 FROM libra WHERE libra.id = vazot.liber_id)) THEN ? ELSE liber_id END
+  WHERE id = ?`;
+export const FSHI_VAZON = `DELETE FROM vazot WHERE id = ?`;
+export const SHENO_TE_LEXUAR = `UPDATE libra SET mbaruar = ? WHERE id = ?`;
+/** The pot's copy of the mark (rule 37): the pot of this book (by id) or the pot with the book's free-book key. Parameters: kur, book id, book id. */
+export const SHENO_TE_LEXUAR_VAZON = `UPDATE vazot SET mbaruar = ? WHERE liber_id = ?
+  OR (celesi_falas IS NOT NULL AND celesi_falas = (SELECT burimi FROM libra WHERE id = ?))`;
+/** Pots oldest first with the book each stands for: l1 = its own book if still on the shelf, l2 = the book whose burimi is its key.
+ *  The caller picks `COALESCE(l1_id, l2_id)`. The filter on the field is a bound parameter. */
+export function listoVazotSql(fusha?: string): { sql: string; parametrat: string[] } {
+  return {
+    sql: `SELECT v.*, l1.id AS l1_id, l2.id AS l2_id FROM vazot v
+  LEFT JOIN libra l1 ON l1.id = v.liber_id
+  LEFT JOIN libra l2 ON v.celesi_falas IS NOT NULL AND l2.burimi = v.celesi_falas${fusha === undefined ? '' : ' WHERE v.fusha = ?'}
+  ORDER BY v.shtuar ASC, v.id ASC`,
+    parametrat: fusha === undefined ? [] : [fusha],
+  };
+}

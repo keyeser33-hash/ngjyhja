@@ -127,6 +127,7 @@ describe('texts of the places and the messages', () => {
 
   test('the removal confirmation names the book and says the original file is kept and the caught sentences stay', () => {
     expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.');
+    expect(konfirmimiIHeqjes('Libri im', true)).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar. Vendi i tij në plan mbetet.');
   });
 
   test('every error message is a non-empty plain sentence', () => {

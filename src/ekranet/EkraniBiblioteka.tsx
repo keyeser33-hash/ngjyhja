@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { GabimDepoje, type Depo, type LiberNeRaft } from '../kontrata/depo';
+import type { KodiFushes, VazoNeFushe } from '../kontrata/plani';
 import type { Id } from '../kontrata/modeli';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
+import { etiketaEVeprimitTeFusha, njoftimIVendosjes, vazoELibrit } from './logjikaEPlanit';
 import { Shishja } from './Shishja';
 import { pergatitSkedarin } from './skedari';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
 import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, perqindjaTekst, permasatEShishes, pjesaELexuar } from './logjika';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; libra: LiberNeRaft[] };
-type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' };
+type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' | 'fusha' };
 /** One cell of the shelf: the "add" bottle first, then the books, then (for an odd count) an empty filler. */
 type Qeliza = { lloji: 'shto' } | { lloji: 'liber'; l: LiberNeRaft; indeksi: number } | { lloji: 'bosh' };
 
@@ -28,8 +31,8 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void }): JSX.Element {
-  const { depo, onHap, onMbrapa, onRaftiFalas } = p;
+export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void }): JSX.Element {
+  const { depo, onHap, onMbrapa, onRaftiFalas, onPlani } = p;
   const { width } = useWindowDimensions();
   const levizjaEReduktuar = useLevizjaEReduktuar();
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
@@ -37,11 +40,16 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
   const [dukeHequr, setDukeHequr] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   const [veprimi, setVeprimi] = useState<Veprimi | null>(null);
+  /** Pots, to show "Fusha: ..." in the book sheet; a failed read only means every book says "Vendose në një fushë". */
+  const [vazot, setVazot] = useState<VazoNeFushe[]>([]);
+  const [gabimiFushes, setGabimiFushes] = useState<string | null>(null);
+  const [dukeVendosur, setDukeVendosur] = useState(false);
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
   /** Set synchronously, so a second tap before the next render does nothing. */
   const shtimiRef = useRef(false);
   const hiqjaRef = useRef(false);
+  const vendosjaRef = useRef(false);
 
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
@@ -50,7 +58,11 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
     if (dukshem) setGjendja({ lloji: 'ngarkim' });
     try {
       const libra = await depo.listoLibrat();
-      if (gjalle.current && nr === ngarkimi.current) setGjendja({ lloji: 'gati', libra });
+      const vazotELexuara = await depo.listoVazot().catch((e: unknown) => { console.warn('listoVazot dështoi', e); return null; });
+      if (gjalle.current && nr === ngarkimi.current) {
+        if (vazotELexuara !== null) setVazot(vazotELexuara);
+        setGjendja({ lloji: 'gati', libra });
+      }
     } catch (e) {
       console.warn('listoLibrat dështoi', e);
       if (gjalle.current && nr === ngarkimi.current) setGjendja({ lloji: 'gabim' });
@@ -104,12 +116,34 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
     }
   }, [depo, ngarko]);
 
+  const vendos = useCallback(async (l: LiberNeRaft, fusha: KodiFushes, nendarja: string) => {
+    if (vendosjaRef.current) return;
+    vendosjaRef.current = true;
+    setDukeVendosur(true);
+    setGabimiFushes(null);
+    try {
+      await depo.shtoVazo({ fusha, nendarja, liberId: l.liber.id });
+      if (!gjalle.current) return;
+      setVeprimi(null);
+      AccessibilityInfo.announceForAccessibility(njoftimIVendosjes(l.liber.titulli, fusha, nendarja));
+      await ngarko(false);
+    } catch (e) {
+      if (!gjalle.current) return;
+      const m = tekstiGabimit(e, 'Nuk u ruajt. Provo përsëri.');
+      setGabimiFushes(m);
+      AccessibilityInfo.announceForAccessibility(m);
+    } finally {
+      vendosjaRef.current = false;
+      if (gjalle.current) setDukeVendosur(false);
+    }
+  }, [depo, ngarko]);
+
   // Android back closes the open sheet or confirmation instead of leaving the Library.
   const fletaHapur = veprimi !== null;
   useEffect(() => {
     if (!fletaHapur || Platform.OS === 'web') return undefined;
     const ab = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!hiqjaRef.current) setVeprimi(null);
+      if (!hiqjaRef.current && !vendosjaRef.current) setVeprimi(null);
       return true;
     });
     return () => ab.remove();
@@ -146,6 +180,15 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
           style={({ pressed }) => [s.falas, pressed && s.shtypur]}
         >
           <Text style={s.falasTekst}>Libra falas · Gutenberg dhe Wikisource</Text>
+          <Text style={s.falasShigjeta}>›</Text>
+        </Pressable>
+        <Pressable
+          onPress={onPlani}
+          accessibilityRole="button"
+          accessibilityLabel="Plani i zhvillimit. 7 fusha."
+          style={({ pressed }) => [s.falas, pressed && s.shtypur]}
+        >
+          <Text style={s.falasTekst}>Plani i zhvillimit · 7 fusha</Text>
           <Text style={s.falasShigjeta}>›</Text>
         </Pressable>
         {gjendja.lloji === 'ngarkim' && (
@@ -193,13 +236,27 @@ export function EkraniBiblioteka(p: { depo: Depo; onHap: (liberId: Id) => void; 
           </View>
         )}
       </View>
-      {veprimi !== null && (
+      {veprimi !== null && veprimi.hapi !== 'fusha' && (
         <Fleta
           veprimi={veprimi}
           zene={dukeHequr}
+          etiketaEFushes={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id))}
+          etiketaPerLexues={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id), true)}
+          kaVend={vazoELibrit(vazot, veprimi.liber.liber.id) !== undefined}
           onMbyll={() => { if (!hiqjaRef.current) setVeprimi(null); }}
+          onFusha={() => { setGabimiFushes(null); setVeprimi({ liber: veprimi.liber, hapi: 'fusha' }); }}
           onKonfirmo={() => setVeprimi({ liber: veprimi.liber, hapi: 'konfirmo' })}
           onHiq={() => void hiq(veprimi.liber)}
+        />
+      )}
+      {veprimi !== null && veprimi.hapi === 'fusha' && (
+        <FletaEFushes
+          titulli={veprimi.liber.liber.titulli}
+          aktuale={(() => { const v = vazoELibrit(vazot, veprimi.liber.liber.id); return v ? { fusha: v.vazo.fusha, nendarja: v.vazo.nendarja } : null; })()}
+          zene={dukeVendosur}
+          gabimi={gabimiFushes}
+          onMbyll={() => { if (!vendosjaRef.current) setVeprimi(null); }}
+          onZgjidh={(fusha, nendarja) => void vendos(veprimi.liber, fusha, nendarja)}
         />
       )}
     </View>
@@ -270,7 +327,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
   );
 }
 
-function Fleta(p: { veprimi: Veprimi; zene: boolean; onMbyll: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
+function Fleta(p: { veprimi: Veprimi; zene: boolean; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
   const titulli = p.veprimi.liber.liber.titulli;
   return (
     <View style={s.mbulesa}>
@@ -279,6 +336,9 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; onMbyll: () => void; onKonf
         {p.veprimi.hapi === 'veprime' ? (
           <>
             <Text style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
+            <Pressable onPress={p.onFusha} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} style={s.fleteVeprimi}>
+              <Text style={s.butonTekst}>{p.etiketaEFushes}</Text>
+            </Pressable>
             <Pressable onPress={p.onKonfirmo} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} style={s.fleteVeprimi}>
               <Text style={s.fleteVeprimiTekst}>Hiqe nga rafti</Text>
             </Pressable>
@@ -288,7 +348,7 @@ function Fleta(p: { veprimi: Veprimi; zene: boolean; onMbyll: () => void; onKonf
           </>
         ) : (
           <>
-            <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli)}</Text>
+            <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli, p.kaVend)}</Text>
             <View style={s.fleteRresht}>
               <Pressable onPress={p.onMbyll} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
                 <Text style={s.butonTekst}>Anulo</Text>

@@ -71,8 +71,8 @@ nese('depo e telefonit, faza 5: shtoLiber me prejardhje', () => {
   });
   afterEach(() => { mockDb.close(); });
 
-  test('opening migrates a fresh database to version 5', () => {
-    expect((mockDb.prepare(SQL.LEXO_VERSIONIN).get() as { user_version: number }).user_version).toBe(5);
+  test('opening migrates a fresh database to version 6', () => {
+    expect((mockDb.prepare(SQL.LEXO_VERSIONIN).get() as { user_version: number }).user_version).toBe(6);
   });
 
   test('stores title, author and burimi from the provenance; the cache copy goes away', async () => {
@@ -160,8 +160,8 @@ nese('depo e telefonit, faza 5: shtoLiber me prejardhje', () => {
 });
 
 describe('SQL e fazës 5 (tekst)', () => {
-  test('migration 5 adds the column and a partial unique index; version is 5', () => {
-    expect(SQL.VERSIONI).toBe(5);
+  test('migration 5 adds the column and a partial unique index; version is 6', () => {
+    expect(SQL.VERSIONI).toBe(6);
     expect(SQL.MIGRIMET[4]).toMatch(/ALTER TABLE libra ADD COLUMN burimi TEXT\s*;/);
     expect(SQL.MIGRIMET[4]).toMatch(/CREATE UNIQUE INDEX libra_burimi ON libra \(burimi\) WHERE burimi IS NOT NULL/);
     expect(SQL.SHTO_LIBRIN).not.toMatch(/burimi/);

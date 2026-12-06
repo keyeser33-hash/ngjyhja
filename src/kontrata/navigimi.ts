@@ -1,5 +1,6 @@
 // Contract: the places of the app, phases 1 and 2. Owner: orchestrator. The shell (App.tsx) owns the current place and the back button.
 import type { Id } from './modeli';
+import type { KodiFushes } from './plani';
 
 /** A place inside a book: a PDF page or an EPUB CFI. */
 export type VendiNeLiber = { faqja?: number; cfi?: string };
@@ -12,6 +13,10 @@ export type Vendndodhja =
   | { ku: Ana }
   /** Phase 5: the free shelf, opened from Biblioteka; back returns to Biblioteka. */
   | { ku: 'rafti' }
+  /** Phase 6: the development plan (from Biblioteka), one field (from the plan), the reading history (from Sot). Back goes one step up. */
+  | { ku: 'plani' }
+  | { ku: 'fusha'; fusha: KodiFushes }
+  | { ku: 'historia' }
   /** `te`: open at a caught idea instead of the saved place (phase 2, from Thesari). Not a reading step: it never overwrites the saved place. */
   | { ku: 'lexim'; liberId: Id; te?: VendiNeLiber };
 

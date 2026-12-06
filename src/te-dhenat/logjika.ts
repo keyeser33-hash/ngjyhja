@@ -24,6 +24,7 @@ import {
 } from '../kontrata/depo';
 import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
+import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, type VazoNeFushe } from '../kontrata/plani';
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
 
 export const TITULLI_BOSH = 'Libër pa titull';
@@ -382,4 +383,71 @@ export function renditPlanet(lista: readonly PlanMeIde[]): PlanNeRruge[] {
       return a.rreshti.id < b.rreshti.id ? -1 : a.rreshti.id > b.rreshti.id ? 1 : 0;
     })
     .map((x) => ({ plan: rreshtNePlan(x.rreshti), ide: x.ide, liberId: x.rreshti.liber_id, titulliLibrit: x.titulliLibrit }));
+}
+
+// ---- Phase 6: pots (vazot) in the development plan. A pot has no foreign key to the books: it outlives its book (rule 37).
+
+export const GABIM_VAZO_FUSHA = 'Fusha nuk njihet. Provo përsëri.';
+export const GABIM_VAZO_NENDARJA = 'Nënndarja nuk i përket kësaj fushe.';
+export const GABIM_VAZO_TITULLI_BOSH = 'Shkruaj titullin e librit.';
+export const GABIM_VAZO_MUNGON = 'Ky libër nuk është më në plan.';
+export const GABIM_VAZO_LIBRI_MUNGON = 'Ky libër nuk është më në raft.';
+export const GABIM_KOHA_E_LEXUAR = 'Koha e leximit nuk u kuptua.';
+
+export interface RreshtiVazo {
+  id: string; fusha: string; nendarja: string; liber_id: string | null; titulli: string; autori: string | null; celesi_falas: string | null; shtuar: string;
+  /** Copy of the book's read mark (Vazo.mbaruar). Rows stored before the column existed read as null. */
+  mbaruar: string | null;
+}
+
+/** Refuses an unknown field or a subdivision that is not in the field. */
+export function kontrolloVendinEVazos(fusha: string, nendarja: string): void {
+  if (!fushaMeKod(fusha)) throw new GabimDepoje(GABIM_VAZO_FUSHA, `fusha=${String(fusha)}`);
+  if (!eshteNendarje(fusha, nendarja)) throw new GabimDepoje(GABIM_VAZO_NENDARJA, `fusha=${fusha} nendarja=${String(nendarja)}`);
+}
+
+/** A pot title: whitespace collapsed, trimmed, cut to GJATESIA_MAKS_TITULLIT. Not a string -> ''. */
+export function pastroTitullinEVazos(t: unknown): string {
+  if (typeof t !== 'string') return '';
+  return pritNe(t.replace(/\s+/g, ' ').trim(), GJATESIA_MAKS_TITULLIT).trim();
+}
+function tekstOseNull(t: unknown): string | null {
+  if (typeof t !== 'string') return null;
+  const x = t.trim();
+  return x === '' ? null : x;
+}
+
+/** The new pot as it will be stored. With a book, the title, author and key default to the book's (an empty or null value counts as "not given").
+ *  Throws GabimDepoje for an unknown field/subdivision, or an empty title when there is no book. `liber` is the book row for `v.liberId` (null when none). */
+export function vazoERe(v: VazoERe, liber: RreshtiLiber | null, id: Id, shtuar: Kur): RreshtiVazo {
+  kontrolloVendinEVazos(v.fusha, v.nendarja);
+  const titulli = pastroTitullinEVazos(v.titulli) || (liber ? pastroTitullinEVazos(liber.titulli) : '');
+  if (titulli === '') throw new GabimDepoje(GABIM_VAZO_TITULLI_BOSH, 'titulli bosh pa liber');
+  return {
+    id, fusha: v.fusha, nendarja: v.nendarja, liber_id: liber ? liber.id : null, titulli,
+    autori: tekstOseNull(v.autori) ?? (liber ? tekstOseNull(liber.autori) : null),
+    celesi_falas: tekstOseNull(v.celesiFalas) ?? (liber ? tekstOseNull(liber.burimi) : null),
+    shtuar, mbaruar: liber ? liber.mbaruar ?? null : null,
+  };
+}
+export function rreshtNeVazo(r: RreshtiVazo): Vazo {
+  return {
+    id: r.id, fusha: (fushaMeKod(r.fusha)?.kodi ?? r.fusha) as KodiFushes, nendarja: r.nendarja, liberId: r.liber_id ?? null,
+    titulli: r.titulli, autori: r.autori ?? null, celesiFalas: r.celesi_falas ?? null, shtuar: r.shtuar, mbaruar: r.mbaruar ?? null,
+  };
+}
+/** A pot with the id of the book it stands for: its own book when still on the shelf, else the book whose `burimi` is its key, else null. */
+export interface VazoMeLiber { rreshti: RreshtiVazo; liberiIVet: Id | null; liberiNgaCelesi: Id | null; }
+/** Oldest first (`shtuar`, then id). Does not mutate. */
+export function renditVazot(lista: readonly VazoMeLiber[]): VazoNeFushe[] {
+  return [...lista]
+    .sort((a, b) => (a.rreshti.shtuar !== b.rreshti.shtuar ? (a.rreshti.shtuar < b.rreshti.shtuar ? -1 : 1) : a.rreshti.id < b.rreshti.id ? -1 : a.rreshti.id > b.rreshti.id ? 1 : 0))
+    .map((x) => ({ vazo: rreshtNeVazo(x.rreshti), liberId: x.liberiIVet ?? x.liberiNgaCelesi ?? null }));
+}
+/** The time to store as "read": null (not read) or a readable time; anything else is refused rather than silently turned into "not read". */
+export function kohaELexuar(kur: unknown): Kur | null {
+  if (kur === null) return null;
+  const k = pastroKohen(kur);
+  if (k === null) throw new GabimDepoje(GABIM_KOHA_E_LEXUAR, `kur=${String(kur)}`);
+  return k;
 }
