@@ -7,6 +7,7 @@ import type { Vendi } from '../kontrata/mesazhet';
 import { GABIM_JO_LIBER, VENDET, ditaVendore } from '../kontrata/ndihmese';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar } from '../kontrata/levizja';
+import { shenoLibrin } from '../kontrata/matjet';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { dridh } from '../kontrata/dridhja';
 import { Host } from './Host';
@@ -60,6 +61,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const faqjaPergjigjur = useRef(false); // the page said faqja_gati: it can take messages
   const gatiRef = useRef(false); // the book has finished opening: only now may a position be saved
   const kufiriHapjes = useRef(0); // time after which the open timer is no longer restarted
+  const matjaEHapjes = useRef<{ filloi: number; mb: number; lloji: LlojiSkedarit } | null>(null); // phase 10: tap to first page, shown in Cilësimet
   const pozRef = useRef<Pozicioni | null>(null);
   const ruajtur = useRef<string | null>(null);
   const kaPozicionTeRuajtur = useRef(false); // the store had a position for this book when it was opened
@@ -186,6 +188,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       if (!gjalle) return;
       fshiAfatin(); setHostiNdez(false); setGabimi(mesazhi ?? mesazhiGabimit(e)); setFaza('gabim');
     };
+    const filloi = Date.now();
+    matjaEHapjes.current = null;
     (async () => {
       seanca.current = null; seancaMbyllur.current = false; udhetimi.current = UDHETIMI_BOSH; ruajturNeHapje.current = null; ideNeSeance.current = 0; setKarta(null);
       gatiRef.current = false; faqjaPergjigjur.current = false; pozRef.current = null; ruajtur.current = null; kaPozicionTeRuajtur.current = false;
@@ -221,6 +225,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       setLloji(l);
       setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
       b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(teRef.current, pozRuajtur, l) };
+      matjaEHapjes.current = { filloi, mb: Math.floor(b64.length * 3 / 4) / 1048576, lloji: l };
       kercim.current = teRef.current && (teRef.current.cfi || teRef.current.faqja) ? '' : null;
       kufiriHapjes.current = Date.now() + AFATI_MAKS_MS; setHostiNdez(true); filloAfatin();
     })().catch((e) => deshtim(e));
@@ -259,6 +264,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       b64Ref.current = null; // the page has the book now; a retry reads the file again
     } else if (m.t === 'gati') {
       fshiAfatin(); gatiRef.current = true; setFaza('gati');
+      const mh = matjaEHapjes.current;
+      if (mh) { matjaEHapjes.current = null; shenoLibrin({ ms: Date.now() - mh.filloi, mb: mh.mb, lloji: mh.lloji }); }
       if (!seanca.current) { const tani = Date.now(); const cs = AppState.currentState; seanca.current = { id: krijoIdSeance(), filloi: tani, ak: nisSeancen(tani, cs !== 'background' && cs !== 'inactive') }; }
     } else if (m.t === 'pozicioni') {
       if (!gatiRef.current) return; // never before the book has opened

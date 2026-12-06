@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { shenoButonat } from './src/kontrata/matjet';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
@@ -123,6 +124,7 @@ export default function App() {
   useEffect(hap, [hap]);
 
   const depo = gjendja.faza === 'gati' ? gjendja.depo : null;
+  useEffect(() => { if (shkronjatPerfunduan && depo !== null) shenoButonat(); }, [shkronjatPerfunduan, depo]); // phase 10: start to the buttons
   // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
   const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
 

@@ -18,6 +18,7 @@ import { ETIKETAT_E_ANEVE, KOHA_E_DAMARIT_MS, TEKSTI_I_DAMARIT, celesiIBojes, ce
 import type { NgjarjaEFigures, PasKremtimit } from './logjika';
 import { gjeometria } from './gjeometria';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
+import { shenoSkenen } from '../kontrata/matjet';
 
 const KOHA_MAKS_MS = 30000;
 const ANET: Ana[] = ['sot', 'thesari', 'rruga', 'biblioteka'];
@@ -169,6 +170,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
 
   const kurMesazh = useCallback((m: MesazhNgaSkena) => {
     if (m.t === 'gati') {
+      shenoSkenen(); // phase 10: start to the whole figure (only the first ready of this run counts)
       setVarianti(m.varianti);
       setFaza('gati');
       // The page is new after every start: tell it again whether the line is wanted.

@@ -264,3 +264,17 @@ Rregullat:
 54. Shkronjat serif vijnë vetëm nga `SHKRONJA` (pa `fontWeight`/`fontStyle` mbi to); faqet EPUB përdorin Literata të futur në faqe, pa rrjet.
 55. Një vend bosh tregon `Bosh`: figura, një rresht i ngrohtë, të shumtën një rrugë përpara; kurrë faj.
 56. Faqja e leximit dërgon `gati` për një EPUB vetëm pasi shkronjat e kornizës kanë ardhur dhe vendi i ruajtur është treguar sërish (mësimi 71). Vetëm kthimi i faqes dhe kërcimi (`shko`) janë lëvizje; para tyre çdo `pozicioni` është `fillestar`.
+
+## Faza 10: Shpejtësia dhe qëndrueshmëria
+Burimi: plani "Ngjyhja: plani deri te aplikacioni i përsosur", faza 10 (matje në telefon; ndreqje vetëm ku matja tregon problem, MESIMET-skena 15).
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/matjet.ts` (i ri: `KOHA_E_NISJES`, `shenoButonat`, `shenoSkenen`, `shenoLibrin`, `merrMatjet`, `rreshtatEMatjeve`), importi i parë te `index.ts`, shënimi i butonave te `App.tsx` |
+| bota | `shenoSkenen()` kur skena thotë `gati` |
+| lexuesi | `shenoLibrin()` nga hapja e lexuesit deri te `gati`; faqja kthen çdo pjesë base64 kur arrin |
+| ekranet | "Matjet" te Cilësimet → Rreth |
+
+Rregullat:
+57. Faqja e leximit e kthen çdo `pjese` në bajte kur arrin dhe i bashkon një herë te `hap`; teksti base64 i librit nuk mbahet i plotë. Prandaj `MADHESIA_PJESES` mbetet shumëfish i 4-së (mësimi 75).
+58. Matjet mbahen vetëm në kujtesë, për nisjen e tanishme; asgjë nuk ruhet dhe asgjë nuk dërgohet jashtë telefonit.
