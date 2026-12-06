@@ -5,10 +5,11 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
 import type { Id } from './src/kontrata/modeli';
 import type { Ana, VendiNeLiber, Vendndodhja } from './src/kontrata/navigimi';
+import type { KodiFushes } from './src/kontrata/plani';
 import { bojaNgaIdete } from './src/kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
 import { EkraniBota } from './src/bota';
-import { EkraniBiblioteka, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
+import { EkraniBiblioteka, EkraniFusha, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
 import { krijoRaftinFalas } from './src/rafti';
@@ -19,6 +20,16 @@ type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza:
 
 const BOTA: Vendndodhja = { ku: 'bota' };
 const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
+
+/** One step back towards the figure (phases 5 and 6 add places inside Biblioteka and Sot). Reading is handled by the caller. */
+function njeHapMbrapa(v: Vendndodhja): Vendndodhja {
+  switch (v.ku) {
+    case 'rafti': case 'plani': return BIBLIOTEKA;
+    case 'fusha': return { ku: 'plani' };
+    case 'historia': return { ku: 'sot' };
+    default: return BOTA;
+  }
+}
 
 export default function App() {
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
@@ -77,7 +88,7 @@ export default function App() {
   }, [depo, vendi]);
 
   const mbrapa = useCallback(() => {
-    vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : v.ku === 'rafti' ? BIBLIOTEKA : BOTA));
+    vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : njeHapMbrapa(v)));
   }, []);
   const shko = useCallback((a: Ana) => vendosVendin({ ku: a }), []);
   const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber) => {
@@ -85,6 +96,9 @@ export default function App() {
   }, []);
   const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
   const hapRaftinFalas = useCallback(() => vendosVendin({ ku: 'rafti' }), []);
+  const hapPlanin = useCallback(() => vendosVendin({ ku: 'plani' }), []);
+  const hapFushen = useCallback((fusha: KodiFushes) => vendosVendin({ ku: 'fusha', fusha }), []);
+  const hapHistorine = useCallback(() => vendosVendin({ ku: 'historia' }), []);
   const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
@@ -104,10 +118,13 @@ export default function App() {
   if (vendi.ku === 'bota') ekrani = null;
   else if (!depo) ekrani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rafti' && rafti) ekrani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'plani' && rafti) ekrani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'fusha' && rafti) ekrani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'historia') ekrani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
   const neBote = vendi.ku === 'bota';
 

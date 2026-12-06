@@ -154,4 +154,92 @@ nese('SQL-i i telefonit në SQLite të vërtetë', () => {
     // the index is partial: the query planner may use it for lookups, and it is declared WHERE burimi IS NOT NULL
     expect(d.prepare("SELECT sql FROM sqlite_master WHERE name = 'libra_burimi'").get().sql).toMatch(/WHERE burimi IS NOT NULL/);
   });
+  test('development plan (phase 6): migration 5 -> 6 over a full phase 5 database keeps everything; CHECK, partial unique indexes, join', () => {
+    const d = new DatabaseSync!(':memory:');
+    d.exec(S.NDEZ_CELESAT_E_HUAJ);
+    for (let v = 0; v < 5; v++) { d.exec('BEGIN'); d.exec(S.MIGRIMET[v]); d.exec(S.VENDOS_VERSIONIN(v + 1)); d.exec('COMMIT'); }
+    d.prepare(S.SHTO_LIBRIN).run('A1', 'Libri im', null, 'pdf', 'librat/A1.bin', null, '2026-11-01T00:00:00.000Z', null);
+    d.prepare(S.SHTO_LIBRIN_ME_BURIM).run('G1', 'Meditations', 'Marcus', 'epub', 'librat/G1.bin', null, '2026-11-02T00:00:00.000Z', null, 'gutenberg:2680');
+    d.prepare(S.RUAJ_POZICIONIN).run('A1', 2, null, 0.1, '2026-11-02T00:00:00.000Z');
+    d.prepare(S.SHTO_IDENE).run('J1', 'A1', 'koka', 'Fjali', 2, null, '2026-11-02T00:00:00.000Z', 'A1');
+    d.prepare(S.RUAJ_RIKUJTIMIN).run('J1', 1, '2026-11-09T00:00:00.000Z', 'J1');
+    d.prepare(S.RUAJ_SEANCEN).run('S1', 'A1', '2026-11-02T10:00:00.000Z', '2026-11-02T10:20:00.000Z', 1200, 0, 0.1, 1);
+    d.prepare(S.SHTO_PLANIN).run('P1', 'Ta provoj', null, '2026-11-03T00:00:00.000Z', 'J1');
+    const pune = () => ['libra', 'pozicionet', 'idete', 'rikujtimet', 'seancat', 'planet'].map((t) => d.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n);
+    expect(pune()).toEqual([2, 1, 1, 1, 1, 1]);
+    d.exec('BEGIN'); d.exec(S.MIGRIMET[5]); d.exec(S.VENDOS_VERSIONIN(6)); d.exec('COMMIT');
+    expect(d.prepare(S.LEXO_VERSIONIN).get().user_version).toBe(6);
+    expect(pune()).toEqual([2, 1, 1, 1, 1, 1]);
+    expect(d.prepare(S.LISTO_LIBRAT).all().map((r) => r.burimi)).toEqual(expect.arrayContaining([null, 'gutenberg:2680']));
+    expect(d.prepare('SELECT COUNT(*) AS n FROM vazot').get().n).toBe(0);
+    // no foreign key: the table references nothing
+    expect(d.prepare("SELECT sql FROM sqlite_master WHERE name = 'vazot'").get().sql).not.toMatch(/REFERENCES/i);
+
+    const shto = (id: string, fusha: string, liber: string | null, celesi: string | null, shtuar: string, titulli = 'T ' + id) =>
+      ndr(d.prepare(S.SHTO_VAZON_PA_LIBER).run(id, fusha, 'qetesia', titulli, null, celesi, shtuar));
+    expect(() => shto('X', 'fushe-e-panjohur', null, null, '2026-12-01T00:00:00.000Z')).toThrow(/CHECK/);
+    for (const k of ['mendja', 'produktiviteti', 'trupi', 'biznesi', 'njerezit', 'paraja', 'bota']) expect(shto('f-' + k, k, null, null, '2026-12-01T00:00:00.000Z')).toBe(1);
+    d.exec("DELETE FROM vazot");
+
+    // inserting with a book: one statement, refused (0 changes) when the book is not on the shelf
+    const meLiber = (id: string, liber: string, shtuar: string, celesi: string | null = null) =>
+      ndr(d.prepare(S.SHTO_VAZON_ME_LIBER).run(id, 'mendja', 'qetesia', 'Libri ' + id, null, celesi, shtuar, liber));
+    expect(meLiber('Z1', 'ska-liber', '2026-12-01T00:00:00.000Z')).toBe(0);
+    expect(d.prepare('SELECT COUNT(*) AS n FROM vazot').get().n).toBe(0);
+    expect(meLiber('V1', 'A1', '2026-12-02T00:00:00.000Z')).toBe(1);
+    expect(d.prepare(S.MERR_VAZON_NGA_LIBRI).get('A1')).toMatchObject({ id: 'V1', liber_id: 'A1' });
+    // partial unique index on liber_id: the same book twice is refused, any number of NULL book ids are fine
+    expect(() => meLiber('V1b', 'A1', '2026-12-02T00:00:00.000Z')).toThrow(/UNIQUE/);
+    expect(shto('N1', 'trupi', null, null, '2026-12-03T00:00:00.000Z')).toBe(1);
+    expect(shto('N2', 'trupi', null, null, '2026-12-03T00:00:00.000Z')).toBe(1);
+    // partial unique index on celesi_falas
+    expect(shto('C1', 'bota', null, 'gutenberg:1342', '2026-12-04T00:00:00.000Z')).toBe(1);
+    expect(() => shto('C2', 'bota', null, 'gutenberg:1342', '2026-12-04T00:00:00.000Z')).toThrow(/UNIQUE/);
+    expect(d.prepare(S.MERR_VAZON_NGA_CELESI).get('gutenberg:1342')).toMatchObject({ id: 'C1' });
+    for (const ix of ['vazot_liber_id', 'vazot_celesi_falas']) expect(d.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(ix).sql).toMatch(/UNIQUE.*WHERE .* IS NOT NULL/s);
+    expect(d.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'vazot' AND name = 'vazot_fusha'").all()).toHaveLength(1);
+
+    // a pot found by its free-book key (no book id) that was then downloaded: the book id is filled; a pot whose book exists keeps its book
+    d.prepare(S.SHTO_VAZON_PA_LIBER).run('K1', 'bota', 'natyra', 'Meditations', null, 'gutenberg:2680', '2026-12-05T00:00:00.000Z');
+    expect(ndr(d.prepare(S.ZHVENDOS_VAZON).run('mendja', 'kuptimi', 'G1', 'G1', 'K1'))).toBe(1);
+    expect(d.prepare(S.MERR_VAZON).get('K1')).toMatchObject({ fusha: 'mendja', nendarja: 'kuptimi', liber_id: 'G1' });
+    expect(ndr(d.prepare(S.ZHVENDOS_VAZON).run('trupi', 'gjumi', 'A1', 'A1', 'K1'))).toBe(1);
+    expect(d.prepare(S.MERR_VAZON).get('K1')).toMatchObject({ fusha: 'trupi', liber_id: 'G1' }); // G1 is still there: not replaced
+    expect(ndr(d.prepare(S.ZHVENDOS_VAZON).run('trupi', 'gjumi', null, null, 'ska'))).toBe(0);
+    expect(() => d.prepare(S.ZHVENDOS_VAZON).run('gabim', 'gjumi', null, null, 'K1')).toThrow(/CHECK/);
+
+    // the listing: own book / book by burimi / null, oldest first
+    d.exec('DELETE FROM vazot');
+    meLiber('L-vet', 'A1', '2026-12-01T00:00:00.000Z');                                  // own book A1
+    d.prepare(S.SHTO_VAZON_PA_LIBER).run('L-burim', 'mendja', 'qetesia', 'M', null, 'gutenberg:2680', '2026-12-02T00:00:00.000Z'); // key matches G1
+    d.prepare(S.SHTO_VAZON_PA_LIBER).run('L-bosh', 'trupi', 'gjumi', 'B', null, null, '2026-12-03T00:00:00.000Z');
+    d.prepare(S.SHTO_VAZON_PA_LIBER).run('L-celes-pa-liber', 'trupi', 'gjumi', 'Q', null, 'gutenberg:99', '2026-12-03T00:00:00.000Z');
+    const lista = (f?: string) => { const { sql, parametrat } = S.listoVazotSql(f); return d.prepare(sql).all(...parametrat).map((r) => [r.id, r.l1_id ?? r.l2_id ?? null]); };
+    expect(lista()).toEqual([['L-vet', 'A1'], ['L-burim', 'G1'], ['L-bosh', null], ['L-celes-pa-liber', null]]);
+    expect(lista('trupi')).toEqual([['L-bosh', null], ['L-celes-pa-liber', null]]);
+    // a pot's own book wins over another book that carries its key
+    d.prepare(S.SHTO_LIBRIN).run('A2', 'Tjetri', null, 'pdf', 'librat/A2.bin', null, '2026-11-05T00:00:00.000Z', null);
+    d.prepare(S.SHTO_LIBRIN_ME_BURIM).run('G3', 'Tre', null, 'epub', 'librat/G3.bin', null, '2026-11-06T00:00:00.000Z', null, 'gutenberg:3');
+    expect(meLiber('L-dyfishi', 'A2', '2026-12-04T00:00:00.000Z', 'gutenberg:3')).toBe(1);
+    expect(lista().pop()).toEqual(['L-dyfishi', 'A2']);
+
+    // removing a book leaves its pot; the listing then falls back to the key, or null
+    d.prepare(S.FSHI_LIBRIN).run('A1');
+    expect(d.prepare("SELECT COUNT(*) AS n FROM vazot WHERE id = 'L-vet'").get().n).toBe(1);
+    expect(lista().slice(0, 2)).toEqual([['L-vet', null], ['L-burim', 'G1']]);
+    d.prepare(S.FSHI_LIBRIN).run('G1');
+    expect(lista().slice(0, 2)).toEqual([['L-vet', null], ['L-burim', null]]);
+    expect(d.prepare('SELECT COUNT(*) AS n FROM vazot').get().n).toBe(5);
+    // removing a pot removes only the pot; an unknown id is not an error
+    expect(ndr(d.prepare(S.FSHI_VAZON).run('L-bosh'))).toBe(1);
+    expect(ndr(d.prepare(S.FSHI_VAZON).run('L-bosh'))).toBe(0);
+
+    // shenoTeLexuar: sets and clears libra.mbaruar; an unknown book changes nothing
+    d.prepare(S.SHTO_LIBRIN).run('R1', 'Lexuar', null, 'pdf', 'librat/R1.bin', null, '2026-11-01T00:00:00.000Z', null);
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR).run('2026-12-06T10:00:00.000Z', 'R1'))).toBe(1);
+    expect(d.prepare(S.MERR_LIBRIN).get('R1').mbaruar).toBe('2026-12-06T10:00:00.000Z');
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR).run(null, 'R1'))).toBe(1);
+    expect(d.prepare(S.MERR_LIBRIN).get('R1').mbaruar).toBeNull();
+    expect(ndr(d.prepare(S.SHENO_TE_LEXUAR).run('2026-12-06T10:00:00.000Z', 'ska'))).toBe(0);
+  });
 });

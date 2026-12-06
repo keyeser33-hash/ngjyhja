@@ -12,8 +12,10 @@ import {
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
+  GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
   GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, renditPlanet, type RreshtiPlan,
 } from './logjika';
+import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
 import * as SQL from './sql';
 
@@ -367,6 +369,78 @@ export async function hapDepon(): Promise<Depo> {
     async numeroPlanetEKryera(): Promise<number> {
       try { return (await baza.getFirstAsync<{ n: number }>(SQL.NUMERO_PLANET_E_KRYERA))?.n ?? 0; }
       catch (e) { throw gabim('Veprimet nuk u numëruan.', e); }
+    },
+
+    async shtoVazo(v: VazoERe): Promise<Vazo> {
+      kontrolloVendinEVazos(v.fusha, v.nendarja);
+      let liber: RreshtiLiber | null = null;
+      if (v.liberId !== undefined && v.liberId !== null) {
+        try { liber = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [v.liberId])) ?? null; }
+        catch (e) { throw gabim('Vazoja nuk u ruajt. Provo përsëri.', e); }
+        if (!liber) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${String(v.liberId)}`);
+      }
+      const r = vazoERe(v, liber, krijoId(), tani());
+      const gjej = async (): Promise<RreshtiVazo | null> => {
+        if (r.liber_id !== null) { const a = await baza.getFirstAsync<RreshtiVazo>(SQL.MERR_VAZON_NGA_LIBRI, [r.liber_id]); if (a) return a; }
+        if (r.celesi_falas !== null) return (await baza.getFirstAsync<RreshtiVazo>(SQL.MERR_VAZON_NGA_CELESI, [r.celesi_falas])) ?? null;
+        return null;
+      };
+      const zhvendos = async (ekzistuesja: RreshtiVazo): Promise<Vazo> => {
+        await baza.runAsync(SQL.ZHVENDOS_VAZON, [r.fusha, r.nendarja, r.liber_id, r.liber_id, ekzistuesja.id]);
+        const e = await baza.getFirstAsync<RreshtiVazo>(SQL.MERR_VAZON, [ekzistuesja.id]);
+        if (!e) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${ekzistuesja.id}`);
+        return rreshtNeVazo(e);
+      };
+      try {
+        // Two tries: the second one settles a race, where another call stored the same book's pot between our read and our insert.
+        for (let prove = 0; prove < 2; prove++) {
+          const ekzistuese = await gjej();
+          if (ekzistuese) return await zhvendos(ekzistuese);
+          try {
+            const ndryshime = r.liber_id === null
+              ? (await baza.runAsync(SQL.SHTO_VAZON_PA_LIBER, [r.id, r.fusha, r.nendarja, r.titulli, r.autori, r.celesi_falas, r.shtuar])).changes
+              : (await baza.runAsync(SQL.SHTO_VAZON_ME_LIBER, [r.id, r.fusha, r.nendarja, r.titulli, r.autori, r.celesi_falas, r.shtuar, r.liber_id])).changes;
+            if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${String(r.liber_id)}`);
+            return rreshtNeVazo(r);
+          } catch (e) {
+            if (e instanceof GabimDepoje || prove === 1) throw e;
+            // a unique index refused the insert: read back and move the pot that is there
+          }
+        }
+        throw new Error('shtoVazo: nuk u zgjidh');
+      } catch (e) {
+        if (e instanceof GabimDepoje) throw e;
+        throw gabim('Vazoja nuk u ruajt. Provo përsëri.', e);
+      }
+    },
+
+    async listoVazot(f?: { fusha?: KodiFushes }): Promise<VazoNeFushe[]> {
+      try {
+        const { sql, parametrat } = SQL.listoVazotSql(f?.fusha);
+        const rr = await baza.getAllAsync<RreshtiVazo & { l1_id: string | null; l2_id: string | null }>(sql, parametrat);
+        return renditVazot(rr.map((r) => ({ rreshti: r, liberiIVet: r.l1_id ?? null, liberiNgaCelesi: r.l2_id ?? null })));
+      } catch (e) { throw gabim('Plani nuk u lexua. Provo përsëri.', e); }
+    },
+
+    async zhvendosVazon(id: Id, fusha: KodiFushes, nendarja: string): Promise<void> {
+      kontrolloVendinEVazos(fusha, nendarja);
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.ZHVENDOS_VAZON, [fusha, nendarja, null, null, id])).changes; }
+      catch (e) { throw gabim('Vazoja nuk u zhvendos. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${id}`);
+    },
+
+    async fshiVazo(id: Id): Promise<void> {
+      try { await baza.runAsync(SQL.FSHI_VAZON, [id]); }
+      catch (e) { throw gabim('Vazoja nuk u hoq. Provo përsëri.', e); }
+    },
+
+    async shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void> {
+      const koha = kohaELexuar(kur);
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.SHENO_TE_LEXUAR, [koha, liberId])).changes; }
+      catch (e) { throw gabim('Libri nuk u shënua. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
     },
   };
 }

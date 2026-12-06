@@ -1,0 +1,188 @@
+// Pure logic for the reading-history screen (phase 6). No React, no native modules.
+// Time comes from stored sessions, attributed to the local day the session ended (rules 24, 40).
+// Minutes are always whole and rounded down; nothing is rounded up.
+import type { Ide, Liber, Seanca } from '../kontrata/modeli';
+import { JAVE_NE_HISTORI } from '../kontrata/plani';
+import { ditaVendore } from '../kontrata/ndihmese';
+import { LIBER_I_HEQUR, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
+
+export const TITULLI_I_HISTORISE = 'Historia e leximit';
+export const BOSH_HISTORIA = 'Historia nis me seancën e parë të leximit.';
+export const GABIM_HISTORIA = 'Historia nuk u hap. Provo përsëri.';
+export const PO_HAPET_HISTORIA = 'Po hapet historia…';
+export const HISTORIA_U_HAP = 'Historia u hap.';
+
+const MUAJT = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'] as const;
+const MUAJT_NE_GJINORE = ['janarit', 'shkurtit', 'marsit', 'prillit', 'majit', 'qershorit', 'korrikut', 'gushtit', 'shtatorit', 'tetorit', 'nëntorit', 'dhjetorit'] as const;
+
+/** "2 orë 10 min", "3 orë", "45 min", "0 min". */
+export function tekstiKohes(minuta: number): string {
+  const m = typeof minuta === 'number' && Number.isFinite(minuta) && minuta > 0 ? Math.floor(minuta) : 0;
+  const o = Math.floor(m / 60);
+  const r = m % 60;
+  if (o === 0) return `${m} min`;
+  return r === 0 ? `${o} orë` : `${o} orë ${r} min`;
+}
+
+/** Time from seconds: whole minutes down; a little reading under a minute says "nën 1 min", never "1 min". */
+export function tekstiKohesNgaSekondat(sek: number): string {
+  const ka = typeof sek === 'number' && Number.isFinite(sek) && sek > 0;
+  const m = minutatNgaSekondat(sek);
+  return ka && m === 0 ? 'nën 1 min' : tekstiKohes(m);
+}
+
+/** Short label above a bar: "45m" under an hour, "2,1o" (hours, tenths cut not rounded) from an hour. Empty for no time. */
+export function etiketaESipermeJaves(minuta: number): string {
+  if (!(minuta > 0)) return '';
+  const m = Math.floor(minuta);
+  if (m < 60) return `${m}m`;
+  const d = Math.floor(m / 6); // tenths of an hour, cut
+  const o = Math.floor(d / 10);
+  const t = d % 10;
+  return t === 0 ? `${o}o` : `${o},${t}o`;
+}
+
+function ditaMesditeJave(d: Date, n: number): Date { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12, 0, 0, 0); }
+
+/** "YYYY-MM" of a local date. */
+export function celesiIMuajit(d: Date): string {
+  const m = d.getMonth() + 1;
+  return `${d.getFullYear()}-${m < 10 ? '0' : ''}${m}`;
+}
+
+/** "Dhjetor 2026". */
+export function emriIMuajit(celesi: string): string {
+  const [v, m] = celesi.split('-');
+  return `${MUAJT[Number(m) - 1] ?? ''} ${v}`;
+}
+
+/** "25 nëntorit" for the screen reader. */
+export function dataNeGjinore(d: Date): string {
+  return `${d.getDate()} ${MUAJT_NE_GJINORE[d.getMonth()]}`;
+}
+
+export interface JavaNeHistori { nga: Date; dita: string; minuta: number; eKetije: boolean; }
+
+function dataE(kur: unknown): Date | null {
+  if (typeof kur !== 'string' && typeof kur !== 'number') return null;
+  const d = new Date(kur);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
+function sekondaE(s: Seanca): number {
+  return typeof s.sekonda === 'number' && Number.isFinite(s.sekonda) && s.sekonda > 0 ? s.sekonda : 0;
+}
+
+/** The last JAVE_NE_HISTORI local weeks (Monday start), oldest first, the last one is the current week. */
+export function javetEHistorise(seancat: readonly Seanca[], tani: Date): JavaNeHistori[] {
+  const hena = henaEJaves(tani);
+  const sek: Record<string, number> = {};
+  for (const s of seancat) {
+    const d = dataE(s.mbaroi);
+    if (d === null) continue;
+    const k = ditaVendore(henaEJaves(d));
+    sek[k] = (sek[k] ?? 0) + sekondaE(s);
+  }
+  const r: JavaNeHistori[] = [];
+  for (let i = JAVE_NE_HISTORI - 1; i >= 0; i--) {
+    const nga = ditaMesditeJave(hena, -7 * i);
+    const dita = ditaVendore(nga);
+    r.push({ nga, dita, minuta: minutatNgaSekondat(sek[dita] ?? 0), eKetije: i === 0 });
+  }
+  return r;
+}
+
+/** Tallest week in minutes, at least 1. */
+export function maksimumiIJaveve(j: readonly JavaNeHistori[]): number {
+  return Math.max(1, ...j.map((x) => x.minuta));
+}
+
+/** "Më shumë: java e 25 nëntorit, 3 orë"; the latest week wins a tie; null when no week has time. */
+export function permbledhjaEGrafikut(j: readonly JavaNeHistori[]): string | null {
+  let m: JavaNeHistori | null = null;
+  for (const x of j) if (x.minuta > 0 && (m === null || x.minuta >= m.minuta)) m = x;
+  return m === null ? null : `Më shumë: java e ${dataNeGjinore(m.nga)}, ${tekstiKohes(m.minuta)}`;
+}
+
+/** Screen-reader text of one bar. */
+export function etiketaEJaves(x: JavaNeHistori): string {
+  const k = x.minuta > 0 ? tekstiKohes(x.minuta) : 'pa lexim';
+  return `Java e ${dataNeGjinore(x.nga)}, ${k}${x.eKetije ? ', kjo javë' : ''}`;
+}
+
+export interface LiberNeMuaj { liberId: string; titulli: string; eHequr: boolean; sekonda: number; ide: number; }
+export interface MbaruarNeMuaj { liberId: string; titulli: string; data: string; }
+export interface MuajNeHistori { celesi: string; emri: string; sekonda: number; libra: LiberNeMuaj[]; mbaruar: MbaruarNeMuaj[]; }
+
+/** Months newest first. A month shows when it has a session or a finished book. Ideas count by the month they were caught, per book. */
+export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[]): MuajNeHistori[] {
+  const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+  const muaj = new Map<string, { sek: Map<string, number>; mbaruar: MbaruarNeMuaj[] }>();
+  const merr = (k: string) => { let m = muaj.get(k); if (!m) { m = { sek: new Map(), mbaruar: [] }; muaj.set(k, m); } return m; };
+  for (const s of seancat) {
+    const d = dataE(s.mbaroi);
+    if (d === null) continue;
+    const sek = merr(celesiIMuajit(d)).sek;
+    sek.set(s.liberId, (sek.get(s.liberId) ?? 0) + sekondaE(s));
+  }
+  for (const l of libra) {
+    const d = dataE(l.mbaruar);
+    if (d === null) continue;
+    merr(celesiIMuajit(d)).mbaruar.push({ liberId: l.id, titulli: l.titulli.trim() || 'Pa titull', data: dataShkurter(l.mbaruar) });
+  }
+  const ide = new Map<string, number>(); // "month|book" -> ideas caught
+  for (const i of idete) {
+    const d = dataE(i.kapur);
+    if (d === null) continue;
+    const k = `${celesiIMuajit(d)}|${i.liberId}`;
+    ide.set(k, (ide.get(k) ?? 0) + 1);
+  }
+  return [...muaj.keys()].sort().reverse().map((celesi) => {
+    const m = muaj.get(celesi)!;
+    const lista: LiberNeMuaj[] = [...m.sek.entries()].map(([liberId, sekonda]) => {
+      const t = titujt.get(liberId);
+      return { liberId, titulli: t === undefined ? LIBER_I_HEQUR : (t.trim() || 'Pa titull'), eHequr: t === undefined, sekonda, ide: ide.get(`${celesi}|${liberId}`) ?? 0 };
+    }).sort((a, b) => b.sekonda - a.sekonda || a.titulli.localeCompare(b.titulli));
+    const mbaruar = [...m.mbaruar].sort((a, b) => a.titulli.localeCompare(b.titulli));
+    return { celesi, emri: emriIMuajit(celesi), sekonda: lista.reduce((n, x) => n + x.sekonda, 0), libra: lista, mbaruar };
+  });
+}
+
+/** "Meditations · 2 orë 10 min · 5 ide" ("1 ide", no ideas: omitted). */
+export function rreshtiILibrit(x: LiberNeMuaj): string {
+  const p = [x.titulli, tekstiKohesNgaSekondat(x.sekonda)];
+  if (x.ide > 0) p.push(`${x.ide} ide`);
+  return p.join(' · ');
+}
+
+/** "E mbarove më 4 dhj". */
+export function rreshtiIMbaruar(x: MbaruarNeMuaj): string {
+  return `${x.titulli} · E mbarove më ${x.data}`;
+}
+
+export interface NumratEHistorise { keteJave: number; keteMuaj: number; libraTeLexuar: number; ide: number; veprimeTeBera: number; }
+
+/** The four top numbers and the actions done. Minutes are whole, rounded down. */
+export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], numriIdeve: number, veprimeTeBera: number, tani: Date): NumratEHistorise {
+  const hena = henaEJaves(tani).getTime();
+  const muaji = celesiIMuajit(tani);
+  let javaSek = 0, muajSek = 0;
+  for (const s of seancat) {
+    const d = dataE(s.mbaroi);
+    if (d === null) continue;
+    if (henaEJaves(d).getTime() === hena) javaSek += sekondaE(s);
+    if (celesiIMuajit(d) === muaji) muajSek += sekondaE(s);
+  }
+  return {
+    keteJave: minutatNgaSekondat(javaSek),
+    keteMuaj: minutatNgaSekondat(muajSek),
+    libraTeLexuar: libra.filter((l) => dataE(l.mbaruar) !== null).length,
+    ide: Math.max(0, Math.floor(numriIdeve)),
+    veprimeTeBera: Math.max(0, Math.floor(veprimeTeBera)),
+  };
+}
+
+/** True when there is nothing to tell: no session in the window and no finished book. */
+export function historiaEshteBosh(seancat: readonly Seanca[], muaj: readonly MuajNeHistori[]): boolean {
+  return seancat.length === 0 && muaj.length === 0;
+}

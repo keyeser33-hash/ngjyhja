@@ -10,8 +10,10 @@ import {
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet, seancatNga,
+  GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
   GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, planNeRresht, renditPlanet, type RreshtiPlan,
 } from './logjika';
+import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
 
@@ -24,6 +26,7 @@ const IDETE = 'idete';
 const RIKUJTIMET = 'rikujtimet';
 const SEANCAT = 'seancat';
 const PLANET = 'planet';
+const VAZOT = 'vazot';
 const INDEKSI_BURIMI = 'burimi';
 const CELESI_LEXIMI = 'leximi';
 const CELESI_QELLIMI = 'qellimi';
@@ -54,6 +57,14 @@ const MIGRIMET: readonly ((db: IDBDatabase, t: IDBTransaction) => void)[] = [
   // 4 -> 5: free books. A unique index on `burimi`: rows without one (picked files, null or missing) are not in the index, so they never clash.
   (_db, t) => {
     t.objectStore(LIBRA).createIndex('burimi', 'burimi', { unique: true });
+  },
+  // 5 -> 6: the development plan. No link to the books store: a pot outlives its book. A row with a null `liber_id` or `celesi_falas` is not in
+  // that index (null is not an index key), so any number of titles without a book or a key may stand side by side.
+  (db) => {
+    const s = db.createObjectStore(VAZOT, { keyPath: 'id' });
+    s.createIndex('liber_id', 'liber_id', { unique: true });
+    s.createIndex('celesi_falas', 'celesi_falas', { unique: true });
+    s.createIndex('fusha', 'fusha');
   },
 ];
 const VERSIONI = MIGRIMET.length;
@@ -358,6 +369,85 @@ export async function hapDepon(): Promise<Depo> {
         const rr = await transaksion(baza, [PLANET], 'readonly', (t) => nga(t.objectStore(PLANET).getAll() as IDBRequest<RreshtiPlan[]>));
         return rr.filter((r) => r.kryer !== null && r.kryer !== undefined).length;
       } catch (e) { throw gabim('Veprimet nuk u numëruan.', e); }
+    },
+
+    async shtoVazo(v: VazoERe): Promise<Vazo> {
+      kontrolloVendinEVazos(v.fusha, v.nendarja);
+      const kerkuaLiber = v.liberId !== undefined && v.liberId !== null;
+      try {
+        // One transaction: the book check, the lookup of an existing pot and the write cannot interleave with another call.
+        return await transaksion(baza, [LIBRA, VAZOT], 'readwrite', async (t) => {
+          let liber: RreshtiLiber | null = null;
+          if (kerkuaLiber) {
+            liber = (await nga(t.objectStore(LIBRA).get(v.liberId as string) as IDBRequest<RreshtiLiber | undefined>)) ?? null;
+            if (!liber) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${String(v.liberId)}`);
+          }
+          const r = vazoERe(v, liber, krijoId(), tani());
+          const vz = t.objectStore(VAZOT);
+          let ekzistuese: RreshtiVazo | undefined;
+          if (r.liber_id !== null) ekzistuese = await nga(vz.index('liber_id').get(r.liber_id) as IDBRequest<RreshtiVazo | undefined>);
+          if (!ekzistuese && r.celesi_falas !== null) ekzistuese = await nga(vz.index('celesi_falas').get(r.celesi_falas) as IDBRequest<RreshtiVazo | undefined>);
+          if (!ekzistuese) { await nga(vz.add(r)); return rreshtNeVazo(r); }
+          const liberiMbetet = ekzistuese.liber_id !== null && ekzistuese.liber_id !== undefined
+            && !!(await nga(t.objectStore(LIBRA).getKey(ekzistuese.liber_id)));
+          const e: RreshtiVazo = { ...ekzistuese, fusha: r.fusha, nendarja: r.nendarja, liber_id: liberiMbetet ? ekzistuese.liber_id : (r.liber_id ?? ekzistuese.liber_id ?? null) };
+          await nga(vz.put(e));
+          return rreshtNeVazo(e);
+        });
+      } catch (e) {
+        if (e instanceof GabimDepoje) throw e;
+        throw gabim('Vazoja nuk u ruajt. Provo përsëri.', e);
+      }
+    },
+
+    async listoVazot(f?: { fusha?: KodiFushes }): Promise<VazoNeFushe[]> {
+      try {
+        return await transaksion(baza, [LIBRA, VAZOT], 'readonly', async (t) => {
+          const rr = await nga(t.objectStore(VAZOT).getAll() as IDBRequest<RreshtiVazo[]>);
+          const libra = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+          const sipasId = new Set(libra.map((l) => l.id));
+          const sipasBurimit = new Map<string, string>();
+          for (const l of libra) if (l.burimi) sipasBurimit.set(l.burimi, l.id);
+          return renditVazot(rr.filter((r) => f?.fusha === undefined || r.fusha === f.fusha).map((r) => ({
+            rreshti: r,
+            liberiIVet: r.liber_id && sipasId.has(r.liber_id) ? r.liber_id : null,
+            liberiNgaCelesi: r.celesi_falas ? sipasBurimit.get(r.celesi_falas) ?? null : null,
+          })));
+        });
+      } catch (e) { throw gabim('Plani nuk u lexua. Provo përsëri.', e); }
+    },
+
+    async zhvendosVazon(id: Id, fusha: KodiFushes, nendarja: string): Promise<void> {
+      kontrolloVendinEVazos(fusha, nendarja);
+      try {
+        await transaksion(baza, [VAZOT], 'readwrite', async (t) => {
+          const r = await nga(t.objectStore(VAZOT).get(id) as IDBRequest<RreshtiVazo | undefined>);
+          if (!r) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${id}`);
+          await nga(t.objectStore(VAZOT).put({ ...r, fusha, nendarja }));
+        });
+      } catch (e) {
+        if (e instanceof GabimDepoje) throw e;
+        throw gabim('Vazoja nuk u zhvendos. Provo përsëri.', e);
+      }
+    },
+
+    async fshiVazo(id: Id): Promise<void> {
+      try { await transaksion(baza, [VAZOT], 'readwrite', (t) => nga(t.objectStore(VAZOT).delete(id))); }
+      catch (e) { throw gabim('Vazoja nuk u hoq. Provo përsëri.', e); }
+    },
+
+    async shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void> {
+      const koha = kohaELexuar(kur);
+      try {
+        await transaksion(baza, [LIBRA], 'readwrite', async (t) => {
+          const r = await nga(t.objectStore(LIBRA).get(liberId) as IDBRequest<RreshtiLiber | undefined>);
+          if (!r) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
+          await nga(t.objectStore(LIBRA).put({ ...r, mbaruar: koha }));
+        });
+      } catch (e) {
+        if (e instanceof GabimDepoje) throw e;
+        throw gabim('Libri nuk u shënua. Provo përsëri.', e);
+      }
     },
   };
 }

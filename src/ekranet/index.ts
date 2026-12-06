@@ -4,3 +4,6 @@ export { EkraniThesari } from './EkraniThesari';
 export { EkraniSot } from './EkraniSot';
 export { EkraniRruga } from './EkraniRruga';
 export { EkraniRaftiFalas } from './EkraniRaftiFalas';
+export { EkraniPlani } from './EkraniPlani';
+export { EkraniFusha } from './EkraniFusha';
+export { EkraniHistoria } from './EkraniHistoria';

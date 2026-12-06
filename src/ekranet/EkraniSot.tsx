@@ -19,8 +19,8 @@ type Idete = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; r: Rik
 const NGJYRAT_E_VENDEVE = { koka: NGJYRA.koka, zemra: NGJYRA.zemra, barku: NGJYRA.barku, duart: NGJYRA.duart } as const;
 const SHTYLLA_MAKS = 72;
 
-export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void }): JSX.Element {
-  const { depo, vazhdo, onVazhdo, onHapTe, onMbrapa } = p;
+export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onHistoria: () => void; onMbrapa: () => void }): JSX.Element {
+  const { depo, vazhdo, onVazhdo, onHapTe, onHistoria, onMbrapa } = p;
   const [leximi, setLeximi] = useState<Leximi>({ lloji: 'ngarkim' });
   const [idete, setIdete] = useState<Idete>({ lloji: 'ngarkim' });
   const [fleta, setFleta] = useState(false);
@@ -132,6 +132,11 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
         <Koka titulli="Sot" onMbrapa={onMbrapa} />
         <ScrollView contentContainerStyle={s.permbajtja}>
           <PjesaELeximit l={leximi} onQellimi={() => { setGabimiIFletes(null); setFleta(true); }} onProvo={() => void ngarkoLeximin()} />
+
+          <Pressable onPress={onHistoria} accessibilityRole="button" accessibilityLabel="Historia e leximit" style={({ pressed }) => [s.rreshtHistoria, pressed && s.shtypur]}>
+            <Text style={s.rreshtHistoriaTekst}>Historia e leximit</Text>
+            <Text style={s.rreshtHistoriaShigjeta}>›</Text>
+          </Pressable>
 
           {vazhdo !== null && (
             <Pressable
@@ -325,6 +330,9 @@ const s = StyleSheet.create({
   shiriti: { height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, overflow: 'hidden' },
   shiritiPlote: { height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.horizont },
   shtypur: { opacity: 0.7 },
+  rreshtHistoria: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.m, backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
+  rreshtHistoriaTekst: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
+  rreshtHistoriaShigjeta: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xl },
   karta: { minHeight: PREKJA_MIN, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.l, borderWidth: 1, borderColor: NGJYRA.vijeHolle, padding: HAPESIRA.l, gap: HAPESIRA.xs },
   kartaTitulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
   kartaPerqindja: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },

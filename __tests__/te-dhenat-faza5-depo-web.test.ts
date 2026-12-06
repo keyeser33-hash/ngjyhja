@@ -146,12 +146,12 @@ describe('depo web faza 5: upgrade from a version 4 database', () => {
     const g = await d.shtoLiber(skedar(), prej());
     expect(await d.shtoLiber(skedar(), prej())).toEqual(g);
     expect(await d.listoLibrat()).toHaveLength(3);
-    // the database really is at version 5 with the index in place
+    // the database really is at version 6 with the index in place
     const info = await new Promise<{ v: number; indekset: string[] }>((zgjidh, refuzo) => {
       const k = indexedDB.open('ngjyhja');
       k.onsuccess = () => { const db = k.result; const ix = [...db.transaction('libra').objectStore('libra').indexNames]; db.close(); zgjidh({ v: db.version, indekset: ix }); };
       k.onerror = () => refuzo(k.error);
     });
-    expect(info).toEqual({ v: 5, indekset: ['burimi'] });
+    expect(info).toEqual({ v: 6, indekset: ['burimi'] });
   });
 });
