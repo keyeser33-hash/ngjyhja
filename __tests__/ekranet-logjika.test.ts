@@ -125,8 +125,8 @@ describe('texts of the places and the messages', () => {
     for (const t of Object.values(TEKSTET_E_VENDEVE)) expect(t.length).toBeGreaterThan(0);
   });
 
-  test('the removal confirmation names the book and says the original file is kept', () => {
-    expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket.');
+  test('the removal confirmation names the book and says the original file is kept and the caught sentences stay', () => {
+    expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.');
   });
 
   test('every error message is a non-empty plain sentence', () => {

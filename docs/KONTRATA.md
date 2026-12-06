@@ -65,3 +65,30 @@ Rregulla shtesë të fazës 1:
 16. Ndihmësit e përbashkët jetojnë te `src/kontrata/ndihmese.ts` (kufizimi 0..1, përqindja, lloji i skedarit, fjalitë e përbashkëta të gabimit) dhe `src/kontrata/levizja.ts` (lëvizja e reduktuar). Asnjë dosje nuk mban kopjen e vet.
 17. Një skedar pranohet si EPUB vetëm kur është zip me hyrjen e parë `mimetype` = `application/epub+zip` (`llojiNgaKoka`). Një zip i zakonshëm nuk është libër.
 18. Depoja dhe rregulli i ruajtjes së vendit kanë teste të vetat, jo vetëm logjika e tyre.
+
+## Faza 2: kapja e fjalive
+
+Dizajni: `docs/DIZAJNI-faza-2.md`. Llojet e reja të përbashkëta: te `src/kontrata/depo.ts` (`IdeERe`, `IdeNeThesar`, `NumratEIdeve`, pesë metodat e reja të `Depo`), te `src/kontrata/ndihmese.ts` (`bojaNgaIdete`, `VENDET`, `IDE_NE_BOJE_PLOTE`), te `src/kontrata/navigimi.ts` (`VendiNeLiber`, `te` i leximit). `Ide` ishte te `modeli.ts` që në fazën 0 dhe nuk ndryshon.
+
+| Dosja | Pronari | Çfarë mban në fazën 2 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Tabela `idete` (SQLite, migrimi 1 → 2) dhe dyqani `idete` (IndexedDB, versioni 2), me pesë metodat e reja. |
+| `src/lexuesi/` | `lexuesi` | Shiriti i kapjes, njoftimi "U kap", fleta e shënimit, lista "N ide", nënvizimi në EPUB, hapja te `te`. |
+| `src/ekranet/` | `ekranet` | Ekrani i Thesarit; teksti i ri i konfirmimit në Bibliotekë. |
+| `src/bota/` | `ekranet` | Figura merr `boja` dhe ia dërgon skenës. |
+| `App.tsx` | orkestruesi | Numrat e ideve, Thesari në vend të vendit bosh, `te` te leximi. |
+
+Çfarë eksporton secila dosje (ndryshimet nga faza 1):
+
+- `src/bota/index.ts`: `EkraniBota(p: { ...si në fazën 1; boja: Boja | null })`. `null` = numrat nuk dihen ende: nuk dërgohet asgjë. Dërgon `{ t: 'boja', boja }` kur skena është gati dhe e dukshme, dhe sa herë ndryshon `boja`; me skenën e fshehur pret dhe e dërgon kur figura shfaqet sërish, që boja e re të bjerë para syve të përdoruesit.
+- `src/ekranet/index.ts`: shton `export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void }): JSX.Element`. `EkraniVendi` mbetet për `sot` dhe `rruga`.
+- `src/lexuesi/index.ts`: `EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; onMbyll: () => void })`.
+- `src/te-dhenat/index.ts`: `hapDepon()` pa ndryshim; `Depo` ka metodat e reja.
+
+Rregulla shtesë të fazës 2:
+
+19. Heqja e një libri nuk heq idetë e tij. Idetë hiqen vetëm një nga një, me konfirmim (përveç "Zhbëj" menjëherë pas kapjes).
+20. Kapja nuk ndalet nga shënimi: ideja ruhet me prekjen e vendit; shënimi shtohet pas, nëse përdoruesi do.
+21. Hapja te një ide (`te`) nuk është hap leximi: nuk e mbishkruan vendin e ruajtur (si rregulli i hapjes fillestare, mësimi 23).
+22. Teksti i kapur ruhet siç e zgjodhi përdoruesi (hapësirat e bashkuara); aplikacioni nuk shpik dhe nuk shkurton fjali përveç kufirit 1000 shkronja.
+23. Mesazhet e reja faqe ↔ lexues jetojnë te `src/lexuesi/logjika.ts` dhe kontrollohen në hyrje (mësimi 9).

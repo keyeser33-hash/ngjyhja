@@ -1,5 +1,8 @@
 // Pure logic for the Library and the empty places. No React, no native modules: tested on its own.
-import type { Pozicioni } from '../kontrata/modeli';
+import type { Ide, Pozicioni } from '../kontrata/modeli';
+import type { Vendi } from '../kontrata/mesazhet';
+import type { IdeNeThesar } from '../kontrata/depo';
+import type { VendiNeLiber } from '../kontrata/navigimi';
 import { kufizo01, nePerqind } from '../kontrata/ndihmese';
 import { NGJYRA } from '../kontrata/tema';
 
@@ -76,5 +79,69 @@ export const TEKSTET_E_VENDEVE = {
 export const VJEN_ME_VONE = 'Vjen në një fazë të mëvonshme.';
 
 export function konfirmimiIHeqjes(titulli: string): string {
-  return `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket.`;
+  return `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.`;
+}
+
+// ---- Thesari (phase 2)
+
+const MUAJT_E_SHKURTER = ['jan', 'shk', 'mar', 'pri', 'maj', 'qer', 'korr', 'gush', 'sht', 'tet', 'nën', 'dhj'] as const;
+
+/** "5 dhj" from a `kapur` value (ISO text or a timestamp). Anything that is not a date gives an empty string. */
+export function dataShkurter(kapur: unknown): string {
+  if (typeof kapur !== 'string' && typeof kapur !== 'number') return '';
+  const d = new Date(kapur);
+  const t = d.getTime();
+  if (!Number.isFinite(t)) return '';
+  return `${d.getDate()} ${MUAJT_E_SHKURTER[d.getMonth()]}`;
+}
+
+export type FiltriThesarit = 'te-gjitha' | Vendi;
+
+/** Counts for the chips: the total and each place. */
+export function numratEFiltrave(idete: readonly IdeNeThesar[]): Record<FiltriThesarit, number> {
+  const n: Record<FiltriThesarit, number> = { 'te-gjitha': 0, koka: 0, zemra: 0, barku: 0, duart: 0 };
+  for (const i of idete) {
+    n['te-gjitha']++;
+    if (i.ide.vendi in n) n[i.ide.vendi]++;
+  }
+  return n;
+}
+
+export function filtroIdete(idete: readonly IdeNeThesar[], f: FiltriThesarit): IdeNeThesar[] {
+  return f === 'te-gjitha' ? [...idete] : idete.filter((i) => i.ide.vendi === f);
+}
+
+export const LIBER_I_HEQUR = 'Libër i hequr nga rafti';
+
+/** "titulli · f. 42 · 5 dhj"; the page only for a PDF idea; a removed book reads "Libër i hequr nga rafti". */
+export function nentituIIdese(i: IdeNeThesar): string {
+  const pjeset: string[] = [i.titulliLibrit === null ? LIBER_I_HEQUR : (i.titulliLibrit.trim() || 'Pa titull')];
+  if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) pjeset.push(`f. ${i.ide.faqja}`);
+  const d = dataShkurter(i.ide.kapur);
+  if (d) pjeset.push(d);
+  return pjeset.join(' · ');
+}
+
+/** Where "Hap te libri" goes, or null when the book is gone or the idea has no place in it. */
+export function vendiPerHapje(i: IdeNeThesar): VendiNeLiber | null {
+  if (i.titulliLibrit === null) return null;
+  if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) return { faqja: i.ide.faqja };
+  if (typeof i.ide.cfi === 'string' && i.ide.cfi) return { cfi: i.ide.cfi };
+  return null;
+}
+
+export function tekstiIThesaritBosh(f: FiltriThesarit): string {
+  if (f === 'te-gjitha') return 'Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton.';
+  const emri = f === 'koka' ? 'Koka' : f === 'zemra' ? 'Zemra' : f === 'barku' ? 'Barku' : 'Duart';
+  return `Asnjë ide te ${emri} ende.`;
+}
+
+export const KONFIRMIMI_I_IDES = 'Ta heq këtë fjali nga Thesari?';
+
+export type FletaThesarit = { lloji: 'veprime' | 'shenim' | 'konfirmo'; ide: Ide };
+
+/** What Android back does: with a sheet open it is always consumed (rule 15); the sheet closes unless a save or removal is running. */
+export function mbrapaNeThesar(f: FletaThesarit | null, zene: boolean): { konsumo: boolean; mbyll: boolean } {
+  if (f === null) return { konsumo: false, mbyll: false };
+  return { konsumo: true, mbyll: !zene };
 }

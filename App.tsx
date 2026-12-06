@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import type { Depo, LiberNeRaft } from './src/kontrata/depo';
+import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
 import type { Id } from './src/kontrata/modeli';
-import type { Ana, Vendndodhja } from './src/kontrata/navigimi';
+import type { Ana, VendiNeLiber, Vendndodhja } from './src/kontrata/navigimi';
+import { bojaNgaIdete } from './src/kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
 import { EkraniBota } from './src/bota';
-import { EkraniBiblioteka, EkraniVendi } from './src/ekranet';
+import { EkraniBiblioteka, EkraniThesari, EkraniVendi } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
 
@@ -22,6 +23,8 @@ export default function App() {
   const [vendi, vendosVendin] = useState<Vendndodhja>(BOTA);
   const [vazhdo, vendosVazhdo] = useState<LiberNeRaft | null>(null);
   const [kaLibra, vendosKaLibra] = useState(false);
+  // Ideas per place: the figure's ink. Refreshed with the shelf, so a sentence caught while reading shows on the figure on return.
+  const [numrat, vendosNumrat] = useState<NumratEIdeve | null>(null); // null until the store answers: the figure keeps its own ink meanwhile
   // Where "Mbaro" and the back button return to after reading.
   const ngaErdha = useRef<Vendndodhja>(BOTA);
 
@@ -50,6 +53,10 @@ export default function App() {
       (l) => { if (!gjalle) return; vendosKaLibra(l.length > 0); vendosVazhdo(l.length > 0 && l[0].pozicioni ? l[0] : null); },
       (e: unknown) => { console.warn('listoLibrat', e); if (gjalle) { vendosVazhdo(null); vendosKaLibra(false); } },
     );
+    depo.numeroIdete().then(
+      (n) => { if (gjalle) vendosNumrat(n); },
+      (e: unknown) => console.warn('numeroIdete', e), // the figure keeps its last ink
+    );
     return () => { gjalle = false; };
   }, [depo, vendi]);
 
@@ -57,9 +64,11 @@ export default function App() {
     vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : BOTA));
   }, []);
   const shko = useCallback((a: Ana) => vendosVendin({ ku: a }), []);
-  const hapLibrin = useCallback((liberId: Id) => {
-    vendosVendin((v) => { if (v.ku !== 'lexim') ngaErdha.current = v; return { ku: 'lexim', liberId }; });
+  const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber) => {
+    vendosVendin((v) => { if (v.ku !== 'lexim') ngaErdha.current = v; return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId }; });
   }, []);
+  const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
+  const boja = useMemo(() => (numrat ? bojaNgaIdete(numrat) : null), [numrat]);
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {
@@ -76,10 +85,11 @@ export default function App() {
   // During reading it is unmounted: a reading session is long and the scene would only use memory and battery.
   let ekrani = null;
   if (vendi.ku === 'bota') ekrani = null;
-  else if (vendi.ku !== 'biblioteka' && vendi.ku !== 'lexim') ekrani = <EkraniVendi ana={vendi.ku} vazhdo={vazhdo} onVazhdo={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'sot' || vendi.ku === 'rruga') ekrani = <EkraniVendi ana={vendi.ku} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (!depo) ekrani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={hapLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={vendi.liberId} depo={depo} liberId={vendi.liberId} onMbyll={mbrapa} />;
+  else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
   const neBote = vendi.ku === 'bota';
 
   return (
@@ -88,7 +98,7 @@ export default function App() {
         <StatusBar style="light" />
         {vendi.ku !== 'lexim' && (
           <View style={neBote ? s.plot : s.fshehur} importantForAccessibility={neBote ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!neBote}>
-            <EkraniBota vazhdo={vazhdo} kaLibra={kaLibra} aktiv={neBote} onShko={shko} onVazhdo={hapLibrin} />
+            <EkraniBota vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} aktiv={neBote} onShko={shko} onVazhdo={vazhdoLibrin} />
           </View>
         )}
         {ekrani && <View style={s.plot}>{ekrani}</View>}

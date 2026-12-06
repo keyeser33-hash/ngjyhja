@@ -2,12 +2,15 @@
 // Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type * as FileSystemModuli from 'expo-file-system';
-import { GabimDepoje, type CilesimetLeximit, type Depo, type LiberNeRaft, type SkedarIZgjedhur } from '../kontrata/depo';
-import type { Id, Liber, Pozicioni } from '../kontrata/modeli';
+import { GabimDepoje, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
+import type { Vendi } from '../kontrata/mesazhet';
+import type { Id, Ide, Liber, Pozicioni } from '../kontrata/modeli';
 import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
-  type RreshtiLiber, type RreshtiPozicion,
+  GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
+  ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
+  type RreshtiIde, type RreshtiLiber, type RreshtiPozicion,
 } from './logjika';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
 import * as SQL from './sql';
@@ -200,6 +203,50 @@ export async function hapDepon(): Promise<Depo> {
       try {
         await baza.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_LEXIMI, JSON.stringify(kufizoCilesimet(c))]);
       } catch (e) { throw gabim('Cilësimet nuk u ruajtën.', e); }
+    },
+
+    async shtoIde(i: IdeERe): Promise<Ide> {
+      const teksti = pastroIdene(i.teksti);
+      if (teksti === '') throw new GabimDepoje(GABIM_IDE_BOSHE, 'teksti bosh');
+      if (!vendiIVlefshem(i.vendi)) throw new GabimDepoje(GABIM_VENDI, `vendi=${String(i.vendi)}`);
+      const ide: Ide = { id: krijoId(), liberId: i.liberId, vendi: i.vendi, teksti, shenimi: null, faqja: i.faqja ?? null, cfi: i.cfi ?? null, kapur: tani() };
+      const r = ideNeRresht(ide);
+      let ndryshime: number;
+      try {
+        // One statement: it inserts only when the book is on the shelf.
+        ndryshime = (await baza.runAsync(SQL.SHTO_IDENE, [r.id, r.liber_id, r.vendi, r.teksti, r.faqja, r.cfi, r.kapur, r.liber_id])).changes;
+      } catch (e) { throw gabim('Fjalia nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_LIBRI_MUNGON, `liber_id=${r.liber_id}`);
+      return ide;
+    },
+
+    async listoIdete(f?: { liberId?: Id; vendi?: Vendi }): Promise<IdeNeThesar[]> {
+      try {
+        const { sql, parametrat } = SQL.listoIdeteSql({ liberId: f?.liberId, vendi: f?.vendi });
+        const rreshtat = await baza.getAllAsync<RreshtiIde & { titulli_librit: string | null }>(sql, parametrat);
+        return renditIdete(rreshtat.map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: r.titulli_librit ?? null })));
+      } catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async ndryshoShenimin(id: Id, shenimi: string | null): Promise<void> {
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.NDRYSHO_SHENIMIN, [pastroShenimin(shenimi), id])).changes; }
+      catch (e) { throw gabim('Shënimi nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_IDEJA_MUNGON, `id=${id}`);
+    },
+
+    async fshiIde(id: Id): Promise<void> {
+      try { await baza.runAsync(SQL.FSHI_IDENE, [id]); }
+      catch (e) { throw gabim('Ideja nuk u fshi. Provo përsëri.', e); }
+    },
+
+    async numeroIdete(): Promise<NumratEIdeve> {
+      try {
+        const rreshtat = await baza.getAllAsync<{ vendi: string; n: number }>(SQL.NUMERO_IDETE);
+        const n = numroIdetSipasVendit([]);
+        for (const r of rreshtat) if (vendiIVlefshem(r.vendi)) n[r.vendi] = r.n;
+        return n;
+      } catch (e) { throw gabim('Numrat e ideve nuk u lexuan.', e); }
     },
   };
 }

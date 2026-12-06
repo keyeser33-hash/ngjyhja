@@ -5,11 +5,16 @@ import {
   KUFIJTE_E_ZMADHIMIT,
   MADHESIA_MAKS_LIBRIT,
   GabimDepoje,
+  GJATESIA_MAKS_IDES,
+  GJATESIA_MAKS_SHENIMIT,
   type CilesimetLeximit,
+  type IdeNeThesar,
   type LiberNeRaft,
+  type NumratEIdeve,
   type TemaLeximit,
 } from '../kontrata/depo';
-import type { Id, Kur, Liber, LlojiLibrit, Pozicioni } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, LlojiLibrit, Pozicioni } from '../kontrata/modeli';
+import type { Vendi } from '../kontrata/mesazhet';
 import { GABIM_SHUME_I_MADH, kufizo01 } from '../kontrata/ndihmese';
 
 export const TITULLI_BOSH = 'Libër pa titull';
@@ -163,4 +168,68 @@ export function gabim(mesazhi: string, e: unknown): GabimDepoje {
   if (e instanceof GabimDepoje) return e;
   const detaji = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   return new GabimDepoje(mesazhi, detaji);
+}
+
+// ---- Phase 2: ideas
+
+export const VENDET_E_IDEVE: readonly Vendi[] = ['koka', 'zemra', 'barku', 'duart'];
+export const GABIM_IDE_BOSHE = 'Fjalia nuk u kap. Provo përsëri.';
+export const GABIM_LIBRI_MUNGON = 'Ky libër nuk është më në raft.';
+export const GABIM_VENDI = 'Vendi nuk njihet. Provo përsëri.';
+export const GABIM_IDEJA_MUNGON = 'Kjo ide nuk është më këtu.';
+
+export interface RreshtiIde {
+  id: string; liber_id: string; vendi: string; teksti: string; shenimi: string | null;
+  faqja: number | null; cfi: string | null; kapur: string;
+}
+
+export function vendiIVlefshem(v: unknown): v is Vendi { return typeof v === 'string' && (VENDET_E_IDEVE as readonly string[]).includes(v); }
+
+/** Cuts to `n` characters without splitting a surrogate pair. */
+function pritNe(t: string, n: number): string {
+  if (t.length <= n) return t;
+  let fund = n;
+  const k = t.charCodeAt(fund - 1);
+  if (k >= 0xd800 && k <= 0xdbff) fund -= 1;
+  return t.slice(0, fund);
+}
+
+/** A caught sentence: whitespace runs become one space, trimmed, cut to GJATESIA_MAKS_IDES. Not a string -> ''. */
+export function pastroIdene(t: unknown): string {
+  if (typeof t !== 'string') return '';
+  return pritNe(t.replace(/\s+/g, ' ').trim(), GJATESIA_MAKS_IDES).trim();
+}
+
+/** A note: trimmed (inner line breaks kept), cut to GJATESIA_MAKS_SHENIMIT, empty -> null. */
+export function pastroShenimin(t: unknown): string | null {
+  if (typeof t !== 'string') return null;
+  const r = pritNe(t.trim(), GJATESIA_MAKS_SHENIMIT).trim();
+  return r === '' ? null : r;
+}
+
+function numerIPlote(v: number | null | undefined): number | null { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
+
+export function ideNeRresht(i: Ide): RreshtiIde {
+  return { id: i.id, liber_id: i.liberId, vendi: i.vendi, teksti: i.teksti, shenimi: i.shenimi, faqja: numerIPlote(i.faqja), cfi: i.cfi ?? null, kapur: i.kapur };
+}
+export function rreshtNeIde(r: RreshtiIde): Ide {
+  return {
+    id: r.id, liberId: r.liber_id, vendi: vendiIVlefshem(r.vendi) ? r.vendi : 'koka', teksti: r.teksti,
+    shenimi: r.shenimi ?? null, faqja: r.faqja ?? null, cfi: r.cfi ?? null, kapur: r.kapur,
+  };
+}
+
+/** Newest caught first; ties by id ascending. Does not mutate. */
+export function renditIdete(lista: readonly IdeNeThesar[]): IdeNeThesar[] {
+  return [...lista].sort((a, b) => {
+    if (a.ide.kapur !== b.ide.kapur) return a.ide.kapur < b.ide.kapur ? 1 : -1;
+    return a.ide.id < b.ide.id ? -1 : a.ide.id > b.ide.id ? 1 : 0;
+  });
+}
+
+/** Ideas per place; every place present. Unknown places are ignored. */
+export function numroIdetSipasVendit(idete: readonly { vendi: string }[]): NumratEIdeve {
+  const n: NumratEIdeve = { koka: 0, zemra: 0, barku: 0, duart: 0 };
+  for (const i of idete) if (vendiIVlefshem(i.vendi)) n[i.vendi] += 1;
+  return n;
 }

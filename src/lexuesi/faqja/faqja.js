@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, hapur: false, pritFillestar: false, ecuriaKoha: 0 };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, ecuriaKoha: 0 };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -36,16 +36,58 @@
     return u;
   }
 
-  // ---- selection (PDF): debounce selectionchange, send the text once it settles
+  // ---- selection: PDF sends {zgjedhja} (EPUB sends it from rendition 'selected'); an emptied selection sends {zgjedhja_hiqet} (main document and every EPUB content document)
   var kohaZgjedhjes = null;
   document.addEventListener('selectionchange', function () {
     if (gjendja.lloji !== 'pdf') return;
     clearTimeout(kohaZgjedhjes);
     kohaZgjedhjes = setTimeout(function () {
       var s = String(window.getSelection() || '').trim();
-      if (s.length > 0) dergo({ t: 'zgjedhja', teksti: s, faqja: gjendja.faqja, cfi: null });
+      if (s.length > 0) { gjendja.zgjedhjeDerguar = true; dergo({ t: 'zgjedhja', teksti: s, faqja: gjendja.faqja, cfi: null }); }
+      else if (gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
     }, 350);
   });
+  // EPUB content documents: the same debounce, and only after a selection was reported (no echo of the app's own clearing)
+  function ndiqZgjedhjenEBrendshme(doc) {
+    var koha = null;
+    doc.addEventListener('selectionchange', function () {
+      clearTimeout(koha);
+      koha = setTimeout(function () {
+        var bosh = true;
+        try { bosh = String((doc.defaultView || window).getSelection() || '').trim().length === 0; } catch (e) { /* treat as empty */ }
+        if (bosh && gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
+      }, 350);
+    });
+  }
+  // clear the selection everywhere; the page does not echo it back as 'zgjedhja_hiqet' (the app already knows)
+  function pastroZgjedhjen() {
+    gjendja.zgjedhjeDerguar = false;
+    try { var s = window.getSelection(); if (s) s.removeAllRanges(); } catch (e) { /* nothing to clear */ }
+    try {
+      var cs = gjendja.rendition && gjendja.rendition.getContents ? [].concat(gjendja.rendition.getContents()) : [];
+      cs.forEach(function (c) { try { var w = c && c.window; if (w && w.getSelection()) w.getSelection().removeAllRanges(); } catch (e) { /* frame gone */ } });
+    } catch (e) { /* nothing to clear */ }
+  }
+
+  // ---- highlights (EPUB only): the app sends the complete list; what this page added before is replaced
+  function aplikoShenjat(lista) {
+    if (gjendja.lloji === 'pdf') return; // no highlights in a PDF in this phase
+    if (!gjendja.rendition) { gjendja.shenjatPritura = lista; return; }
+    gjendja.shenjatPritura = null;
+    var ann = gjendja.rendition.annotations;
+    (gjendja.shenjatMia || []).forEach(function (cfi) { try { ann.remove(cfi, 'highlight'); } catch (e) { /* already gone */ } });
+    gjendja.shenjatMia = [];
+    if (!Array.isArray(lista)) return;
+    var keq = 0;
+    lista.forEach(function (x) {
+      if (!x || typeof x.cfi !== 'string' || !x.cfi || typeof x.ngjyra !== 'string') return;
+      try {
+        ann.highlight(x.cfi, { id: String(x.id || '') }, null, 'shenja-ngjyhja', { fill: x.ngjyra, 'fill-opacity': '0.3', 'mix-blend-mode': 'normal' });
+        gjendja.shenjatMia.push(x.cfi);
+      } catch (e) { keq++; }
+    });
+    if (keq > 0) shenim('Nënvizimi: ' + keq + ' CFI nuk u pranuan');
+  }
 
   // ---- look: the app sends {t:'pamja'} (theme colours, font size, PDF zoom, reduced motion) before the book and whenever it changes
   function zmadhimi() { return gjendja.pamja && gjendja.pamja.zmadhimi >= 1 ? gjendja.pamja.zmadhimi : 1; }
@@ -229,14 +271,14 @@
     var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
     gjendja.rendition = rend;
     pamjaEpub(false);
-    rend.hooks.content.register(function (contents) { lidhGjestet(contents.document); });
+    rend.hooks.content.register(function (contents) { lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
     var gati = false;
     rend.on('relocated', function (loc) { if (!gati) return; if (!(loc && loc.start && loc.start.cfi === gjendja.cfiFillestar)) gjendja.pritFillestar = false; raportoEpub(loc); }); // the same place again is not a move
     // iPhone WARNING: epub.js sandboxes the book frame WITHOUT allow-scripts. On WebKit (iPhone) that may block
     // this sentence selection and the tap/swipe listeners attached from here. It was NOT tested on an iPhone. Test on a real iPhone before anyone changes the sandbox.
     rend.on('selected', function (cfiRange, contents) {
       var s = String(contents.window.getSelection() || '').trim();
-      if (s.length > 0) dergo({ t: 'zgjedhja', teksti: s, faqja: null, cfi: cfiRange });
+      if (s.length > 0) { gjendja.zgjedhjeDerguar = true; dergo({ t: 'zgjedhja', teksti: s, faqja: null, cfi: cfiRange }); }
     });
     window.addEventListener('resize', function () { rend.resize('100%', '100%'); });
     try { await Promise.race([libri.ready, deshtoi]); clearTimeout(kohaGuard); } catch (e) { try { libri.destroy(); } catch (e2) { /* nothing to free */ } throw e; }
@@ -248,6 +290,7 @@
     } else await rend.display();
     gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim;
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
+    if (gjendja.shenjatPritura) aplikoShenjat(gjendja.shenjatPritura);
     gjendja.cfiFillestar = (rend.currentLocation() && rend.currentLocation().start && rend.currentLocation().start.cfi) || null;
     // Until the location map exists the percent is only an estimate from the chapter, and it can be far from the exact value saved last time
     // (60% saved, 40% estimated). Opened at the saved place, the estimate is shifted by that difference, so reading on never pulls the saved percent down.
@@ -277,6 +320,10 @@
         (m.lloji === 'epub' ? hapEpub(bytes, m.nga) : hapPdf(bytes, m.nga)).catch(gabim); // before 'gati' this is fatal, after it only a note
       } else if (m.t === 'faqja') {
         ktheFaqen(m.drejt);
+      } else if (m.t === 'pastroZgjedhjen') {
+        pastroZgjedhjen();
+      } else if (m.t === 'shenjat') {
+        aplikoShenjat(m.lista);
       } else if (m.t === 'shko') {
         if (gjendja.lloji === 'pdf' && m.faqja) shkoPdf(m.faqja).catch(shenim);
         else if (gjendja.rendition && m.cfi) Promise.resolve(gjendja.rendition.display(m.cfi)).catch(shenim);
