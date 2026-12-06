@@ -69,9 +69,9 @@ export function figuraNgaLeximi(g: GjurmetELeximit, tani: Date): FiguraNgaLeximi
 }
 
 /** What the figure last showed, kept in the preferences (`Preferencat.figura`) so a moment plays once, also across app restarts. */
-export interface FiguraEParë { ide: number; mbaruar: Kur | null; damare: number; }
+export interface FiguraEPare { ide: number; mbaruar: Kur | null; damare: number; }
 
-/** What is true now, to compare with FiguraEParë: all ideas caught, the latest "read" mark on the shelf, the seams. */
+/** What is true now, to compare with FiguraEPare: all ideas caught, the latest "read" mark on the shelf, the seams. */
 export interface FiguraTani { ide: number; mbaruar: Kur | null; damare: number; }
 
 export interface NgjarjetEFigures {
@@ -85,7 +85,7 @@ export interface NgjarjetEFigures {
 
 /** Compares what the figure last showed with now. With nothing seen before (first run, or after an update) nothing plays: the present
  *  is simply taken as seen. Fewer ideas (some removed) is not an event. */
-export function ngjarjetEFigures(pare: FiguraEParë | null, tani: FiguraTani): NgjarjetEFigures {
+export function ngjarjetEFigures(pare: FiguraEPare | null, tani: FiguraTani): NgjarjetEFigures {
   if (!pare) return { kremtim: false, frymezim: false, damarIRi: false };
   const kremtim = !!tani.mbaruar && (!pare.mbaruar || tani.mbaruar > pare.mbaruar);
   return { kremtim, frymezim: tani.ide > pare.ide, damarIRi: tani.damare > pare.damare };

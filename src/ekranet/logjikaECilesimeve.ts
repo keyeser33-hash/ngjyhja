@@ -108,7 +108,7 @@ export const TITULLI_I_FIGURES = 'Figura';
 export function rreshtatEFigures(prefs: Pick<Preferencat, 'tingulli' | 'dridhjet'>): RreshtiIFigures[] {
   return [
     { fusha: 'tingulli', etiketa: 'Tingulli i figurës', ndezur: prefs.tingulli === true,
-      shpjegimi: 'I fikur derisa ta ndezësh. Kur ndizet, figura tingëllon kur kap një ide dhe kur kremton një libër. Në telefon mund të duhet një prekje mbi figurë që zëri të nisë.' },
+      shpjegimi: 'I fikur derisa ta ndezësh. Kur ndizet, figura tingëllon lehtë kur hapet dhe kur kremton një libër të mbaruar. Në telefon mund të duhet një prekje mbi figurë që zëri të nisë.' },
     { fusha: 'dridhjet', etiketa: 'Dridhjet e lehta', ndezur: prefs.dridhjet === true,
       shpjegimi: 'Një prekje e lehtë kur kap një fjali, dhe një «sukses» kur figura kremton një libër.' },
   ];

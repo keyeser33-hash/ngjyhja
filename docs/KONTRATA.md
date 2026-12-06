@@ -233,13 +233,13 @@ Dizajni: `docs/DIZAJNI-faza-8.md`. Llojet e reja: `src/kontrata/figura.ts` (`Gje
 
 Eksportet (ndryshimet):
 
-- `src/bota/index.ts`: `EkraniBota` merr edhe `figura: { baza: GjendjaBaze; damare: number; tingulli: boolean }`, `ngjarja: { id: number; castja: Castja | null; damarIRi: boolean } | null`, `pasKremtimit: { titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null`, `dridhjet: boolean`, `onGuri: (g: { emri: string; pershkrimi: string }) => void`.
+- `src/bota/index.ts`: `EkraniBota` merr edhe `figura: { baza: GjendjaBaze; damare: number; tingulli: boolean } | null` (null derisa depoja përgjigjet: asgjë s'dërgohet), `ngjarja: { id: number; castja: Castja | null; damarIRi: boolean } | null`, `onNgjarja: (id: number) => void` (thirret kur ngjarja luhet), `pasKremtimit: { titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null`, `dridhjet: boolean`, `onGuri: (g: { emri: string; pershkrimi: string }) => void`.
 - `src/ekranet/index.ts`: `EkraniSot` merr edhe `guri: { emri: string; pershkrimi: string } | null`.
 
 Rregulla shtesë të fazës 8:
 
 46. Skena nuk ndryshohet. Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja.bota.mood`, `ngjyhja3d.seams`).
 47. Gjendja e figurës del nga leximi i ruajtur (`figuraNgaLeximi`), me ditët vendore; asnjë gjendje dhe asnjë fjalë nuk qorton.
-48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura`.
+48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura` vetëm pasi figura e luan (`onNgjarja`). Pas rikthimit të një kopjeje `figura` bëhet null: asgjë e vjetër nuk luhet.
 49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.
 50. Teksti që vjen nga skena (`guri`) është vetëm tekst: pastrohet, shkurtohet dhe shfaqet si i tillë, kurrë si HTML ose urdhër.

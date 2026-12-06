@@ -29,7 +29,7 @@ Figura tregon pa fjalë si po shkon leximi: e qetë kur lexon, e ngrirë kur ke 
 Rreshti "Guri yt": emri dhe pse, me fjalët e vetë skenës ("Ujë dhe safir. Sepse Koka kryeson…"). Shfaqet kur skena e ka treguar të paktën një herë.
 
 ## Cilësimet → "Figura"
-- **Tingulli i figurës**: i fikur derisa ta ndezësh. Kur ndizet, skena tingëllon te kapja dhe te kremtimi (në telefon mund të duhet një prekje mbi figurë që zëri të nisë).
+- **Tingulli i figurës**: i fikur derisa ta ndezësh. Kur ndizet, figura tingëllon lehtë kur hapet (butoni i skenës lëshon një tingull kur ndizet) dhe te kremtimi; avulli i Frymëzimit është pa zë në skenë. Në telefon mund të duhet një prekje mbi figurë që zëri të nisë.
 - **Dridhjet e lehta**: të ndezura. Një prekje e lehtë kur kap një fjali; një "sukses" kur figura kremton.
 
 ## Si lidhet (pa prekur skenën)

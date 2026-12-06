@@ -12,6 +12,6 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | 5 | **Rafti falas**: raft i kuruar plus kërkim te Gutenberg dhe Wikisource; shkarkimi në depo | e bërë |
 | 6 | **Plani i zhvillimit dhe gjurmimi**: fushat (lista librash sipas fushës), historia e leximit, statistikat, rekomandime nga idetë | e bërë |
 | 7 | **Gati për përdorim**: hapat e parë, kopja rezervë dhe eksporti, kujtesa ditore, versioni 1.0.0 | e bërë |
-| 8 | **Figura e gjallë**: akulli kur mungon, avulli kur kap, kremtimi kur mbaron një libër, damarët e arit, guri te Sot, tingulli dhe dridhjet (plani i 6 dhj, vendimi "vazhdojme") | |
+| 8 | **Figura e gjallë**: akulli kur mungon, avulli kur kap, kremtimi kur mbaron një libër, damarët e arit, guri te Sot, tingulli dhe dridhjet (plani i 6 dhj, vendimi "vazhdojme") | e bërë |
 
 Jashtë planit derisa pronari të vendosë: lidhja e Kodrës me app-in, ndryshimet në skenë (gjendjet e ujit, gurët e çmuar), përkthimi me Claude (kërkon një shërbyes me çelës, jo në telefon), sinkronizimi me Supabase, publikimi në dyqane (kredencialet).

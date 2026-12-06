@@ -119,6 +119,8 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       const vlera = await zgjidhKopjen();
       if (vlera === null) { if (gjalle.current) setKopja({ lloji: 'bosh' }); return; }
       const permbledhja = await depo.rikthe(vlera);
+      // Restored ideas, finished books and returns are old news: the figure takes the present as seen and plays nothing for them.
+      await depo.ndryshoPreferencat({ figura: null }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
       // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
       onKujtesa();
       if (!gjalle.current) return;
@@ -191,7 +193,6 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                       disabled={c.zene || rikthen}
                       onValueChange={(v) => c.ndryshoFiguren(r.fusha, v)}
                       accessibilityLabel={r.etiketa}
-                      accessibilityHint={r.shpjegimi}
                       accessibilityState={{ checked: r.ndezur, disabled: c.zene || rikthen, busy: c.zene }}
                       trackColor={{ false: NGJYRA.vijeHolle, true: NGJYRA.koka }}
                       thumbColor={NGJYRA.vije}

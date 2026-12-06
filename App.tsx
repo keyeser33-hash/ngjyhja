@@ -57,10 +57,12 @@ export default function App() {
   const ishteNeLexim = useRef(false);
   // Phase 8: the living figure. Its lasting state and seams come from the stored reading; a moment (Frymëzim, Kremtim) and a new seam
   // are events, each played once (rule 48). The figure keeps its calm state until the store answers.
-  const [figura, vendosFiguren] = useState<{ baza: GjendjaBaze; damare: number }>({ baza: 'qetesi', damare: 0 });
+  const [figura, vendosFiguren] = useState<{ baza: GjendjaBaze; damare: number } | null>(null);
   const [preferencat, vendosPreferencat] = useState<Pick<Preferencat, 'tingulli' | 'dridhjet'> | null>(null);
   const [ngjarja, vendosNgjarjen] = useState<{ id: number; castja: Castja | null; damarIRi: boolean } | null>(null);
   const ngjarjaId = useRef(0);
+  // The present for the event waiting to play: stored as seen only once the figure has played it (rule 48).
+  const ngjarjaPritese = useRef<{ id: number; tani: FiguraTani } | null>(null);
   const [pasKremtimit, vendosPasKremtimit] = useState<{ titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null>(null);
   // The stone as the scene names it ("Guri yt" in Sot); the scene tells it after every start.
   const [guri, vendosGurin] = useState<{ emri: string; pershkrimi: string } | null>(null);
@@ -162,15 +164,16 @@ export default function App() {
   // comparing with what it last showed (kept in the preferences, so a moment plays once, also across restarts). Leaving the figure puts
   // its card back as it was.
   useEffect(() => {
-    if (!depo || vendi.ku === 'lexim') return;
     const neBote = vendi.ku === 'bota';
-    if (!neBote) vendosPasKremtimit(null);
+    // Opening a place, a book from the card included, puts the card back; an event not played yet is computed again on return.
+    if (!neBote) { vendosPasKremtimit(null); vendosNgjarjen(null); ngjarjaPritese.current = null; }
+    if (!depo || vendi.ku === 'lexim') return;
     let gjalle = true;
     Promise.all([depo.merrGjurmetELeximit(), depo.merrPreferencat(), neBote ? depo.listoLibrat() : null, neBote ? depo.listoVazot() : null]).then(
       ([g, p, librat, vazot]) => {
         if (!gjalle) return;
         const f = figuraNgaLeximi(g, new Date());
-        vendosFiguren((v) => (v.baza === f.baza && v.damare === f.damare ? v : { baza: f.baza, damare: f.damare }));
+        vendosFiguren((v) => (v && v.baza === f.baza && v.damare === f.damare ? v : { baza: f.baza, damare: f.damare }));
         vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
         if (!librat || !vazot) return;
         // The book marked read most recently: its time is what a Kremtim compares.
@@ -179,14 +182,17 @@ export default function App() {
         const tani: FiguraTani = { ide: g.idete.length, mbaruar: iFundit?.liber.mbaruar ?? null, damare: f.damare };
         const pare = p.figura;
         const n = ngjarjetEFigures(pare, tani);
-        if (!pare || pare.ide !== tani.ide || pare.mbaruar !== tani.mbaruar || pare.damare !== tani.damare) {
-          depo.ndryshoPreferencat({ figura: tani }).catch((e: unknown) => console.warn('figura', e));
+        if (!n.kremtim && !n.frymezim && !n.damarIRi) {
+          // Nothing to play (also the first time, and after a restore): the present is simply taken as seen.
+          if (!pare || pare.ide !== tani.ide || pare.mbaruar !== tani.mbaruar || pare.damare !== tani.damare) {
+            depo.ndryshoPreferencat({ figura: tani }).catch((e: unknown) => console.warn('figura', e));
+          }
+          return;
         }
         if (n.kremtim && iFundit) vendosPasKremtimit({ titulli: iFundit.liber.titulli, iRadhes: libriIRadhes(iFundit.liber.id, librat, vazot) });
-        if (n.kremtim || n.frymezim || n.damarIRi) {
-          ngjarjaId.current += 1;
-          vendosNgjarjen({ id: ngjarjaId.current, castja: n.kremtim ? 'kremtim' : n.frymezim ? 'frymezim' : null, damarIRi: n.damarIRi });
-        }
+        ngjarjaId.current += 1;
+        ngjarjaPritese.current = { id: ngjarjaId.current, tani };
+        vendosNgjarjen({ id: ngjarjaId.current, castja: n.kremtim ? 'kremtim' : n.frymezim ? 'frymezim' : null, damarIRi: n.damarIRi });
       },
       (e: unknown) => console.warn('figura', e), // the figure keeps its last state
     );
@@ -210,7 +216,15 @@ export default function App() {
   const hapatTeRaftiFalas = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'rafti' }); }, []);
   const hapatTeBiblioteka = useCallback(() => { vendosHapatShfaqur(false); vendosVendin(BIBLIOTEKA); }, []);
   const rihapHapat = useCallback(() => { vendosVendin(BOTA); vendosHapatShfaqur(true); }, []);
-  const figuraPerSkenen = useMemo(() => ({ ...figura, tingulli: preferencat?.tingulli ?? false }), [figura, preferencat]);
+  const figuraPerSkenen = useMemo(() => (figura ? { ...figura, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
+  // The figure played the event: now it counts as seen, and the shell forgets it (a remounted figure must not play it again).
+  const ngjarjaULuajt = useCallback((id: number) => {
+    const pr = ngjarjaPritese.current;
+    vendosNgjarjen((n) => (n && n.id === id ? null : n));
+    if (!pr || pr.id !== id || !depo) return;
+    ngjarjaPritese.current = null;
+    depo.ndryshoPreferencat({ figura: pr.tani }).catch((e: unknown) => console.warn('figura', e));
+  }, [depo]);
   const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
@@ -251,7 +265,7 @@ export default function App() {
           <View style={neBote ? s.plot : s.fshehur} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
             <EkraniBota
               vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} sotPret={sotPret} aktiv={neBote}
-              figura={figuraPerSkenen} ngjarja={ngjarja} pasKremtimit={pasKremtimit} dridhjet={preferencat?.dridhjet ?? true} onGuri={vendosGurin}
+              figura={figuraPerSkenen} ngjarja={ngjarja} pasKremtimit={pasKremtimit} dridhjet={preferencat?.dridhjet ?? true} onGuri={vendosGurin} onNgjarja={ngjarjaULuajt}
               onShko={shko} onVazhdo={vazhdoLibrin} onCilesimet={hapCilesimet}
             />
           </View>

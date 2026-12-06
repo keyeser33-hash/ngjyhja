@@ -34,7 +34,7 @@ export const CELESAT = {
 } as const;
 
 /** How long a moment may wait for a restart before it is dropped (it would be stale). */
-export const SKADIMI_I_CASTIT_MS = 15000;
+export const SKADIMI_I_CASTIT_MS = 30000;
 
 /** The scene's own material keys (MAT in its sources). */
 export const LENDET = 'qwkdrftslmhubnaoje';
@@ -213,8 +213,8 @@ const TRUPI_URES = String.raw`
   // One restart for any number of requests made close together (ink + seams + material...). The page is replaced afterwards.
   function kerkoRinis() {
     rinisPritet = true;
-    // A moment playing now would be cut by the new page: keep it, so it plays again after the next ready (luajTeRuajturin).
-    if (castjaVlera) { shkruaj(K.castja, JSON.stringify({ l: castjaVlera, ska: new Date().getTime() + KOHA_E_CASTIT })); }
+    // A moment playing now would be cut by the new page: keep it, so it plays again on the next page (luajTeRuajturin).
+    if (castjaVlera) { ruajCastin(castjaVlera); }
     if (rinisT) { return; }
     rinisT = setTimeout(function () { dergo({ t: 'rinis' }); }, 250);
   }
@@ -301,10 +301,17 @@ const TRUPI_URES = String.raw`
     castjaT = setTimeout(perfundoCastin, ((v === 'done' ? __KREMTIMI__ : __FRYMEZIMI__) + 1) * 1000);
     return true;
   }
+  // Keeps a moment for the next page, with an expiry. A Kremtim already waiting is never replaced by a Frymëzim.
+  function ruajCastin(v) {
+    var c = null;
+    try { c = JSON.parse(lexo(K.castja) || 'null'); } catch (e) { c = null; }
+    if (v === 'idea' && c && typeof c === 'object' && c.l === 'done' && typeof c.ska === 'number' && c.ska > new Date().getTime()) { return; }
+    shkruaj(K.castja, JSON.stringify({ l: v, ska: new Date().getTime() + KOHA_E_CASTIT }));
+  }
   function merrCastin(v) {
     if (v !== 'idea' && v !== 'done') { return; }
     if (gati && !rinisPritet && luajCastin(v)) { return; }
-    shkruaj(K.castja, JSON.stringify({ l: v, ska: new Date().getTime() + KOHA_E_CASTIT }));
+    ruajCastin(v);
   }
   function luajTeRuajturin() {
     var c = null;
@@ -323,6 +330,8 @@ const TRUPI_URES = String.raw`
     if (vj !== dm) { kerkoRinis(); }   // the scene reads its seams only at start
     aplikoBazen();
     aplikoZerin();
+    // A moment kept for this page plays once the app has said what the figure is (base and sound), not before.
+    if (gati && !rinisPritet) { luajTeRuajturin(); }
   }
   // The stone the figure has earned: the scene's own plaque, sent as plain text after the start and whenever it changes.
   function lexoGurin() {
@@ -391,7 +400,7 @@ const TRUPI_URES = String.raw`
       dergo({ t: 'numri', n: numro(listaLive() || listaRuajtur()) });   // the truth from storage, before the host hears 'gati'
       dergo({ t: 'gati', varianti: v });
       gati = v !== 'pa3d' && !!zgjedhesi();
-      if (gati) { vezhgoGurin(); lexoGurin(); luajTeRuajturin(); aplikoBazen(); aplikoZerin(); }
+      if (gati) { vezhgoGurin(); lexoGurin(); aplikoBazen(); aplikoZerin(); if (deshiru.baza) { luajTeRuajturin(); } }
       if (pritjeBoja && v !== 'pa3d') { if (zbatoBojen(pritjeBoja)) { pritjeBoja = null; } }
     }
   }, 300);

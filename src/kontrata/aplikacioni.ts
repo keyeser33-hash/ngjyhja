@@ -1,7 +1,7 @@
 // Contract: phase 7, ready for daily use. Owner: orchestrator. The app's own preferences (kept per device, apart from the reading look),
 // the first-steps flag and the daily reminder.
 import type { Kur } from './modeli';
-import type { FiguraEParë } from './figura';
+import type { FiguraEPare } from './figura';
 
 /** Must equal `version` in app.json and package.json (a test checks it). Shown under Cilësimet → Rreth. */
 export const VERSIONI_I_APLIKACIONIT = '1.0.0';
@@ -22,7 +22,7 @@ export interface Preferencat {
   kopjaEFundit: Kur | null;
   tingulli: boolean;
   dridhjet: boolean;
-  figura: FiguraEParë | null;
+  figura: FiguraEPare | null;
 }
 export const PREFERENCAT_BAZE: Preferencat = {
   kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null,

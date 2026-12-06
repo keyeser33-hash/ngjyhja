@@ -1,7 +1,7 @@
 // Phase 8 contract: src/kontrata/figura.ts and the `guri` message. The clock is Europe/Tirane (jest.config.js sets TZ).
 import {
   DAMARET_MAKS, DITE_PER_PRITJE, diteNdermjet, figuraNgaLeximi, libriIRadhes, ngjarjetEFigures,
-  type FiguraEParë, type FiguraTani,
+  type FiguraEPare, type FiguraTani,
 } from '../src/kontrata/figura';
 import { GJATESIA_MAKS_E_GURIT, lexoNgaSkena } from '../src/kontrata/mesazhet';
 import type { Liber, Pozicioni } from '../src/kontrata/modeli';
@@ -89,7 +89,7 @@ describe('figuraNgaLeximi', () => {
 });
 
 describe('ngjarjetEFigures', () => {
-  const pare: FiguraEParë = { ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1 };
+  const pare: FiguraEPare = { ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1 };
   const tani = (p: Partial<FiguraTani> = {}): FiguraTani => ({ ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1, ...p });
   const asgje = { kremtim: false, frymezim: false, damarIRi: false };
 

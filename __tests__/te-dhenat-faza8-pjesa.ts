@@ -2,7 +2,7 @@
 // merrGjurmetELeximit behave the same on both stores. (Not a test file: jest's testMatch wants `.test.ts`.)
 import type { Depo } from '../src/kontrata/depo';
 import { PREFERENCAT_BAZE } from '../src/kontrata/aplikacioni';
-import type { FiguraEParë } from '../src/kontrata/figura';
+import type { FiguraEPare } from '../src/kontrata/figura';
 import { gabimi, mbushe, type Ndertuesi } from './te-dhenat-faza7-pjesa';
 
 /** Only the clock is faked: the stores and fake-indexeddb need their timers. */
@@ -13,7 +13,7 @@ export function kohaEVrejtur(): void {
   });
 }
 
-export const FIGURA: FiguraEParë = { ide: 3, mbaruar: '2026-12-02T08:00:00.000Z', damare: 2 };
+export const FIGURA: FiguraEPare = { ide: 3, mbaruar: '2026-12-02T08:00:00.000Z', damare: 2 };
 
 export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (depo: Depo, tekst: string) => Promise<void>): void {
   describe(`${emri}: preferencat e fazës 8`, () => {

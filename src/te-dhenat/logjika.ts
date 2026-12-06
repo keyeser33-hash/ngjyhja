@@ -26,7 +26,7 @@ import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanc
 import type { Vendi } from '../kontrata/mesazhet';
 import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, type VazoNeFushe } from '../kontrata/plani';
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
-import { DAMARET_MAKS, type FiguraEParë, type GjurmetELeximit } from '../kontrata/figura';
+import { DAMARET_MAKS, type FiguraEPare, type GjurmetELeximit } from '../kontrata/figura';
 import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje } from '../kontrata/kopja';
 
@@ -468,7 +468,7 @@ function pastroKujtesen(x: unknown): Preferencat['kujtesa'] {
 
 /** Phase 8. What the figure last showed: valid only with a non-negative whole `ide`, a whole `damare` 0..4 and `mbaruar` null or a time
  *  that can be read; anything else is null (the present is then taken as seen, nothing plays). */
-export function pastroFiguren(x: unknown): FiguraEParë | null {
+export function pastroFiguren(x: unknown): FiguraEPare | null {
   if (!eshteObjekt(x)) return null;
   const { ide, damare, mbaruar } = x;
   if (!Number.isInteger(ide) || (ide as number) < 0) return null;

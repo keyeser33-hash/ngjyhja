@@ -29,10 +29,11 @@ const DAMARI_LARTESIA = 40;
 
 export interface PropsEkraniBota {
   vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; sotPret: number;
-  /** Phase 8: the figure's lasting state, seams and sound. */
-  figura: { baza: GjendjaBaze; damare: number; tingulli: boolean };
-  /** A new event (by `id`) is handled once, when the figure is shown and ready. */
+  /** Phase 8: the figure's lasting state, seams and sound; null until the store answers (nothing is sent meanwhile, lesson 37). */
+  figura: { baza: GjendjaBaze; damare: number; tingulli: boolean } | null;
+  /** A new event (by `id`) is handled once, when the figure is shown and ready; `onNgjarja(id)` then tells the shell it was played. */
   ngjarja: { id: number; castja: Castja | null; damarIRi: boolean } | null;
+  onNgjarja: (id: number) => void;
   pasKremtimit: { titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null;
   dridhjet: boolean;
   onGuri: (g: { emri: string; pershkrimi: string }) => void;
@@ -46,15 +47,23 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const onGuriRef = useRef(p.onGuri);
   onGuriRef.current = p.onGuri;
   const figuraDerguar = useRef<string | null>(null); // key of the figure state the live scene has; reset on every scene start
+  const onNgjarjaRef = useRef(p.onNgjarja);
+  onNgjarjaRef.current = p.onNgjarja;
   const dergoFiguren = useCallback(() => {
-    const m = mesazhiIFigures(fazaRef.current === 'gati', figuraRef.current);
+    const f = figuraRef.current;
+    if (!f) return;
+    const m = mesazhiIFigures(fazaRef.current === 'gati', f);
     if (!m) return;
-    const k = celesiIFigures(figuraRef.current);
+    const k = celesiIFigures(f);
     if (k === figuraDerguar.current) return;
     figuraDerguar.current = k;
     skena.current?.dergo(m);
   }, []);
-  const [damar, setDamar] = useState(false);
+  const [damar, setDamarState] = useState(false);
+  const damarRef = useRef(false);
+  const setDamar = useCallback((v: boolean) => { damarRef.current = v; setDamarState(v); }, []);
+  // A new seam needs a scene restart: the line waits for the new page, so it shows together with the gold, not over "Po hapet bota…".
+  const damarPasRinisjes = useRef(false);
   const ngjarjaPare = useRef<number | null>(null);
   const bojaPara = p.boja;
   const bojaPareRef = useRef(bojaPara);
@@ -96,13 +105,17 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     if (!ngjarja || !aktiv || !gati || ngjarjaPare.current === ngjarja.id) return;
     ngjarjaPare.current = ngjarja.id;
     const v = perNgjarjen(ngjarja as NgjarjaEFigures, dridhjet);
+    // The figure state that came with the event goes first: when it needs a restart (a new seam), the bridge keeps the moment for the
+    // new page instead of playing it on the old one and again after the restart.
+    dergoFiguren();
     if (v.castja) skena.current?.dergo({ t: 'castja', lloji: v.castja });
     if (v.dridh) void dridh('kremtim');
     if (v.damar) {
       setDamar(true);
       AccessibilityInfo.announceForAccessibility(TEKSTI_I_DAMARIT);
     }
-  }, [ngjarja, aktiv, gati, dridhjet]);
+    onNgjarjaRef.current(ngjarja.id);
+  }, [ngjarja, aktiv, gati, dridhjet, dergoFiguren]);
 
   useEffect(() => {
     if (!damar) return;
@@ -130,7 +143,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   useEffect(() => { dergoBojen(); }, [celesi, aktiv, dergoBojen]);
 
   // The figure's state goes when it changes, and again after every scene start (below, in `gati`), shown or not.
-  const celesiFigures = celesiIFigures(p.figura);
+  const celesiFigures = p.figura ? celesiIFigures(p.figura) : null;
   useEffect(() => { dergoFiguren(); }, [celesiFigures, faza, dergoFiguren]);
 
   // The glass layer fades in softly; with reduced motion it is simply there.
@@ -165,6 +178,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       dergoBojen();
       figuraDerguar.current = null;
       dergoFiguren();
+      if (damarPasRinisjes.current) { damarPasRinisjes.current = false; setDamar(true); }
     } else if (m.t === 'guri') {
       onGuriRef.current({ emri: m.emri, pershkrimi: m.pershkrimi });
     } else if (m.t === 'diag') {
@@ -174,12 +188,15 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       console.warn('Gabim nga skena:', m.mesazhi);
       if (fazaRef.current === 'ngarkim') { setGabimi(GABIMI); setFaza('gabim'); }
     }
-  }, [setFaza, dergoBojen, dergoFiguren]);
+  }, [setFaza, dergoBojen, dergoFiguren, setDamar]);
 
   // The truth from the scene's storage (the bridge's own ideas); kept so the bridge's ink logic stays unchanged.
   const kurBoja = useCallback((b: Boja) => { boja.current = { ...b }; }, []);
 
-  const kurRinis = useCallback(() => { setFaza('ngarkim'); setMs(null); }, [setFaza]);
+  const kurRinis = useCallback(() => {
+    if (damarRef.current) { damarPasRinisjes.current = true; setDamar(false); hapjaDamarit.setValue(0); }
+    setFaza('ngarkim'); setMs(null);
+  }, [setFaza, setDamar, hapjaDamarit]);
   const kurGabim = useCallback((t: string) => { setGabimi(t); setFaza('gabim'); }, [setFaza]);
 
   const riprovo = () => {
@@ -203,7 +220,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     setMadhesia((v) => (v && v.w === width && v.h === height ? v : { w: width, h: height }));
   };
 
-  const kk = kartaEFigures(vazhdo, kaLibra, p.figura.baza, p.pasKremtimit);
+  const kk = kartaEFigures(vazhdo, kaLibra, p.figura?.baza ?? 'qetesi', p.pasKremtimit);
   const g = madhesia ? gjeometria(madhesia.w, madhesia.h, diag) : null;
   const vijaDiag = faza === 'gati'
     ? `${ms === null ? 'Kuadri: po matet…' : `Kuadri: ${ms.toFixed(1)} ms`} · skena: ${varianti ? emriVariantit(varianti) : '?'}`
@@ -290,10 +307,8 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
           </Pressable>
           {damar && (
             <Animated.View
-              style={[s.damar, { left: g.karta.x, width: g.karta.w, top: Math.max(0, g.karta.y - DAMARI_LARTESIA - HAPESIRA.s) }, { opacity: hapjaDamarit }]}
+              style={[s.damar, { left: g.karta.x, width: g.karta.w, bottom: Math.max(0, (madhesia?.h ?? 0) - g.karta.y + HAPESIRA.s) }, { opacity: hapjaDamarit }]}
               pointerEvents="none"
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
             >
               <Text style={s.damarTekst}>{TEKSTI_I_DAMARIT}</Text>
             </Animated.View>

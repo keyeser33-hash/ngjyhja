@@ -145,8 +145,8 @@ describe('the bridge in a page', () => {
     expect(ndrysh()).toEqual([]);
     const c = JSON.parse(localStorage.getItem(CELESAT.castja) as string);
     expect(c.l).toBe('idea');
-    expect(c.ska - Date.now()).toBeGreaterThan(14000);
-    expect(c.ska - Date.now()).toBeLessThanOrEqual(15000);
+    expect(c.ska - Date.now()).toBeGreaterThan(29000);
+    expect(c.ska - Date.now()).toBeLessThanOrEqual(30000);
   });
 
   test('a moment already playing when a restart is requested is kept for the next page', () => {
@@ -159,9 +159,17 @@ describe('the bridge in a page', () => {
     merr({ k: 'figura', baza: 'today', damare: 1, tingulli: false });
     const c = JSON.parse(localStorage.getItem(CELESAT.castja) as string);
     expect(c.l).toBe('idea');
-    expect(c.ska - Date.now()).toBeGreaterThan(14000);
+    expect(c.ska - Date.now()).toBeGreaterThan(29000);
     jest.advanceTimersByTime(300);
     expect(llojet('rinis')).toHaveLength(1);
+  });
+
+  test('a waiting Kremtim is never replaced by a Frymëzim', () => {
+    nis();
+    merr({ k: 'figura', baza: 'today', damare: 3, tingulli: false });   // restart pending
+    merr({ k: 'castja', v: 'done' });
+    merr({ k: 'castja', v: 'idea' });
+    expect(JSON.parse(localStorage.getItem(CELESAT.castja) as string).l).toBe('done');
   });
 
   test('a stored moment plays after the next ready, then is deleted; an expired one is dropped', () => {
@@ -175,6 +183,9 @@ describe('the bridge in a page', () => {
     ngrite(true);
     window.eval(ndertoSkriptinURes());
     jest.advanceTimersByTime(350);
+    // it waits for the app to say what the figure is (base and sound), then plays
+    expect(ndrysh()).toEqual([]);
+    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
     expect(ndrysh()).toEqual(['done']);
     expect(localStorage.getItem(CELESAT.castja)).toBeNull();
 
@@ -186,6 +197,7 @@ describe('the bridge in a page', () => {
     ngrite(true);
     window.eval(ndertoSkriptinURes());
     jest.advanceTimersByTime(350);
+    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
     expect(ndrysh()).toEqual([]);
     expect(localStorage.getItem(CELESAT.castja)).toBeNull();
   });
