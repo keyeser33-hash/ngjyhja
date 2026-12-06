@@ -9,7 +9,7 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | 2 | Kapja e fjalive, Thesari, boja te figura | e bërë |
 | 3 | **Sot**: ideja e ditës me rikujtim (1, 7, 30, 90 ditë), seanca e leximit dhe mbyllja e saj, qëllimi ditor dhe ditët rresht | e bërë |
 | 4 | **Rruga**: një ide bëhet veprim (Duart, zbatimi), me afat; "si shkoi"; një gur për çdo libër | e bërë |
-| 5 | **Rafti falas**: raft i kuruar plus kërkim te Gutenberg; shkarkimi në depo | |
+| 5 | **Rafti falas**: raft i kuruar plus kërkim te Gutenberg dhe Wikisource; shkarkimi në depo | e bërë |
 | 6 | **Plani i zhvillimit dhe gjurmimi**: fushat (lista librash sipas fushës), historia e leximit, statistikat, rekomandime nga idetë | |
 | 7 | **Gati për përdorim**: hapat e parë, kopja rezervë dhe eksporti, kujtesa ditore, versioni 1.0.0 | |
 

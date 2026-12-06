@@ -124,11 +124,14 @@ describe('depo web faza 5: upgrade from a version 4 database', () => {
       k.onerror = () => refuzo(k.error);
     });
     await new Promise<void>((zgjidh, refuzo) => {
-      const t = v4.transaction(['libra', 'skedaret'], 'readwrite');
+      const t = v4.transaction(['libra', 'skedaret', 'idete', 'planet'], 'readwrite');
       for (const id of ['v4a', 'v4b']) {
         t.objectStore('libra').put({ id, titulli: `Libri ${id}`, autori: null, lloji: 'pdf', skedari: `skedaret/${id}`, faqe_gjithsej: null, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: null });
         t.objectStore('skedaret').put({ id, base64: PDF });
       }
+      // the person's own work at version 4 must come through the upgrade untouched
+      t.objectStore('idete').put({ id: 'j1', liber_id: 'v4a', vendi: 'duart', teksti: 'Fjali', shenimi: null, faqja: 3, cfi: null, kapur: '2026-01-02T00:00:00.000Z' });
+      t.objectStore('planet').put({ id: 'p1', ide_id: 'j1', liber_id: 'v4a', veprimi: 'Ta provoj', afati: null, kryer: null, si_shkoi: null, krijuar: '2026-01-03T00:00:00.000Z' });
       t.oncomplete = () => zgjidh();
       t.onerror = () => refuzo(t.error);
     });
@@ -138,6 +141,8 @@ describe('depo web faza 5: upgrade from a version 4 database', () => {
     const lista = await d.listoLibrat();
     expect(lista.map((x) => x.liber.id).sort()).toEqual(['v4a', 'v4b']); // two rows without burimi do not clash
     expect(lista.every((x) => x.liber.burimi === null)).toBe(true);
+    expect((await d.listoIdete()).map((x) => x.ide.id)).toEqual(['j1']);
+    expect((await d.listoPlanet()).map((x) => [x.plan.id, x.liberId, x.titulliLibrit])).toEqual([['p1', 'v4a', 'Libri v4a']]);
     const g = await d.shtoLiber(skedar(), prej());
     expect(await d.shtoLiber(skedar(), prej())).toEqual(g);
     expect(await d.listoLibrat()).toHaveLength(3);

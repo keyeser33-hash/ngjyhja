@@ -12,14 +12,15 @@ Një libër i mirë duhet të jetë dy prekje larg: "Shkarko", pastaj "Lexo". As
 ## Ekrani "Libra falas"
 - Koka "Libra falas".
 - Fusha e kërkimit: "Kërko titull ose autor", me dy çipa poshtë saj: **Gutenberg** (i zgjedhur) dhe **Wikisource**. Kërkimi nis me "Enter" ose me butonin "Kërko". Pastrimi i fushës të kthen te rafti i kuruar.
-- Pa kërkim: **rafti i kuruar**, në katër grupe: "Në shqip" (Naim Frashëri, nga Wikisource), "Mendja e qetë", "Koha dhe puna", "Strategjia". Lista është te `src/kontrata/rafti.ts`; çdo numër i Gutenberg-ut u kontrollua te faqja e tij më 6 dhj 2026.
+- Pa kërkim: **rafti i kuruar**, në katër grupe: "Në shqip" (Naim Frashëri, nga Wikisource), "Mendja e qetë", "Koha dhe puna", "Pushteti dhe qyteti". Lista është te `src/kontrata/rafti.ts`; çdo numër i Gutenberg-ut u kontrollua te faqja e tij më 6 dhj 2026. Vetëm libra ku autori dhe përkthyesi kanë vdekur para 70 vjetësh (domen publik edhe në Shqipëri, jo vetëm në SHBA).
 - Çdo kartë: titulli (serif), autori · gjuha ("anglisht", "shqip"), rreshti shqip i përshkrimit (vetëm te të kuruarit), dhe një buton:
   - **Shkarko**;
   - gjatë shkarkimit: rrotullues dhe "Po shkarkohet…" (butoni i kartave të tjera mbetet aktiv: një shkarkim nuk bllokon tjetrin);
   - kur libri është në raft: **Lexo** (hap librin).
 - Gabimi i një karte shfaqet brenda saj, me "Provo përsëri" dhe "Hape faqen" (faqja e librit në shfletues, që njeriu ta shkarkojë vetë dhe ta shtojë me "Shto").
 - Rezultatet: të njëjtat karta. Bosh: "Asnjë libër nuk u gjet." Pa internet ose burim që nuk përgjigjet: "Nuk u lidh dot me Gutenberg. Kontrollo internetin dhe provo përsëri." me "Provo përsëri".
-- Poshtë: "Librat vijnë nga Project Gutenberg dhe Wikisource, në domen publik." (atribuim, pa logo).
+- Poshtë: "Librat vijnë nga Project Gutenberg dhe Wikisource. Rafti i zgjedhur ka vetëm libra në domen publik; për një libër të kërkuar, kontrollo ligjin e vendit tënd." (atribuim, pa logo).
+- Kërkimi e mbyll tastierën; lista lë vend për të në iPhone. VoiceOver njofton fundin e çdo kërkimi dhe shkarkimi.
 
 ## Si shkarkohet
 - Gutenberg: kërkimi te Gutendex; vetëm librat pa të drejta autori (`copyright: false`) që kanë EPUB. Skedari nga `www.gutenberg.org/ebooks/<id>.epub3.images`.

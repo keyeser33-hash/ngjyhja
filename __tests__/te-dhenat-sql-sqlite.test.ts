@@ -119,7 +119,16 @@ nese('SQL-i i telefonit në SQLite të vërtetë', () => {
     for (let v = 0; v < 4; v++) { d.exec('BEGIN'); d.exec(S.MIGRIMET[v]); d.exec(S.VENDOS_VERSIONIN(v + 1)); d.exec('COMMIT'); }
     d.prepare(S.SHTO_LIBRIN).run('A1', 'Libri im', null, 'pdf', 'librat/A1.bin', null, '2026-11-01T00:00:00.000Z', null);
     d.prepare(S.RUAJ_POZICIONIN).run('A1', 2, null, 0.1, '2026-11-02T00:00:00.000Z');
+    // a phone at version 4 also holds the person's own work: an idea with its review, a reading session and an action
+    d.prepare(S.SHTO_IDENE).run('J1', 'A1', 'koka', 'Fjali', 2, null, '2026-11-02T00:00:00.000Z', 'A1');
+    d.prepare(S.RUAJ_RIKUJTIMIN).run('J1', 1, '2026-11-09T00:00:00.000Z', 'J1');
+    d.prepare(S.RUAJ_SEANCEN).run('S1', 'A1', '2026-11-02T10:00:00.000Z', '2026-11-02T10:20:00.000Z', 1200, 0, 0.1, 1);
+    d.prepare(S.SHTO_PLANIN).run('P1', 'Ta provoj', null, '2026-11-03T00:00:00.000Z', 'J1');
+    const pune = () => ['idete', 'rikujtimet', 'seancat', 'planet'].map((t) => d.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n);
+    expect(pune()).toEqual([1, 1, 1, 1]);
     d.exec('BEGIN'); d.exec(S.MIGRIMET[4]); d.exec(S.VENDOS_VERSIONIN(5)); d.exec('COMMIT');
+    expect(pune()).toEqual([1, 1, 1, 1]);
+    expect(d.prepare(S.LISTO_PLANET).all()[0]).toMatchObject({ id: 'P1', liber_id: 'A1', titulli_librit: 'Libri im' });
     expect(d.prepare(S.LEXO_VERSIONIN).get().user_version).toBe(5);
     // the old book survives, its burimi is NULL, its position is intact
     expect(d.prepare(S.LISTO_LIBRAT).all()).toEqual([expect.objectContaining({ id: 'A1', titulli: 'Libri im', burimi: null })]);

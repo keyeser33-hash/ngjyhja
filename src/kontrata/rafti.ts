@@ -6,6 +6,7 @@
 import type { Liber } from './modeli';
 
 export type BurimiFalas = 'gutenberg' | 'wikisource';
+export const EMRI_I_BURIMIT: Record<BurimiFalas, string> = { gutenberg: 'Gutenberg', wikisource: 'Wikisource' };
 
 /** A free book, from the curated shelf or from a search. */
 export interface LiberFalas {
@@ -59,7 +60,9 @@ const wikisource = (faqja: string, autori: string, pershkrimi: string): LiberFal
 });
 
 /** The curated shelf. Every Gutenberg number was checked against its catalogue page on 6 Dec 2026; the Wikisource titles are pages of
- *  wikisource.org found the same day. Gutenberg books are in English: translation is outside the plan for now (docs/PLANI.md). */
+ *  wikisource.org found the same day. Only books whose author and translator died more than 70 years ago: public domain in Albania and
+ *  the EU too, not only in the USA (Gutendex's `copyright: false` is the US status). Siddhartha (Hesse, d. 1962) and Giles' Art of War
+ *  (d. 1958) were left out for that reason. Gutenberg books are in English: translation is outside the plan for now (docs/PLANI.md). */
 export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
   {
     titulli: 'Në shqip',
@@ -75,7 +78,6 @@ export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
       gutenberg(2680, 'Meditations', 'Marcus Aurelius', 'Shënimet e një perandori për veten: si të jesh i qetë dhe i drejtë.'),
       gutenberg(45109, 'The Enchiridion', 'Epiktet', 'Doracaku i stoikëve: dallo çfarë varet nga ti dhe çfarë jo.'),
       gutenberg(4507, 'As a Man Thinketh', 'James Allen', 'Libër i shkurtër: mendimet tona i japin formë jetës.'),
-      gutenberg(2500, 'Siddhartha', 'Hermann Hesse', 'Romani i një kërkimi të gjatë për urtësinë.'),
     ],
   },
   {
@@ -88,10 +90,10 @@ export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
     ],
   },
   {
-    titulli: 'Strategjia',
+    titulli: 'Pushteti dhe qyteti',
     librat: [
-      gutenberg(132, 'The Art of War', 'Sun Tzu', 'Strategjia e vjetër kineze, e lexuar sot edhe për punën.'),
       gutenberg(1232, 'The Prince', 'Niccolò Machiavelli', 'Si fitohet dhe si mbahet pushteti.'),
+      gutenberg(1497, 'The Republic', 'Platoni', 'Çfarë është drejtësia dhe si do të ishte qyteti i mirë.'),
     ],
   },
 ];

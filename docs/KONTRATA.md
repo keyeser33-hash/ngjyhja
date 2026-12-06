@@ -11,6 +11,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 | `src/bota/` | `ekranet` | Skena 3D brenda aplikacionit, ura e mesazheve, rreshti i diagnostikës. |
 | `src/lexuesi/` | `lexuesi` | Hapja e PDF dhe EPUB, kalimi i faqeve, zgjedhja e një fjalie. |
 | `src/te-dhenat/` | `te-dhenat` | Bosh në fazën 0. |
+| `src/rafti/` | `te-dhenat` | Që nga faza 5: kërkimi dhe shkarkimi i librave falas (Gutenberg, Wikisource). |
 | `__tests__/`, `jest.config.js`, skriptet e testimit | `testuesi` | Testet dhe komanda e vetme `npm run kontroll`. |
 | `assets/skena/ngjyhja-bota.html` | askush | Skena, versioni 9. Nuk ndryshohet. |
 | `assets/logo/` | askush | Logoja përfundimtare. |
@@ -159,4 +160,5 @@ Rregulla shtesë të fazës 5:
 31. Rrjeti përdoret vetëm kur njeriu kërkon ose shkarkon. Asnjë thirrje në sfond, asnjë gjurmim.
 32. Çdo pritje në rrjet ka kufi kohe (`KOHA_MAKS_KERKIMIT_MS`, `KOHA_MAKS_SHKARKIMIT_MS`) dhe mund të ndërpritet kur njeriu largohet nga ekrani.
 33. Asgjë nuk hyn në depo pa kaluar kufirin e madhësisë dhe kontrollin `llojiNgaKoka`; një përgjigje që s'është EPUB nuk shkruhet askund.
-34. Burimi i librit tregohet gjithmonë ("Gutenberg", "Wikisource"); teksti nuk paraqitet si i aplikacionit.
+34. Burimi tregohet në çdo kartë te "Libra falas" ("Gutenberg", "Wikisource") dhe vetë skedari e mban (Gutenberg dhe WS Export e vendosin faqen e burimit brenda librit); teksti nuk paraqitet kurrë si i aplikacionit. Rafti i kuruar mban vetëm libra ku autori dhe përkthyesi kanë vdekur para më shumë se 70 vjetësh (MESIMET 44).
+35. Kërkesat nuk dërgojnë cookie (`credentials: 'omit'`); në telefon dërgojnë vetëm `User-Agent` të aplikacionit.

@@ -1,11 +1,13 @@
 // Pure helpers of the free shelf: URL builders, parsing of the two catalogues, author names. No network, no device.
-import { KERKIMI_MAKS, type BurimiFalas, type LiberFalas } from '../kontrata/rafti';
+import { EMRI_I_BURIMIT as EMRAT, KERKIMI_MAKS, type BurimiFalas, type LiberFalas } from '../kontrata/rafti';
 
 export const USER_AGENT = 'Ngjyhja/0.5 (aplikacion leximi)';
-export const EMRI_I_BURIMIT: Record<BurimiFalas, string> = { gutenberg: 'Gutenberg', wikisource: 'Wikisource' };
+export const EMRI_I_BURIMIT: Record<BurimiFalas, string> = EMRAT;
 
 // ---- Messages (every failure shown to the person is one of these; the screen shows `mesazhi` as it is)
 export const gabimLidhja = (b: BurimiFalas) => `Nuk u lidh dot me ${EMRI_I_BURIMIT[b]}. Kontrollo internetin dhe provo përsëri.`;
+/** The time limit ran out: not the same as no connection (a big book on a slow line). */
+export const gabimKoha = (b: BurimiFalas) => `${EMRI_I_BURIMIT[b]} po zgjat shumë. Provo përsëri më vonë.`;
 export const gabimHttp = (b: BurimiFalas) => `${EMRI_I_BURIMIT[b]} nuk u përgjigj. Provo përsëri më vonë.`;
 export const gabimJoEpub = (b: BurimiFalas) => b === 'gutenberg'
   ? 'Gutenberg nuk dha një EPUB për këtë libër. Hape faqen e tij.'
@@ -34,7 +36,8 @@ export function faqjaWikisource(titulli: string): string {
   return `https://wikisource.org/wiki/${encodeURIComponent(titulli.replace(/ /g, '_'))}`;
 }
 export const celesiGutenberg = (id: number) => `gutenberg:${id}`;
-export const celesiWikisource = (titulli: string) => `wikisource:mul:${titulli}`;
+/** NFC, so a title that arrives decomposed (e + combining diaeresis) is the same key as the curated one. */
+export const celesiWikisource = (titulli: string) => `wikisource:mul:${titulli.normalize('NFC')}`;
 
 /** Where a book's file comes from, read back from its key. null when the key is not one this app makes. */
 export function skedariNgaCelesi(celesi: string): { burimi: BurimiFalas; url: string } | null {
@@ -49,11 +52,18 @@ export function skedariNgaCelesi(celesi: string): { burimi: BurimiFalas; url: st
 }
 
 // ---- Author names
+/** Name particles that are part of a person's name, not a description: "Michel de", "Johann Wolfgang von". */
+const GRIMCAT = new Set(['de', 'da', 'di', 'du', 'del', 'della', 'der', 'den', 'des', 'la', 'le', 'van', 'von', 'ten', 'ter', 'y', 'e']);
 function kaFjaleTeVogel(tekst: string): boolean {
-  return tekst.split(/\s+/).some((f) => { const c = f.charAt(0); return c !== '' && c === c.toLowerCase() && c !== c.toUpperCase(); });
+  return tekst.split(/\s+/).some((f) => {
+    const c = f.charAt(0);
+    return c !== '' && c === c.toLowerCase() && c !== c.toUpperCase() && !GRIMCAT.has(f.toLowerCase());
+  });
 }
-/** Gutendex writes "Allen, James". Given name first: "James Allen". When what follows the comma is a description ("Emperor of Rome",
- *  "active 6th century B.C.": it has a lowercase word) only the part before the comma is kept. Empty -> null. */
+/** Gutendex writes "Allen, James". Given name first: "James Allen". Only the part right after the first comma is the given name;
+ *  later parts ("Tolstoy, Leo, graf", "Doyle, Arthur Conan, Sir", "Dumas, Alexandre, 1802-1870") are left out. When that part is a
+ *  description ("Emperor of Rome", "active 6th century B.C.": a lowercase word that is not a name particle like de/von/van) only the
+ *  surname is kept. Empty -> null. */
 export function emriIAutorit(emri: unknown): string | null {
   if (typeof emri !== 'string') return null;
   const t = emri.replace(/\s+/g, ' ').trim();
@@ -61,10 +71,9 @@ export function emriIAutorit(emri: unknown): string | null {
   const k = t.indexOf(',');
   if (k < 0) return t;
   const para = t.slice(0, k).trim();
-  const pas = t.slice(k + 1).trim();
-  if (pas === '' || kaFjaleTeVogel(pas)) return para === '' ? null : para;
-  const emriIPare = pas.split(',')[0].trim(); // "Doyle, Arthur Conan, Sir" -> "Arthur Conan"
-  if (para === '') return emriIPare === '' ? null : emriIPare;
+  const emriIPare = t.slice(k + 1).split(',')[0].trim(); // "Doyle, Arthur Conan, Sir" -> "Arthur Conan"
+  if (emriIPare === '' || kaFjaleTeVogel(emriIPare)) return para === '' ? null : para;
+  if (para === '') return emriIPare;
   return emriIPare === '' ? para : `${emriIPare} ${para}`;
 }
 /** First author with a usable name, or null. */
@@ -110,7 +119,7 @@ export function liberaNgaWikisource(json: unknown): LiberFalas[] | null {
   const pare = new Set<string>();
   for (const r of json.query.search) {
     if (dalje.length >= KERKIMI_MAKS) break;
-    const titulli = pastro(eObjekt(r) ? r.title : undefined);
+    const titulli = pastro(eObjekt(r) ? r.title : undefined).normalize('NFC');
     if (titulli === '' || titulli.includes('/') || pare.has(titulli)) continue;
     pare.add(titulli);
     dalje.push({ celesi: celesiWikisource(titulli), burimi: 'wikisource', titulli, autori: null, gjuha: null, faqja: faqjaWikisource(titulli) });

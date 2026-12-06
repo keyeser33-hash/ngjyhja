@@ -1,7 +1,7 @@
 // Pure logic for the free-books screen (phase 5). No React, no native modules: tested on its own.
 import { GabimDepoje, type LiberNeRaft } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
-import type { BurimiFalas, LiberFalas, SeksionIRaftit } from '../kontrata/rafti';
+import { EMRI_I_BURIMIT, type BurimiFalas, type LiberFalas, type SeksionIRaftit } from '../kontrata/rafti';
 
 export const MESAZHET_E_RAFTIT = {
   gabimLidhjeje: 'Nuk u lidh dot. Provo përsëri.',
@@ -9,10 +9,11 @@ export const MESAZHET_E_RAFTIT = {
   asgjeNukUGjet: 'Asnjë libër nuk u gjet.',
   poKerkohet: 'Po kërkohet…',
   poShkarkohet: 'Po shkarkohet…',
-  atribuimi: 'Librat vijnë nga Project Gutenberg dhe Wikisource, në domen publik.',
+  // Gutenberg's `copyright: false` is the US status: the curated shelf is public domain in Albania too, a search result may not be.
+  atribuimi: 'Librat vijnë nga Project Gutenberg dhe Wikisource. Rafti i zgjedhur ka vetëm libra në domen publik; për një libër të kërkuar, kontrollo ligjin e vendit tënd.',
 } as const;
 
-export const EMRAT_E_BURIMEVE: Record<BurimiFalas, string> = { gutenberg: 'Gutenberg', wikisource: 'Wikisource' };
+export const EMRAT_E_BURIMEVE: Record<BurimiFalas, string> = EMRI_I_BURIMIT;
 export const BURIMET: readonly BurimiFalas[] = ['gutenberg', 'wikisource'];
 
 /** key (`LiberFalas.celesi`) -> id of the book on the shelf. */
@@ -76,7 +77,7 @@ export function etiketaEButonit(g: GjendjaEKartes, titulli: string): string {
   switch (g.lloji) {
     case 'neRaft': return `Lexo «${titulli}»`;
     case 'shkarkim': return `Po shkarkohet «${titulli}»`;
-    case 'gabim': return `Provo përsëri të shkarkosh «${titulli}»`;
+    case 'gabim': return `Provo ta shkarkosh përsëri «${titulli}»`;
     default: return `Shkarko «${titulli}»`;
   }
 }
@@ -88,6 +89,20 @@ export type KerkimiIRaftit =
   | { lloji: 'rezultate'; libra: LiberFalas[] }
   | { lloji: 'bosh' }
   | { lloji: 'gabim'; mesazhi: string };
+
+/** What a screen reader is told when a search ends (iPhone has no live regions); null while loading or on the curated shelf. */
+export function njoftimIKerkimit(k: KerkimiIRaftit): string | null {
+  switch (k.lloji) {
+    case 'rezultate': return k.libra.length === 1 ? 'U gjet 1 libër.' : `U gjetën ${k.libra.length} libra.`;
+    case 'bosh': return MESAZHET_E_RAFTIT.asgjeNukUGjet;
+    case 'gabim': return k.mesazhi;
+    default: return null;
+  }
+}
+/** What a screen reader is told when a download ends. */
+export function njoftimIShkarkimit(titulli: string, gabimi: string | null): string {
+  return gabimi === null ? `«${titulli}» u shtua në raft.` : gabimi;
+}
 
 export function kerkimiMeRezultate(libra: LiberFalas[]): KerkimiIRaftit {
   return libra.length === 0 ? { lloji: 'bosh' } : { lloji: 'rezultate', libra };

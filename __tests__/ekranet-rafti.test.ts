@@ -3,8 +3,11 @@ import type { LiberNeRaft } from '../src/kontrata/depo';
 import { RAFTI_I_KURUAR, type LiberFalas } from '../src/kontrata/rafti';
 import {
   MESAZHET_E_RAFTIT, eVjeter, etiketaEButonit, gjendjaEKartes, kerkimiMeRezultate, meLiberin, meShkarkim, mesazhiIGabimit,
-  ndertoHartenERaftit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura,
+  ndertoHartenERaftit, njoftimIKerkimit, njoftimIShkarkimit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura,
 } from '../src/ekranet/logjikaERaftit';
+
+// These test the screen's pure helpers only. The screen itself (stale answers, abort on leaving, independent downloads) is checked in the
+// web walk-through (provat/web/faza-5/f6-rafti.js), not here.
 
 const l1: LiberFalas = { celesi: 'gutenberg:1', burimi: 'gutenberg', titulli: 'A', autori: null, gjuha: 'en', faqja: 'https://x/1' };
 const l2: LiberFalas = { ...l1, celesi: 'gutenberg:2', titulli: 'B' };
@@ -35,7 +38,7 @@ describe('gjendja e kartës', () => {
     expect(gjendjaEKartes(l1, new Map([[l1.celesi, 'id1']]), r)).toEqual({ lloji: 'neRaft', liberId: 'id1' });
     expect(meShkarkim(r, l1.celesi, null)).toEqual({});
   });
-  it('një shkarkim nuk prek kartën tjetër', () => {
+  it('meShkarkim ndryshon vetëm kartën e dhënë', () => {
     const r = meShkarkim(meShkarkim({}, l1.celesi, { lloji: 'shkarkim' }), l2.celesi, { lloji: 'shkarkim' });
     expect(Object.keys(r)).toHaveLength(2);
     expect(Object.keys(meShkarkim(r, l1.celesi, null))).toEqual([l2.celesi]);
@@ -43,6 +46,17 @@ describe('gjendja e kartës', () => {
   it('etiketat e butonit', () => {
     expect(etiketaEButonit({ lloji: 'gati' }, 'T')).toContain('Shkarko');
     expect(etiketaEButonit({ lloji: 'neRaft', liberId: '1' }, 'T')).toContain('Lexo');
+    expect(etiketaEButonit({ lloji: 'gabim', mesazhi: 'm' }, 'T')).toBe('Provo ta shkarkosh përsëri «T»');
+  });
+  it('njoftimet për lexuesin e ekranit (iPhone nuk ka rajone të gjalla)', () => {
+    expect(njoftimIKerkimit({ lloji: 'rezultate', libra: [l1] })).toBe('U gjet 1 libër.');
+    expect(njoftimIKerkimit({ lloji: 'rezultate', libra: [l1, l2] })).toBe('U gjetën 2 libra.');
+    expect(njoftimIKerkimit({ lloji: 'bosh' })).toBe(MESAZHET_E_RAFTIT.asgjeNukUGjet);
+    expect(njoftimIKerkimit({ lloji: 'gabim', mesazhi: 'm' })).toBe('m');
+    expect(njoftimIKerkimit({ lloji: 'ngarkim' })).toBeNull();
+    expect(njoftimIKerkimit({ lloji: 'kuruar' })).toBeNull();
+    expect(njoftimIShkarkimit('T', null)).toBe('«T» u shtua në raft.');
+    expect(njoftimIShkarkimit('T', 'gabim')).toBe('gabim');
   });
 });
 
@@ -70,13 +84,25 @@ describe('kërkimi', () => {
     expect(kerkimiMeRezultate([])).toEqual({ lloji: 'bosh' });
     expect(kerkimiMeRezultate([l1])).toEqual({ lloji: 'rezultate', libra: [l1] });
   });
-  it('përgjigjet e vjetra njihen', () => {
+  it('eVjeter: vetëm numri i kërkimit të fundit vlen', () => {
     expect(eVjeter(2, 3)).toBe(true);
     expect(eVjeter(3, 3)).toBe(false);
   });
   it('rafti i kuruar ka seksione me libra', () => {
     const x = seksionetEShfaqura(RAFTI_I_KURUAR);
-    expect(x.map((s) => s.titulli)).toEqual(['Në shqip', 'Mendja e qetë', 'Koha dhe puna', 'Strategjia']);
+    expect(x.map((s) => s.titulli)).toEqual(['Në shqip', 'Mendja e qetë', 'Koha dhe puna', 'Pushteti dhe qyteti']);
     expect(seksionetEShfaqura([{ titulli: 'bosh', librat: [] }])).toEqual([]);
+  });
+  it('rafti i kuruar: çelësa të ndryshëm, burime të njohura, të gjithë me autor, gjuhë, përshkrim dhe faqe', () => {
+    const t = RAFTI_I_KURUAR.flatMap((x) => x.librat);
+    expect(new Set(t.map((l) => l.celesi)).size).toBe(t.length);
+    for (const l of t) {
+      expect(l.celesi).toMatch(/^(gutenberg:[1-9][0-9]*|wikisource:mul:[^/]+)$/);
+      expect(l.autori && l.gjuha && l.pershkrimi).toBeTruthy();
+      expect(l.faqja).toMatch(/^https:\/\/(www\.gutenberg\.org\/ebooks\/[0-9]+|wikisource\.org\/wiki\/.+)$/);
+    }
+    // left out on purpose: still under copyright in Albania (Hesse d. 1962; Giles' translation, d. 1958)
+    expect(t.map((l) => l.celesi)).not.toEqual(expect.arrayContaining(['gutenberg:2500']));
+    expect(t.map((l) => l.celesi)).not.toEqual(expect.arrayContaining(['gutenberg:132']));
   });
 });

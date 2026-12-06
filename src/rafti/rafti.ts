@@ -5,7 +5,7 @@ import { GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
 import { KERKIMI_MAKS, KOHA_MAKS_KERKIMIT_MS, KOHA_MAKS_SHKARKIMIT_MS, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
 import {
   DETAJI_NDERPRERE, GABIM_CELESI, GABIM_NDERPRERE, GABIM_RUAJTJA, USER_AGENT,
-  gabimHttp, gabimJoEpub, gabimLidhja, gabimPergjigja, liberaNgaGutendex, liberaNgaWikisource, skedariNgaCelesi, urlKerkimiGutenberg, urlKerkimiWikisource,
+  gabimHttp, gabimKoha, gabimJoEpub, gabimLidhja, gabimPergjigja, liberaNgaGutendex, liberaNgaWikisource, skedariNgaCelesi, urlKerkimiGutenberg, urlKerkimiWikisource,
 } from './logjika';
 import type { SkedarIPergatitur } from './platforma';
 
@@ -41,12 +41,14 @@ export function krijoRaftinMe(depo: Depo, platforma: Platforma, o: MundesiteRaft
     });
     abortimi.catch(() => undefined); // never an unhandled rejection when the work wins the race
     try {
-      const init: RequestInit = { signal: kontrolli.signal };
+      // No cookies: the app sends nothing about the person, only the query or the book it asks for (rule 31).
+      const init: RequestInit = { signal: kontrolli.signal, credentials: 'omit' };
       if (platforma.dergoUserAgent) init.headers = { 'User-Agent': USER_AGENT };
       return await Promise.race([pune({ fetch: o.fetch ?? platforma.merrFetch(), init }), abortimi]);
     } catch (e) {
       if (e instanceof GabimDepoje) throw e;
       if (sinjali?.aborted && !kohaMbaroi) throw nderprere();
+      if (kohaMbaroi) throw new GabimDepoje(gabimKoha(burimi), 'koha mbaroi');
       throw new GabimDepoje(gabimLidhja(burimi), e instanceof Error ? `${e.name}: ${e.message}` : String(e));
     } finally {
       clearTimeout(timer);
@@ -71,8 +73,11 @@ export function krijoRaftinMe(depo: Depo, platforma: Platforma, o: MundesiteRaft
 
   async function shkarko(l: LiberFalas, sinjali?: AbortSignal): Promise<Liber> {
     if (sinjali?.aborted) throw nderprere();
-    const nePerdorim = (await depo.listoLibrat()).find((x) => x.liber.burimi === l.celesi);
-    if (nePerdorim) return nePerdorim.liber;
+    // A shortcut only: when the list cannot be read the download goes on, and shtoLiber still refuses a second copy.
+    let nePerdorim: Liber | undefined;
+    try { nePerdorim = (await depo.listoLibrat()).find((x) => x.liber.burimi === l.celesi)?.liber; }
+    catch (e) { console.warn('listoLibrat para shkarkimit', e); }
+    if (nePerdorim) return nePerdorim;
     const nga = skedariNgaCelesi(l.celesi);
     if (!nga) throw new GabimDepoje(GABIM_CELESI, `celesi=${String(l.celesi)}`);
     const burimi = nga.burimi;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ActivityIndicator, FlatList, Linking, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Linking, Platform, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { type Depo } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { RAFTI_I_KURUAR, emriIGjuhes, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
@@ -7,9 +7,14 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { Koka } from './Koka';
 import {
   BURIMET, EMRAT_E_BURIMEVE, MESAZHET_E_RAFTIT, etiketaEButonit, gjendjaEKartes, kerkimiMeRezultate, mesazhiIGabimit, meLiberin, meShkarkim,
-  ndertoHartenERaftit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura, eVjeter,
+  ndertoHartenERaftit, njoftimIKerkimit, njoftimIShkarkimit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura, eVjeter,
   type GjendjaEKartes, type HartaERaftit, type KerkimiIRaftit, type ShkarkimiIKartes,
 } from './logjikaERaftit';
+
+/** iPhone has no live regions: results and failures are announced (Android reads the live regions as well). */
+function njofto(tekst: string | null): void {
+  if (tekst) AccessibilityInfo.announceForAccessibility(tekst);
+}
 
 const SEKSIONET = seksionetEShfaqura(RAFTI_I_KURUAR).map((x) => ({ title: x.titulli, data: x.librat }));
 
@@ -52,16 +57,23 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
     kerkimiAbort.current?.abort();
     kerkimiAbort.current = null;
     if (pyetja === '') { setKerkimi({ lloji: 'kuruar' }); return; }
+    Keyboard.dismiss(); // the results must not sit behind the keyboard (lesson 43)
     const ac = new AbortController();
     kerkimiAbort.current = ac;
     setKerkimi({ lloji: 'ngarkim' });
     try {
       const libra = await rafti.kerko(b, pyetja, ac.signal);
-      if (gjalle.current && !ac.signal.aborted && !eVjeter(nr, numriIKerkimit.current)) setKerkimi(kerkimiMeRezultate(libra));
+      if (gjalle.current && !ac.signal.aborted && !eVjeter(nr, numriIKerkimit.current)) {
+        const k = kerkimiMeRezultate(libra);
+        setKerkimi(k);
+        njofto(njoftimIKerkimit(k));
+      }
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted || eVjeter(nr, numriIKerkimit.current)) return;
       console.warn('kërkimi dështoi', e);
-      setKerkimi({ lloji: 'gabim', mesazhi: mesazhiIGabimit(e) });
+      const k: KerkimiIRaftit = { lloji: 'gabim', mesazhi: mesazhiIGabimit(e) };
+      setKerkimi(k);
+      njofto(njoftimIKerkimit(k));
     }
   }, [rafti]);
 
@@ -86,10 +98,13 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
       if (!gjalle.current) return;
       setHarta((h) => meLiberin(h, l.celesi, liber.id));
       setShkarkimet((r) => meShkarkim(r, l.celesi, null));
+      njofto(njoftimIShkarkimit(l.titulli, null));
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted) return;
       console.warn('shkarkimi dështoi', e);
-      setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi: mesazhiIGabimit(e, MESAZHET_E_RAFTIT.gabimShkarkimi) }));
+      const mesazhi = mesazhiIGabimit(e, MESAZHET_E_RAFTIT.gabimShkarkimi);
+      setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi }));
+      njofto(njoftimIShkarkimit(l.titulli, mesazhi));
     } finally {
       if (shkarkimetAbort.current.get(l.celesi) === ac) shkarkimetAbort.current.delete(l.celesi);
     }
@@ -107,7 +122,11 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
   const poKerkohet = kerkimi.lloji === 'ngarkim';
   const kembim = useMemo(() => ({ harta, shkarkimet }), [harta, shkarkimet]);
   const kapaku = <Text style={s.atribuimi}>{MESAZHET_E_RAFTIT.atribuimi}</Text>;
-  const lista = { keyboardShouldPersistTaps: 'handled' as const, contentContainerStyle: s.lista, ListFooterComponent: kapaku, extraData: kembim };
+  // The keyboard goes away on scroll, and on iPhone the list leaves room for it, so the last cards can always be reached (lesson 43).
+  const lista = {
+    keyboardShouldPersistTaps: 'handled' as const, keyboardDismissMode: 'on-drag' as const, automaticallyAdjustKeyboardInsets: Platform.OS === 'ios',
+    contentContainerStyle: s.lista, ListFooterComponent: kapaku, extraData: kembim,
+  };
 
   return (
     <View style={s.ekrani}>

@@ -117,6 +117,10 @@ describe('rafti: emri i autorit', () => {
     ['  Hesse,   Hermann ', 'Hermann Hesse'],
     ['Dumas, Alexandre, 1802-1870', 'Alexandre Dumas'],
     ['Tolstoy, graf', 'Tolstoy'],
+    ['Tolstoy, Leo, graf', 'Leo Tolstoy'],
+    ['Montaigne, Michel de', 'Michel de Montaigne'],
+    ['Goethe, Johann Wolfgang von', 'Johann Wolfgang von Goethe'],
+    ['Balzac, Honoré de', 'Honoré de Balzac'],
     ['', null], ['   ', null], [null, null], [5, null],
   ])('%p -> %p', (hyrja, pritet) => { expect(L.emriIAutorit(hyrja)).toBe(pritet); });
   test('the first usable author is used; no authors is null', () => {
@@ -207,6 +211,13 @@ describe.each([['telefon', nativ], ['web', uebi]] as const)('rafti.kerko (%s)', 
     if (emri === 'telefon') expect(h).toEqual({ 'User-Agent': 'Ngjyhja/0.5 (aplikacion leximi)' });
     else expect(h).toBeUndefined();
     expect(thirrjet[0].init?.signal).toBeInstanceOf(AbortSignal);
+    expect(thirrjet[0].init?.credentials).toBe('omit'); // no cookies go to the sources
+  });
+  test(`${emri}: a decomposed Wikisource title gives the same key as the curated one (NFC)`, async () => {
+    const zberthyer = 'Bage\u0308ti e Bujqe\u0308sija';
+    const { f } = fetchFals(() => ({ json: { query: { search: [{ ns: 0, title: zberthyer }] } } }));
+    const [l] = await krijoRaftinMe(depoFals().depo, platforma, { fetch: f }).kerko('wikisource', 'a');
+    expect(l.celesi).toBe(RAFTI_I_KURUAR[0].librat[0].celesi);
   });
 });
 
@@ -217,14 +228,14 @@ describe('rafti.kerko: koha dhe ndërprerja', () => {
     const sinjalet: AbortSignal[] = [];
     return { f: ((_u: unknown, init?: RequestInit) => { sinjalet.push(init!.signal as AbortSignal); return new Promise(() => undefined); }) as unknown as typeof fetch, sinjalet };
   };
-  test('a request that never answers ends after KOHA_MAKS_KERKIMIT_MS with the connection message, and its controller is aborted', async () => {
+  test('a request that never answers ends after KOHA_MAKS_KERKIMIT_MS with the time message (not "no internet"), and its controller is aborted', async () => {
     const { f, sinjalet } = pezull();
     const p = gabimi(krijoRaftinMe(depoFals().depo, nativ, { fetch: f }).kerko('gutenberg', 'a'));
     await jest.advanceTimersByTimeAsync(KOHA_MAKS_KERKIMIT_MS - 1);
     expect(sinjalet[0].aborted).toBe(false);
     await jest.advanceTimersByTimeAsync(1);
     const e = await p;
-    expect(e.message).toBe('Nuk u lidh dot me Gutenberg. Kontrollo internetin dhe provo përsëri.');
+    expect(e.message).toBe('Gutenberg po zgjat shumë. Provo përsëri më vonë.');
     expect(sinjalet[0].aborted).toBe(true);
     expect(jest.getTimerCount()).toBe(0);
   });
@@ -251,7 +262,7 @@ describe('rafti.kerko: koha dhe ndërprerja', () => {
     await jest.advanceTimersByTimeAsync(KOHA_MAKS_KERKIMIT_MS + 1000);
     expect(jest.getTimerCount()).toBe(1); // still waiting
     await jest.advanceTimersByTimeAsync(KOHA_MAKS_SHKARKIMIT_MS);
-    expect((await p).message).toBe('Nuk u lidh dot me Gutenberg. Kontrollo internetin dhe provo përsëri.');
+    expect((await p).message).toBe('Gutenberg po zgjat shumë. Provo përsëri më vonë.');
     expect(jest.getTimerCount()).toBe(0);
   });
 });
@@ -267,6 +278,16 @@ describe.each([['telefon', nativ], ['web', uebi]] as const)('rafti.shkarko (%s)'
     expect(r.id).toBe('b');
     expect(thirrjet).toHaveLength(0);
     expect(mock.shtoLiber).not.toHaveBeenCalled();
+  });
+  test('the shelf cannot be read: the download still goes on and the store gets the provenance (it refuses a second copy itself)', async () => {
+    const { depo, mock } = depoFals();
+    mock.listoLibrat.mockRejectedValueOnce(new GabimDepoje('Librat nuk u lexuan. Provo përsëri.'));
+    const { f, thirrjet } = fetchFals(() => ({ bytes: EPUB }));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await krijoRaftinMe(depo, platforma, { fetch: f }).shkarko(libriGutenberg());
+    warn.mockRestore();
+    expect(thirrjet).toHaveLength(1);
+    expect(mock.shtoLiber.mock.calls[0][1]).toMatchObject({ burimi: 'gutenberg:2680' });
   });
   test('Gutenberg: downloads the epub3.images URL, hands the file and the provenance to the store', async () => {
     const { depo, thirrjet: dt } = depoFals();
