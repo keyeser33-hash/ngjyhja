@@ -121,3 +121,24 @@ describe('llojiNgaKoka (PDF or EPUB from the first bytes)', () => {
     expect(GABIM_SHUME_I_MADH).toBe('Ky libër është shumë i madh për tani (kufiri është 40 MB).');
   });
 });
+
+describe('faza 3: rikujtimi dhe dita vendore', () => {
+  const { rikujtimiFillestar, pasRikujtimit, ditaVendore } = require('../src/kontrata/ndihmese') as typeof import('../src/kontrata/ndihmese');
+  const tani = new Date('2026-12-06T10:00:00.000Z');
+  test('an idea is first due one day after it was caught', () => {
+    expect(rikujtimiFillestar('a', '2026-12-05T08:00:00.000Z')).toEqual({ ideId: 'a', hapi: 0, radhaTjeter: '2026-12-06T08:00:00.000Z' });
+  });
+  test('"E mbaj mend" walks 1, 7, 30, 90 days, then the idea is learnt', () => {
+    let r = rikujtimiFillestar('a', '2026-12-05T08:00:00.000Z');
+    const pritur = ['2026-12-13T10:00:00.000Z', '2027-01-05T10:00:00.000Z', '2027-03-06T10:00:00.000Z', null];
+    for (const p of pritur) { r = pasRikujtimit(r, true, tani); expect(r.radhaTjeter).toBe(p); }
+    expect(r.hapi).toBe(4);
+    expect(pasRikujtimit(r, true, tani)).toEqual({ ideId: 'a', hapi: 4, radhaTjeter: null });
+  });
+  test('"Përsërite" goes back to the first step, due tomorrow', () => {
+    expect(pasRikujtimit({ ideId: 'a', hapi: 3, radhaTjeter: null }, false, tani)).toEqual({ ideId: 'a', hapi: 0, radhaTjeter: '2026-12-07T10:00:00.000Z' });
+  });
+  test('the local day is padded', () => {
+    expect(ditaVendore(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+  });
+});

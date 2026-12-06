@@ -1,5 +1,5 @@
 // Contract: small pure helpers every folder needs. Owner: orchestrator. Folders import these instead of keeping their own copies.
-import type { LlojiLibrit } from './modeli';
+import { HAPAT_E_RIKUJTIMIT, type Kur, type LlojiLibrit, type Rikujtim } from './modeli';
 import type { Boja, Vendi } from './mesazhet';
 
 /** Clamp to 0..1; anything that is not a finite number becomes 0. */
@@ -53,3 +53,30 @@ export const VENDET: readonly { vendi: Vendi; emri: string; cilesia: string }[] 
   { vendi: 'barku', emri: 'Barku', cilesia: 'disiplina' },
   { vendi: 'duart', emri: 'Duart', cilesia: 'zbatimi' },
 ];
+
+// ---- Phase 3: review steps and local days
+
+const DITA_MS = 24 * 60 * 60 * 1000;
+
+/** The review state an idea has before any review: due one day after it was caught. */
+export function rikujtimiFillestar(ideId: string, kapur: Kur): Rikujtim {
+  const t = Date.parse(kapur);
+  if (!Number.isFinite(t)) return { ideId, hapi: 0, radhaTjeter: new Date(0).toISOString() }; // an unreadable date: due now, never a crash (lesson 9)
+  return { ideId, hapi: 0, radhaTjeter: new Date(t + HAPAT_E_RIKUJTIMIT[0] * DITA_MS).toISOString() };
+}
+
+/** After a review at `tani`. "E mbaj mend" (true): one step on; after the fourth step the idea is learnt (radhaTjeter null).
+ *  "Përsërite" (false): back to the first step, due again tomorrow. */
+export function pasRikujtimit(r: Rikujtim, eMbajMend: boolean, tani: Date): Rikujtim {
+  if (!eMbajMend) return { ideId: r.ideId, hapi: 0, radhaTjeter: new Date(tani.getTime() + HAPAT_E_RIKUJTIMIT[0] * DITA_MS).toISOString() };
+  const hapi = Math.min(4, Math.max(0, Math.floor(r.hapi)) + 1) as Rikujtim['hapi'];
+  if (hapi >= 4) return { ideId: r.ideId, hapi: 4, radhaTjeter: null };
+  return { ideId: r.ideId, hapi, radhaTjeter: new Date(tani.getTime() + HAPAT_E_RIKUJTIMIT[hapi as 1 | 2 | 3] * DITA_MS).toISOString() };
+}
+
+/** The phone's local calendar day of a moment, as "YYYY-MM-DD". Days, streaks and "today" are always local, never UTC. */
+export function ditaVendore(kur: Date | Kur): string {
+  const d = typeof kur === 'string' ? new Date(kur) : kur;
+  const m = d.getMonth() + 1, dd = d.getDate();
+  return `${d.getFullYear()}-${m < 10 ? '0' : ''}${m}-${dd < 10 ? '0' : ''}${dd}`;
+}

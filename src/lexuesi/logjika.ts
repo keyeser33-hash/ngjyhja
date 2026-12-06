@@ -395,3 +395,81 @@ export const VONESA_E_NJOFTIMIT_MS = 450;
 export function vendiIKercimit(p: Pick<Pozicioni, 'faqja' | 'cfi'>): string {
   return `${p.faqja ?? ''}|${p.cfi ?? ''}`;
 }
+
+// ---- reading session (phase 3, rule 25): only active time counts
+
+/** After this long without a page move or a capture, time stops counting until the next activity. */
+export const SEANCA_IDLE_MS = 300_000;
+/** From this many active seconds on, "Mbaro" shows the closing card instead of closing at once. */
+export const SEANCA_KARTA_MIN_SEKONDA = 60;
+
+/** Immutable accumulator. `total`: counted ms up to `t`. `aktiv`: time of the last activity. `ne_plan`: the app is in the foreground. */
+export interface Akumulatori { total: number; t: number; aktiv: number; nePlan: boolean }
+
+/** Counts the time from `s.t` to `tani`, but never beyond `aktiv + IDLE`, and only while in the foreground. */
+function avanco(s: Akumulatori, tani: number): Akumulatori {
+  if (!(tani > s.t)) return s; // a clock that stands still or goes back adds nothing
+  const shtuar = s.nePlan ? Math.max(0, Math.min(tani, s.aktiv + SEANCA_IDLE_MS) - s.t) : 0;
+  return { ...s, total: s.total + shtuar, t: tani };
+}
+/** The book has just opened (counts as activity). `nePlan` false when the app is not in the foreground at that moment. */
+export function nisSeancen(tani: number, nePlan = true): Akumulatori { return { total: 0, t: tani, aktiv: tani, nePlan }; }
+/** A page move, a capture: the idle clock restarts. Activity while in the background is ignored for counting. */
+export function aktivitet(s: Akumulatori, tani: number): Akumulatori {
+  const a = avanco(s, tani);
+  return a.nePlan ? { ...a, aktiv: Math.max(a.aktiv, tani) } : a; // a report that arrives in the background is not the reader's doing
+}
+/** The app left the foreground: nothing counts until `plan`. */
+export function sfond(s: Akumulatori, tani: number): Akumulatori { return { ...avanco(s, tani), nePlan: false }; }
+/** The app is back in the foreground. Coming back is not activity by itself: if the idle limit has passed, it still waits for a move. */
+export function plan(s: Akumulatori, tani: number): Akumulatori {
+  const a = avanco(s, tani);
+  return { ...a, nePlan: true };
+}
+/** Whole active seconds so far. */
+export function sekondatAktive(s: Akumulatori, tani: number): number { return Math.floor(avanco(s, tani).total / 1000); }
+
+/** UUID v4 (crypto.randomUUID when present). The store replaces a session by id, so one id per opening. */
+export function krijoIdSeance(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string; getRandomValues?: (a: Uint8Array) => Uint8Array } }).crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Where the session started and ended. Choice (kept simple): `nga` is the saved place the book opened at (else the first reported place);
+ * `deri` is the last REAL reading position. A jump to an idea (rule 21) is not reading, so it never sets `deri`; a reader who only jumped
+ * ends where the saved place was (`deri` falls back to `nga`).
+ */
+export interface UdhetimiISeances { nga: number | null; deri: number | null; ngaFaqja: number | null; deriFaqja: number | null }
+export const UDHETIMI_BOSH: UdhetimiISeances = { nga: null, deri: null, ngaFaqja: null, deriFaqja: null };
+/** `ruajtur`: the saved place at opening (null for a book never read). `lexim`: true when this report is a real reading position, false for a jump landing. */
+export function udhetimiPasPozicionit(u: UdhetimiISeances, m: { perqind: number; faqja: number | null }, ruajtur: { perqind: number; faqja: number | null } | null, lexim: boolean): UdhetimiISeances {
+  const r = { ...u };
+  if (r.nga === null) { const burimi = ruajtur ?? m; r.nga = kufizo01(burimi.perqind); r.ngaFaqja = burimi.faqja; }
+  if (lexim) { r.deri = kufizo01(m.perqind); r.deriFaqja = m.faqja; }
+  return r;
+}
+
+export interface SeancaPerRuajtje { id: string; liberId: string; filloi: string; mbaroi: string; sekonda: number; ngaPerqind: number; deriPerqind: number; ide: number }
+export function ndertoSeancen(p: { id: string; liberId: string; filloi: number; mbaroi: number; sekonda: number; udhetimi: UdhetimiISeances; ide: number }): SeancaPerRuajtje {
+  const nga = kufizo01(p.udhetimi.nga ?? 0);
+  return {
+    id: p.id, liberId: p.liberId, filloi: new Date(p.filloi).toISOString(), mbaroi: new Date(p.mbaroi).toISOString(),
+    sekonda: Math.max(0, Math.floor(p.sekonda)), ngaPerqind: nga, deriPerqind: kufizo01(p.udhetimi.deri ?? nga), ide: Math.max(0, Math.floor(p.ide)),
+  };
+}
+
+/** Texts of the closing card. "18 min" (never under a minute here), "34% → 41%" (PDF with known pages: "f. 12 → f. 20"), "2 ide" or null. */
+export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | null; udhetimi: UdhetimiISeances; ide: number }): { koha: string; rruga: string; ide: string | null } {
+  const u = p.udhetimi;
+  const nga = u.nga ?? 0, deri = u.deri ?? nga;
+  const meFaqe = p.lloji === 'pdf' && u.ngaFaqja !== null && (u.deriFaqja ?? u.ngaFaqja) !== null;
+  const rruga = meFaqe ? `f. ${u.ngaFaqja} → f. ${u.deriFaqja ?? u.ngaFaqja}` : `${Math.round(kufizo01(nga) * 100)}% → ${Math.round(kufizo01(deri) * 100)}%`;
+  return { koha: `${Math.max(1, Math.floor(p.sekonda / 60))} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };
+}

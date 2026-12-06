@@ -12,7 +12,7 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
-import { ETIKETAT_E_ANEVE, celesiIBojes, etiketaESotme, karta, mesazhiIBojes } from './logjika';
+import { ETIKETAT_E_ANEVE, celesiIBojes, etiketaESotme, etiketaEButonitSot, karta, mesazhiIBojes } from './logjika';
 import { gjeometria } from './gjeometria';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
 
@@ -23,7 +23,7 @@ type Faza = 'ngarkim' | 'gati' | 'gabim';
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
-export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): ReactElement {
+export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; sotPret: number; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): ReactElement {
   const { vazhdo, kaLibra, aktiv, onShko, onVazhdo } = p;
   const bojaPara = p.boja;
   const bojaPareRef = useRef(bojaPara);
@@ -197,9 +197,10 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
                 style={[s.ana, { left: r.x, top: r.y, width: r.w, height: r.h }]}
                 onPress={() => onShko(a)}
                 accessibilityRole="button"
-                accessibilityLabel={ETIKETAT_E_ANEVE[a]}
+                accessibilityLabel={a === 'sot' ? etiketaEButonitSot(p.sotPret) : ETIKETAT_E_ANEVE[a]}
               >
                 <Text style={s.anaTekst} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{EMRAT_E_ANEVE[a]}</Text>
+                {a === 'sot' && p.sotPret > 0 && <View style={s.pika} pointerEvents="none" />}
               </Pressable>
             );
           })}
@@ -232,6 +233,7 @@ const s = StyleSheet.create({
   diag: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },
   shenim: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, marginTop: HAPESIRA.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },
   ana: { position: 'absolute', ...xham, borderRadius: RREZE.l, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.xs },
+  pika: { position: 'absolute', top: HAPESIRA.s, right: HAPESIRA.s, width: 10, height: 10, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.horizont },
   anaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '600' },
   karta: { position: 'absolute', ...xham, borderRadius: RREZE.m, justifyContent: 'center', paddingHorizontal: HAPESIRA.l },
   kartaPara: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, fontWeight: '600' },

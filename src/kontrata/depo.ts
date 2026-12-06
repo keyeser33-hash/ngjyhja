@@ -1,6 +1,7 @@
 // Contract: on-device storage, phases 1 and 2. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
-import type { Id, Ide, Liber, Pozicioni } from './modeli';
+import type { Id, Ide, Liber, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vendi } from './mesazhet';
+import type { Kur } from './modeli';
 
 /** Largest book file the app accepts (same limit the reader enforces). */
 export const MADHESIA_MAKS_LIBRIT = 40 * 1024 * 1024;
@@ -34,6 +35,14 @@ export const GJATESIA_MAKS_SHENIMIT = 2000;
 /** Ideas per body place. */
 export type NumratEIdeve = Record<Vendi, number>;
 
+/** Phase 3. An idea due for review, with its book title (null when the book was removed) and its review state. */
+export interface IdePerRikujtim { ide: Ide; titulliLibrit: string | null; rikujtim: Rikujtim; }
+/** Ideas due now (oldest due first) and, when none is due, when the next one comes (null when there is none at all). */
+export interface RikujtimetESotme { sot: IdePerRikujtim[]; tjetra: Kur | null; /** at least one idea exists (learnt ones included) */ kaIde: boolean; }
+/** Daily reading goal in minutes. */
+export const QELLIMET_DITORE = [10, 15, 20, 30, 45, 60] as const;
+export const QELLIMI_BAZE = 20;
+
 /** A failure the user can be told about in plain Albanian. `mesazhi` is ready to show; `detaji` is for logs only. */
 export class GabimDepoje extends Error {
   constructor(public readonly mesazhi: string, public readonly detaji?: string) { super(mesazhi); this.name = 'GabimDepoje'; }
@@ -66,4 +75,19 @@ export interface Depo {
   fshiIde(id: Id): Promise<void>;
   /** Ideas per place, every place present (0 when none). */
   numeroIdete(): Promise<NumratEIdeve>;
+
+  // ---- Phase 3: review and reading sessions.
+  /** Ideas due today: their review time falls on the phone's local day of `tani` or earlier (rule 24; an idea without a stored row is due
+   *  at kapur + 1 day). `tjetra`: the earliest review on a later local day. */
+  rikujtimet(tani: Kur): Promise<RikujtimetESotme>;
+  /** Stores the review state of one idea (one statement, insert or replace). An unknown idea is refused. */
+  ruajRikujtimin(r: Rikujtim): Promise<void>;
+  /** Stores a finished session. Sessions shorter than SEANCA_MIN_SEKONDA are not stored (resolves without writing). */
+  ruajSeancen(s: Seanca): Promise<void>;
+  /** Sessions that ended at or after `nga`, oldest first. */
+  listoSeancat(nga: Kur): Promise<Seanca[]>;
+  /** Daily goal in minutes, one of QELLIMET_DITORE (QELLIMI_BAZE when none stored or stored value is not allowed). */
+  merrQellimin(): Promise<number>;
+  ruajQellimin(minuta: number): Promise<void>;
 }
+export const SEANCA_MIN_SEKONDA = 20;

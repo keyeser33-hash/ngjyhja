@@ -1,14 +1,15 @@
 // Store for a browser (used only for checks): IndexedDB, book files kept as base64. Does not import expo-sqlite.
-import { GabimDepoje, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
-import type { Id, Ide, Liber, Pozicioni } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   bajtatENjeBase64, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
   rreshtNePozicion, titullUnik, type RreshtiLiber, type RreshtiPozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
-  type RreshtiIde,
+  type RreshtiIde, type RreshtiRikujtim, type RreshtiSeance,
+  GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet, seancatNga,
 } from './logjika';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
@@ -19,7 +20,10 @@ const POZICIONET = 'pozicionet';
 const CILESIMET = 'cilesimet';
 const SKEDARET = 'skedaret';
 const IDETE = 'idete';
+const RIKUJTIMET = 'rikujtimet';
+const SEANCAT = 'seancat';
 const CELESI_LEXIMI = 'leximi';
+const CELESI_QELLIMI = 'qellimi';
 
 /** MIGRIMET[i] takes the database from version i to i+1 (the IndexedDB version number). */
 const MIGRIMET: readonly ((db: IDBDatabase) => void)[] = [
@@ -32,6 +36,11 @@ const MIGRIMET: readonly ((db: IDBDatabase) => void)[] = [
   // 1 -> 2: ideas. No link to the books store: removing a book keeps its ideas.
   (db) => {
     db.createObjectStore(IDETE, { keyPath: 'id' }).createIndex('liber_id', 'liber_id');
+  },
+  // 2 -> 3: reviews and reading sessions. Sessions outlive a removed book; fshiIde removes the idea's review in the same transaction.
+  (db) => {
+    db.createObjectStore(RIKUJTIMET, { keyPath: 'ide_id' });
+    db.createObjectStore(SEANCAT, { keyPath: 'id' }).createIndex('mbaroi', 'mbaroi');
   },
 ];
 const VERSIONI = MIGRIMET.length;
@@ -193,7 +202,12 @@ export async function hapDepon(): Promise<Depo> {
     },
 
     async fshiIde(id: Id): Promise<void> {
-      try { await transaksion(baza, [IDETE], 'readwrite', (t) => nga(t.objectStore(IDETE).delete(id))); }
+      try {
+        await transaksion(baza, [IDETE, RIKUJTIMET], 'readwrite', async (t) => {
+          await nga(t.objectStore(IDETE).delete(id));
+          await nga(t.objectStore(RIKUJTIMET).delete(id));
+        });
+      }
       catch (e) { throw gabim('Ideja nuk u fshi. Provo përsëri.', e); }
     },
 
@@ -202,6 +216,55 @@ export async function hapDepon(): Promise<Depo> {
         const rr = await transaksion(baza, [IDETE], 'readonly', (t) => nga(t.objectStore(IDETE).getAll() as IDBRequest<RreshtiIde[]>));
         return numroIdetSipasVendit(rr);
       } catch (e) { throw gabim('Numrat e ideve nuk u lexuan.', e); }
+    },
+
+    async rikujtimet(tani: Kur): Promise<RikujtimetESotme> {
+      try {
+        return await transaksion(baza, [LIBRA, IDETE, RIKUJTIMET], 'readonly', async (t) => {
+          const ideteRr = await nga(t.objectStore(IDETE).getAll() as IDBRequest<RreshtiIde[]>);
+          const libra = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+          const rik = await nga(t.objectStore(RIKUJTIMET).getAll() as IDBRequest<RreshtiRikujtim[]>);
+          const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+          const sipasId = new Map(rik.map((r) => [r.ide_id, r]));
+          return llogaritRikujtimet(ideteRr.map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: titujt.get(r.liber_id) ?? null, rikujtim: sipasId.get(r.id) ?? null })), tani);
+        });
+      } catch (e) { throw gabim('Idetë për sot nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async ruajRikujtimin(r: Rikujtim): Promise<void> {
+      const p = pastroRikujtimin(r);
+      try {
+        await transaksion(baza, [IDETE, RIKUJTIMET], 'readwrite', async (t) => {
+          if (!(await nga(t.objectStore(IDETE).getKey(p.ide_id)))) throw new GabimDepoje(GABIM_IDEJA_PA_RIKUJTIM, `ide_id=${p.ide_id}`);
+          await nga(t.objectStore(RIKUJTIMET).put(p));
+        });
+      } catch (e) { throw gabim('Rikujtimi nuk u ruajt. Provo përsëri.', e); }
+    },
+
+    async ruajSeancen(s: Seanca): Promise<void> {
+      if (!seancaRuhet(s)) return;
+      try { await transaksion(baza, [SEANCAT], 'readwrite', (t) => nga(t.objectStore(SEANCAT).put(seancaNeRresht(s)))); }
+      catch (e) { throw gabim('Seanca nuk u ruajt.', e); }
+    },
+
+    async listoSeancat(nga_: Kur): Promise<Seanca[]> {
+      try {
+        const rr = await transaksion(baza, [SEANCAT], 'readonly', (t) => nga(t.objectStore(SEANCAT).getAll() as IDBRequest<RreshtiSeance[]>));
+        return seancatNga(rr.map(rreshtNeSeance), nga_);
+      } catch (e) { throw gabim('Seancat nuk u lexuan.', e); }
+    },
+
+    async merrQellimin(): Promise<number> {
+      try {
+        const r = await transaksion(baza, [CILESIMET], 'readonly', (t) => nga(t.objectStore(CILESIMET).get(CELESI_QELLIMI) as IDBRequest<{ celesi: string; vlera: string } | undefined>));
+        return pareQellimin(r?.vlera);
+      } catch (e) { throw gabim('Qëllimi nuk u lexua.', e); }
+    },
+
+    async ruajQellimin(minuta: number): Promise<void> {
+      if (!qellimIVlefshem(minuta)) throw new GabimDepoje(GABIM_QELLIMI, `minuta=${String(minuta)} jo nga ${QELLIMET_DITORE.join(',')}`);
+      try { await transaksion(baza, [CILESIMET], 'readwrite', (t) => nga(t.objectStore(CILESIMET).put({ celesi: CELESI_QELLIMI, vlera: String(minuta) }))); }
+      catch (e) { throw gabim(GABIM_QELLIMI, e); }
     },
   };
 }

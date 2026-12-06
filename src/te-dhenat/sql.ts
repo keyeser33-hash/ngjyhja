@@ -37,6 +37,28 @@ export const MIGRIMET: readonly string[] = [
    );
    CREATE INDEX idete_kapur ON idete (kapur);
    CREATE INDEX idete_liber_id ON idete (liber_id);`,
+  // 2 -> 3: reviews and reading sessions. No foreign keys: sessions outlive a removed book. The trigger removes an idea's review with it,
+  // so removing an idea stays one statement.
+  `CREATE TABLE rikujtimet (
+     ide_id TEXT PRIMARY KEY NOT NULL,
+     hapi INTEGER NOT NULL CHECK (hapi BETWEEN 0 AND 4),
+     radha_tjeter TEXT
+   );
+   CREATE TABLE seancat (
+     id TEXT PRIMARY KEY NOT NULL,
+     liber_id TEXT NOT NULL,
+     filloi TEXT NOT NULL,
+     mbaroi TEXT NOT NULL,
+     sekonda INTEGER NOT NULL,
+     nga_perqind REAL NOT NULL,
+     deri_perqind REAL NOT NULL,
+     ide INTEGER NOT NULL
+   );
+   CREATE INDEX seancat_mbaroi ON seancat (mbaroi);
+   CREATE TRIGGER idete_fshi_rikujtimin AFTER DELETE ON idete
+   BEGIN
+     DELETE FROM rikujtimet WHERE ide_id = OLD.id;
+   END;`,
 ];
 export const VERSIONI = MIGRIMET.length;
 
@@ -76,3 +98,15 @@ export function listoIdeteSql(f: { liberId?: string; vendi?: string }): { sql: s
     parametrat,
   };
 }
+
+// Phase 3. Each write is one statement.
+/** Every idea with its book title and its review row (r_ide_id is NULL when it has none). Due/next are computed in JS (logjika.llogaritRikujtimet). */
+export const LISTO_IDETE_PER_RIKUJTIM = `SELECT i.*, l.titulli AS titulli_librit, r.ide_id AS r_ide_id, r.hapi AS r_hapi, r.radha_tjeter AS r_radha_tjeter
+  FROM idete i LEFT JOIN rikujtimet r ON r.ide_id = i.id LEFT JOIN libra l ON l.id = i.liber_id`;
+export const RUAJ_RIKUJTIMIN = `INSERT INTO rikujtimet (ide_id, hapi, radha_tjeter)
+  SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM idete WHERE id = ?)
+  ON CONFLICT(ide_id) DO UPDATE SET hapi = excluded.hapi, radha_tjeter = excluded.radha_tjeter`;
+export const RUAJ_SEANCEN = `INSERT OR REPLACE INTO seancat (id, liber_id, filloi, mbaroi, sekonda, nga_perqind, deri_perqind, ide) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+/** Sessions that ended at or after ?, oldest first (ISO UTC strings sort as times). */
+export const LISTO_SEANCAT = `SELECT * FROM seancat WHERE mbaroi >= ? ORDER BY mbaroi ASC, id ASC`;
+export const CELESI_QELLIMI = 'qellimi';

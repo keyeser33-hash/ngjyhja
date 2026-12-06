@@ -2,15 +2,16 @@
 // Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type * as FileSystemModuli from 'expo-file-system';
-import { GabimDepoje, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
-import type { Id, Ide, Liber, Pozicioni } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
-  type RreshtiIde, type RreshtiLiber, type RreshtiPozicion,
+  type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiSeance,
+  GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
 } from './logjika';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
 import * as SQL from './sql';
@@ -247,6 +248,47 @@ export async function hapDepon(): Promise<Depo> {
         for (const r of rreshtat) if (vendiIVlefshem(r.vendi)) n[r.vendi] = r.n;
         return n;
       } catch (e) { throw gabim('Numrat e ideve nuk u lexuan.', e); }
+    },
+
+    async rikujtimet(tani: Kur): Promise<RikujtimetESotme> {
+      try {
+        const rr = await baza.getAllAsync<RreshtiIde & { titulli_librit: string | null; r_ide_id: string | null; r_hapi: number | null; r_radha_tjeter: string | null }>(SQL.LISTO_IDETE_PER_RIKUJTIM);
+        return llogaritRikujtimet(rr.map((r) => ({
+          ide: rreshtNeIde(r), titulliLibrit: r.titulli_librit ?? null,
+          rikujtim: r.r_ide_id === null ? null : { ide_id: r.r_ide_id, hapi: r.r_hapi ?? 0, radha_tjeter: r.r_radha_tjeter ?? null },
+        })), tani);
+      } catch (e) { throw gabim('Idetë për sot nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async ruajRikujtimin(r: Rikujtim): Promise<void> {
+      const p = pastroRikujtimin(r);
+      let ndryshime: number;
+      try { ndryshime = (await baza.runAsync(SQL.RUAJ_RIKUJTIMIN, [p.ide_id, p.hapi, p.radha_tjeter, p.ide_id])).changes; }
+      catch (e) { throw gabim('Rikujtimi nuk u ruajt. Provo përsëri.', e); }
+      if (ndryshime === 0) throw new GabimDepoje(GABIM_IDEJA_PA_RIKUJTIM, `ide_id=${p.ide_id}`);
+    },
+
+    async ruajSeancen(s: Seanca): Promise<void> {
+      if (!seancaRuhet(s)) return;
+      const r = seancaNeRresht(s);
+      try { await baza.runAsync(SQL.RUAJ_SEANCEN, [r.id, r.liber_id, r.filloi, r.mbaroi, r.sekonda, r.nga_perqind, r.deri_perqind, r.ide]); }
+      catch (e) { throw gabim('Seanca nuk u ruajt.', e); }
+    },
+
+    async listoSeancat(nga: Kur): Promise<Seanca[]> {
+      try { return (await baza.getAllAsync<RreshtiSeance>(SQL.LISTO_SEANCAT, [nga])).map(rreshtNeSeance); }
+      catch (e) { throw gabim('Seancat nuk u lexuan.', e); }
+    },
+
+    async merrQellimin(): Promise<number> {
+      try { return pareQellimin((await baza.getFirstAsync<{ vlera: string }>(SQL.MERR_CILESIMET, [SQL.CELESI_QELLIMI]))?.vlera); }
+      catch (e) { throw gabim('Qëllimi nuk u lexua.', e); }
+    },
+
+    async ruajQellimin(minuta: number): Promise<void> {
+      if (!qellimIVlefshem(minuta)) throw new GabimDepoje(GABIM_QELLIMI, `minuta=${String(minuta)} jo nga ${QELLIMET_DITORE.join(',')}`);
+      try { await baza.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_QELLIMI, String(minuta)]); }
+      catch (e) { throw gabim(GABIM_QELLIMI, e); }
     },
   };
 }

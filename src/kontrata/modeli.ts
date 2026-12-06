@@ -26,4 +26,9 @@ export interface Plan { id: Id; ideId: Id; veprimi: string; afati: Kur | null; k
 
 /** Spaced review: the idea comes back after 1, 7, 30 and 90 days. */
 export const HAPAT_E_RIKUJTIMIT = [1, 7, 30, 90] as const;
+/** `hapi`: reviews done (0 = none yet). `radhaTjeter`: when the idea comes back; null once all four steps are done (learnt).
+ *  An idea with no stored Rikujtim behaves as { hapi: 0, radhaTjeter: kapur + 1 day } (phase 3). */
 export interface Rikujtim { ideId: Id; hapi: 0 | 1 | 2 | 3 | 4; radhaTjeter: Kur | null; }
+
+/** One reading session (phase 3). `sekonda`: active reading time only. `ngaPerqind`/`deriPerqind`: 0..1. */
+export interface Seanca { id: Id; liberId: Id; filloi: Kur; mbaroi: Kur; sekonda: number; ngaPerqind: number; deriPerqind: number; ide: number; }
