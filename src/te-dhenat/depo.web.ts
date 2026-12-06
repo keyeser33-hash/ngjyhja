@@ -1,10 +1,10 @@
 // Store for a browser (used only for checks): IndexedDB, book files kept as base64. Does not import expo-sqlite.
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   bajtatENjeBase64, gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
-  liberNeRresht, librinERi, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
+  liberNeRresht, librinERi, librinERiMePrejardhje, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
   rreshtNePozicion, titullUnik, type RreshtiLiber, type RreshtiPozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
@@ -24,11 +24,12 @@ const IDETE = 'idete';
 const RIKUJTIMET = 'rikujtimet';
 const SEANCAT = 'seancat';
 const PLANET = 'planet';
+const INDEKSI_BURIMI = 'burimi';
 const CELESI_LEXIMI = 'leximi';
 const CELESI_QELLIMI = 'qellimi';
 
-/** MIGRIMET[i] takes the database from version i to i+1 (the IndexedDB version number). */
-const MIGRIMET: readonly ((db: IDBDatabase) => void)[] = [
+/** MIGRIMET[i] takes the database from version i to i+1 (the IndexedDB version number). `t` is the upgrade transaction (for changing an existing store). */
+const MIGRIMET: readonly ((db: IDBDatabase, t: IDBTransaction) => void)[] = [
   (db) => {
     db.createObjectStore(LIBRA, { keyPath: 'id' });
     db.createObjectStore(POZICIONET, { keyPath: 'liber_id' });
@@ -50,6 +51,10 @@ const MIGRIMET: readonly ((db: IDBDatabase) => void)[] = [
     s.createIndex('ide_id', 'ide_id');
     s.createIndex('liber_id', 'liber_id');
   },
+  // 4 -> 5: free books. A unique index on `burimi`: rows without one (picked files, null or missing) are not in the index, so they never clash.
+  (_db, t) => {
+    t.objectStore(LIBRA).createIndex('burimi', 'burimi', { unique: true });
+  },
 ];
 const VERSIONI = MIGRIMET.length;
 
@@ -57,7 +62,7 @@ function hapIdb(): Promise<IDBDatabase> {
   return new Promise((zgjidh, refuzo) => {
     if (typeof indexedDB === 'undefined') { refuzo(new Error('indexedDB mungon')); return; }
     const k = indexedDB.open(EMRI_DB, VERSIONI);
-    k.onupgradeneeded = (ev) => { for (let v = ev.oldVersion; v < VERSIONI; v++) MIGRIMET[v](k.result); };
+    k.onupgradeneeded = (ev) => { for (let v = ev.oldVersion; v < VERSIONI; v++) MIGRIMET[v](k.result, k.transaction as IDBTransaction); };
     k.onsuccess = () => zgjidh(k.result);
     k.onerror = () => refuzo(k.error ?? new Error('indexedDB.open dështoi'));
     k.onblocked = () => refuzo(new Error('indexedDB.open u bllokua'));
@@ -110,7 +115,14 @@ export async function hapDepon(): Promise<Depo> {
       try { return await listo(); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
     },
 
-    async shtoLiber(s: SkedarIZgjedhur): Promise<Liber> {
+    async shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
+      if (prejardhja) {
+        // Already on the shelf: nothing is stored. (Checked again inside the write transaction below, which settles a race.)
+        let ekziston: RreshtiLiber | undefined;
+        try { ekziston = await transaksion(baza, [LIBRA], 'readonly', (t) => nga(t.objectStore(LIBRA).index(INDEKSI_BURIMI).get(prejardhja.burimi) as IDBRequest<RreshtiLiber | undefined>)); }
+        catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
+        if (ekziston) return rreshtNeLiber(ekziston);
+      }
       kontrolloMadhesine(s.madhesia);
       if (!s.base64) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa base64');
       const b64 = s.base64;
@@ -119,16 +131,23 @@ export async function hapDepon(): Promise<Depo> {
       if (!lloji) throw new GabimDepoje(GABIM_JO_LIBER);
 
       const id = krijoId();
-      const liber = librinERi(id, s.emri, lloji, `${SKEDARET}/${id}`);
+      const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, `${SKEDARET}/${id}`, prejardhja) : librinERi(id, s.emri, lloji, `${SKEDARET}/${id}`);
+      let tjeter: RreshtiLiber | undefined;
       try {
         // One transaction: the file and the row go in together or not at all, so no orphan file is left behind.
         await transaksion(baza, [LIBRA, SKEDARET], 'readwrite', async (t) => {
+          if (prejardhja) {
+            // Write transactions on the books store run one after another, so this check and the add below cannot interleave with another call.
+            tjeter = await nga(t.objectStore(LIBRA).index(INDEKSI_BURIMI).get(prejardhja.burimi) as IDBRequest<RreshtiLiber | undefined>);
+            if (tjeter) return;
+          }
           const ekzistuesit = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
           liber.titulli = titullUnik(liber.titulli, ekzistuesit.map((r) => r.titulli));
           await nga(t.objectStore(SKEDARET).put({ id, base64: b64 }));
           await nga(t.objectStore(LIBRA).add(liberNeRresht(liber)));
         });
       } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
+      if (tjeter) return rreshtNeLiber(tjeter);
       return liber;
     },
 

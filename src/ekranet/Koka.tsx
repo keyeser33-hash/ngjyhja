@@ -3,18 +3,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 
 /** Header shared by every screen here: a visible back button and the place name. */
-export function Koka(p: { titulli: string; onMbrapa: () => void }): JSX.Element {
+export function Koka(p: { titulli: string; onMbrapa: () => void; /** Where back goes; the figure unless said otherwise. */ mbrapaTe?: string }): JSX.Element {
+  const ku = p.mbrapaTe ?? 'Figura';
   return (
     <View style={s.rresht}>
       <Pressable
         onPress={p.onMbrapa}
         accessibilityRole="button"
-        accessibilityLabel="Kthehu te figura"
+        accessibilityLabel={`Kthehu te ${p.mbrapaTe ?? 'figura'}`}
         hitSlop={4}
         style={({ pressed }) => [s.mbrapa, pressed && s.shtypur]}
       >
         <Text style={s.shigjeta}>‹</Text>
-        <Text style={s.mbrapaTekst}>Figura</Text>
+        <Text style={s.mbrapaTekst}>{ku}</Text>
       </Pressable>
       <Text accessibilityRole="header" style={s.titulli} numberOfLines={1}>{p.titulli}</Text>
     </View>

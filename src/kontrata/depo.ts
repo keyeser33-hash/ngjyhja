@@ -1,4 +1,4 @@
-// Contract: on-device storage, phases 1 and 2. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
+// Contract: on-device storage, phases 1 to 5. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
 import type { Id, Ide, Liber, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vendi } from './mesazhet';
 import type { Kur } from './modeli';
@@ -50,6 +50,11 @@ export interface PlanIRi { ideId: Id; veprimi: string; afati: Kur | null; }
 export interface PlanNeRruge { plan: Plan; ide: Ide | null; liberId: Id | null; titulliLibrit: string | null; }
 export const GJATESIA_MAKS_VEPRIMIT = 200;
 
+/** Phase 5. Where a downloaded book came from. `titulli` is trimmed and cut to GJATESIA_MAKS_TITULLIT (empty falls back to the file
+ *  name); `autori` trimmed, empty becomes null; `burimi` is the free book's `celesi` (rafti.ts), never empty. */
+export interface PrejardhjaELibrit { titulli: string; autori: string | null; burimi: string; }
+export const GJATESIA_MAKS_TITULLIT = 200;
+
 /** A failure the user can be told about in plain Albanian. `mesazhi` is ready to show; `detaji` is for logs only. */
 export class GabimDepoje extends Error {
   constructor(public readonly mesazhi: string, public readonly detaji?: string) { super(mesazhi); this.name = 'GabimDepoje'; }
@@ -59,8 +64,10 @@ export interface Depo {
   /** Newest reading first, then newest added. */
   listoLibrat(): Promise<LiberNeRaft[]>;
   /** Copies the file into the app's own folder (the original is untouched), detects PDF or EPUB with `llojiNgaKoka` (ndihmese.ts),
-   *  refuses anything else and anything over MADHESIA_MAKS_LIBRIT. The title starts as the file name without its extension. */
-  shtoLiber(s: SkedarIZgjedhur): Promise<Liber>;
+   *  refuses anything else and anything over MADHESIA_MAKS_LIBRIT. The title starts as the file name without its extension.
+   *  Phase 5: with `prejardhja` (a downloaded book) the title and author come from it and `burimi` is kept with the book; when a book
+   *  with the same `burimi` is already on the shelf, that book is returned and nothing is copied (also when two calls race). */
+  shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber>;
   /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. */
   fshiLiber(id: Id): Promise<void>;
   /** The book file as base64, for the reader page. */

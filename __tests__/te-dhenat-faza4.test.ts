@@ -7,8 +7,8 @@ const ide = (id: string): Ide => ({ id, liberId: 'L', vendi: 'duart', teksti: 't
 const rr = (id: string, krijuar: string, p: Partial<RreshtiPlan> = {}): RreshtiPlan => ({ id, ide_id: 'i', liber_id: 'L', veprimi: 'v', afati: null, kryer: null, si_shkoi: null, krijuar, ...p });
 
 describe('te-dhenat faza 4: SQL text', () => {
-  test('VERSIONI is 4; planet has no REFERENCES and no trigger; indexes on ide_id and liber_id', () => {
-    expect(SQL.VERSIONI).toBe(4);
+  test('VERSIONI is 5; planet has no REFERENCES and no trigger; indexes on ide_id and liber_id', () => {
+    expect(SQL.VERSIONI).toBe(5);
     const m = SQL.MIGRIMET[3];
     expect(m).toMatch(/CREATE TABLE planet/);
     for (const k of ['id TEXT PRIMARY KEY NOT NULL', 'ide_id TEXT NOT NULL', 'liber_id TEXT NOT NULL', 'veprimi TEXT NOT NULL', 'afati TEXT', 'kryer TEXT', 'si_shkoi TEXT', 'krijuar TEXT NOT NULL']) expect(m).toContain(k);
@@ -16,7 +16,7 @@ describe('te-dhenat faza 4: SQL text', () => {
     expect(m).toMatch(/CREATE INDEX \w+ ON planet \(liber_id\)/);
     expect(m).not.toMatch(/REFERENCES/i);
     expect(m).not.toMatch(/TRIGGER/i);
-    expect(SQL.MIGRIMET).toHaveLength(4);
+    expect(SQL.MIGRIMET).toHaveLength(5);
   });
   test('writes are single statements; the insert checks the idea', () => {
     expect(SQL.SHTO_PLANIN).toMatch(/INSERT INTO planet \([^)]*liber_id[^)]*\)\s+SELECT \?, i\.id, i\.liber_id[\s\S]*FROM idete i WHERE i\.id = \?/);

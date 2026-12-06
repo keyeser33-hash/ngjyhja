@@ -11,6 +11,9 @@ export interface Liber {
   /** Path inside the app's own folder; null for a paper book. */
   skedari: string | null;
   faqeGjithsej: number | null; shtuar: Kur; mbaruar: Kur | null;
+  /** Phase 5: the free book's key (`gutenberg:2680`, `wikisource:mul:<title>`) for a downloaded book; absent or null for a file the
+   *  user picked. */
+  burimi?: string | null;
 }
 
 /** Where the reader is. PDF: page number. EPUB: a CFI string. Paper: page number typed by hand. `perqind` is a fraction 0..1 (0.38 is shown as "38%"). */

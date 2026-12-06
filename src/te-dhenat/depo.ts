@@ -2,12 +2,12 @@
 // Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type * as FileSystemModuli from 'expo-file-system';
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
-  liberNeRresht, librinERi, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
+  liberNeRresht, librinERi, librinERiMePrejardhje, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiSeance,
@@ -63,8 +63,9 @@ export async function hapDepon(): Promise<Depo> {
   let db: SQLiteDatabase | null = null;
   let anuluar = false;
   const hap = (async () => {
-    const sqlite = await import('expo-sqlite');
-    fs = await import('expo-file-system');
+    // `require` (not `import()`): same lazy loading under Metro, and it runs under Jest, where a dynamic import needs a Node flag.
+    const sqlite = require('expo-sqlite') as typeof import('expo-sqlite');
+    fs = require('expo-file-system') as FS;
     const hapur = await sqlite.openDatabaseAsync(SQL.EMRI_DB);
     db = hapur;
     if (anuluar) { await mbyll(hapur); throw new Error('hapja u anulua nga afati'); }
@@ -98,7 +99,18 @@ export async function hapDepon(): Promise<Depo> {
     return renditLibrat(libra.map((r) => ({ liber: rreshtNeLiber(r), pozicioni: sipasId.get(r.id) ?? null })));
   }
 
-  async function shtoBrenda(s: SkedarIZgjedhur): Promise<Liber> {
+  async function gjejNgaBurimi(burimi: string): Promise<Liber | null> {
+    const r = await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN_NGA_BURIMI, [burimi]);
+    return r ? rreshtNeLiber(r) : null;
+  }
+
+  async function shtoBrenda(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
+    if (prejardhja) {
+      // Already on the shelf: nothing is copied (the caller's cache copy is removed by shtoLiber).
+      let ekziston: Liber | null;
+      try { ekziston = await gjejNgaBurimi(prejardhja.burimi); } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
+      if (ekziston) return ekziston;
+    }
     kontrolloMadhesine(s.madhesia);
     if (!s.uri) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa uri');
     const burimi = new fs.File(s.uri);
@@ -126,13 +138,20 @@ export async function hapDepon(): Promise<Depo> {
     }
     if (!lloji) { hiqSkedarin(kopja); throw new GabimDepoje(GABIM_JO_LIBER); }
 
-    const liber = librinERi(id, s.emri, lloji, shtegu);
+    const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, shtegu, prejardhja) : librinERi(id, s.emri, lloji, shtegu);
     try {
       liber.titulli = titullUnik(liber.titulli, (await baza.getAllAsync<{ titulli: string }>(SQL.LISTO_TITUJT)).map((x) => x.titulli));
       const r = liberNeRresht(liber);
-      await baza.runAsync(SQL.SHTO_LIBRIN, [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar]);
+      const vlerat = [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar];
+      // One statement either way. With a burimi, the unique index refuses a second book with the same key.
+      if (prejardhja) await baza.runAsync(SQL.SHTO_LIBRIN_ME_BURIM, [...vlerat, prejardhja.burimi]);
+      else await baza.runAsync(SQL.SHTO_LIBRIN, vlerat);
     } catch (e) {
       hiqSkedarin(kopja);
+      if (prejardhja) {
+        // Another call may have stored the same book meanwhile: then that book is the answer.
+        try { const tjeter = await gjejNgaBurimi(prejardhja.burimi); if (tjeter) return tjeter; } catch { /* report the first failure */ }
+      }
       throw gabim('Libri nuk u ruajt. Provo përsëri.', e);
     }
     return liber;
@@ -143,9 +162,9 @@ export async function hapDepon(): Promise<Depo> {
       try { return await listo(); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
     },
 
-    async shtoLiber(s: SkedarIZgjedhur): Promise<Liber> {
+    async shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
       // The picker's cache copy goes away whether the add succeeds, is refused or fails.
-      try { return await shtoBrenda(s); } finally { if (s.uri) hiqKopjenENgaCache(s.uri); }
+      try { return await shtoBrenda(s, prejardhja); } finally { if (s.uri) hiqKopjenENgaCache(s.uri); }
     },
 
     fshiLiber(id: Id): Promise<void> {

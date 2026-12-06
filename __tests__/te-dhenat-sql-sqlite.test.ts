@@ -113,4 +113,45 @@ nese('SQL-i i telefonit në SQLite të vërtetë', () => {
     d.prepare(S.FSHI_IDENE).run('J1');
     expect(d.prepare(S.LISTO_PLANET).all()[0]).toMatchObject({ i_id: null, liber_id: 'B1', titulli_librit: 'Rruga' });
   });
+  test('free books (phase 5): migration 4 -> 5 over existing data; two NULLs allowed, a duplicate burimi refused, lookup by burimi', () => {
+    const d = new DatabaseSync!(':memory:');
+    d.exec(S.NDEZ_CELESAT_E_HUAJ);
+    for (let v = 0; v < 4; v++) { d.exec('BEGIN'); d.exec(S.MIGRIMET[v]); d.exec(S.VENDOS_VERSIONIN(v + 1)); d.exec('COMMIT'); }
+    d.prepare(S.SHTO_LIBRIN).run('A1', 'Libri im', null, 'pdf', 'librat/A1.bin', null, '2026-11-01T00:00:00.000Z', null);
+    d.prepare(S.RUAJ_POZICIONIN).run('A1', 2, null, 0.1, '2026-11-02T00:00:00.000Z');
+    // a phone at version 4 also holds the person's own work: an idea with its review, a reading session and an action
+    d.prepare(S.SHTO_IDENE).run('J1', 'A1', 'koka', 'Fjali', 2, null, '2026-11-02T00:00:00.000Z', 'A1');
+    d.prepare(S.RUAJ_RIKUJTIMIN).run('J1', 1, '2026-11-09T00:00:00.000Z', 'J1');
+    d.prepare(S.RUAJ_SEANCEN).run('S1', 'A1', '2026-11-02T10:00:00.000Z', '2026-11-02T10:20:00.000Z', 1200, 0, 0.1, 1);
+    d.prepare(S.SHTO_PLANIN).run('P1', 'Ta provoj', null, '2026-11-03T00:00:00.000Z', 'J1');
+    const pune = () => ['idete', 'rikujtimet', 'seancat', 'planet'].map((t) => d.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n);
+    expect(pune()).toEqual([1, 1, 1, 1]);
+    d.exec('BEGIN'); d.exec(S.MIGRIMET[4]); d.exec(S.VENDOS_VERSIONIN(5)); d.exec('COMMIT');
+    expect(pune()).toEqual([1, 1, 1, 1]);
+    expect(d.prepare(S.LISTO_PLANET).all()[0]).toMatchObject({ id: 'P1', liber_id: 'A1', titulli_librit: 'Libri im' });
+    expect(d.prepare(S.LEXO_VERSIONIN).get().user_version).toBe(5);
+    // the old book survives, its burimi is NULL, its position is intact
+    expect(d.prepare(S.LISTO_LIBRAT).all()).toEqual([expect.objectContaining({ id: 'A1', titulli: 'Libri im', burimi: null })]);
+    expect(d.prepare(S.LISTO_POZICIONET).all()).toHaveLength(1);
+
+    // more picked files (burimi NULL): allowed, with or without the column in the statement
+    expect(ndr(d.prepare(S.SHTO_LIBRIN).run('A2', 'Tjetri', null, 'epub', 'librat/A2.bin', null, '2026-11-03T00:00:00.000Z', null))).toBe(1);
+    const shto = (id: string, burimi: string | null) => ndr(d.prepare(S.SHTO_LIBRIN_ME_BURIM).run(id, 'T ' + id, null, 'epub', `librat/${id}.bin`, null, '2026-12-01T00:00:00.000Z', null, burimi));
+    expect(shto('A3', null)).toBe(1);
+    expect(shto('A4', null)).toBe(1); // two NULLs side by side
+    expect(shto('G1', 'gutenberg:2680')).toBe(1);
+    expect(() => shto('G2', 'gutenberg:2680')).toThrow(/UNIQUE/); // the same key again is refused
+    expect(shto('G3', 'wikisource:mul:Fjalët e Qiririt')).toBe(1);
+    expect(shto('G4', 'Gutenberg:2680')).toBe(1); // keys are compared exactly (the app always builds them the same way)
+    expect(d.prepare('SELECT COUNT(*) AS n FROM libra').get().n).toBe(7);
+
+    expect(d.prepare(S.MERR_LIBRIN_NGA_BURIMI).get('gutenberg:2680')).toMatchObject({ id: 'G1', burimi: 'gutenberg:2680' });
+    expect(d.prepare(S.MERR_LIBRIN_NGA_BURIMI).get('gutenberg:1')).toBeUndefined();
+    expect(d.prepare(S.MERR_LIBRIN_NGA_BURIMI).get('wikisource:mul:Fjalët e Qiririt')).toMatchObject({ id: 'G3' });
+    // removing the book frees its key
+    d.prepare(S.FSHI_LIBRIN).run('G1');
+    expect(shto('G5', 'gutenberg:2680')).toBe(1);
+    // the index is partial: the query planner may use it for lookups, and it is declared WHERE burimi IS NOT NULL
+    expect(d.prepare("SELECT sql FROM sqlite_master WHERE name = 'libra_burimi'").get().sql).toMatch(/WHERE burimi IS NOT NULL/);
+  });
 });

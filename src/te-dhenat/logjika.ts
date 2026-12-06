@@ -7,6 +7,8 @@ import {
   GabimDepoje,
   GJATESIA_MAKS_IDES,
   GJATESIA_MAKS_SHENIMIT,
+  GJATESIA_MAKS_TITULLIT,
+  type PrejardhjaELibrit,
   GJATESIA_MAKS_VEPRIMIT,
   type PlanNeRruge,
   type CilesimetLeximit,
@@ -31,6 +33,8 @@ export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
 export interface RreshtiLiber {
   id: string; titulli: string; autori: string | null; lloji: string; skedari: string | null;
   faqe_gjithsej: number | null; shtuar: string; mbaruar: string | null;
+  /** Phase 5: the free book's key; null or missing for a picked file (rows from before version 5 have no such field). */
+  burimi?: string | null;
 }
 export interface RreshtiPozicion {
   liber_id: string; faqja: number | null; cfi: string | null; perqind: number; ndryshuar: string;
@@ -110,21 +114,33 @@ export function krijoId(): Id {
 export function tani(): Kur { return new Date().toISOString(); }
 
 export function librinERi(id: Id, emri: string, lloji: 'pdf' | 'epub', skedari: string, shtuar: Kur = tani()): Liber {
-  return { id, titulli: pastroTitullin(emri), autori: null, lloji, skedari, faqeGjithsej: null, shtuar, mbaruar: null };
+  return { id, titulli: pastroTitullin(emri), autori: null, lloji, skedari, faqeGjithsej: null, shtuar, mbaruar: null, burimi: null };
 }
 
 function llojiNgaRreshti(v: string): LlojiLibrit { return v === 'pdf' || v === 'epub' || v === 'leter' ? v : 'pdf'; }
 
+/** Phase 5. A new book from a download: the title and author come from `p` when they say something, else the file-name rule applies.
+ *  Title: whitespace collapsed (Gutenberg titles carry line breaks), trimmed, cut to GJATESIA_MAKS_TITULLIT. Author: trimmed, empty -> null. */
+export function librinERiMePrejardhje(id: Id, emri: string, lloji: 'pdf' | 'epub', skedari: string, p: PrejardhjaELibrit, shtuar: Kur = tani()): Liber {
+  const liber = librinERi(id, emri, lloji, skedari, shtuar);
+  const titulli = String(p.titulli ?? '').replace(/\s+/g, ' ').trim().slice(0, GJATESIA_MAKS_TITULLIT).trim();
+  if (titulli !== '') liber.titulli = titulli;
+  const autori = typeof p.autori === 'string' ? p.autori.trim() : '';
+  liber.autori = autori === '' ? null : autori;
+  liber.burimi = p.burimi;
+  return liber;
+}
+
 export function rreshtNeLiber(r: RreshtiLiber): Liber {
   return {
     id: r.id, titulli: r.titulli, autori: r.autori ?? null, lloji: llojiNgaRreshti(r.lloji), skedari: r.skedari ?? null,
-    faqeGjithsej: r.faqe_gjithsej ?? null, shtuar: r.shtuar, mbaruar: r.mbaruar ?? null,
+    faqeGjithsej: r.faqe_gjithsej ?? null, shtuar: r.shtuar, mbaruar: r.mbaruar ?? null, burimi: r.burimi ?? null,
   };
 }
 export function liberNeRresht(l: Liber): RreshtiLiber {
   return {
     id: l.id, titulli: l.titulli, autori: l.autori, lloji: l.lloji, skedari: l.skedari,
-    faqe_gjithsej: l.faqeGjithsej, shtuar: l.shtuar, mbaruar: l.mbaruar,
+    faqe_gjithsej: l.faqeGjithsej, shtuar: l.shtuar, mbaruar: l.mbaruar, burimi: l.burimi ?? null,
   };
 }
 export function rreshtNePozicion(r: RreshtiPozicion): Pozicioni {

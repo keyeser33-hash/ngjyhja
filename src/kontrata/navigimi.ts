@@ -10,6 +10,8 @@ export type Ana = 'sot' | 'thesari' | 'rruga' | 'biblioteka';
 export type Vendndodhja =
   | { ku: 'bota' }
   | { ku: Ana }
+  /** Phase 5: the free shelf, opened from Biblioteka; back returns to Biblioteka. */
+  | { ku: 'rafti' }
   /** `te`: open at a caught idea instead of the saved place (phase 2, from Thesari). Not a reading step: it never overwrites the saved place. */
   | { ku: 'lexim'; liberId: Id; te?: VendiNeLiber };
 

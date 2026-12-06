@@ -72,6 +72,10 @@ export const MIGRIMET: readonly string[] = [
    );
    CREATE INDEX planet_ide_id ON planet (ide_id);
    CREATE INDEX planet_liber_id ON planet (liber_id);`,
+  // 4 -> 5: free books. `burimi` is the free book's key; NULL for a file the user picked. The unique index covers only non-null values,
+  // so any number of picked files may stay NULL while one downloaded book can never be stored twice.
+  `ALTER TABLE libra ADD COLUMN burimi TEXT;
+   CREATE UNIQUE INDEX libra_burimi ON libra (burimi) WHERE burimi IS NOT NULL;`,
 ];
 export const VERSIONI = MIGRIMET.length;
 
@@ -84,6 +88,9 @@ export const LISTO_POZICIONET = `SELECT * FROM pozicionet`;
 export const LISTO_TITUJT = `SELECT titulli FROM libra`;
 export const MERR_LIBRIN = `SELECT * FROM libra WHERE id = ?`;
 export const SHTO_LIBRIN = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+/** Phase 5: a downloaded book. One statement; the unique index refuses a second book with the same burimi. */
+export const SHTO_LIBRIN_ME_BURIM = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar, burimi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+export const MERR_LIBRIN_NGA_BURIMI = `SELECT * FROM libra WHERE burimi = ?`;
 export const FSHI_LIBRIN = `DELETE FROM libra WHERE id = ?`;
 export const MERR_POZICIONIN = `SELECT * FROM pozicionet WHERE liber_id = ?`;
 export const RUAJ_POZICIONIN = `INSERT INTO pozicionet (liber_id, faqja, cfi, perqind, ndryshuar) VALUES (?, ?, ?, ?, ?)
