@@ -2,7 +2,7 @@
 // on both stores, so one suite is run against each. Only the Depo interface is used here; what needs a store's internals is in the two files.
 // (Not a test file: jest's testMatch wants `.test.ts`.)
 import { GabimDepoje, MADHESIA_MAKS_LIBRIT, type Depo, type SkedarIZgjedhur } from '../src/kontrata/depo';
-import { PREFERENCAT_BAZE } from '../src/kontrata/aplikacioni';
+import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT } from '../src/kontrata/aplikacioni';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve } from '../src/kontrata/kopja';
 
 export interface Ndertuesi {
@@ -55,7 +55,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
     test('changes only the parts given and returns the result; kujtesa is replaced as a whole', async () => {
       expect(await depo.ndryshoPreferencat({ hapatEPare: TANI })).toEqual({ ...PREFERENCAT_BAZE, hapatEPare: TANI });
       const b = await depo.ndryshoPreferencat({ kujtesa: { ndezur: true, ora: { ora: 7, minuta: 45 } } });
-      expect(b).toEqual({ kujtesa: { ndezur: true, ora: { ora: 7, minuta: 45 } }, hapatEPare: TANI, kopjaEFundit: null });
+      expect(b).toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: true, ora: { ora: 7, minuta: 45 } }, hapatEPare: TANI, kopjaEFundit: null });
       const c = await depo.ndryshoPreferencat({ kopjaEFundit: '2026-12-06T09:00:00.000Z' });
       expect(c.kujtesa).toEqual(b.kujtesa);
       expect(c.hapatEPare).toBe(TANI);
@@ -70,7 +70,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
         depo.ndryshoPreferencat({ kujtesa: { ndezur: true, ora: { ora: 19, minuta: 30 } } }),
         depo.ndryshoPreferencat({ kopjaEFundit: TANI }),
       ]);
-      expect(await depo.merrPreferencat()).toEqual({ kujtesa: { ndezur: true, ora: { ora: 19, minuta: 30 } }, hapatEPare: TANI, kopjaEFundit: TANI });
+      expect(await depo.merrPreferencat()).toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: true, ora: { ora: 19, minuta: 30 } }, hapatEPare: TANI, kopjaEFundit: TANI });
     });
     test('a time that is not a time is refused and nothing changes; a bad hour in kujtesa falls back to the default hour', async () => {
       await depo.ndryshoPreferencat({ hapatEPare: TANI });
@@ -98,7 +98,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
 
     test('an empty store exports the envelope with seven empty lists', async () => {
       const k = await ku.eksporto(TANI);
-      expect(k).toEqual({ lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: TANI, aplikacioni: '1.0.0', libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] });
+      expect(k).toEqual({ lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: TANI, aplikacioni: VERSIONI_I_APLIKACIONIT, libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] });
     });
 
     test('export holds every row and no file path or preference; it survives JSON', async () => {

@@ -481,3 +481,8 @@ export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | nul
   const rruga = meFaqe ? `f. ${u.ngaFaqja} → f. ${u.deriFaqja ?? u.ngaFaqja}` : `${Math.round(kufizo01(nga) * 100)}% → ${Math.round(kufizo01(deri) * 100)}%`;
   return { koha: `${Math.max(1, Math.floor(p.sekonda / 60))} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };
 }
+
+/** Phase 8: whether a caught sentence vibrates. `null` = the preference was not read (yet) or failed: counts as on. */
+export function duhetDridhur(dridhjet: boolean | null): boolean {
+  return dridhjet !== false;
+}

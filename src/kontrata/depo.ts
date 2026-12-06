@@ -1,10 +1,11 @@
-// Contract: on-device storage, phases 1 to 7. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
+// Contract: on-device storage, phases 1 to 8. Owner: orchestrator. Implemented by src/te-dhenat/; screens receive a Depo as a prop.
 import type { Id, Ide, Liber, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vendi } from './mesazhet';
 import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from './plani';
 import type { Kur } from './modeli';
 import type { Preferencat } from './aplikacioni';
 import type { KopjaRezerve, PermbledhjaERikthimit } from './kopja';
+import type { GjurmetELeximit } from './figura';
 
 /** Largest book file the app accepts (same limit the reader enforces). */
 export const MADHESIA_MAKS_LIBRIT = 40 * 1024 * 1024;
@@ -157,5 +158,10 @@ export interface Depo {
   /** Attaches a file to a book that has none. Same checks as shtoLiber (size, `llojiNgaKoka`); refuses an unknown book, a book that
    *  already has a file, and a file of the other kind ("Ky libër ishte PDF. Zgjidh skedarin PDF.", positions depend on the kind). */
   vendosSkedarin(liberId: Id, s: SkedarIZgjedhur): Promise<Liber>;
+
+  // ---- Phase 8: the living figure (figura.ts).
+  /** The end of every stored session and the catch time of every idea, oldest first, without any text (cheap: read on every return
+   *  to the figure). */
+  merrGjurmetELeximit(): Promise<GjurmetELeximit>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

@@ -64,7 +64,7 @@ describe('ora e kujtesës', () => {
     expect(oraEVlefshme(null)).not.toBe(ORA_BAZE_E_KUJTESES); // a copy, so a caller cannot change the default
   });
   test('the defaults and the texts', () => {
-    expect(PREFERENCAT_BAZE).toEqual({ kujtesa: { ndezur: false, ora: { ora: 20, minuta: 0 } }, hapatEPare: null, kopjaEFundit: null });
+    expect(PREFERENCAT_BAZE).toEqual({ kujtesa: { ndezur: false, ora: { ora: 20, minuta: 0 } }, hapatEPare: null, kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null });
     expect(DITE_KUJTESE_PERPARA).toBe(14);
     expect(TEKSTET_E_KUJTESES.length).toBeGreaterThanOrEqual(2);
     expect(new Set(TEKSTET_E_KUJTESES).size).toBe(TEKSTET_E_KUJTESES.length);

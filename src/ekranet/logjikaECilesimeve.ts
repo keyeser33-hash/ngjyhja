@@ -1,5 +1,5 @@
 // Pure logic of the settings screen and the first steps (phase 7): no React, no I/O. Tested in __tests__/ekranet-cilesimet.test.ts and ekranet-hapat.test.ts.
-import { oraSiTekst, type GjendjaEKujteses, type OraEKujteses } from '../kontrata/aplikacioni';
+import { oraSiTekst, type GjendjaEKujteses, type OraEKujteses, type Preferencat } from '../kontrata/aplikacioni';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Kur } from '../kontrata/modeli';
 import { dataShkurter } from './logjika';
@@ -99,4 +99,30 @@ export function ndezurNeFakt(ruajtur: boolean, g: GjendjaEKujteses | null): bool
  *  (the sheet resolves the same way whether the file was sent or the sheet dismissed). */
 export function kopjaDuhetPyetur(platforma: string): boolean {
   return platforma !== 'web';
+}
+
+/** Phase 8, the "Figura" section: two switches. The words are the design's. */
+export type FushaEFigures = 'tingulli' | 'dridhjet';
+export interface RreshtiIFigures { fusha: FushaEFigures; etiketa: string; shpjegimi: string; ndezur: boolean }
+export const TITULLI_I_FIGURES = 'Figura';
+export function rreshtatEFigures(prefs: Pick<Preferencat, 'tingulli' | 'dridhjet'>): RreshtiIFigures[] {
+  return [
+    { fusha: 'tingulli', etiketa: 'Tingulli i figurës', ndezur: prefs.tingulli === true,
+      shpjegimi: 'I fikur derisa ta ndezësh. Kur ndizet, figura tingëllon lehtë kur hapet dhe kur kremton një libër të mbaruar. Në telefon mund të duhet një prekje mbi figurë që zëri të nisë.' },
+    { fusha: 'dridhjet', etiketa: 'Dridhjet e lehta', ndezur: prefs.dridhjet === true,
+      shpjegimi: 'Një prekje e lehtë kur kap një fjali, dhe një «sukses» kur figura kremton një libër.' },
+  ];
+}
+/** The preference change a switch makes. */
+export function ndryshimiIFigures(fusha: FushaEFigures, v: boolean): Partial<Preferencat> {
+  return fusha === 'tingulli' ? { tingulli: v } : { dridhjet: v };
+}
+
+/** Phase 8, "Guri yt" on Sot: the scene's own words, shown as plain text; nothing when the scene has not shown a stone yet. */
+export function rreshtiIGurit(g: { emri: string; pershkrimi: string } | null): { emri: string; pershkrimi: string; etiketa: string } | null {
+  if (!g || typeof g.emri !== 'string') return null;
+  const emri = g.emri.replace(/\s+/g, ' ').trim();
+  if (!emri) return null;
+  const pershkrimi = typeof g.pershkrimi === 'string' ? g.pershkrimi.replace(/\s+/g, ' ').trim() : '';
+  return { emri, pershkrimi, etiketa: pershkrimi ? `Guri yt. ${emri} ${pershkrimi}` : `Guri yt. ${emri}` };
 }

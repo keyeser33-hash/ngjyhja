@@ -96,7 +96,7 @@ nese('depo e telefonit, faza 7', () => {
 
     test('valid parts of a stored value are kept when another part is bad', async () => {
       mockDb.prepare(SQL.RUAJ_CILESIMET).run('preferencat', JSON.stringify({ kujtesa: { ndezur: true, ora: { ora: 6, minuta: 30 } }, hapatEPare: 'x', kopjaEFundit: TANI }));
-      expect(await depo.merrPreferencat()).toEqual({ kujtesa: { ndezur: true, ora: { ora: 6, minuta: 30 } }, hapatEPare: null, kopjaEFundit: TANI });
+      expect(await depo.merrPreferencat()).toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: true, ora: { ora: 6, minuta: 30 } }, hapatEPare: null, kopjaEFundit: TANI });
     });
 
     test('restore adds with plain INSERTs: the books come in with skedari NULL and the foreign key to positions holds', async () => {

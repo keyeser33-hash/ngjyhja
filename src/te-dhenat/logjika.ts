@@ -26,6 +26,7 @@ import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanc
 import type { Vendi } from '../kontrata/mesazhet';
 import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, type VazoNeFushe } from '../kontrata/plani';
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
+import { DAMARET_MAKS, type FiguraEPare, type GjurmetELeximit } from '../kontrata/figura';
 import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje } from '../kontrata/kopja';
 
@@ -465,6 +466,17 @@ function pastroKujtesen(x: unknown): Preferencat['kujtesa'] {
   return { ndezur: o.ndezur === true, ora: oraEVlefshme(o.ora) };
 }
 
+/** Phase 8. What the figure last showed: valid only with a non-negative whole `ide`, a whole `damare` 0..4 and `mbaruar` null or a time
+ *  that can be read; anything else is null (the present is then taken as seen, nothing plays). */
+export function pastroFiguren(x: unknown): FiguraEPare | null {
+  if (!eshteObjekt(x)) return null;
+  const { ide, damare, mbaruar } = x;
+  if (!Number.isInteger(ide) || (ide as number) < 0) return null;
+  if (!Number.isInteger(damare) || (damare as number) < 0 || (damare as number) > DAMARET_MAKS) return null;
+  if (mbaruar !== null && (typeof mbaruar !== 'string' || kohaValide(mbaruar) === null)) return null;
+  return { ide: ide as number, damare: damare as number, mbaruar: mbaruar as Kur | null };
+}
+
 /** Reads the stored preferences text. Every part that is missing or not valid falls back to PREFERENCAT_BAZE on its own; a time through `oraEVlefshme`. */
 export function parePreferencat(tekst: string | null | undefined): Preferencat {
   let o: Record<string, unknown> = {};
@@ -473,18 +485,33 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
     kujtesa: eshteObjekt(o.kujtesa) ? pastroKujtesen(o.kujtesa) : { ...PREFERENCAT_BAZE.kujtesa, ora: { ...PREFERENCAT_BAZE.kujtesa.ora } },
     hapatEPare: kohaValide(o.hapatEPare),
     kopjaEFundit: kohaValide(o.kopjaEFundit),
+    tingulli: typeof o.tingulli === 'boolean' ? o.tingulli : PREFERENCAT_BAZE.tingulli,
+    dridhjet: typeof o.dridhjet === 'boolean' ? o.dridhjet : PREFERENCAT_BAZE.dridhjet,
+    figura: pastroFiguren(o.figura),
   };
 }
 
 /** Applies only the parts given (`kujtesa` as a whole). A time that cannot be read is refused rather than turned into "never". */
 export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
-  const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit };
+  const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit,
+    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null };
   if (n.kujtesa !== undefined) dalje.kujtesa = pastroKujtesen(n.kujtesa);
   for (const celesi of ['hapatEPare', 'kopjaEFundit'] as const) {
     const v = n[celesi];
     if (v === undefined) continue;
     if (v !== null && kohaValide(v) === null) throw new GabimDepoje(GABIM_PREFERENCA, `${celesi}=${String(v)}`);
     dalje[celesi] = v;
+  }
+  for (const celesi of ['tingulli', 'dridhjet'] as const) {
+    const v = n[celesi];
+    if (v === undefined) continue;
+    if (typeof v !== 'boolean') throw new GabimDepoje(GABIM_PREFERENCA, `${celesi}=${String(v)}`);
+    dalje[celesi] = v;
+  }
+  if (n.figura !== undefined) {
+    const f = n.figura === null ? null : pastroFiguren(n.figura);
+    if (n.figura !== null && f === null) throw new GabimDepoje(GABIM_PREFERENCA, 'figura');
+    dalje.figura = f;
   }
   return dalje;
 }
@@ -716,4 +743,12 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     p.vazot++;
   }
   return plan;
+}
+
+// ---- Phase 8: reading traces
+
+/** The traces for the figure from the two time columns: oldest first, nothing else. Unreadable values stay (the figure ignores them). */
+export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly unknown[]): GjurmetELeximit {
+  const rendit = (v: readonly unknown[]): Kur[] => v.filter((x): x is string => typeof x === 'string').sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return { seancat: rendit(seancat), idete: rendit(idete) };
 }

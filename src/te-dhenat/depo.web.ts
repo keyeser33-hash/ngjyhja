@@ -17,9 +17,10 @@ import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
 import type { Preferencat } from '../kontrata/aplikacioni';
+import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit } from '../kontrata/kopja';
 import {
-  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gabimLlojiTjeter, kontrolloKopjen, ndertoKopjen, parePreferencat, planifikoRikthimin,
+  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, ndertoKopjen, parePreferencat, planifikoRikthimin,
 } from './logjika';
 
 const EMRI_DB = 'ngjyhja';
@@ -88,6 +89,16 @@ function hapIdb(): Promise<IDBDatabase> {
 
 function nga<T>(k: IDBRequest<T>): Promise<T> {
   return new Promise((zgjidh, refuzo) => { k.onsuccess = () => zgjidh(k.result); k.onerror = () => refuzo(k.error ?? new Error('IndexedDB dështoi')); });
+}
+
+/** The keys of an index, in order, read with a key cursor (no rows are built). */
+function kohetNgaIndeksi(ind: IDBIndex): Promise<unknown[]> {
+  return new Promise((zgjidh, refuzo) => {
+    const dalje: unknown[] = [];
+    const k = ind.openKeyCursor();
+    k.onsuccess = () => { const c = k.result; if (c) { dalje.push(c.key); c.continue(); } else zgjidh(dalje); };
+    k.onerror = () => refuzo(k.error ?? new Error('IndexedDB dështoi'));
+  });
 }
 
 /** Runs `ppune` inside one transaction over `rafte`; resolves when the transaction commits, rejects if it aborts. */
@@ -495,6 +506,22 @@ export async function hapDepon(): Promise<Depo> {
         if (e instanceof GabimDepoje) throw e;
         throw gabim('Libri nuk u shënua. Provo përsëri.', e);
       }
+    },
+
+    async merrGjurmetELeximit(): Promise<GjurmetELeximit> {
+      try {
+        return await transaksion(baza, [SEANCAT, IDETE], 'readonly', async (t) => {
+          // Keys only where an index holds the column; the idea store has no index on `kapur`, so a cursor reads one row at a time.
+          const seancat = await kohetNgaIndeksi(t.objectStore(SEANCAT).index('mbaroi'));
+          const idete: string[] = [];
+          await new Promise<void>((zgjidh, refuzo) => {
+            const k = t.objectStore(IDETE).openCursor();
+            k.onsuccess = () => { const c = k.result; if (c) { idete.push((c.value as RreshtiIde).kapur); c.continue(); } else zgjidh(); };
+            k.onerror = () => refuzo(k.error);
+          });
+          return gjurmetNgaKolonat(seancat, idete);
+        });
+      } catch (e) { throw gabim('Gjurmët e leximit nuk u lexuan.', e); }
     },
 
     async merrPreferencat(): Promise<Preferencat> {
