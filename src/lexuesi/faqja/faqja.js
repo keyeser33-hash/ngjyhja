@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0 };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, ecuriaKoha: 0 };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -14,9 +14,21 @@
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s);
     else if (window.parent !== window) window.parent.postMessage(s, nxenesiOrigjina());
   }
-  function gabim(e) { dergo({ t: 'gabim', mesazhi: String((e && e.message) || e) }); }
-  window.addEventListener('error', function (ev) { gabim(ev.message); });
+  function tekstiGabimit(e) { return String((e && e.message) || e); }
+  // fatal: the book could not be shown (only before it opened, or the opening page itself). The screen closes the book onto the error page.
+  // Only the first one is sent: later echoes of the same failure (epub.js rejects in several places) must not replace its message.
+  function fatal(e) { if (gjendja.fatalDerguar) return; gjendja.fatalDerguar = true; dergo({ t: 'gabim', mesazhi: tekstiGabimit(e) }); }
+  // everything else: once the book is open a background error must never close it; the screen only logs it.
+  function gabim(e) {
+    var t = tekstiGabimit(e);
+    if (/ResizeObserver loop/.test(t)) return;
+    if (gjendja.hapur) dergo({ t: 'shenim', mesazhi: t }); else fatal(e);
+  }
+  function shenim(e) { var t = tekstiGabimit(e); if (!/ResizeObserver loop/.test(t)) dergo({ t: 'shenim', mesazhi: t }); }
+  window.addEventListener('error', function (ev) { gabim(ev.message || ev.error); });
   window.addEventListener('unhandledrejection', function (ev) { gabim(ev.reason); });
+  // progress while a big book is parsed: the app restarts its open timer on it (at most twice a second)
+  function ecuria() { var k = Date.now(); if (k - gjendja.ecuriaKoha < 500) return; gjendja.ecuriaKoha = k; dergo({ t: 'ecuria' }); }
 
   function nga64(b64) {
     var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
@@ -24,15 +36,145 @@
     return u;
   }
 
-  // ---- selection (PDF): debounce selectionchange, send the text once it settles
+  // ---- selection: PDF sends {zgjedhja} (EPUB sends it from rendition 'selected'); an emptied selection sends {zgjedhja_hiqet} (main document and every EPUB content document)
   var kohaZgjedhjes = null;
   document.addEventListener('selectionchange', function () {
     if (gjendja.lloji !== 'pdf') return;
     clearTimeout(kohaZgjedhjes);
     kohaZgjedhjes = setTimeout(function () {
       var s = String(window.getSelection() || '').trim();
-      if (s.length > 0) dergo({ t: 'zgjedhja', teksti: s, faqja: gjendja.faqja, cfi: null });
+      if (s.length > 0) { gjendja.zgjedhjeDerguar = true; dergo({ t: 'zgjedhja', teksti: s, faqja: gjendja.faqja, cfi: null }); }
+      else if (gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
     }, 350);
+  });
+  // EPUB content documents: the same debounce, and only after a selection was reported (no echo of the app's own clearing)
+  function ndiqZgjedhjenEBrendshme(doc) {
+    var koha = null;
+    doc.addEventListener('selectionchange', function () {
+      clearTimeout(koha);
+      koha = setTimeout(function () {
+        var bosh = true;
+        try { bosh = String((doc.defaultView || window).getSelection() || '').trim().length === 0; } catch (e) { /* treat as empty */ }
+        if (bosh && gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
+      }, 350);
+    });
+  }
+  // clear the selection everywhere; the page does not echo it back as 'zgjedhja_hiqet' (the app already knows)
+  function pastroZgjedhjen() {
+    gjendja.zgjedhjeDerguar = false;
+    try { var s = window.getSelection(); if (s) s.removeAllRanges(); } catch (e) { /* nothing to clear */ }
+    try {
+      var cs = gjendja.rendition && gjendja.rendition.getContents ? [].concat(gjendja.rendition.getContents()) : [];
+      cs.forEach(function (c) { try { var w = c && c.window; if (w && w.getSelection()) w.getSelection().removeAllRanges(); } catch (e) { /* frame gone */ } });
+    } catch (e) { /* nothing to clear */ }
+  }
+
+  // ---- highlights (EPUB only): the app sends the complete list; what this page added before is replaced
+  function aplikoShenjat(lista) {
+    if (gjendja.lloji === 'pdf') return; // no highlights in a PDF in this phase
+    if (!gjendja.rendition) { gjendja.shenjatPritura = lista; return; }
+    gjendja.shenjatPritura = null;
+    var ann = gjendja.rendition.annotations;
+    (gjendja.shenjatMia || []).forEach(function (cfi) { try { ann.remove(cfi, 'highlight'); } catch (e) { /* already gone */ } });
+    gjendja.shenjatMia = [];
+    if (!Array.isArray(lista)) return;
+    var keq = 0;
+    lista.forEach(function (x) {
+      if (!x || typeof x.cfi !== 'string' || !x.cfi || typeof x.ngjyra !== 'string') return;
+      try {
+        ann.highlight(x.cfi, { id: String(x.id || '') }, null, 'shenja-ngjyhja', { fill: x.ngjyra, 'fill-opacity': '0.3', 'mix-blend-mode': 'normal' });
+        gjendja.shenjatMia.push(x.cfi);
+      } catch (e) { keq++; }
+    });
+    if (keq > 0) shenim('Nënvizimi: ' + keq + ' CFI nuk u pranuan');
+  }
+
+  // ---- look: the app sends {t:'pamja'} (theme colours, font size, PDF zoom, reduced motion) before the book and whenever it changes
+  function zmadhimi() { return gjendja.pamja && gjendja.pamja.zmadhimi >= 1 ? gjendja.pamja.zmadhimi : 1; }
+  function aplikoPamjen(m) {
+    gjendja.pamja = m;
+    var r = document.documentElement.style, n = m.ngjyrat || {};
+    r.setProperty('--fonu', n.fonu || 'transparent'); r.setProperty('--teksti', n.teksti || 'inherit');
+    r.setProperty('--vija', n.vija || 'transparent');
+    if (m.zgjedhja) r.setProperty('--zgjedhja', m.zgjedhja);
+    document.body.classList.toggle('erret', m.tema === 'erret');
+    document.body.classList.toggle('paanim', !!m.paAnimacion);
+    pdfEl.classList.toggle('zmadhuar', zmadhimi() > 1.001);
+    if (gjendja.lloji === 'epub' && gjendja.rendition) pamjaEpub(true);
+    else if (gjendja.lloji === 'pdf' && gjendja.pdf && Math.abs(zmadhimi() - gjendja.zmadhimiVizatuar) > 0.001) vizato(gjendja.faqja).catch(shenim);
+  }
+  function pamjaEpub(ruajVendin) {
+    var m = gjendja.pamja, rend = gjendja.rendition;
+    if (!m || !rend) return;
+    // epub.js adds a theme's style sheet to a book frame once and never refreshes it, and a later sheet wins over an earlier one:
+    // a fresh name for every change is what makes switching back to an earlier theme work.
+    var n = m.ngjyrat || {}, emri = 't-' + m.tema + '-' + (++gjendja.nrTemes);
+    var rregulla = {
+      'html': { background: n.fonu + ' !important', 'touch-action': 'pan-y' },
+      'body': { 'touch-action': 'pan-y', background: n.fonu + ' !important', color: n.teksti + ' !important', 'font-family': 'Georgia, serif', 'line-height': '1.5', padding: '0 4px' },
+      'p, div, span, li, h1, h2, h3, h4, h5, h6, blockquote, em, strong': { color: n.teksti + ' !important' },
+      'a': { color: n.teksti + ' !important' },
+      '::selection': { background: m.zgjedhja || 'Highlight' }
+    };
+    epubEl.style.background = n.fonu || '';
+    var madh = Math.round(m.shkronjat) + '%';
+    var cfi = null;
+    if (ruajVendin) { var l = rend.currentLocation(); cfi = l && l.start && l.start.cfi; }
+    rend.themes.register(emri, rregulla);
+    rend.themes.select(emri);
+    var ndryshoi = gjendja.madhEpub !== madh;
+    gjendja.madhEpub = madh;
+    rend.themes.fontSize(madh);
+    // a new font size re-flows the pages: come back to the same place
+    if (ruajVendin && ndryshoi && cfi) {
+      // a failure here must not tear the book down: try once more, then only note it
+      Promise.resolve().then(function () { return rend.display(cfi); }).catch(function () { return rend.display(cfi); }).catch(shenim);
+    }
+  }
+
+  // ---- page turning: tap on the left or right edge, or a horizontal swipe. Long press and selection are left alone.
+  function ktheFaqen(drejt) {
+    if (gjendja.lloji === 'pdf') {
+      var n = gjendja.faqja + (drejt === 'para' ? 1 : -1);
+      if (n < 1 || n > gjendja.gjithsej) return;
+      shkoPdf(n).catch(shenim);
+    } else if (gjendja.rendition) {
+      if (drejt === 'para') gjendja.rendition.next(); else gjendja.rendition.prev();
+    }
+  }
+  function lidhGjestet(doc) {
+    var d = null;
+    function selektuar() { try { return String((doc.defaultView || window).getSelection() || '').length > 0; } catch (e) { return false; } }
+    function xKryesore(ev) {
+      var x = ev.clientX, w = doc.defaultView;
+      try { if (w && w !== window && w.frameElement) x += w.frameElement.getBoundingClientRect().left; } catch (e) { /* keep x */ }
+      return x;
+    }
+    doc.addEventListener('pointerdown', function (ev) {
+      if (ev.isPrimary === false || (ev.pointerType === 'mouse' && ev.button !== 0)) { d = null; return; }
+      d = { x: ev.clientX, y: ev.clientY, t: Date.now(), zgj: selektuar() };
+    }, true);
+    doc.addEventListener('pointercancel', function () { d = null; }, true);
+    doc.addEventListener('pointerup', function (ev) {
+      var q = d; d = null;
+      if (!q || q.zgj || selektuar()) return;
+      var dx = ev.clientX - q.x, dy = ev.clientY - q.y, dt = Date.now() - q.t;
+      var gjer = window.innerWidth || 1;
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 450) {
+        var x = xKryesore(ev);
+        if (x < gjer * 0.25) ktheFaqen('mbrapa'); else if (x > gjer * 0.75) ktheFaqen('para');
+      } else if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && dt < 800) {
+        if (gjendja.lloji === 'pdf' && zmadhimi() > 1.001) return; // a zoomed page pans sideways; buttons and edge taps still turn it
+        ktheFaqen(dx < 0 ? 'para' : 'mbrapa');
+      }
+    }, true);
+  }
+  lidhGjestet(document);
+  var kohaMadhesise = null;
+  window.addEventListener('resize', function () {
+    if (gjendja.lloji !== 'pdf' || !gjendja.pdf) return;
+    clearTimeout(kohaMadhesise);
+    kohaMadhesise = setTimeout(function () { vizato(gjendja.faqja).catch(shenim); }, 200);
   });
 
   // ---- PDF
@@ -40,10 +182,12 @@
     var id = ++gjendja.vizatimi;
     var faqe = await gjendja.pdf.getPage(n);
     var baza = faqe.getViewport({ scale: 1 });
-    var gjeresia = Math.max(200, pdfEl.clientWidth - 16);
+    var zm = zmadhimi();
+    var gjeresia = Math.max(200, pdfEl.clientWidth - 16) * zm;
     var shkalla = gjeresia / baza.width;
     var vp = faqe.getViewport({ scale: shkalla });
     var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    while (dpr > 1 && vp.width * vp.height * dpr * dpr > 16e6) dpr -= 0.5; // keep one page canvas under ~16 megapixels
     var kuti = document.createElement('div');
     kuti.className = 'kuti';
     kuti.style.width = Math.floor(vp.width) + 'px';
@@ -58,60 +202,107 @@
     await faqe.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
     var tl = new pdfjsLib.TextLayer({ textContentSource: faqe.streamTextContent(), container: tekst, viewport: vp });
     await tl.render();
-    if (id !== gjendja.vizatimi) return; // a newer page was requested meanwhile
+    if (id !== gjendja.vizatimi) return false; // a newer page was requested meanwhile
+    gjendja.zmadhimiVizatuar = zm;
     pdfEl.replaceChildren(kuti);
-    pdfEl.scrollTop = 0;
+    pdfEl.scrollTop = 0; pdfEl.scrollLeft = 0;
+    return true;
   }
-  async function shkoPdf(n) {
-    n = Math.min(gjendja.gjithsej, Math.max(1, Math.round(n) || 1));
+  // `fillestar` marks the position reported for the place the book opened at (not a reading step)
+  async function shkoPdf(n, fillestar) {
+    n = Math.min(gjendja.gjithsej, Math.max(1, Math.round(n) || 1)); // a saved page beyond the page count lands on the last page
+    var para = gjendja.faqja;
     gjendja.faqja = n;
-    await vizato(n);
-    dergo({ t: 'pozicioni', lloji: 'pdf', faqja: n, cfi: null, perqind: gjendja.gjithsej > 1 ? (n - 1) / (gjendja.gjithsej - 1) : 1, faqeGjithsej: gjendja.gjithsej });
+    var ok;
+    try { ok = await vizato(n); } catch (e) { if (gjendja.faqja === n) gjendja.faqja = para; throw e; }
+    if (!ok) return;
+    var m = { t: 'pozicioni', lloji: 'pdf', faqja: n, cfi: null, perqind: gjendja.gjithsej > 1 ? (n - 1) / (gjendja.gjithsej - 1) : 1, faqeGjithsej: gjendja.gjithsej };
+    if (fillestar) m.fillestar = true;
+    dergo(m);
   }
   async function hapPdf(bytes, nga) {
     gjendja.lloji = 'pdf';
     pdfEl.style.display = 'block'; epubEl.style.display = 'none';
     var detyra = pdfjsLib.getDocument({ data: bytes, isEvalSupported: false, useWorkerFetch: false, disableFontFace: false });
+    detyra.onProgress = ecuria;
     gjendja.pdf = await detyra.promise;
     gjendja.gjithsej = gjendja.pdf.numPages;
     dergo({ t: 'gati', lloji: 'pdf', faqeGjithsej: gjendja.gjithsej });
-    await shkoPdf(nga && nga.faqja ? nga.faqja : 1);
+    gjendja.hapur = true;
+    // the first page is the book: if it cannot be drawn, that is fatal
+    try { await shkoPdf(nga && nga.faqja ? nga.faqja : 1, true); } catch (e) { fatal(e); }
   }
 
   // ---- EPUB
-  function perqindja(cfi) {
+  // Exact once the location map exists; until then an estimate from the chapter number and the page inside the chapter.
+  function perqindja(loc) {
+    var cfi = loc && loc.start && loc.start.cfi;
     var l = gjendja.libri && gjendja.libri.locations;
-    if (l && l.length() > 0 && cfi) { var p = l.percentageFromCfi(cfi); if (typeof p === 'number' && isFinite(p)) return p; }
+    if (gjendja.vendetGati && l && l.length() > 0 && cfi) { // not while the map is half built: epub.js gives 0 for a place it has not mapped yet
+      var p = l.percentageFromCfi(cfi); if (typeof p === 'number' && isFinite(p)) return p; }
+    var n = gjendja.libri && gjendja.libri.spine && gjendja.libri.spine.length;
+    if (loc && loc.start && n) {
+      var d = loc.start.displayed || {}, pg = d.page || 1, tot = d.total || 1;
+      var p2 = (loc.start.index + (pg - 1) / tot) / n + (gjendja.kalibrimi || 0);
+      if (isFinite(p2)) return Math.min(1, Math.max(0, p2));
+    }
     return 0;
+  }
+  function raportoEpub(loc, fillestar) {
+    var cfi = loc && loc.start && loc.start.cfi;
+    var m = { t: 'pozicioni', lloji: 'epub', faqja: null, cfi: cfi || null, perqind: perqindja(loc), faqeGjithsej: null };
+    if (fillestar) m.fillestar = true;
+    dergo(m);
   }
   async function hapEpub(bytes, nga) {
     gjendja.lloji = 'epub';
     epubEl.style.display = 'block'; pdfEl.style.display = 'none';
     var libri = ePub(bytes.buffer);
     gjendja.libri = libri;
+    // epub.js never rejects `ready` for a book it cannot open: a plain zip or a damaged one just leaves it pending, and only the 'openFailed' event tells.
+    // So wait for whichever comes first: ready, openFailed, or a guard of 4 s plus 1 s per MB (unzipping a big book is slow, but never silent).
+    var guardMs = 4000 + Math.round(bytes.length / 1048576) * 1000;
+    var kohaGuard = null;
+    var deshtoi = new Promise(function (_, refuzo) {
+      libri.on('openFailed', function (e) { refuzo(new Error('EPUB i pavlefshëm: ' + tekstiGabimit(e))); });
+      kohaGuard = setTimeout(function () { refuzo(new Error('EPUB i pavlefshëm: nuk u hap brenda ' + Math.round(guardMs / 1000) + ' s')); }, guardMs);
+    });
+    deshtoi.catch(function () { /* handled where it is awaited */ });
     var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
     gjendja.rendition = rend;
-    rend.themes.default({ body: { 'font-family': 'Georgia, serif', 'line-height': '1.5', padding: '0 4px' }, '::selection': { background: 'rgba(40,110,255,.35)' } });
-    rend.on('relocated', function (loc) {
-      var cfi = loc && loc.start && loc.start.cfi;
-      dergo({ t: 'pozicioni', lloji: 'epub', faqja: null, cfi: cfi || null, perqind: perqindja(cfi), faqeGjithsej: null });
-    });
+    pamjaEpub(false);
+    rend.hooks.content.register(function (contents) { lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
+    var gati = false;
+    rend.on('relocated', function (loc) { if (!gati) return; if (!(loc && loc.start && loc.start.cfi === gjendja.cfiFillestar)) gjendja.pritFillestar = false; raportoEpub(loc); }); // the same place again is not a move
     // iPhone WARNING: epub.js sandboxes the book frame WITHOUT allow-scripts. On WebKit (iPhone) that may block
-    // this sentence selection. It was NOT tested on an iPhone. Test on a real iPhone before anyone changes the sandbox.
+    // this sentence selection and the tap/swipe listeners attached from here. It was NOT tested on an iPhone. Test on a real iPhone before anyone changes the sandbox.
     rend.on('selected', function (cfiRange, contents) {
       var s = String(contents.window.getSelection() || '').trim();
-      if (s.length > 0) dergo({ t: 'zgjedhja', teksti: s, faqja: null, cfi: cfiRange });
+      if (s.length > 0) { gjendja.zgjedhjeDerguar = true; dergo({ t: 'zgjedhja', teksti: s, faqja: null, cfi: cfiRange }); }
     });
     window.addEventListener('resize', function () { rend.resize('100%', '100%'); });
-    await libri.ready;
-    await rend.display(nga && nga.cfi ? nga.cfi : undefined);
+    try { await Promise.race([libri.ready, deshtoi]); clearTimeout(kohaGuard); } catch (e) { try { libri.destroy(); } catch (e2) { /* nothing to free */ } throw e; }
+    ecuria();
+    var kthyeNeFillim = false;
+    if (nga && nga.cfi) {
+      // a saved place epub.js cannot resolve ("No Section Found") must not lock the book: open at the start instead
+      try { await rend.display(nga.cfi); } catch (e) { shenim('CFI i ruajtur nuk u zgjidh, hapet nga fillimi: ' + tekstiGabimit(e)); kthyeNeFillim = true; await rend.display(); }
+    } else await rend.display();
+    gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim;
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
-    // percentages need a location map; build it in the background (can take seconds on a big book)
+    if (gjendja.shenjatPritura) aplikoShenjat(gjendja.shenjatPritura);
+    gjendja.cfiFillestar = (rend.currentLocation() && rend.currentLocation().start && rend.currentLocation().start.cfi) || null;
+    // Until the location map exists the percent is only an estimate from the chapter, and it can be far from the exact value saved last time
+    // (60% saved, 40% estimated). Opened at the saved place, the estimate is shifted by that difference, so reading on never pulls the saved percent down.
+    gjendja.kalibrimi = 0;
+    if (!kthyeNeFillim && nga && typeof nga.perqind === 'number' && isFinite(nga.perqind)) gjendja.kalibrimi = nga.perqind - perqindja(rend.currentLocation());
+    raportoEpub(rend.currentLocation(), true);
+    // exact percentages need a location map; build it in the background (can take seconds on a big book).
+    // If it fails we keep the estimate. When we fell back to the start, the exact value is still not a reading step, so it stays marked as the opening place until the user moves.
     libri.locations.generate(1024).then(function () {
-      var loc = rend.currentLocation();
-      var cfi = loc && loc.start && loc.start.cfi;
-      dergo({ t: 'pozicioni', lloji: 'epub', faqja: null, cfi: cfi || null, perqind: perqindja(cfi), faqeGjithsej: null });
-    }).catch(gabim);
+      gjendja.vendetGati = true;
+      raportoEpub(rend.currentLocation(), gjendja.pritFillestar);
+    }).catch(shenim);
   }
 
   // ---- messages from the app
@@ -119,17 +310,23 @@
     try {
       if (!m || typeof m !== 'object') return;
       if (m.t === 'pjese') { pjesetE[m.i] = m.d; return; }
+      if (m.t === 'pamja') { aplikoPamjen(m); return; }
       if (m.t === 'hap') {
         // release the chunk array and the joined string as soon as the bytes exist (a big book is held only once more)
+        ecuria();
         var teksti = pjesetE.join(''); pjesetE = [];
         var bytes = nga64(teksti); teksti = null;
-        (m.lloji === 'epub' ? hapEpub(bytes, m.nga) : hapPdf(bytes, m.nga)).catch(gabim);
+        ecuria();
+        (m.lloji === 'epub' ? hapEpub(bytes, m.nga) : hapPdf(bytes, m.nga)).catch(gabim); // before 'gati' this is fatal, after it only a note
       } else if (m.t === 'faqja') {
-        if (gjendja.lloji === 'pdf') shkoPdf(gjendja.faqja + (m.drejt === 'para' ? 1 : -1)).catch(gabim);
-        else if (gjendja.rendition) (m.drejt === 'para' ? gjendja.rendition.next() : gjendja.rendition.prev());
+        ktheFaqen(m.drejt);
+      } else if (m.t === 'pastroZgjedhjen') {
+        pastroZgjedhjen();
+      } else if (m.t === 'shenjat') {
+        aplikoShenjat(m.lista);
       } else if (m.t === 'shko') {
-        if (gjendja.lloji === 'pdf' && m.faqja) shkoPdf(m.faqja).catch(gabim);
-        else if (gjendja.rendition && m.cfi) gjendja.rendition.display(m.cfi);
+        if (gjendja.lloji === 'pdf' && m.faqja) shkoPdf(m.faqja).catch(shenim);
+        else if (gjendja.rendition && m.cfi) Promise.resolve(gjendja.rendition.display(m.cfi)).catch(shenim);
       }
     } catch (e) { gabim(e); }
   };

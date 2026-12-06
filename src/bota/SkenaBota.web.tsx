@@ -3,6 +3,7 @@ import { Asset } from 'expo-asset';
 import { createElement, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { HTML_SKENA } from './burimi';
+import { NGJYRA } from '../kontrata/tema';
 import type { SkenaProps } from './llojet';
 import { lexoNgaUra, ndertoSkriptinURes, urdhriPerSkenen, zarfPerUeb } from './ura';
 
@@ -66,6 +67,6 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
     src,
     title: 'Bota 3D',
     onLoad: kurHapet,
-    style: { border: 0, width: '100%', height: '100%', flex: 1, backgroundColor: '#0b0d12' },
+    style: { border: 0, width: '100%', height: '100%', flex: 1, backgroundColor: NGJYRA.nateThelle },
   });
 }

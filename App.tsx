@@ -1,52 +1,139 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
+import type { Id } from './src/kontrata/modeli';
+import type { Ana, VendiNeLiber, Vendndodhja } from './src/kontrata/navigimi';
+import { bojaNgaIdete } from './src/kontrata/ndihmese';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
 import { EkraniBota } from './src/bota';
+import { EkraniBiblioteka, EkraniThesari, EkraniVendi } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
+import { hapDepon } from './src/te-dhenat';
 
-// Phase 0 shell: two proofs behind one switch. Real navigation arrives in phase 3.
-type Pamja = 'bota' | 'lexuesi';
+// The shell: the figure is the centre, four places around it. It owns the current place, the safe areas,
+// the Android back button and the on-device store.
+type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza: 'gabim'; mesazhi: string };
+
+const BOTA: Vendndodhja = { ku: 'bota' };
 
 export default function App() {
-  const [pamja, vendosPamjen] = useState<Pamja>('bota');
-  // The reader stays mounted once opened, so switching tabs does not close the open book.
-  // The scene is unmounted while hidden: a hidden WebView would keep drawing and drain the battery.
-  const [lexuesiHapur, vendosLexuesinHapur] = useState(false);
-  const shko = (p: Pamja) => { if (p === 'lexuesi') vendosLexuesinHapur(true); vendosPamjen(p); };
-  const neLexues = pamja === 'lexuesi';
+  const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
+  const [vendi, vendosVendin] = useState<Vendndodhja>(BOTA);
+  const [vazhdo, vendosVazhdo] = useState<LiberNeRaft | null>(null);
+  const [kaLibra, vendosKaLibra] = useState(false);
+  // Ideas per place: the figure's ink. Refreshed with the shelf, so a sentence caught while reading shows on the figure on return.
+  const [numrat, vendosNumrat] = useState<NumratEIdeve | null>(null); // null until the store answers: the figure keeps its own ink meanwhile
+  // Where "Mbaro" and the back button return to after reading.
+  const ngaErdha = useRef<Vendndodhja>(BOTA);
+
+  const hap = useCallback(() => {
+    vendosGjendjen({ faza: 'ngarkim' });
+    hapDepon().then(
+      (depo) => vendosGjendjen({ faza: 'gati', depo }),
+      (e: unknown) => {
+        console.warn('depo', e);
+        const m = e && typeof e === 'object' && 'mesazhi' in e && typeof e.mesazhi === 'string' ? e.mesazhi : 'Rafti nuk u hap. Provo përsëri.';
+        vendosGjendjen({ faza: 'gabim', mesazhi: m });
+      },
+    );
+  }, []);
+  useEffect(hap, [hap]);
+
+  const depo = gjendja.faza === 'gati' ? gjendja.depo : null;
+
+  // "Vazhdo aty ku e le" and "is the shelf empty" are refreshed every time the user leaves a book or changes place, not only on
+  // arriving at the figure: after "Mbaro" the reader goes back to the Library, and the figure (kept mounted behind it) must already
+  // hold the book just read when the user returns, instead of showing the previous one until the list comes back.
+  useEffect(() => {
+    if (!depo || vendi.ku === 'lexim') return;
+    let gjalle = true;
+    depo.listoLibrat().then(
+      (l) => { if (!gjalle) return; vendosKaLibra(l.length > 0); vendosVazhdo(l.length > 0 && l[0].pozicioni ? l[0] : null); },
+      (e: unknown) => { console.warn('listoLibrat', e); if (gjalle) { vendosVazhdo(null); vendosKaLibra(false); } },
+    );
+    depo.numeroIdete().then(
+      (n) => { if (gjalle) vendosNumrat(n); },
+      (e: unknown) => console.warn('numeroIdete', e), // the figure keeps its last ink
+    );
+    return () => { gjalle = false; };
+  }, [depo, vendi]);
+
+  const mbrapa = useCallback(() => {
+    vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : BOTA));
+  }, []);
+  const shko = useCallback((a: Ana) => vendosVendin({ ku: a }), []);
+  const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber) => {
+    vendosVendin((v) => { if (v.ku !== 'lexim') ngaErdha.current = v; return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId }; });
+  }, []);
+  const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
+  const boja = useMemo(() => (numrat ? bojaNgaIdete(numrat) : null), [numrat]);
+
+  // Android back: one step towards the figure; at the figure the system closes the app as usual.
+  useEffect(() => {
+    if (Platform.OS === 'web') return; // the web check build has no hardware back button
+    const s = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (vendi.ku === 'bota') return false;
+      mbrapa();
+      return true;
+    });
+    return () => s.remove();
+  }, [vendi, mbrapa]);
+
+  // The figure stays mounted (hidden) while the user visits a place, so the scene does not reload on every return.
+  // During reading it is unmounted: a reading session is long and the scene would only use memory and battery.
+  let ekrani = null;
+  if (vendi.ku === 'bota') ekrani = null;
+  else if (vendi.ku === 'sot' || vendi.ku === 'rruga') ekrani = <EkraniVendi ana={vendi.ku} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (!depo) ekrani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
+  const neBote = vendi.ku === 'bota';
+
   return (
     <SafeAreaProvider>
-      {/* The shell owns the safe areas (status bar, notch, navigation bar); screens lay out inside them. */}
-      <SafeAreaView style={[s.rrenja, neLexues && s.rrenjaLexues]} edges={['top', 'left', 'right']}>
-        <StatusBar style={neLexues ? 'dark' : 'light'} />
-        <View style={s.trupi}>
-          {pamja === 'bota' && <EkraniBota />}
-          {lexuesiHapur && <View style={neLexues ? s.trupi : s.fshehur}><EkraniLexuesi /></View>}
-        </View>
-        <SafeAreaView edges={['bottom']} style={s.fundi}>
-          <View style={s.shiriti} accessibilityRole="tablist">
-            {(['bota', 'lexuesi'] as const).map((p) => (
-              <Pressable key={p} onPress={() => shko(p)} accessibilityRole="tab" accessibilityState={{ selected: pamja === p }} style={[s.buton, pamja === p && s.butonAktiv]}>
-                <Text style={[s.tekst, pamja === p && s.tekstAktiv]}>{p === 'bota' ? 'Bota' : 'Lexuesi'}</Text>
-              </Pressable>
-            ))}
+      <SafeAreaView style={s.rrenja}>
+        <StatusBar style="light" />
+        {vendi.ku !== 'lexim' && (
+          <View style={neBote ? s.plot : s.fshehur} importantForAccessibility={neBote ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!neBote}>
+            <EkraniBota vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} aktiv={neBote} onShko={shko} onVazhdo={vazhdoLibrin} />
           </View>
-        </SafeAreaView>
+        )}
+        {ekrani && <View style={s.plot}>{ekrani}</View>}
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
+/** Shown instead of a place that needs the store while the store is opening or has failed. The figure never waits for it. */
+function PritjaERaftit({ gjendja, onProvo, onMbrapa }: { gjendja: GjendjaDepos; onProvo: () => void; onMbrapa: () => void }) {
+  return (
+    <View style={s.pritja}>
+      {gjendja.faza === 'gabim' ? (
+        <>
+          <Text style={s.tekst} accessibilityRole="alert">{gjendja.mesazhi}</Text>
+          <Pressable style={s.buton} onPress={onProvo} accessibilityRole="button"><Text style={s.butonTekst}>Provo përsëri</Text></Pressable>
+        </>
+      ) : (
+        <>
+          <ActivityIndicator color={NGJYRA.vije} />
+          <Text style={s.tekst}>Po hapet rafti…</Text>
+        </>
+      )}
+      <Pressable style={s.butonIDyte} onPress={onMbrapa} accessibilityRole="button"><Text style={s.tekst}>Kthehu</Text></Pressable>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  rrenja: { flex: 1, backgroundColor: '#10152b' },
-  rrenjaLexues: { backgroundColor: '#f6f1e7' },
-  trupi: { flex: 1 },
+  rrenja: { flex: 1, backgroundColor: NGJYRA.nate },
+  plot: { flex: 1 },
   fshehur: { display: 'none' },
-  fundi: { backgroundColor: '#0b0f20' },
-  shiriti: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
-  buton: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(232,236,255,0.25)' },
-  butonAktiv: { backgroundColor: '#e8ecff', borderColor: '#e8ecff' },
-  tekst: { color: '#e8ecff', fontSize: 15, fontWeight: '600' },
-  tekstAktiv: { color: '#10152b' },
+  pritja: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
+  tekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, textAlign: 'center' },
+  buton: { minHeight: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.m, backgroundColor: NGJYRA.vije, alignItems: 'center', justifyContent: 'center' },
+  butonTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
+  butonIDyte: { minHeight: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, alignItems: 'center', justifyContent: 'center' },
 });

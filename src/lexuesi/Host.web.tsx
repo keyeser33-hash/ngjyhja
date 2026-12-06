@@ -5,7 +5,7 @@ import type { HostProps } from './host.types';
 // srcDoc frames share the parent's origin, so that is the exact target ('*' only if the origin is opaque).
 const cakti = () => (window.location.origin && window.location.origin !== 'null' ? window.location.origin : '*');
 
-export function Host({ html, onMesazh, ref }: HostProps) {
+export function Host({ html, onMesazh, fonu, ref }: HostProps) {
   const fr = useRef<HTMLIFrameElement | null>(null);
   useImperativeHandle(ref, () => ({
     dergo(m) { fr.current?.contentWindow?.postMessage(JSON.stringify(m), cakti()); },
@@ -22,6 +22,6 @@ export function Host({ html, onMesazh, ref }: HostProps) {
     srcDoc: html,
     title: 'Lexuesi',
     'data-testid': 'lexuesi-kuadri',
-    style: { border: 0, width: '100%', height: '100%', flex: 1, background: '#f6f1e7' },
+    style: { border: 0, width: '100%', height: '100%', flex: 1, background: fonu },
   });
 }

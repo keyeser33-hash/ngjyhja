@@ -2,13 +2,14 @@
 // The scene file is never edited. Everything here either drives the scene's own page controls (live) or
 // writes the keys the scene reads when it starts (then the host restarts the page).
 import { lexoNgaSkena, pastroBojen } from '../kontrata/mesazhet';
+import { IDE_NE_BOJE_PLOTE } from '../kontrata/ndihmese';
 import type { Boja, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi } from '../kontrata/mesazhet';
 
 /** Fake https origin given to the page so localStorage has a stable, persistent origin on Android and iOS. */
 export const BAZA_URL = 'https://bota.ngjyhja.invalid/';
 
 /** How many own ideas a full ink (1.0) stands for in one place. 4 places x 12 stays under the scene's cap of 60. */
-export const IDE_PER_VEND_MAKS = 12;
+export const IDE_PER_VEND_MAKS = IDE_NE_BOJE_PLOTE;
 
 export const KODI_VENDIT: Record<Vendi, 'K' | 'Z' | 'B' | 'D'> = { koka: 'K', zemra: 'Z', barku: 'B', duart: 'D' };
 

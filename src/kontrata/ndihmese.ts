@@ -1,0 +1,55 @@
+// Contract: small pure helpers every folder needs. Owner: orchestrator. Folders import these instead of keeping their own copies.
+import type { LlojiLibrit } from './modeli';
+import type { Boja, Vendi } from './mesazhet';
+
+/** Clamp to 0..1; anything that is not a finite number becomes 0. */
+export function kufizo01(v: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 0;
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+/** A 0..1 fraction as a whole percent, 0..100. */
+export function nePerqind(v: number): number { return Math.round(kufizo01(v) * 100); }
+
+export const GABIM_SHUME_I_MADH = 'Ky libër është shumë i madh për tani (kufiri është 40 MB).';
+export const GABIM_JO_LIBER = 'Ky skedar nuk është PDF ose EPUB.';
+
+/** How many bytes of a file `llojiNgaKoka` needs. */
+export const BAJTE_PER_LLOJIN = 58;
+
+const MIMETYPE_EPUB = 'mimetypeapplication/epub+zip';
+
+/** PDF or EPUB from the first bytes of a file, or null.
+ *  PDF starts with "%PDF". An EPUB is a zip whose first entry is the stored file `mimetype` with the content
+ *  `application/epub+zip`, which puts that text at byte 30. A plain zip (a .docx, an .apk) is not a book. */
+export function llojiNgaKoka(b: Uint8Array): Exclude<LlojiLibrit, 'leter'> | null {
+  if (b.length >= 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46) return 'pdf';
+  if (b.length < 30 + MIMETYPE_EPUB.length) return null;
+  if (!(b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04)) return null;
+  for (let i = 0; i < MIMETYPE_EPUB.length; i++) if (b[30 + i] !== MIMETYPE_EPUB.charCodeAt(i)) return null;
+  return 'epub';
+}
+
+/** How many own ideas the scene draws for a place at full ink (the bridge turns ink back into this count). */
+export const IDE_NE_BOJE_PLOTE = 12;
+/** How slowly a place fills: after this many ideas a place is about 63% full, after three times as many about 95%. */
+export const RITMI_I_BOJES = 20;
+
+/** Ideas caught per place -> ink 0..1 per place for the figure. It grows quickly at first and slowly later, so the figure keeps changing
+ *  for months instead of being full after a dozen ideas. One idea is always visible (at least one drawn idea in that place). */
+export function bojaNgaIdete(n: Partial<Record<Vendi, number>>): Boja {
+  const nje = (v: unknown): number => {
+    const x = typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    if (x === 0) return 0;
+    return Math.min(1, Math.max(1 / IDE_NE_BOJE_PLOTE, 1 - Math.exp(-x / RITMI_I_BOJES)));
+  };
+  return { koka: nje(n.koka), zemra: nje(n.zemra), barku: nje(n.barku), duart: nje(n.duart) };
+}
+
+/** The four places in the order they are shown, with their names and what each holds (from the concept). */
+export const VENDET: readonly { vendi: Vendi; emri: string; cilesia: string }[] = [
+  { vendi: 'koka', emri: 'Koka', cilesia: 'qetësia' },
+  { vendi: 'zemra', emri: 'Zemra', cilesia: 'bukuria' },
+  { vendi: 'barku', emri: 'Barku', cilesia: 'disiplina' },
+  { vendi: 'duart', emri: 'Duart', cilesia: 'zbatimi' },
+];

@@ -1,9 +1,15 @@
-html,body{margin:0;height:100%;background:#f6f1e7;color:#222;font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%}
-#pdf{display:none;height:100%;overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
-#pdf .kuti{position:relative;display:inline-block;margin:8px auto;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
-#pdf canvas{display:block}
+html,body{margin:0;height:100%;background:var(--fonu,transparent);color:var(--teksti,inherit);font-family:system-ui,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+#pdf{display:none;height:100%;overflow:auto;text-align:center;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#pdf.zmadhuar{touch-action:auto}
+#pdf .kuti{position:relative;display:inline-block;margin:8px auto;background:var(--fonu,transparent);isolation:isolate;box-shadow:0 0 0 1px var(--vija,transparent);animation:hyr .16s ease-out}
+body.paanim #pdf .kuti{animation:none}
+@media (prefers-reduced-motion:reduce){#pdf .kuti{animation:none}}
+@keyframes hyr{from{opacity:0}to{opacity:1}}
+#pdf canvas{display:block;mix-blend-mode:multiply}
+body.erret #pdf canvas{filter:invert(1) hue-rotate(180deg) brightness(.86) contrast(.92);mix-blend-mode:lighten}
 #epub{display:none;height:100%;width:100%}
+#epub,#epub *{touch-action:pan-y}
 .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-align:initial;-webkit-user-select:text;user-select:text;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor)*var(--min-font-size))}
 .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .textLayer span.markedContent{top:0;height:0}
-.textLayer ::selection{background:rgba(40,110,255,.35)}
+.textLayer ::selection{background:var(--zgjedhja,Highlight)}

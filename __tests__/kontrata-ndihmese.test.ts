@@ -1,0 +1,123 @@
+/// <reference types="node" />
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import {
+  BAJTE_PER_LLOJIN,
+  GABIM_JO_LIBER,
+  GABIM_SHUME_I_MADH,
+  kufizo01,
+  llojiNgaKoka,
+  nePerqind,
+} from '../src/kontrata/ndihmese';
+
+const SHEMBULL = (emri: string) => readFileSync(join(__dirname, '..', 'assets', 'lexuesi', emri));
+
+const TEKST = (s: string) => Uint8Array.from(Buffer.from(s, 'latin1'));
+
+describe('kufizo01 (clamp to 0..1)', () => {
+  test('NaN gives 0', () => {
+    expect(kufizo01(Number.NaN)).toBe(0);
+  });
+
+  test('+Infinity and -Infinity give 0, not the bound (a value that is not finite is treated as nothing)', () => {
+    expect(kufizo01(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(kufizo01(Number.NEGATIVE_INFINITY)).toBe(0);
+  });
+
+  test('a negative value gives 0', () => {
+    expect(kufizo01(-0.0001)).toBe(0);
+    expect(kufizo01(-7)).toBe(0);
+  });
+
+  test('a value above 1 gives 1', () => {
+    expect(kufizo01(1.0001)).toBe(1);
+    expect(kufizo01(42)).toBe(1);
+  });
+
+  test('a value inside 0..1 is kept, including both edges', () => {
+    expect(kufizo01(0)).toBe(0);
+    expect(kufizo01(1)).toBe(1);
+    expect(kufizo01(0.38)).toBe(0.38);
+  });
+
+  test('a value that is not a number at all gives 0', () => {
+    expect(kufizo01('0.5' as unknown as number)).toBe(0);
+    expect(kufizo01(undefined as unknown as number)).toBe(0);
+  });
+});
+
+describe('nePerqind (fraction to whole percent)', () => {
+  test('0.38 is 38', () => {
+    expect(nePerqind(0.38)).toBe(38);
+  });
+
+  test('rounds to the nearest whole percent', () => {
+    expect(nePerqind(0.384)).toBe(38);
+    expect(nePerqind(0.386)).toBe(39);
+  });
+
+  test('0 and 1 are 0 and 100', () => {
+    expect(nePerqind(0)).toBe(0);
+    expect(nePerqind(1)).toBe(100);
+  });
+
+  test('a value above 1 gives 100, below 0 or NaN gives 0', () => {
+    expect(nePerqind(1.7)).toBe(100);
+    expect(nePerqind(-1)).toBe(0);
+    expect(nePerqind(Number.NaN)).toBe(0);
+  });
+});
+
+describe('llojiNgaKoka (PDF or EPUB from the first bytes)', () => {
+  test('the real PDF sample is a PDF from its first bytes', () => {
+    const pdf = SHEMBULL('shembull.pdf');
+    expect(llojiNgaKoka(Uint8Array.from(pdf.subarray(0, BAJTE_PER_LLOJIN)))).toBe('pdf');
+  });
+
+  test('a PDF head is "%PDF" and nothing more is needed', () => {
+    expect(llojiNgaKoka(TEKST('%PDF-1.4'))).toBe('pdf');
+  });
+
+  test('the real EPUB sample (first 58 bytes) is an EPUB', () => {
+    const epub = SHEMBULL('shembull.epub');
+    expect(epub.subarray(0, BAJTE_PER_LLOJIN).toString('latin1')).toContain('mimetypeapplication/epub+zip');
+    expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, BAJTE_PER_LLOJIN)))).toBe('epub');
+  });
+
+  test('a plain zip head ("PK\\x03\\x04" followed by anything but the EPUB mimetype) is not a book', () => {
+    const zip = new Uint8Array(BAJTE_PER_LLOJIN);
+    zip.set([0x50, 0x4b, 0x03, 0x04], 0);
+    zip.set(TEKST('pa mimetype fare kurr'), 30);
+    expect(llojiNgaKoka(zip)).toBeNull();
+  });
+
+  test('a docx-like head (zip whose first entry is [Content_Types].xml) is not a book', () => {
+    const docx = new Uint8Array(BAJTE_PER_LLOJIN + 40);
+    docx.set([0x50, 0x4b, 0x03, 0x04], 0);
+    docx.set(TEKST('[Content_Types].xml'), 30);
+    expect(llojiNgaKoka(docx)).toBeNull();
+  });
+
+  test('a real EPUB cut off before its mimetype text is too short to tell, so it is refused (null)', () => {
+    const epub = SHEMBULL('shembull.epub');
+    expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, BAJTE_PER_LLOJIN - 1)))).toBeNull();
+    expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, 30)))).toBeNull();
+  });
+
+  test('a too-short buffer gives null, even when it starts like a zip', () => {
+    expect(llojiNgaKoka(TEKST('PK\u0003\u0004'))).toBeNull();
+  });
+
+  test('an empty buffer gives null', () => {
+    expect(llojiNgaKoka(new Uint8Array(0))).toBeNull();
+  });
+
+  test('a text file is not a book', () => {
+    expect(llojiNgaKoka(TEKST('Ky eshte nje shenim i thjeshte per lexim, jo libër.'))).toBeNull();
+  });
+
+  test('the shared refusal sentence is the one the stores show', () => {
+    expect(GABIM_JO_LIBER).toBe('Ky skedar nuk është PDF ose EPUB.');
+    expect(GABIM_SHUME_I_MADH).toBe('Ky libër është shumë i madh për tani (kufiri është 40 MB).');
+  });
+});

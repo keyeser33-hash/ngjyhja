@@ -8,6 +8,7 @@ import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import type { WebViewProps } from 'react-native-webview/lib/WebView';
 import { HTML_SKENA } from './burimi';
+import { NGJYRA } from '../kontrata/tema';
 import type { SkenaProps } from './llojet';
 import { BAZA_URL, lexoNgaUra, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from './ura';
 
@@ -95,4 +96,4 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
   );
 }
 
-const s = StyleSheet.create({ mbushje: { flex: 1, backgroundColor: '#0b0d12' } });
+const s = StyleSheet.create({ mbushje: { flex: 1, backgroundColor: NGJYRA.nateThelle } });
