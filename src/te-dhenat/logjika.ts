@@ -9,13 +9,18 @@ import {
   GJATESIA_MAKS_SHENIMIT,
   type CilesimetLeximit,
   type IdeNeThesar,
+  type IdePerRikujtim,
+  type RikujtimetESotme,
+  QELLIMET_DITORE,
+  QELLIMI_BAZE,
+  SEANCA_MIN_SEKONDA,
   type LiberNeRaft,
   type NumratEIdeve,
   type TemaLeximit,
 } from '../kontrata/depo';
-import type { Id, Ide, Kur, Liber, LlojiLibrit, Pozicioni } from '../kontrata/modeli';
+import type { Id, Ide, Kur, Liber, LlojiLibrit, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
-import { GABIM_SHUME_I_MADH, kufizo01 } from '../kontrata/ndihmese';
+import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
 
 export const TITULLI_BOSH = 'Libër pa titull';
 export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
@@ -232,4 +237,95 @@ export function numroIdetSipasVendit(idete: readonly { vendi: string }[]): Numra
   const n: NumratEIdeve = { koka: 0, zemra: 0, barku: 0, duart: 0 };
   for (const i of idete) if (vendiIVlefshem(i.vendi)) n[i.vendi] += 1;
   return n;
+}
+
+// ---- Phase 3: reviews, sessions, daily goal
+
+export const GABIM_IDEJA_PA_RIKUJTIM = 'Ideja nuk u gjet.';
+export const GABIM_QELLIMI = 'Qëllimi nuk u ruajt.';
+
+export interface RreshtiRikujtim { ide_id: string; hapi: number; radha_tjeter: string | null; }
+export interface RreshtiSeance {
+  id: string; liber_id: string; filloi: string; mbaroi: string; sekonda: number; nga_perqind: number; deri_perqind: number; ide: number;
+}
+/** An idea row joined with its book title and its review row (null when it has none). */
+export interface IdeMeRikujtim { ide: Ide; titulliLibrit: string | null; rikujtim: RreshtiRikujtim | null; }
+
+/** Whole number in lo..hi; not a finite number -> lo. */
+function numerIKufizuar(v: unknown, lo: number, hi: number): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return lo;
+  return Math.min(hi, Math.max(lo, Math.floor(v)));
+}
+function kohaValide(v: unknown): Kur | null {
+  return typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null;
+}
+
+export function rikujtimNeRresht(r: Rikujtim): RreshtiRikujtim {
+  return { ide_id: r.ideId, hapi: numerIKufizuar(r.hapi, 0, 4), radha_tjeter: kohaValide(r.radhaTjeter) };
+}
+export function rreshtNeRikujtim(r: RreshtiRikujtim): Rikujtim {
+  return { ideId: r.ide_id, hapi: numerIKufizuar(r.hapi, 0, 4) as Rikujtim['hapi'], radhaTjeter: kohaValide(r.radha_tjeter) };
+}
+
+/** Review rows to store: hapi clamped to 0..4 (whole), an unreadable due time becomes null. */
+export function pastroRikujtimin(r: Rikujtim): RreshtiRikujtim { return rikujtimNeRresht(r); }
+
+/** Due ideas and the next due time, computed from rows (rule 27: an idea without a row is { hapi 0, due kapur + 1 day }).
+ *  Due = radhaTjeter <= tani, oldest due first (ties by kapur, then id). `tjetra` = the earliest radhaTjeter after `tani`
+ *  among ideas that are not learnt, always computed (null when there is none), whether or not `sot` is empty. Does not mutate. */
+export function llogaritRikujtimet(rreshtat: readonly IdeMeRikujtim[], tani: Kur): RikujtimetESotme {
+  // Due by the phone's local day, not to the minute (rule 24): an idea caught at 21:00 is there the next morning.
+  const diteSot = ditaVendore(tani);
+  const sot: IdePerRikujtim[] = [];
+  let tjetra: Kur | null = null;
+  let tjetraMs = Infinity;
+  for (const r of rreshtat) {
+    const rikujtim = r.rikujtim ? rreshtNeRikujtim(r.rikujtim) : rikujtimiFillestar(r.ide.id, r.ide.kapur);
+    if (rikujtim.radhaTjeter === null) continue; // learnt
+    const ms = Date.parse(rikujtim.radhaTjeter);
+    if (!Number.isFinite(ms) || ditaVendore(rikujtim.radhaTjeter) <= diteSot) sot.push({ ide: r.ide, titulliLibrit: r.titulliLibrit, rikujtim });
+    else if (ms < tjetraMs) { tjetraMs = ms; tjetra = rikujtim.radhaTjeter; }
+  }
+  sot.sort((a, b) => {
+    const ka = Date.parse(a.rikujtim.radhaTjeter as string), kb = Date.parse(b.rikujtim.radhaTjeter as string);
+    if (ka !== kb) return ka - kb;
+    if (a.ide.kapur !== b.ide.kapur) return a.ide.kapur < b.ide.kapur ? -1 : 1;
+    return a.ide.id < b.ide.id ? -1 : a.ide.id > b.ide.id ? 1 : 0;
+  });
+  return { sot, tjetra, kaIde: rreshtat.length > 0 };
+}
+
+/** Sessions shorter than SEANCA_MIN_SEKONDA are not stored. */
+export function seancaRuhet(s: Seanca): boolean { return typeof s.sekonda === 'number' && Number.isFinite(s.sekonda) && s.sekonda >= SEANCA_MIN_SEKONDA; }
+
+/** Percents clamped to 0..1, seconds and ideas to whole non-negative numbers. */
+export function seancaNeRresht(s: Seanca): RreshtiSeance {
+  return {
+    id: s.id, liber_id: s.liberId, filloi: s.filloi, mbaroi: s.mbaroi,
+    sekonda: numerIKufizuar(s.sekonda, 0, Number.MAX_SAFE_INTEGER), nga_perqind: kufizo01(s.ngaPerqind), deri_perqind: kufizo01(s.deriPerqind),
+    ide: numerIKufizuar(s.ide, 0, Number.MAX_SAFE_INTEGER),
+  };
+}
+export function rreshtNeSeance(r: RreshtiSeance): Seanca {
+  return {
+    id: r.id, liberId: r.liber_id, filloi: r.filloi, mbaroi: r.mbaroi, sekonda: r.sekonda,
+    ngaPerqind: kufizo01(r.nga_perqind), deriPerqind: kufizo01(r.deri_perqind), ide: r.ide,
+  };
+}
+/** Oldest end first, ties by id. Does not mutate. */
+export function renditSeancat(lista: readonly Seanca[]): Seanca[] {
+  return [...lista].sort((a, b) => (a.mbaroi !== b.mbaroi ? (a.mbaroi < b.mbaroi ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+/** Sessions that ended at or after `nga` (compared as moments), oldest first. */
+export function seancatNga(lista: readonly Seanca[], nga: Kur): Seanca[] {
+  const n = Date.parse(nga);
+  return renditSeancat(lista.filter((s) => Date.parse(s.mbaroi) >= n));
+}
+
+export function qellimIVlefshem(v: unknown): v is number { return typeof v === 'number' && (QELLIMET_DITORE as readonly number[]).includes(v); }
+/** Reads the stored goal text; anything missing or not in QELLIMET_DITORE gives QELLIMI_BAZE. */
+export function pareQellimin(tekst: string | null | undefined): number {
+  if (typeof tekst !== 'string' || !/^\d+$/.test(tekst.trim())) return QELLIMI_BAZE;
+  const n = Number(tekst.trim());
+  return qellimIVlefshem(n) ? n : QELLIMI_BAZE;
 }

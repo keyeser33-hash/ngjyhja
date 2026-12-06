@@ -60,7 +60,9 @@ const DITA_MS = 24 * 60 * 60 * 1000;
 
 /** The review state an idea has before any review: due one day after it was caught. */
 export function rikujtimiFillestar(ideId: string, kapur: Kur): Rikujtim {
-  return { ideId, hapi: 0, radhaTjeter: new Date(Date.parse(kapur) + HAPAT_E_RIKUJTIMIT[0] * DITA_MS).toISOString() };
+  const t = Date.parse(kapur);
+  if (!Number.isFinite(t)) return { ideId, hapi: 0, radhaTjeter: new Date(0).toISOString() }; // an unreadable date: due now, never a crash (lesson 9)
+  return { ideId, hapi: 0, radhaTjeter: new Date(t + HAPAT_E_RIKUJTIMIT[0] * DITA_MS).toISOString() };
 }
 
 /** After a review at `tani`. "E mbaj mend" (true): one step on; after the fourth step the idea is learnt (radhaTjeter null).

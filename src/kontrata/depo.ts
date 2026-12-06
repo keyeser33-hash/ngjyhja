@@ -38,7 +38,7 @@ export type NumratEIdeve = Record<Vendi, number>;
 /** Phase 3. An idea due for review, with its book title (null when the book was removed) and its review state. */
 export interface IdePerRikujtim { ide: Ide; titulliLibrit: string | null; rikujtim: Rikujtim; }
 /** Ideas due now (oldest due first) and, when none is due, when the next one comes (null when there is none at all). */
-export interface RikujtimetESotme { sot: IdePerRikujtim[]; tjetra: Kur | null; }
+export interface RikujtimetESotme { sot: IdePerRikujtim[]; tjetra: Kur | null; /** at least one idea exists (learnt ones included) */ kaIde: boolean; }
 /** Daily reading goal in minutes. */
 export const QELLIMET_DITORE = [10, 15, 20, 30, 45, 60] as const;
 export const QELLIMI_BAZE = 20;
@@ -77,7 +77,8 @@ export interface Depo {
   numeroIdete(): Promise<NumratEIdeve>;
 
   // ---- Phase 3: review and reading sessions.
-  /** Ideas whose review is due at or before `tani` (an idea without a stored row is due at kapur + 1 day), and the next due time. */
+  /** Ideas due today: their review time falls on the phone's local day of `tani` or earlier (rule 24; an idea without a stored row is due
+   *  at kapur + 1 day). `tjetra`: the earliest review on a later local day. */
   rikujtimet(tani: Kur): Promise<RikujtimetESotme>;
   /** Stores the review state of one idea (one statement, insert or replace). An unknown idea is refused. */
   ruajRikujtimin(r: Rikujtim): Promise<void>;

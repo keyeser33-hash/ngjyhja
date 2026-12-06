@@ -52,8 +52,8 @@ describe('te-dhenat idete: pure logic', () => {
 });
 
 describe('te-dhenat idete: SQLite migration text', () => {
-  test('VERSIONI is 2 and the migration creates idete without REFERENCES', () => {
-    expect(SQL.VERSIONI).toBe(2);
+  test('VERSIONI is 3 and the migration creates idete without REFERENCES', () => {
+    expect(SQL.VERSIONI).toBe(3);
     const m = SQL.MIGRIMET[1];
     expect(m).toMatch(/CREATE TABLE idete/);
     expect(m).not.toMatch(/REFERENCES/i);

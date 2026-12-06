@@ -46,6 +46,13 @@ export const ETIKETAT_E_ANEVE: Record<Ana, string> = {
   biblioteka: 'Hap Bibliotekën',
 };
 
+/** Screen-reader label of the "Sot" button: it says how many ideas wait when some do. */
+export function etiketaEButonitSot(sotPret: number): string {
+  const n = typeof sotPret === 'number' && Number.isFinite(sotPret) ? Math.floor(sotPret) : 0;
+  if (n <= 0) return ETIKETAT_E_ANEVE.sot;
+  return n === 1 ? 'Sot, 1 ide të pret' : `Sot, ${n} ide të presin`;
+}
+
 export type KartaPerfundimi =
   | { lloji: 'vazhdo'; para: string; titulli: string; etiketa: string }
   | { lloji: 'hap'; para: string | null; titulli: string; etiketa: string }
