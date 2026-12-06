@@ -7,6 +7,7 @@ import type { Vendi } from '../kontrata/mesazhet';
 import { GABIM_JO_LIBER, VENDET, ditaVendore } from '../kontrata/ndihmese';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { dridh } from '../kontrata/dridhja';
 import { Host } from './Host';
 import type { HostiLexuesit } from './host.types';
 import {
@@ -14,7 +15,7 @@ import {
   SEANCA_KARTA_MIN_SEKONDA, UDHETIMI_BOSH, aktivitet, krijoIdSeance, ndertoSeancen, nisSeancen, plan, sekondatAktive, sfond, tekstetESeances, udhetimiPasPozicionit,
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64, cilaMbyllet, mesazhiShko, ngjyraEVendit, shenjatNgaIdete, tekstiNjoftimit, tekstiNumritTeIdeve, vendiIHapjes,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
-  rregulloCilesimet, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
+  duhetDridhur, rregulloCilesimet, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
   type LlojiSkedarit, type MesazhNgaFaqja, type Akumulatori, type NgjyratTemes, type UdhetimiISeances, type VendiIHapjes,
 } from './logjika';
 import { ngarkoFaqen } from './skedaret';
@@ -67,6 +68,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const paAnimRef = useRef(paAnimacion); paAnimRef.current = paAnimacion;
   const zinxhiriCil = useRef<Promise<void>>(Promise.resolve());
   const teRef = useRef(p.te); teRef.current = p.te; // read once per opening, never a reason to reopen the book
+  const dridhjetRef = useRef<boolean | null>(null); // Preferencat.dridhjet, read once per opening; null (not read yet or failed) counts as on
+  useEffect(() => {
+    let gjalle = true;
+    void Promise.resolve().then(() => depo.merrPreferencat()).then((pr) => { if (gjalle) dridhjetRef.current = pr.dridhjet; }).catch((e: unknown) => console.warn('lexuesi: preferencat nuk u lexuan, dridhja mbetet e ndezur:', detajiGabimit(e)));
+    return () => { gjalle = false; };
+  }, [depo, liberId]);
   const kapjaRef = useRef(false); // a capture, an undo or a note save is running: a second tap does nothing (lesson 18)
   const njoftimiAfati = useRef<ReturnType<typeof setTimeout> | null>(null);
   const njoftimiKoha = useRef(0); // when the notice appeared: its buttons ignore taps in the first moments (a double tap on a place must not hit "Zhbëj")
@@ -318,6 +325,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     }
     if (!gjalleRef.current) return;
     ideNeSeance.current += 1; aktivitetiTani();
+    if (duhetDridhur(dridhjetRef.current)) void dridh('kapje'); // only after the store succeeded, never on undo or failure
     zgjRef.current = null; setZgj(null); setGabimiKapjes(null);
     host.current?.dergo({ t: 'pastroZgjedhjen' });
     if (njoftimiAfati.current !== null) clearTimeout(njoftimiAfati.current);

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
-import { Animated, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
+import { dridh } from '../kontrata/dridhja';
+import type { Castja, GjendjaBaze } from '../kontrata/figura';
 import { BOJA_BOSH } from '../kontrata/mesazhet';
 import type { Boja, MesazhNgaSkena, Varianti } from '../kontrata/mesazhet';
 import type { Id } from '../kontrata/modeli';
@@ -12,7 +14,8 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
-import { ETIKETAT_E_ANEVE, celesiIBojes, etiketaESotme, etiketaEButonitSot, karta, mesazhiIBojes } from './logjika';
+import { ETIKETAT_E_ANEVE, KOHA_E_DAMARIT_MS, TEKSTI_I_DAMARIT, celesiIBojes, celesiIFigures, etiketaESotme, etiketaEButonitSot, kartaEFigures, mesazhiIBojes, mesazhiIFigures, perNgjarjen } from './logjika';
+import type { NgjarjaEFigures, PasKremtimit } from './logjika';
 import { gjeometria } from './gjeometria';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
 
@@ -22,9 +25,37 @@ const ANET: Ana[] = ['sot', 'thesari', 'rruga', 'biblioteka'];
 type Faza = 'ngarkim' | 'gati' | 'gabim';
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
+const DAMARI_LARTESIA = 40;
 
-export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; sotPret: number; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void; onCilesimet: () => void }): ReactElement {
+export interface PropsEkraniBota {
+  vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; sotPret: number;
+  /** Phase 8: the figure's lasting state, seams and sound. */
+  figura: { baza: GjendjaBaze; damare: number; tingulli: boolean };
+  /** A new event (by `id`) is handled once, when the figure is shown and ready. */
+  ngjarja: { id: number; castja: Castja | null; damarIRi: boolean } | null;
+  pasKremtimit: { titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null;
+  dridhjet: boolean;
+  onGuri: (g: { emri: string; pershkrimi: string }) => void;
+  onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void; onCilesimet: () => void;
+}
+
+export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const { vazhdo, kaLibra, aktiv, onShko, onVazhdo, onCilesimet } = p;
+  const figuraRef = useRef(p.figura);
+  figuraRef.current = p.figura;
+  const onGuriRef = useRef(p.onGuri);
+  onGuriRef.current = p.onGuri;
+  const figuraDerguar = useRef<string | null>(null); // key of the figure state the live scene has; reset on every scene start
+  const dergoFiguren = useCallback(() => {
+    const m = mesazhiIFigures(fazaRef.current === 'gati', figuraRef.current);
+    if (!m) return;
+    const k = celesiIFigures(figuraRef.current);
+    if (k === figuraDerguar.current) return;
+    figuraDerguar.current = k;
+    skena.current?.dergo(m);
+  }, []);
+  const [damar, setDamar] = useState(false);
+  const ngjarjaPare = useRef<number | null>(null);
   const bojaPara = p.boja;
   const bojaPareRef = useRef(bojaPara);
   bojaPareRef.current = bojaPara;
@@ -54,6 +85,32 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
   const [sot, setSot] = useState(() => new Date());
   const reduktuar = useLevizjaEReduktuar();
   const hapja = useRef(new Animated.Value(0)).current;
+  const hapjaDamarit = useRef(new Animated.Value(0)).current;
+
+  // A new event is handled once (by its id), when the figure is shown and ready; until then it waits. A Kremtim wins over a Frymëzim
+  // (the contract carries one `castja`). The seam line stays about 5 s and is announced; with reduced motion it simply appears.
+  const ngjarja = p.ngjarja;
+  const dridhjet = p.dridhjet;
+  const gati = faza === 'gati';
+  useEffect(() => {
+    if (!ngjarja || !aktiv || !gati || ngjarjaPare.current === ngjarja.id) return;
+    ngjarjaPare.current = ngjarja.id;
+    const v = perNgjarjen(ngjarja as NgjarjaEFigures, dridhjet);
+    if (v.castja) skena.current?.dergo({ t: 'castja', lloji: v.castja });
+    if (v.dridh) void dridh('kremtim');
+    if (v.damar) {
+      setDamar(true);
+      AccessibilityInfo.announceForAccessibility(TEKSTI_I_DAMARIT);
+    }
+  }, [ngjarja, aktiv, gati, dridhjet]);
+
+  useEffect(() => {
+    if (!damar) return;
+    if (reduktuar) hapjaDamarit.setValue(1);
+    else Animated.timing(hapjaDamarit, { toValue: 1, duration: 300, useNativeDriver: Platform.OS !== 'web' }).start();
+    const t = setTimeout(() => { setDamar(false); hapjaDamarit.setValue(0); }, KOHA_E_DAMARIT_MS);
+    return () => clearTimeout(t);
+  }, [damar, reduktuar, hapjaDamarit]);
 
   // The day label follows the real date, also when the app comes back after midnight, and when this place is shown again.
   useEffect(() => {
@@ -71,6 +128,10 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
   // The ink follows the prop while the scene is ready and shown; hidden, it waits and is sent when the figure is shown again.
   const celesi = bojaPara ? celesiIBojes(bojaPara) : null;
   useEffect(() => { dergoBojen(); }, [celesi, aktiv, dergoBojen]);
+
+  // The figure's state goes when it changes, and again after every scene start (below, in `gati`), shown or not.
+  const celesiFigures = celesiIFigures(p.figura);
+  useEffect(() => { dergoFiguren(); }, [celesiFigures, faza, dergoFiguren]);
 
   // The glass layer fades in softly; with reduced motion it is simply there.
   useEffect(() => {
@@ -102,6 +163,10 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
       // Same for the ink: the page forgot nothing in its storage, but the live state is new, so tell it all four places.
       bojaDerguar.current = null;
       dergoBojen();
+      figuraDerguar.current = null;
+      dergoFiguren();
+    } else if (m.t === 'guri') {
+      onGuriRef.current({ emri: m.emri, pershkrimi: m.pershkrimi });
     } else if (m.t === 'diag') {
       setMs(m.msKuader);
       setVarianti(m.varianti);
@@ -109,7 +174,7 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
       console.warn('Gabim nga skena:', m.mesazhi);
       if (fazaRef.current === 'ngarkim') { setGabimi(GABIMI); setFaza('gabim'); }
     }
-  }, [setFaza, dergoBojen]);
+  }, [setFaza, dergoBojen, dergoFiguren]);
 
   // The truth from the scene's storage (the bridge's own ideas); kept so the bridge's ink logic stays unchanged.
   const kurBoja = useCallback((b: Boja) => { boja.current = { ...b }; }, []);
@@ -138,7 +203,7 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
     setMadhesia((v) => (v && v.w === width && v.h === height ? v : { w: width, h: height }));
   };
 
-  const kk = karta(vazhdo, kaLibra);
+  const kk = kartaEFigures(vazhdo, kaLibra, p.figura.baza, p.pasKremtimit);
   const g = madhesia ? gjeometria(madhesia.w, madhesia.h, diag) : null;
   const vijaDiag = faza === 'gati'
     ? `${ms === null ? 'Kuadri: po matet…' : `Kuadri: ${ms.toFixed(1)} ms`} · skena: ${varianti ? emriVariantit(varianti) : '?'}`
@@ -216,13 +281,23 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
 
           <Pressable
             style={[s.karta, { left: g.karta.x, top: g.karta.y, width: g.karta.w, height: g.karta.h }]}
-            onPress={() => (vazhdo ? onVazhdo(vazhdo.liber.id) : onShko('biblioteka'))}
+            onPress={() => (kk.veprimi.lloji === 'liber' ? onVazhdo(kk.veprimi.liberId) : onShko('biblioteka'))}
             accessibilityRole="button"
             accessibilityLabel={kk.etiketa}
           >
-            {kk.para !== null && <Text style={s.kartaPara}>{kk.para}</Text>}
+            {kk.para !== null && <Text style={s.kartaPara} numberOfLines={1}>{kk.para}</Text>}
             <Text style={s.kartaTitull} numberOfLines={1}>{kk.titulli}</Text>
           </Pressable>
+          {damar && (
+            <Animated.View
+              style={[s.damar, { left: g.karta.x, width: g.karta.w, top: Math.max(0, g.karta.y - DAMARI_LARTESIA - HAPESIRA.s) }, { opacity: hapjaDamarit }]}
+              pointerEvents="none"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              <Text style={s.damarTekst}>{TEKSTI_I_DAMARIT}</Text>
+            </Animated.View>
+          )}
         </Animated.View>
       )}
     </View>
@@ -248,6 +323,8 @@ const s = StyleSheet.create({
   karta: { position: 'absolute', ...xham, borderRadius: RREZE.m, justifyContent: 'center', paddingHorizontal: HAPESIRA.l },
   kartaPara: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, fontWeight: '600' },
   kartaTitull: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
+  damar: { position: 'absolute', ...xham, borderRadius: RREZE.m, minHeight: DAMARI_LARTESIA, justifyContent: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.xs },
+  damarTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, textAlign: 'center' },
   mbulese: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.nateThelle, alignItems: 'center', justifyContent: 'center', padding: HAPESIRA.xl },
   titull: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l },
   detaj: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.m, textAlign: 'center' },

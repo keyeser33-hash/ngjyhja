@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { VERSIONI_I_APLIKACIONIT, type KujtesaDitore } from '../kontrata/aplikacioni';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
@@ -9,6 +9,7 @@ import { ChipetEQellimit } from './ChipetEQellimit';
 import { Koka } from './Koka';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
+  TITULLI_I_FIGURES, rreshtatEFigures,
   PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from './logjikaECilesimeve';
 import { perdorCilesimet } from './perdorCilesimet';
@@ -180,6 +181,27 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
               {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Text style={s.mesazhi} accessibilityRole="alert" accessibilityLiveRegion="polite">{c.mesazhi}</Text>}
             </Seksion>
 
+            <Seksion titulli={TITULLI_I_FIGURES}>
+              {rreshtatEFigures(g.prefs).map((r) => (
+                <View key={r.fusha}>
+                  <View style={s.rreshtSwitch}>
+                    <Text style={s.etiketaSwitch} accessible={false}>{r.etiketa}</Text>
+                    <Switch
+                      value={r.ndezur}
+                      disabled={c.zene || rikthen}
+                      onValueChange={(v) => c.ndryshoFiguren(r.fusha, v)}
+                      accessibilityLabel={r.etiketa}
+                      accessibilityHint={r.shpjegimi}
+                      accessibilityState={{ checked: r.ndezur, disabled: c.zene || rikthen, busy: c.zene }}
+                      trackColor={{ false: NGJYRA.vijeHolle, true: NGJYRA.koka }}
+                      thumbColor={NGJYRA.vije}
+                    />
+                  </View>
+                  <Text style={s.teksti}>{r.shpjegimi}</Text>
+                </View>
+              ))}
+            </Seksion>
+
             <Seksion titulli="Kopja rezervë">
               <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'ruan' }} style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
                 <Text style={s.butonTekst}>{kopja.lloji === 'ruan' ? 'Po përgatitet…' : 'Ruaj një kopje'}</Text>
@@ -257,6 +279,8 @@ const s = StyleSheet.create({
   lista: { paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.m, paddingBottom: HAPESIRA.xxl * 2, gap: HAPESIRA.xl },
   seksion: { gap: HAPESIRA.m },
   seksionTitulli: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
+  rreshtSwitch: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
+  etiketaSwitch: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s + 1, lineHeight: 22 },
   emriIAplikacionit: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
   kuti: { gap: HAPESIRA.s, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, backgroundColor: NGJYRA.nateLart, padding: HAPESIRA.m },

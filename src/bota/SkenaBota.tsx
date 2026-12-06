@@ -86,6 +86,8 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
       onContentProcessDidTerminate={(e) => kurGabim(e.nativeEvent)}
       setSupportMultipleWindows={false}
       allowsInlineMediaPlayback
+      // The figure's sound (off until the user turns it on) must start without a touch on the page.
+      mediaPlaybackRequiresUserAction={false}
       scrollEnabled={false}
       bounces={false}
       overScrollMode="never"

@@ -18,9 +18,10 @@ import {
 import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
 import type { Preferencat } from '../kontrata/aplikacioni';
+import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit } from '../kontrata/kopja';
 import {
-  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gabimLlojiTjeter, kontrolloKopjen, ndertoKopjen, parePreferencat, planifikoRikthimin,
+  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, ndertoKopjen, parePreferencat, planifikoRikthimin,
 } from './logjika';
 import * as SQL from './sql';
 
@@ -504,6 +505,14 @@ export async function hapDepon(): Promise<Depo> {
           throw gabim('Libri nuk u shënua. Provo përsëri.', e);
         }
       });
+    },
+
+    async merrGjurmetELeximit(): Promise<GjurmetELeximit> {
+      try {
+        const s = await baza.getAllAsync<{ mbaroi: string }>(SQL.KOHET_E_SEANCAVE);
+        const i = await baza.getAllAsync<{ kapur: string }>(SQL.KOHET_E_IDEVE);
+        return gjurmetNgaKolonat(s.map((r) => r.mbaroi), i.map((r) => r.kapur));
+      } catch (e) { throw gabim('Gjurmët e leximit nuk u lexuan.', e); }
     },
 
     async merrPreferencat(): Promise<Preferencat> {

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 import { levizOren, type GjendjaEKujteses, type KujtesaDitore, type Preferencat } from '../kontrata/aplikacioni';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
-import { ndezurNeFakt, pasKerkeses, type VendiIKerkeses } from './logjikaECilesimeve';
+import { ndezurNeFakt, ndryshimiIFigures, pasKerkeses, type FushaEFigures, type VendiIKerkeses } from './logjikaECilesimeve';
 
 export const GABIMI_I_RUAJTJES = 'Nuk u ruajt. Provo përsëri.';
 
@@ -24,6 +24,8 @@ export interface Cilesimet {
   zgjidhQellimin(minuta: number): void;
   ndezKujtesen(v: boolean): void;
   levizOra(hapa: number): void;
+  /** Phase 8: the figure's sound and vibrations. */
+  ndryshoFiguren(fusha: FushaEFigures, v: boolean): void;
 }
 
 function njofto(m: string): void { AccessibilityInfo.announceForAccessibility(m); }
@@ -137,10 +139,20 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
     });
   }, [depo, gjendja, punoj]);
 
+  const ndryshoFiguren = useCallback((fusha: FushaEFigures, v: boolean) => {
+    if (gjendja.lloji !== 'gati') return;
+    const g = gjendja;
+    void punoj(async () => {
+      const prefs = await depo.ndryshoPreferencat(ndryshimiIFigures(fusha, v));
+      if (!gjalle.current) return;
+      setGjendja({ lloji: 'gati', prefs, qellimi: g.qellimi });
+    });
+  }, [depo, gjendja, punoj]);
+
   return {
     gjendja, leja, zene, mesazhi,
     ndezur: gjendja.lloji === 'gati' && ndezurNeFakt(gjendja.prefs.kujtesa.ndezur, leja),
     riprovo: () => { void ngarko(); },
-    zgjidhQellimin, ndezKujtesen, levizOra,
+    zgjidhQellimin, ndezKujtesen, levizOra, ndryshoFiguren,
   };
 }

@@ -55,7 +55,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
     test('changes only the parts given and returns the result; kujtesa is replaced as a whole', async () => {
       expect(await depo.ndryshoPreferencat({ hapatEPare: TANI })).toEqual({ ...PREFERENCAT_BAZE, hapatEPare: TANI });
       const b = await depo.ndryshoPreferencat({ kujtesa: { ndezur: true, ora: { ora: 7, minuta: 45 } } });
-      expect(b).toEqual({ kujtesa: { ndezur: true, ora: { ora: 7, minuta: 45 } }, hapatEPare: TANI, kopjaEFundit: null });
+      expect(b).toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: true, ora: { ora: 7, minuta: 45 } }, hapatEPare: TANI, kopjaEFundit: null });
       const c = await depo.ndryshoPreferencat({ kopjaEFundit: '2026-12-06T09:00:00.000Z' });
       expect(c.kujtesa).toEqual(b.kujtesa);
       expect(c.hapatEPare).toBe(TANI);
@@ -70,7 +70,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
         depo.ndryshoPreferencat({ kujtesa: { ndezur: true, ora: { ora: 19, minuta: 30 } } }),
         depo.ndryshoPreferencat({ kopjaEFundit: TANI }),
       ]);
-      expect(await depo.merrPreferencat()).toEqual({ kujtesa: { ndezur: true, ora: { ora: 19, minuta: 30 } }, hapatEPare: TANI, kopjaEFundit: TANI });
+      expect(await depo.merrPreferencat()).toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: true, ora: { ora: 19, minuta: 30 } }, hapatEPare: TANI, kopjaEFundit: TANI });
     });
     test('a time that is not a time is refused and nothing changes; a bad hour in kujtesa falls back to the default hour', async () => {
       await depo.ndryshoPreferencat({ hapatEPare: TANI });

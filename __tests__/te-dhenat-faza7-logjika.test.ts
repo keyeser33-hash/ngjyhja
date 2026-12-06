@@ -33,7 +33,7 @@ describe('preferencat', () => {
     expect(parePreferencat(null)).toEqual(PREFERENCAT_BAZE);
     expect(parePreferencat('{')).toEqual(PREFERENCAT_BAZE);
     expect(parePreferencat('{"kujtesa":{"ndezur":"po","ora":{"ora":8,"minuta":15}},"hapatEPare":"2026-12-06T10:00:00.000Z","kopjaEFundit":"jo"}'))
-      .toEqual({ kujtesa: { ndezur: false, ora: { ora: 8, minuta: 15 } }, hapatEPare: '2026-12-06T10:00:00.000Z', kopjaEFundit: null });
+      .toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: false, ora: { ora: 8, minuta: 15 } }, hapatEPare: '2026-12-06T10:00:00.000Z', kopjaEFundit: null });
   });
   test('bashkoPreferencat changes only what is given, does not mutate, and refuses an unreadable time', () => {
     const para = parePreferencat(null);

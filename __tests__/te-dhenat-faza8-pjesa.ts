@@ -1,0 +1,124 @@
+// Shared by te-dhenat-faza8.test.ts (phone, real SQLite) and te-dhenat-faza8-depo-web.test.ts (IndexedDB): phase 8 preferences and
+// merrGjurmetELeximit behave the same on both stores. (Not a test file: jest's testMatch wants `.test.ts`.)
+import type { Depo } from '../src/kontrata/depo';
+import { PREFERENCAT_BAZE } from '../src/kontrata/aplikacioni';
+import type { FiguraEParë } from '../src/kontrata/figura';
+import { gabimi, mbushe, type Ndertuesi } from './te-dhenat-faza7-pjesa';
+
+/** Only the clock is faked: the stores and fake-indexeddb need their timers. */
+export function kohaEVrejtur(): void {
+  jest.useFakeTimers({
+    doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'queueMicrotask',
+      'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'],
+  });
+}
+
+export const FIGURA: FiguraEParë = { ide: 3, mbaruar: '2026-12-02T08:00:00.000Z', damare: 2 };
+
+export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (depo: Depo, tekst: string) => Promise<void>): void {
+  describe(`${emri}: preferencat e fazës 8`, () => {
+    let depo: Depo;
+    beforeEach(async () => { depo = await n.hap(); });
+
+    test('defaults: sound off, vibration on, no figure seen', async () => {
+      const p = await depo.merrPreferencat();
+      expect(p).toEqual(PREFERENCAT_BAZE);
+      expect([p.tingulli, p.dridhjet, p.figura]).toEqual([false, true, null]);
+    });
+    test('preferences stored in phase 7 (without the new fields) read back with the defaults', async () => {
+      await vendosPreferencat(depo, JSON.stringify({ kujtesa: { ndezur: true, ora: { ora: 8, minuta: 30 } }, hapatEPare: '2026-12-01T08:00:00.000Z', kopjaEFundit: null }));
+      expect(await depo.merrPreferencat()).toEqual({
+        kujtesa: { ndezur: true, ora: { ora: 8, minuta: 30 } }, hapatEPare: '2026-12-01T08:00:00.000Z', kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null,
+      });
+    });
+    test('changes one part at a time and keeps the others', async () => {
+      expect((await depo.ndryshoPreferencat({ tingulli: true })).tingulli).toBe(true);
+      const b = await depo.ndryshoPreferencat({ dridhjet: false });
+      expect([b.tingulli, b.dridhjet]).toEqual([true, false]);
+      const c = await depo.ndryshoPreferencat({ figura: FIGURA });
+      expect(c).toEqual({ ...PREFERENCAT_BAZE, tingulli: true, dridhjet: false, figura: FIGURA });
+      const d = await depo.ndryshoPreferencat({ hapatEPare: '2026-12-06T09:00:00.000Z' });
+      expect(d.figura).toEqual(FIGURA);
+      expect(await depo.merrPreferencat()).toEqual(d);
+    });
+    test('figura is replaced as a whole and can be cleared with null', async () => {
+      await depo.ndryshoPreferencat({ figura: FIGURA });
+      const b = await depo.ndryshoPreferencat({ figura: { ide: 5, mbaruar: null, damare: 0 } });
+      expect(b.figura).toEqual({ ide: 5, mbaruar: null, damare: 0 });
+      expect((await depo.ndryshoPreferencat({ figura: null })).figura).toBeNull();
+    });
+    test('the stored figure is a copy: changing the result does not change the store', async () => {
+      const a = await depo.ndryshoPreferencat({ figura: FIGURA });
+      a.figura!.ide = 99;
+      expect((await depo.merrPreferencat()).figura!.ide).toBe(3);
+    });
+    test.each([
+      ['a string for tingulli', { tingulli: 'po' }], ['a number for dridhjet', { dridhjet: 1 }],
+      ['a negative idea count', { figura: { ide: -1, mbaruar: null, damare: 0 } }],
+      ['a fractional idea count', { figura: { ide: 1.5, mbaruar: null, damare: 0 } }],
+      ['five seams', { figura: { ide: 1, mbaruar: null, damare: 5 } }],
+      ['an unreadable time', { figura: { ide: 1, mbaruar: 'dje', damare: 0 } }],
+      ['a missing field', { figura: { ide: 1, damare: 0 } }],
+    ])('refuses %s and stores nothing', async (_e, n_) => {
+      const g = await gabimi(depo.ndryshoPreferencat(n_ as never));
+      expect(g.message).toMatch(/Preferenca/);
+      expect(await depo.merrPreferencat()).toEqual(PREFERENCAT_BAZE);
+    });
+    test.each([
+      ['wrong types', { tingulli: 'po', dridhjet: 0, figura: 'x' }, { tingulli: false, dridhjet: true, figura: null }],
+      ['a figure with a negative idea count', { figura: { ide: -2, mbaruar: null, damare: 1 } }, { figura: null }],
+      ['a figure with a fractional idea count', { figura: { ide: 2.5, mbaruar: null, damare: 1 } }, { figura: null }],
+      ['a figure with 5 seams', { figura: { ide: 2, mbaruar: null, damare: 5 } }, { figura: null }],
+      ['a figure with -1 seams', { figura: { ide: 2, mbaruar: null, damare: -1 } }, { figura: null }],
+      ['a figure with an unreadable time', { figura: { ide: 2, mbaruar: 'dje', damare: 1 } }, { figura: null }],
+      ['a figure without the time field', { figura: { ide: 2, damare: 1 } }, { figura: null }],
+      ['a figure that is an array', { figura: [1, 2, 3] }, { figura: null }],
+      ['a valid figure', { tingulli: true, dridhjet: false, figura: { ide: 0, mbaruar: null, damare: 4 } }, { tingulli: true, dridhjet: false, figura: { ide: 0, mbaruar: null, damare: 4 } }],
+    ])('a stored value with %s falls back part by part', async (_e, ruajtur, pritet) => {
+      await vendosPreferencat(depo, JSON.stringify(ruajtur));
+      expect(await depo.merrPreferencat()).toEqual({ ...PREFERENCAT_BAZE, ...pritet });
+    });
+  });
+
+  describe(`${emri}: merrGjurmetELeximit`, () => {
+    let depo: Depo;
+    beforeEach(async () => { depo = await n.hap(); });
+    afterEach(() => { jest.useRealTimers(); });
+
+    test('an empty store has no traces', async () => {
+      expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [] });
+    });
+    test('every session end and every idea time, oldest first, with nothing else', async () => {
+      const b = await mbushe(depo, n);
+      const g = await depo.merrGjurmetELeximit();
+      expect(Object.keys(g).sort()).toEqual(['idete', 'seancat']);
+      expect(g.seancat).toEqual(['2026-12-02T07:30:00.000Z']);
+      expect(g.idete).toHaveLength(2);
+      g.idete.forEach((k) => expect(typeof k).toBe('string'));
+      expect(JSON.stringify(g)).not.toMatch(/Qetësia|Bëj një gjë|Shënimi/);
+      expect(b.idete).toHaveLength(2);
+    });
+    test('ideas caught in a mixed order and sessions saved in a mixed order come back sorted', async () => {
+      const e = await depo.shtoLiber(n.skedar('epub'));
+      const kap = async (kur: string) => { jest.setSystemTime(new Date(kur)); await depo.shtoIde({ liberId: e.id, vendi: 'koka', teksti: 'Një fjali.', faqja: null, cfi: 'epubcfi(/6/4)' }); };
+      kohaEVrejtur();
+      jest.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+      await kap('2026-12-05T10:00:00.000Z');
+      await kap('2026-12-01T10:00:00.000Z');
+      await kap('2026-12-03T10:00:00.000Z');
+      for (const [id, mbaroi] of [['s-3', '2026-12-04T09:30:00.000Z'], ['s-1', '2026-11-20T09:30:00.000Z'], ['s-2', '2026-12-02T09:30:00.000Z']]) {
+        await depo.ruajSeancen({ id, liberId: e.id, filloi: mbaroi.replace('09:30', '09:00'), mbaroi, sekonda: 1800, ngaPerqind: 0, deriPerqind: 0.1, ide: 0 });
+      }
+      jest.useRealTimers();
+      const g = await depo.merrGjurmetELeximit();
+      expect(g.idete).toEqual(['2026-12-01T10:00:00.000Z', '2026-12-03T10:00:00.000Z', '2026-12-05T10:00:00.000Z']);
+      expect(g.seancat).toEqual(['2026-11-20T09:30:00.000Z', '2026-12-02T09:30:00.000Z', '2026-12-04T09:30:00.000Z']);
+    });
+    test('a removed idea leaves no trace', async () => {
+      const e = await depo.shtoLiber(n.skedar('epub'));
+      const i = await depo.shtoIde({ liberId: e.id, vendi: 'koka', teksti: 'Një fjali.', faqja: null, cfi: 'epubcfi(/6/4)' });
+      await depo.fshiIde(i.id);
+      expect((await depo.merrGjurmetELeximit()).idete).toEqual([]);
+    });
+  });
+}

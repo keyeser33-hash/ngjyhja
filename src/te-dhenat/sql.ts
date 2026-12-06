@@ -219,3 +219,7 @@ export const SHTO_PLANIN_NGA_KOPJA = `INSERT INTO planet (id, ide_id, liber_id, 
 export const SHTO_VAZON_NGA_KOPJA = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 /** Attaches a file to a book that has none. 0 changes: the book is gone or got a file meanwhile. */
 export const VENDOS_SKEDARIN = `UPDATE libra SET skedari = ? WHERE id = ? AND skedari IS NULL`;
+
+// Phase 8: only the time columns, no texts.
+export const KOHET_E_SEANCAVE = `SELECT mbaroi FROM seancat ORDER BY mbaroi ASC`;
+export const KOHET_E_IDEVE = `SELECT kapur FROM idete ORDER BY kapur ASC`;

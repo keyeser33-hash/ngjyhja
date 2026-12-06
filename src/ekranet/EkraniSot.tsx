@@ -12,6 +12,7 @@ import {
   maksimumiIJaves, mbrapaNeQellim, minutatESotme, ngaPerSeancat, pasRikujtimitLista, perqindjaPerKarten, pjesaEQellimit, shtyllatEJaves,
   tekstiBoshIIdeve, tekstiDiteveRresht, tekstiQellimit, vendiPerRikujtim,
 } from './logjika';
+import { rreshtiIGurit } from './logjikaECilesimeve';
 
 type Leximi = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; seancat: Seanca[]; qellimi: number; tani: Date };
 type Idete = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; r: RikujtimetESotme };
@@ -19,8 +20,11 @@ type Idete = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; r: Rik
 const NGJYRAT_E_VENDEVE = { koka: NGJYRA.koka, zemra: NGJYRA.zemra, barku: NGJYRA.barku, duart: NGJYRA.duart } as const;
 const SHTYLLA_MAKS = 72;
 
-export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onHistoria: () => void; onMbrapa: () => void }): JSX.Element {
+export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onHistoria: () => void; onMbrapa: () => void;
+  /** Phase 8: the stone the scene has shown (its own words), or null when it has not shown one yet. */
+  guri: { emri: string; pershkrimi: string } | null }): JSX.Element {
   const { depo, vazhdo, onVazhdo, onHapTe, onHistoria, onMbrapa } = p;
+  const guri = rreshtiIGurit(p.guri);
   const [leximi, setLeximi] = useState<Leximi>({ lloji: 'ngarkim' });
   const [idete, setIdete] = useState<Idete>({ lloji: 'ngarkim' });
   const [fleta, setFleta] = useState(false);
@@ -149,6 +153,14 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
               <Text style={s.kartaTitulli} numberOfLines={2}>{vazhdo.liber.titulli}</Text>
               <Text style={s.kartaPerqindja}>{perqindjaPerKarten(vazhdo.pozicioni)}</Text>
             </Pressable>
+          )}
+
+          {guri !== null && (
+            <View style={s.bllok} accessible accessibilityLabel={guri.etiketa}>
+              <Text style={s.etikete}>Guri yt</Text>
+              <Text style={s.guriEmri}>{guri.emri}</Text>
+              {guri.pershkrimi !== '' && <Text style={s.teksti}>{guri.pershkrimi}</Text>}
+            </View>
           )}
 
           <PjesaEIdese i={idete} zene={zeneIdete} gabimi={gabimiIRikujtimit} onRikujto={(b) => void rikujto(b)} onHapTe={onHapTe} onVeprim={setVeprimIde} onProvo={() => void ngarkoIdete()} />
@@ -326,6 +338,7 @@ const s = StyleSheet.create({
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
   madhe: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.xl, flexShrink: 1 },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, flexShrink: 1 },
+  guriEmri: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, fontWeight: '600' },
   vogel: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
   shiriti: { height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, overflow: 'hidden' },
   shiritiPlote: { height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.horizont },
