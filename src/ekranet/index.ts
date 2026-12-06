@@ -7,3 +7,5 @@ export { EkraniRaftiFalas } from './EkraniRaftiFalas';
 export { EkraniPlani } from './EkraniPlani';
 export { EkraniFusha } from './EkraniFusha';
 export { EkraniHistoria } from './EkraniHistoria';
+export { EkraniHapatEPare } from './EkraniHapatEPare';
+export { EkraniCilesimet } from './EkraniCilesimet';

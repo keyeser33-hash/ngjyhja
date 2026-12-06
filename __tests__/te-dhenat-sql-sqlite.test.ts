@@ -262,3 +262,75 @@ nese('SQL-i i telefonit në SQLite të vërtetë', () => {
     expect(d.prepare(S.MERR_VAZON).get('VT').mbaruar).toBeNull();
   });
 });
+nese('SQL-i i fazës 7 në SQLite të vërtetë', () => {
+  let d: Db;
+  beforeEach(() => {
+    d = new DatabaseSync!(':memory:');
+    d.exec(S.NDEZ_CELESAT_E_HUAJ);
+    for (let v = 0; v < S.VERSIONI; v++) { d.exec('BEGIN'); d.exec(S.MIGRIMET[v]); d.exec(S.VENDOS_VERSIONIN(v + 1)); d.exec('COMMIT'); }
+  });
+  const nr = (t: string) => d.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
+
+  test('no new migration: the version stays 6; preferences are one row of cilesimet next to the reading look and the goal', () => {
+    expect(S.VERSIONI).toBe(6);
+    d.prepare(S.RUAJ_CILESIMET).run(S.CELESI_LEXIMI, '{}');
+    d.prepare(S.RUAJ_CILESIMET).run(S.CELESI_QELLIMI, '30');
+    d.prepare(S.RUAJ_CILESIMET).run(S.CELESI_PREFERENCAT, '{"a":1}');
+    d.prepare(S.RUAJ_CILESIMET).run(S.CELESI_PREFERENCAT, '{"a":2}');
+    expect(d.prepare(S.MERR_CILESIMET).get(S.CELESI_PREFERENCAT)).toEqual({ vlera: '{"a":2}' });
+    expect(nr('cilesimet')).toBe(3);
+  });
+
+  test('restore statements add rows and never replace: a second row with the same id is refused, nothing changes', () => {
+    d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L1', 'Libri', null, 'epub', null, '2026-12-01T00:00:00.000Z', null, 'gutenberg:1');
+    expect(d.prepare(S.MERR_LIBRIN).get('L1')).toMatchObject({ id: 'L1', skedari: null, burimi: 'gutenberg:1' });
+    expect(() => d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L1', 'Tjeter', null, 'pdf', null, '2026-12-02T00:00:00.000Z', null, null)).toThrow(/UNIQUE/);
+    expect(() => d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L2', 'Tjeter', null, 'epub', null, '2026-12-02T00:00:00.000Z', null, 'gutenberg:1')).toThrow(/UNIQUE/); // the burimi index
+    expect(d.prepare(S.MERR_LIBRIN).get('L1')).toMatchObject({ titulli: 'Libri', lloji: 'epub' });
+    d.prepare(S.SHTO_POZICIONIN_NGA_KOPJA).run('L1', null, 'cfi', 0.5, '2026-12-01T00:00:00.000Z');
+    expect(() => d.prepare(S.SHTO_POZICIONIN_NGA_KOPJA).run('L1', null, 'tjeter', 0.9, '2026-12-02T00:00:00.000Z')).toThrow(/UNIQUE/);
+    expect(() => d.prepare(S.SHTO_POZICIONIN_NGA_KOPJA).run('ska', null, 'x', 0.1, '2026-12-02T00:00:00.000Z')).toThrow(/FOREIGN/); // a position needs its book
+    d.prepare(S.SHTO_IDENE_NGA_KOPJA).run('I1', 'ska-liber', 'koka', 'Fjali', 'shenim', 3, null, '2026-12-01T00:00:00.000Z'); // an idea outlives its book
+    expect(() => d.prepare(S.SHTO_IDENE_NGA_KOPJA).run('I1', 'L1', 'koka', 'Tjeter', null, null, null, '2026-12-01T00:00:00.000Z')).toThrow(/UNIQUE/);
+    expect(() => d.prepare(S.SHTO_IDENE_NGA_KOPJA).run('I2', 'L1', 'shpirti', 'x', null, null, null, '2026-12-01T00:00:00.000Z')).toThrow(/CHECK/);
+    d.prepare(S.SHTO_RIKUJTIMIN_NGA_KOPJA).run('I1', 2, null);
+    expect(() => d.prepare(S.SHTO_RIKUJTIMIN_NGA_KOPJA).run('I1', 3, null)).toThrow(/UNIQUE/);
+    expect(() => d.prepare(S.SHTO_RIKUJTIMIN_NGA_KOPJA).run('I9', 7, null)).toThrow(/CHECK/);
+    d.prepare(S.SHTO_SEANCEN_NGA_KOPJA).run('S1', 'L1', '2026-12-01T10:00:00.000Z', '2026-12-01T10:20:00.000Z', 1200, 0, 0.1, 1);
+    expect(() => d.prepare(S.SHTO_SEANCEN_NGA_KOPJA).run('S1', 'L1', 'a', 'b', 5, 0, 0, 0)).toThrow(/UNIQUE/);
+    d.prepare(S.SHTO_PLANIN_NGA_KOPJA).run('P1', 'ide-qe-nuk-ka', 'L1', 'Veprim', null, null, null, '2026-12-01T00:00:00.000Z'); // an action may point to a missing idea
+    expect(() => d.prepare(S.SHTO_PLANIN_NGA_KOPJA).run('P1', 'x', 'L1', 'Tjeter', null, null, null, '2026-12-01T00:00:00.000Z')).toThrow(/UNIQUE/);
+    d.prepare(S.SHTO_VAZON_NGA_KOPJA).run('V1', 'mendja', 'qetesia', 'L1', 'Libri', null, 'gutenberg:1', '2026-12-01T00:00:00.000Z', null);
+    expect(() => d.prepare(S.SHTO_VAZON_NGA_KOPJA).run('V2', 'bota', 'natyra', 'L1', 'Libri', null, null, '2026-12-01T00:00:00.000Z', null)).toThrow(/UNIQUE/); // one pot per book (rule 36)
+    expect(() => d.prepare(S.SHTO_VAZON_NGA_KOPJA).run('V3', 'bota', 'natyra', null, 'Libri', null, 'gutenberg:1', '2026-12-01T00:00:00.000Z', null)).toThrow(/UNIQUE/);
+    expect([nr('libra'), nr('pozicionet'), nr('idete'), nr('rikujtimet'), nr('seancat'), nr('planet'), nr('vazot')]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+  });
+
+  test('a rollback after some of the INSERTs leaves the database as it was', () => {
+    d.prepare(S.SHTO_LIBRIN).run('E1', 'Ekzistuese', null, 'pdf', 'librat/E1.bin', null, '2026-11-01T00:00:00.000Z', null);
+    d.exec('BEGIN');
+    d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L1', 'Libri', null, 'epub', null, '2026-12-01T00:00:00.000Z', null, null);
+    d.prepare(S.SHTO_IDENE_NGA_KOPJA).run('I1', 'L1', 'koka', 'Fjali', null, null, null, '2026-12-01T00:00:00.000Z');
+    expect(() => d.prepare(S.SHTO_SEANCEN_NGA_KOPJA).run('S1', 'L1', 'a', 'b', 5, 0, 0, null)).toThrow(/NOT NULL/);
+    d.exec('ROLLBACK');
+    expect([nr('libra'), nr('idete'), nr('seancat')]).toEqual([1, 0, 0]);
+  });
+
+  test('VENDOS_SKEDARIN fills a missing file once: 0 changes for an unknown book or a book that has a file', () => {
+    d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L1', 'Libri', null, 'epub', null, '2026-12-01T00:00:00.000Z', null, null);
+    expect(Number(d.prepare(S.VENDOS_SKEDARIN).run('librat/L1.bin', 'L1').changes)).toBe(1);
+    expect(Number(d.prepare(S.VENDOS_SKEDARIN).run('librat/tjeter.bin', 'L1').changes)).toBe(0);
+    expect(Number(d.prepare(S.VENDOS_SKEDARIN).run('librat/x.bin', 'ska').changes)).toBe(0);
+    expect(d.prepare(S.MERR_LIBRIN).get('L1')).toMatchObject({ skedari: 'librat/L1.bin' });
+  });
+
+  test('the full-table reads give the columns the backup needs', () => {
+    d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L1', 'Libri', 'A', 'pdf', null, '2026-12-01T00:00:00.000Z', null, null);
+    d.prepare(S.SHTO_IDENE_NGA_KOPJA).run('I1', 'L1', 'duart', 'Fjali', null, null, null, '2026-12-01T00:00:00.000Z');
+    d.prepare(S.SHTO_PLANIN_NGA_KOPJA).run('P1', 'I1', 'L1', 'Veprim', null, null, null, '2026-12-01T00:00:00.000Z');
+    expect(d.prepare(S.LISTO_LIBRAT_ID_BURIMI).all()).toEqual([{ id: 'L1', burimi: null }]);
+    expect(d.prepare(S.LISTO_IDETE_E_PLOTA).all()[0]).toMatchObject({ id: 'I1', liber_id: 'L1', vendi: 'duart' });
+    expect(d.prepare(S.LISTO_PLANET_E_PLOTA).all()[0]).toMatchObject({ id: 'P1', liber_id: 'L1', krijuar: '2026-12-01T00:00:00.000Z' });
+    expect(d.prepare(S.LISTO_VAZOT_E_PLOTA).all()).toEqual([]);
+  });
+});

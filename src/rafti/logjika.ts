@@ -16,6 +16,7 @@ export const gabimPergjigja = (b: BurimiFalas) => `Përgjigja e ${EMRI_I_BURIMIT
 export const GABIM_NDERPRERE = 'U ndërpre.';
 export const DETAJI_NDERPRERE = 'nderprere';
 export const GABIM_CELESI = 'Ky libër nuk mund të shkarkohet.';
+export const GABIM_PA_BURIM = 'Ky libër nuk është nga libra falas, ndaj nuk mund të shkarkohet përsëri.';
 export const GABIM_RUAJTJA = 'Libri nuk u ruajt. Provo përsëri.';
 
 // ---- URLs. Only these hosts are ever contacted, and file URLs are always built from the key, never taken from a response.

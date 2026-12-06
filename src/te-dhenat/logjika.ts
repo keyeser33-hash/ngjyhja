@@ -26,6 +26,8 @@ import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanc
 import type { Vendi } from '../kontrata/mesazhet';
 import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, type VazoNeFushe } from '../kontrata/plani';
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
+import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
+import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje } from '../kontrata/kopja';
 
 export const TITULLI_BOSH = 'Libër pa titull';
 export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
@@ -450,4 +452,268 @@ export function kohaELexuar(kur: unknown): Kur | null {
   const k = pastroKohen(kur);
   if (k === null) throw new GabimDepoje(GABIM_KOHA_E_LEXUAR, `kur=${String(kur)}`);
   return k;
+}
+
+// ---- Phase 7: preferences
+
+export const GABIM_PREFERENCA = 'Preferenca nuk u kuptua.';
+
+const eshteObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+function pastroKujtesen(x: unknown): Preferencat['kujtesa'] {
+  const o = eshteObjekt(x) ? x : {};
+  return { ndezur: o.ndezur === true, ora: oraEVlefshme(o.ora) };
+}
+
+/** Reads the stored preferences text. Every part that is missing or not valid falls back to PREFERENCAT_BAZE on its own; a time through `oraEVlefshme`. */
+export function parePreferencat(tekst: string | null | undefined): Preferencat {
+  let o: Record<string, unknown> = {};
+  if (typeof tekst === 'string') { try { const j: unknown = JSON.parse(tekst); if (eshteObjekt(j)) o = j; } catch { /* damaged: defaults */ } }
+  return {
+    kujtesa: eshteObjekt(o.kujtesa) ? pastroKujtesen(o.kujtesa) : { ...PREFERENCAT_BAZE.kujtesa, ora: { ...PREFERENCAT_BAZE.kujtesa.ora } },
+    hapatEPare: kohaValide(o.hapatEPare),
+    kopjaEFundit: kohaValide(o.kopjaEFundit),
+  };
+}
+
+/** Applies only the parts given (`kujtesa` as a whole). A time that cannot be read is refused rather than turned into "never". */
+export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
+  const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit };
+  if (n.kujtesa !== undefined) dalje.kujtesa = pastroKujtesen(n.kujtesa);
+  for (const celesi of ['hapatEPare', 'kopjaEFundit'] as const) {
+    const v = n[celesi];
+    if (v === undefined) continue;
+    if (v !== null && kohaValide(v) === null) throw new GabimDepoje(GABIM_PREFERENCA, `${celesi}=${String(v)}`);
+    dalje[celesi] = v;
+  }
+  return dalje;
+}
+
+// ---- Phase 7: the backup
+
+export const GABIM_NUK_ESHTE_KOPJE = 'Ky skedar nuk është kopje e Ngjyhjes.';
+export const GABIM_KOPJA_E_RE = 'Kjo kopje është bërë nga një version më i ri i Ngjyhjes. Përditëso aplikacionin.';
+export const GABIM_SKEDARI_PA_LIBER = 'Libri nuk u gjet.';
+export const GABIM_KA_SKEDAR = 'Ky libër ka tashmë skedar.';
+export const GABIM_LIBRI_NE_LETER = 'Ky libër është në letër dhe nuk ka skedar.';
+export const GABIM_PA_SKEDAR = 'Ky libër nuk ka skedar në këtë telefon. Shtoje te Biblioteka.';
+
+/** "Ky libër ishte PDF. Zgjidh skedarin PDF." The kind of the book decides where its position makes sense. */
+export function gabimLlojiTjeter(lloji: 'pdf' | 'epub'): string {
+  const emri = lloji === 'pdf' ? 'PDF' : 'EPUB';
+  return `Ky libër ishte ${emri}. Zgjidh skedarin ${emri}.`;
+}
+
+const TABELAT_E_KOPJES = ['libra', 'pozicionet', 'idete', 'rikujtimet', 'seancat', 'planet', 'vazot'] as const;
+export type RreshtatEKopjes = Record<(typeof TABELAT_E_KOPJES)[number], unknown[]>;
+
+/** The envelope of a backup: an object of our kind with the seven lists. A newer version is refused first (it may keep its lists elsewhere). */
+export function kontrolloKopjen(k: unknown): RreshtatEKopjes {
+  if (!eshteObjekt(k) || k.lloji !== LLOJI_I_KOPJES || typeof k.versioni !== 'number' || !Number.isFinite(k.versioni)) throw new GabimDepoje(GABIM_NUK_ESHTE_KOPJE, 'zarfi');
+  if (k.versioni > VERSIONI_I_KOPJES) throw new GabimDepoje(GABIM_KOPJA_E_RE, `versioni=${k.versioni}`);
+  for (const t of TABELAT_E_KOPJES) if (!Array.isArray(k[t])) throw new GabimDepoje(GABIM_NUK_ESHTE_KOPJE, `mungon lista ${t}`);
+  return k as unknown as RreshtatEKopjes;
+}
+
+export interface RreshtatPerEksport {
+  libra: RreshtiLiber[]; pozicionet: RreshtiPozicion[]; idete: RreshtiIde[]; rikujtimet: RreshtiRikujtim[];
+  seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
+}
+const sipasId = <T>(f: (x: T) => string) => (a: T, b: T): number => (f(a) < f(b) ? -1 : f(a) > f(b) ? 1 : 0);
+
+/** The backup file's content from the stored rows: books without `skedari`, every list in a fixed order (by id). */
+export function ndertoKopjen(kur: Kur, r: RreshtatPerEksport): KopjaRezerve {
+  return {
+    lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: kur, aplikacioni: VERSIONI_I_APLIKACIONIT,
+    libra: r.libra.map((x): LiberNeKopje => {
+      const l = rreshtNeLiber(x);
+      return { id: l.id, titulli: l.titulli, autori: l.autori, lloji: l.lloji, faqeGjithsej: l.faqeGjithsej, shtuar: l.shtuar, mbaruar: l.mbaruar, burimi: l.burimi ?? null };
+    }).sort(sipasId((l) => l.id)),
+    pozicionet: r.pozicionet.map(rreshtNePozicion).sort(sipasId((p) => p.liberId)),
+    idete: r.idete.map(rreshtNeIde).sort(sipasId((i) => i.id)),
+    rikujtimet: r.rikujtimet.map(rreshtNeRikujtim).sort(sipasId((x) => x.ideId)),
+    seancat: r.seancat.map(rreshtNeSeance).sort(sipasId((s) => s.id)),
+    planet: r.planet.map((x): PlanNeKopje => ({ plan: rreshtNePlan(x), liberId: x.liber_id, krijuar: x.krijuar })).sort(sipasId((p) => p.plan.id)),
+    vazot: r.vazot.map(rreshtNeVazo).sort(sipasId((v) => v.id)),
+  };
+}
+
+/** What is on the phone now, read inside the restore transaction. */
+export interface GjendjaERikthimit {
+  /** `[id, burimi]` of every book. */
+  libra: Iterable<readonly [string, string | null]>;
+  /** Book ids with a position. */
+  pozicionet: Iterable<string>;
+  ideteId: Iterable<string>;
+  /** Idea ids with a review row. */
+  rikujtimet: Iterable<string>;
+  seancatId: Iterable<string>;
+  planetId: Iterable<string>;
+  /** `[id, liberId, celesiFalas]` of every pot. */
+  vazot: Iterable<readonly [string, string | null, string | null]>;
+}
+/** What to add, as rows ready for the INSERT statements, and what it adds up to. */
+export interface PlaniIRikthimit {
+  libra: RreshtiLiber[]; pozicionet: RreshtiPozicion[]; idete: RreshtiIde[]; rikujtimet: RreshtiRikujtim[];
+  seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
+  permbledhja: PermbledhjaERikthimit;
+}
+
+const DAMAGED = Symbol('damaged');
+type OseDamaged<T> = T | typeof DAMAGED;
+const idEVlefshme = (x: unknown): x is string => typeof x === 'string' && x !== '';
+/** Missing or null -> null; a string that is a time -> itself; anything else is damaged. */
+function kohaOpsionale(x: unknown): OseDamaged<Kur | null> {
+  if (x === undefined || x === null) return null;
+  const k = kohaValide(x);
+  return k === null ? DAMAGED : k;
+}
+function tekstOpsional(x: unknown): OseDamaged<string | null> {
+  if (x === undefined || x === null) return null;
+  return typeof x === 'string' ? x : DAMAGED;
+}
+function numerOpsional(x: unknown): OseDamaged<number | null> {
+  if (x === undefined || x === null) return null;
+  return typeof x === 'number' && Number.isFinite(x) ? x : DAMAGED;
+}
+const eshteNumer = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+function leroLiber(x: unknown): RreshtiLiber | null {
+  if (!eshteObjekt(x) || !idEVlefshme(x.id) || (x.lloji !== 'pdf' && x.lloji !== 'epub' && x.lloji !== 'leter')) return null;
+  if (typeof x.titulli !== 'string') return null;
+  const autori = tekstOpsional(x.autori), faqe = numerOpsional(x.faqeGjithsej), mbaruar = kohaOpsionale(x.mbaruar), burimi = tekstOpsional(x.burimi), shtuar = kohaValide(x.shtuar);
+  if (autori === DAMAGED || faqe === DAMAGED || mbaruar === DAMAGED || burimi === DAMAGED || shtuar === null) return null;
+  const titulli = pastroTitullinEVazos(x.titulli) || TITULLI_BOSH; // same cut as a title from a download
+  return { id: x.id, titulli, autori, lloji: x.lloji, skedari: null, faqe_gjithsej: faqe, shtuar, mbaruar, burimi: burimi === null || burimi.trim() === '' ? null : burimi };
+}
+function leroPozicion(x: unknown): RreshtiPozicion | null {
+  if (!eshteObjekt(x) || !idEVlefshme(x.liberId) || !eshteNumer(x.perqind)) return null;
+  const faqja = numerOpsional(x.faqja), cfi = tekstOpsional(x.cfi), ndryshuar = kohaValide(x.ndryshuar);
+  if (faqja === DAMAGED || cfi === DAMAGED || ndryshuar === null) return null;
+  return { liber_id: x.liberId, faqja, cfi, perqind: kufizo01(x.perqind), ndryshuar };
+}
+function leroIde(x: unknown): RreshtiIde | null {
+  if (!eshteObjekt(x) || !idEVlefshme(x.id) || !idEVlefshme(x.liberId) || !vendiIVlefshem(x.vendi)) return null;
+  const teksti = pastroIdene(x.teksti);
+  const shenimi = tekstOpsional(x.shenimi), faqja = numerOpsional(x.faqja), cfi = tekstOpsional(x.cfi), kapur = kohaValide(x.kapur);
+  if (teksti === '' || shenimi === DAMAGED || faqja === DAMAGED || cfi === DAMAGED || kapur === null) return null;
+  return { id: x.id, liber_id: x.liberId, vendi: x.vendi, teksti, shenimi: pastroShenimin(shenimi), faqja, cfi, kapur };
+}
+function leroRikujtim(x: unknown): RreshtiRikujtim | null {
+  if (!eshteObjekt(x) || !idEVlefshme(x.ideId) || !Number.isInteger(x.hapi) || (x.hapi as number) < 0 || (x.hapi as number) > 4) return null;
+  const radha = kohaOpsionale(x.radhaTjeter);
+  if (radha === DAMAGED) return null;
+  return { ide_id: x.ideId, hapi: x.hapi as number, radha_tjeter: radha };
+}
+function leroSeance(x: unknown): RreshtiSeance | null {
+  if (!eshteObjekt(x) || !idEVlefshme(x.id) || !idEVlefshme(x.liberId)) return null;
+  const filloi = kohaValide(x.filloi), mbaroi = kohaValide(x.mbaroi);
+  if (filloi === null || mbaroi === null || !eshteNumer(x.sekonda) || !eshteNumer(x.ngaPerqind) || !eshteNumer(x.deriPerqind) || !eshteNumer(x.ide)) return null;
+  return seancaNeRresht({ id: x.id, liberId: x.liberId, filloi, mbaroi, sekonda: x.sekonda, ngaPerqind: x.ngaPerqind, deriPerqind: x.deriPerqind, ide: x.ide });
+}
+function leroPlan(x: unknown): RreshtiPlan | null {
+  if (!eshteObjekt(x) || !eshteObjekt(x.plan) || !idEVlefshme(x.liberId)) return null;
+  const p = x.plan;
+  if (!idEVlefshme(p.id) || !idEVlefshme(p.ideId)) return null;
+  const veprimi = pastroVeprimin(p.veprimi);
+  const afati = kohaOpsionale(p.afati), kryer = kohaOpsionale(p.kryer), siShkoi = tekstOpsional(p.siShkoi), krijuar = kohaValide(x.krijuar);
+  if (veprimi === '' || afati === DAMAGED || kryer === DAMAGED || siShkoi === DAMAGED || krijuar === null) return null;
+  return { id: p.id, ide_id: p.ideId, liber_id: x.liberId, veprimi, afati, kryer, si_shkoi: pastroShenimin(siShkoi), krijuar };
+}
+function leroVazo(x: unknown): RreshtiVazo | null {
+  if (!eshteObjekt(x) || !idEVlefshme(x.id) || typeof x.fusha !== 'string' || typeof x.nendarja !== 'string' || !eshteNendarje(x.fusha, x.nendarja)) return null;
+  const titulli = pastroTitullinEVazos(x.titulli);
+  const liberId = tekstOpsional(x.liberId), autori = tekstOpsional(x.autori), celesi = tekstOpsional(x.celesiFalas), mbaruar = kohaOpsionale(x.mbaruar), shtuar = kohaValide(x.shtuar);
+  if (titulli === '' || liberId === DAMAGED || autori === DAMAGED || celesi === DAMAGED || mbaruar === DAMAGED || shtuar === null) return null;
+  return {
+    id: x.id, fusha: x.fusha, nendarja: x.nendarja, liber_id: liberId === '' ? null : liberId, titulli,
+    autori: tekstOseNull(autori), celesi_falas: tekstOseNull(celesi), shtuar, mbaruar,
+  };
+}
+
+/** Decides what a restore adds, row by row, from the backup and what is on the phone (rule 42: only what is missing, never a change).
+ *  A row whose id is already here is left alone and not counted. A damaged row, and a pot that would give a book a second place, is
+ *  skipped and counted in `teAnashkaluara`; nothing here throws for a row. A position, review or session whose parent is missing is
+ *  left out without a count (the parent was never on this phone). Pure: the caller writes the rows in one transaction. */
+export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit): PlaniIRikthimit {
+  const plan: PlaniIRikthimit = {
+    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [],
+    permbledhja: { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, teAnashkaluara: 0 },
+  };
+  const p = plan.permbledhja;
+  const libraId = new Set<string>(), sipasBurimit = new Map<string, string>();
+  for (const [id, burimi] of g.libra) { libraId.add(id); if (burimi) sipasBurimit.set(burimi, id); }
+  const kaPozicion = new Set(g.pozicionet), ideteId = new Set(g.ideteId), kaRikujtim = new Set(g.rikujtimet);
+  const seancatId = new Set(g.seancatId), planetId = new Set(g.planetId);
+  const vazotId = new Set<string>(), vazotLiber = new Set<string>(), vazotCelesi = new Set<string>();
+  for (const [id, liberId, celesi] of g.vazot) { vazotId.add(id); if (liberId) vazotLiber.add(liberId); if (celesi) vazotCelesi.add(celesi); }
+
+  /** backup book id -> the id of the book here that stands for it */
+  const hartaId = new Map<string, string>();
+  const harta = (id: string): string => hartaId.get(id) ?? id;
+
+  for (const x of kopja.libra) {
+    const l = leroLiber(x);
+    if (!l) { p.teAnashkaluara++; continue; }
+    if (libraId.has(l.id)) { hartaId.set(l.id, l.id); continue; }
+    const njejti = l.burimi ? sipasBurimit.get(l.burimi) : undefined;
+    if (njejti !== undefined) { hartaId.set(l.id, njejti); continue; }
+    plan.libra.push(l);
+    libraId.add(l.id); hartaId.set(l.id, l.id);
+    if (l.burimi) sipasBurimit.set(l.burimi, l.id);
+    p.libra++;
+    if (l.lloji !== 'leter') p.libraPaSkedar++;
+  }
+  for (const x of kopja.pozicionet) {
+    const r = leroPozicion(x);
+    if (!r) { p.teAnashkaluara++; continue; }
+    const id = harta(r.liber_id);
+    if (!libraId.has(id) || kaPozicion.has(id)) continue;
+    kaPozicion.add(id);
+    plan.pozicionet.push({ ...r, liber_id: id });
+  }
+  for (const x of kopja.idete) {
+    const r = leroIde(x);
+    if (!r) { p.teAnashkaluara++; continue; }
+    if (ideteId.has(r.id)) continue;
+    ideteId.add(r.id);
+    plan.idete.push({ ...r, liber_id: harta(r.liber_id) });
+    p.idete++;
+  }
+  for (const x of kopja.rikujtimet) {
+    const r = leroRikujtim(x);
+    if (!r) { p.teAnashkaluara++; continue; }
+    if (!ideteId.has(r.ide_id) || kaRikujtim.has(r.ide_id)) continue;
+    kaRikujtim.add(r.ide_id);
+    plan.rikujtimet.push(r);
+  }
+  for (const x of kopja.seancat) {
+    const r = leroSeance(x);
+    if (!r) { p.teAnashkaluara++; continue; }
+    if (seancatId.has(r.id)) continue;
+    seancatId.add(r.id);
+    plan.seancat.push({ ...r, liber_id: harta(r.liber_id) });
+    p.seancat++;
+  }
+  for (const x of kopja.planet) {
+    const r = leroPlan(x);
+    if (!r) { p.teAnashkaluara++; continue; }
+    if (planetId.has(r.id)) continue; // an action may point to an idea that is not here (rule 28)
+    planetId.add(r.id);
+    plan.planet.push({ ...r, liber_id: harta(r.liber_id) });
+    p.planet++;
+  }
+  for (const x of kopja.vazot) {
+    const r = leroVazo(x);
+    if (!r) { p.teAnashkaluara++; continue; }
+    if (vazotId.has(r.id)) continue;
+    const liberId = r.liber_id === null ? null : harta(r.liber_id);
+    if ((liberId !== null && vazotLiber.has(liberId)) || (r.celesi_falas !== null && vazotCelesi.has(r.celesi_falas))) { p.teAnashkaluara++; continue; } // rule 36
+    vazotId.add(r.id);
+    if (liberId !== null) vazotLiber.add(liberId);
+    if (r.celesi_falas !== null) vazotCelesi.add(r.celesi_falas);
+    plan.vazot.push({ ...r, liber_id: liberId });
+    p.vazot++;
+  }
+  return plan;
 }

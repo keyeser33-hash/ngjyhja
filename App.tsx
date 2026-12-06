@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
 import type { Id } from './src/kontrata/modeli';
 import type { Ana, VendiNeLiber, Vendndodhja } from './src/kontrata/navigimi';
 import type { KodiFushes } from './src/kontrata/plani';
+import { eshtePaSkedar } from './src/kontrata/kopja';
 import { bojaNgaIdete } from './src/kontrata/ndihmese';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from './src/kontrata/tema';
 import { EkraniBota } from './src/bota';
-import { EkraniBiblioteka, EkraniFusha, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
+import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
 import { krijoRaftinFalas } from './src/rafti';
+import { krijoKujtesen, sinkronizoKujtesen } from './src/kujtesa';
 
 // The shell: the figure is the centre, four places around it. It owns the current place, the safe areas,
 // the Android back button and the on-device store.
@@ -21,7 +23,8 @@ type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza:
 const BOTA: Vendndodhja = { ku: 'bota' };
 const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
 
-/** One step back towards the figure (phases 5 and 6 add places inside Biblioteka and Sot). Reading is handled by the caller. */
+/** One step back towards the figure (phases 5 and 6 add places inside Biblioteka and Sot; settings go straight back). Reading is
+ *  handled by the caller. */
 function njeHapMbrapa(v: Vendndodhja): Vendndodhja {
   switch (v.ku) {
     case 'rafti': case 'plani': return BIBLIOTEKA;
@@ -44,6 +47,11 @@ export default function App() {
   const [numrat, vendosNumrat] = useState<NumratEIdeve | null>(null); // null until the store answers: the figure keeps its own ink meanwhile
   // Where "Mbaro" and the back button return to after reading.
   const ngaErdha = useRef<Vendndodhja>(BOTA);
+  // Phase 7: the first steps, drawn over the figure. Decided once the store answers (shown only on an empty shelf, never seen before).
+  const [hapatShfaqur, vendosHapatShfaqur] = useState(false);
+  // The daily reminder: one per app run; it only plans local notifications and never asks for permission by itself (rule 41).
+  const kujtesa = useMemo(() => krijoKujtesen(), []);
+  const ishteNeLexim = useRef(false);
 
   const hap = useCallback(() => {
     vendosGjendjen({ faza: 'ngarkim' });
@@ -62,6 +70,38 @@ export default function App() {
   // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
   const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
 
+  // Plans the reminders again: on opening, on coming back to the front, after reading and after a change in the settings. Today's
+  // reminder goes away once the day's goal is reached (rule 44). sinkronizoKujtesen never throws.
+  const riplanifiko = useCallback(() => {
+    if (depo) void sinkronizoKujtesen(depo, kujtesa, new Date());
+  }, [depo, kujtesa]);
+  useEffect(() => {
+    if (!depo) return;
+    riplanifiko();
+    const a = AppState.addEventListener('change', (st) => { if (st === 'active') riplanifiko(); });
+    return () => a.remove();
+  }, [depo, riplanifiko]);
+  useEffect(() => {
+    if (vendi.ku === 'lexim') { ishteNeLexim.current = true; return; }
+    if (ishteNeLexim.current) { ishteNeLexim.current = false; riplanifiko(); }
+  }, [vendi, riplanifiko]);
+
+  // First steps: shown on an empty shelf when they were never seen. Someone who already has books (an older build) is not shown them:
+  // they are marked as seen without a sound. Settings can open them again.
+  useEffect(() => {
+    if (!depo) return;
+    let gjalle = true;
+    Promise.all([depo.merrPreferencat(), depo.listoLibrat()]).then(
+      ([p, l]) => {
+        if (!gjalle || p.hapatEPare) return;
+        if (l.length === 0) vendosHapatShfaqur(true);
+        else depo.ndryshoPreferencat({ hapatEPare: new Date().toISOString() }).catch((e: unknown) => console.warn('hapatEPare', e));
+      },
+      (e: unknown) => console.warn('hapat e para', e), // without an answer the figure simply shows, as before
+    );
+    return () => { gjalle = false; };
+  }, [depo]);
+
   // "Vazhdo aty ku e le" and "is the shelf empty" are refreshed every time the user leaves a book or changes place, not only on
   // arriving at the figure: after "Mbaro" the reader goes back to the Library, and the figure (kept mounted behind it) must already
   // hold the book just read when the user returns, instead of showing the previous one until the list comes back.
@@ -69,7 +109,13 @@ export default function App() {
     if (!depo || vendi.ku === 'lexim') return;
     let gjalle = true;
     depo.listoLibrat().then(
-      (l) => { if (!gjalle) return; vendosKaLibra(l.length > 0); vendosVazhdo(l.length > 0 && l[0].pozicioni ? l[0] : null); },
+      (l) => {
+        if (!gjalle) return;
+        vendosKaLibra(l.length > 0);
+        // A book restored without its file cannot be read: "Vazhdo" offers the newest one that can.
+        const iLexueshem = l.find((x) => !eshtePaSkedar(x.liber));
+        vendosVazhdo(iLexueshem && iLexueshem.pozicioni ? iLexueshem : null);
+      },
       (e: unknown) => { console.warn('listoLibrat', e); if (gjalle) { vendosVazhdo(null); vendosKaLibra(false); } },
     );
     depo.numeroIdete().then(
@@ -99,6 +145,11 @@ export default function App() {
   const hapPlanin = useCallback(() => vendosVendin({ ku: 'plani' }), []);
   const hapFushen = useCallback((fusha: KodiFushes) => vendosVendin({ ku: 'fusha', fusha }), []);
   const hapHistorine = useCallback(() => vendosVendin({ ku: 'historia' }), []);
+  const hapCilesimet = useCallback(() => vendosVendin({ ku: 'cilesimet' }), []);
+  const mbyllHapat = useCallback(() => vendosHapatShfaqur(false), []);
+  const hapatTeRaftiFalas = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'rafti' }); }, []);
+  const hapatTeBiblioteka = useCallback(() => { vendosHapatShfaqur(false); vendosVendin(BIBLIOTEKA); }, []);
+  const rihapHapat = useCallback(() => { vendosVendin(BOTA); vendosHapatShfaqur(true); }, []);
   const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
@@ -120,21 +171,29 @@ export default function App() {
   else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'biblioteka') ekrani = <EkraniBiblioteka depo={depo} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka' && rafti) ekrani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rafti' && rafti) ekrani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'plani' && rafti) ekrani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'fusha' && rafti) ekrani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'historia') ekrani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'cilesimet') ekrani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} onHapatEPare={rihapHapat} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
   const neBote = vendi.ku === 'bota';
+  const meHapat = neBote && hapatShfaqur && depo !== null;
+  const figuraEArritshme = neBote && !meHapat; // while the first steps show, only their panel speaks to the screen reader
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={s.rrenja}>
         <StatusBar style="light" />
         {vendi.ku !== 'lexim' && (
-          <View style={neBote ? s.plot : s.fshehur} importantForAccessibility={neBote ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!neBote}>
-            <EkraniBota vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} sotPret={sotPret} aktiv={neBote} onShko={shko} onVazhdo={vazhdoLibrin} />
+          <View style={neBote ? s.plot : s.fshehur} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
+            <EkraniBota vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} sotPret={sotPret} aktiv={neBote} onShko={shko} onVazhdo={vazhdoLibrin} onCilesimet={hapCilesimet} />
+          </View>
+        )}
+        {meHapat && depo && (
+          <View style={StyleSheet.absoluteFill}>
+            <EkraniHapatEPare depo={depo} kujtesa={kujtesa} onLibraFalas={hapatTeRaftiFalas} onBiblioteka={hapatTeBiblioteka} onMbaro={mbyllHapat} onKujtesa={riplanifiko} />
           </View>
         )}
         {ekrani && <View style={s.plot}>{ekrani}</View>}
