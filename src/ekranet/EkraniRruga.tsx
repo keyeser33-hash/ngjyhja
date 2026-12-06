@@ -4,7 +4,7 @@ import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platfor
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from '../kontrata/depo';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { FletaScroll } from './FletaHyrese';
 import { Bosh } from './Bosh';
@@ -161,7 +161,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
           </View>
         )}
         {gjendja.lloji === 'gati' && mesazhi !== null && (
-          <View style={[s.mesazh, s.mesazhSipër]} accessibilityRole="alert"><Text style={s.mesazhTekst}>{mesazhi}</Text></View>
+          <View style={[s.mesazh, s.mesazhSiper]} accessibilityRole="alert"><Text style={s.mesazhTekst}>{mesazhi}</Text></View>
         )}
         {gjendja.lloji === 'gati' && gjendja.lista.length === 0 && (
           <Bosh titulli={BOSH_RRUGA_E_RE.titulli} teksti={BOSH_RRUGA_E_RE.teksti} veprimi={{ etiketa: BOSH_RRUGA_E_RE.veprimi, onPress: onThesari }} />
@@ -334,7 +334,7 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
         {kryer && !!pn.plan.siShkoi && <Text style={s.siShkoi}>{pn.plan.siShkoi}</Text>}
       </View>
       <Pressable onPress={() => p.onVeprime(pn)} accessibilityRole="button" accessibilityLabel="Veprime për veprimin" style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}>
-        <Text style={s.tripikaTekst}>…</Text>
+        <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
       </Pressable>
     </View>
   );
@@ -374,7 +374,7 @@ const s = StyleSheet.create({
   buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   mesazh: { borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.gabim, padding: HAPESIRA.m, marginBottom: HAPESIRA.m },
-  mesazhSipër: { marginHorizontal: HAPESIRA.l, marginTop: HAPESIRA.m, marginBottom: 0 },
+  mesazhSiper: { marginHorizontal: HAPESIRA.l, marginTop: HAPESIRA.m, marginBottom: 0 },
   mesazhTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
   mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },

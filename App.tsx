@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Depo, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
@@ -21,6 +22,9 @@ import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
 import { krijoRaftinFalas } from './src/rafti';
 import { krijoKujtesen, sinkronizoKujtesen } from './src/kujtesa';
+
+// The splash stays until Literata has loaded (or failed), so the first screen never shows in the wrong font or as a blank page.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 // The shell: the figure is the centre, four places around it. It owns the current place, the safe areas,
 // the Android back button and the on-device store.
@@ -64,6 +68,9 @@ export default function App() {
   // Phase 9: Literata before the first screen (it is in the app, so this is quick); a failure falls back to the phone's fonts.
   const [shkronjatGati, gabimShkronjash] = useFonts(SHKRONJAT);
   useEffect(() => { if (gabimShkronjash) console.warn('shkronjat', gabimShkronjash); }, [gabimShkronjash]);
+  const shkronjatPerfunduan = shkronjatGati || gabimShkronjash !== null;
+  useEffect(() => { if (shkronjatPerfunduan) SplashScreen.hideAsync().catch(() => undefined); }, [shkronjatPerfunduan]);
+  useEffect(() => { const k = setTimeout(() => { SplashScreen.hideAsync().catch(() => undefined); }, 3000); return () => clearTimeout(k); }, []); // never held longer than 3 s
   const [gjendja, vendosGjendjen] = useState<GjendjaDepos>({ faza: 'ngarkim' });
   const [vendi, vendosVendin] = useState<Vendndodhja>(BOTA);
   // The place shown before this one decides where the new one arrives from (a render with the same place changes nothing).

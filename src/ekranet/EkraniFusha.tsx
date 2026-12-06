@@ -7,8 +7,9 @@ import { GJATESIA_MAKS_TITULLIT, type Depo, type LiberNeRaft } from '../kontrata
 import type { Id } from '../kontrata/modeli';
 import { fushaMeKod, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, emriIGjuhes, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEFushes } from './FletaEFushes';
+import { FletaScroll } from './FletaHyrese';
 import { Koka } from './Koka';
 import { meShkarkim, rreshtiAutorGjuhe, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
@@ -216,7 +217,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                             accessibilityLabel={`Veprime për «${titulli}»`}
                             style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}
                           >
-                            <Text style={s.tripikaTekst}>…</Text>
+                            <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
                           </Pressable>
                         </View>
                         {sh?.lloji === 'gabim' && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{sh.mesazhi}</Text>}
@@ -364,9 +365,9 @@ function FleteBaze(p: { onMbyll: () => void; children: ReactNode }): JSX.Element
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
       <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <ScrollView style={s.flete} contentContainerStyle={s.fletePermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
+      <FletaScroll style={s.flete} contentContainerStyle={s.fletePermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
         {p.children}
-      </ScrollView>
+      </FletaScroll>
     </KeyboardAvoidingView>
   );
 }

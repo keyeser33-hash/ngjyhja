@@ -6,7 +6,7 @@ import type { Id, Ide } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { FletaScroll } from './FletaHyrese';
 import { Bosh } from './Bosh';
@@ -287,7 +287,9 @@ function Karta(p: { i: IdeNeThesar; onVeprime: (i: IdeNeThesar) => void }): JSX.
       <View style={[s.buzaMajtas, { backgroundColor: NGJYRA_E_VENDIT[i.ide.vendi] }]} />
       <Pressable
         onLongPress={() => p.onVeprime(i)}
-        accessibilityRole="button"
+        // no onPress, so not announced as a button (a double tap would do nothing): the actions are a screen-reader action and the "…" button
+        accessibilityActions={[{ name: 'longpress', label: 'Veprime për fjalinë' }]}
+        onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === 'longpress') p.onVeprime(i); }}
         accessibilityLabel={`${i.ide.teksti}. ${nentitulli}${i.ide.shenimi ? `. Shënimi: ${i.ide.shenimi}` : ''}`}
         accessibilityHint="Mbaje shtypur për veprime"
         style={({ pressed }) => [s.kartaPermbajtja, pressed && SHTYPUR]}
@@ -297,7 +299,7 @@ function Karta(p: { i: IdeNeThesar; onVeprime: (i: IdeNeThesar) => void }): JSX.
         {!!i.ide.shenimi && <Text style={s.shenimi}>{i.ide.shenimi}</Text>}
       </Pressable>
       <Pressable onPress={() => p.onVeprime(i)} accessibilityRole="button" accessibilityLabel="Veprime për fjalinë" style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}>
-        <Text style={s.tripikaTekst}>…</Text>
+        <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
       </Pressable>
     </View>
   );

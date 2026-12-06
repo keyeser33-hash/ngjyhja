@@ -1,5 +1,5 @@
 // Contract: the phone's "reduce motion" setting. Owner: orchestrator. One hook for every screen.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 import { KALIMI } from './tema';
 
@@ -39,8 +39,11 @@ export function useHyrja(nga: Drejtimi): { opacity: Animated.Value; transform: (
     );
     return () => { gjalle = false; v.setValue(1); };
   }, [v]);
-  const d = KALIMI.zhvendosja;
-  const larg = nga === 'lart' || nga === 'majtas' ? -d : d;
-  const zh = v.interpolate({ inputRange: [0, 1], outputRange: [larg, 0] });
-  return { opacity: v, transform: [nga === 'lart' || nga === 'poshte' ? { translateY: zh } : { translateX: zh }] };
+  // the same style object on every render: a new interpolation each time would make React Native rebuild the animated props
+  return useMemo(() => {
+    const d = KALIMI.zhvendosja;
+    const larg = nga === 'lart' || nga === 'majtas' ? -d : d;
+    const zh = v.interpolate({ inputRange: [0, 1], outputRange: [larg, 0] });
+    return { opacity: v, transform: [nga === 'lart' || nga === 'poshte' ? { translateY: zh } : { translateX: zh }] };
+  }, [v, nga]);
 }

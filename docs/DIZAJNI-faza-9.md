@@ -1,6 +1,6 @@
 # Dizajni i fazës 9: Lustrimi dhe ndjesia
 
-Burimi: plani "Ngjyhja: plani deri te aplikacioni i përsosur" (faza 9: lëvizjet, shkronjat, ekranet bosh, aksesueshmëria), vendimi i pronarit më 6 dhj 2026 (shkronja Literata, karta e fazës 9) dhe pamjet e të gjitha ekraneve bosh në 412 dhe 320 pikë gjerësi (`provat/web/faza-9/`). Asgjë e re nuk shtohet; çdo ekran që ekziston bëhet më i ngrohtë, më i qartë dhe më i sigurt.
+Burimi: plani "Ngjyhja: plani deri te aplikacioni i përsosur" (faza 9: lëvizjet, shkronjat, ekranet bosh, aksesueshmëria), vendimi i pronarit më 6 dhj 2026 (shkronja Literata, karta e fazës 9) dhe pamjet e të gjitha ekraneve bosh në 412 dhe 320 pikë gjerësi (në skedarët e projektit, jo në depo: `/mnt/project-files/provat/web/faza-9/`). Asgjë e re nuk shtohet; çdo ekran që ekziston bëhet më i ngrohtë, më i qartë dhe më i sigurt.
 
 ## Parimi
 Figura është qendra dhe vendet rrinë rreth saj. Kur hap një vend, ai vjen nga ana e vet; kur prek diçka, ajo përgjigjet nën gisht; kur një vend është bosh, figura të thotë çfarë vjen, pa faj. Teksti rritet bashkë me cilësimin e telefonit dhe asnjë rresht nuk pritet.

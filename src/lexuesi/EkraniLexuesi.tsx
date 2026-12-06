@@ -5,6 +5,7 @@ import { CILESIMET_BAZE, GJATESIA_MAKS_SHENIMIT, GabimDepoje, type CilesimetLexi
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import type { Vendi } from '../kontrata/mesazhet';
 import { GABIM_JO_LIBER, VENDET, ditaVendore } from '../kontrata/ndihmese';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar } from '../kontrata/levizja';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { dridh } from '../kontrata/dridhja';
@@ -30,6 +31,7 @@ type Njoftimi = { ideId: Id; vendi: Vendi };
 
 export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; onMbyll: () => void }): JSX.Element {
   const { depo, liberId, onMbyll } = p;
+  const { top: siper } = useSafeAreaInsets(); // the note sheet sits below the safe area: KeyboardAvoidingView needs that offset on a notched iPhone (lesson 48)
   const [faqjaHtml, setFaqjaHtml] = useState<string | null>(null);
   const [faza, setFaza] = useState<Faza>('ngarkim');
   const [gabimi, setGabimi] = useState<string | null>(null);
@@ -412,7 +414,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     <View style={st.rrenja} testID="ekrani-lexuesi">
       <View style={st.krye}>
         <View style={st.titulliKuti}>
-          <Text style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={1} accessibilityRole="header" testID="titulli">{titulli}</Text>
+          <Text style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={2} accessibilityRole="header" testID="titulli">{titulli}</Text>
           {vendi !== '' && <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLabel={`Vendi: ${vendi}`} testID="vendi">{vendi}</Text>}
         </View>
         {idete.length > 0 && (
@@ -440,7 +442,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
           <View style={st.mbulese} testID="gjendje-mungon">
             <Text style={st.mesazhi} accessibilityRole="alert">{GABIM_JO_NE_RAFT}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
-              <Text style={st.tekstKryesor} maxFontSizeMultiplier={SHKALLA_MAKS}>Kthehu</Text>
+              <Text style={st.tekstKryesor}>Kthehu</Text>
             </Pressable>
           </View>
         )}
@@ -450,11 +452,11 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
             <View style={st.rreshtiButonash}>
               {mundetProvohet(gabimi ?? '') && (
                 <Pressable accessibilityRole="button" accessibilityLabel="Provo përsëri" testID="btn-provo" onPress={() => setProvo((k) => k + 1)} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
-                  <Text style={st.tekstKryesor} maxFontSizeMultiplier={SHKALLA_MAKS}>Provo përsëri</Text>
+                  <Text style={st.tekstKryesor}>Provo përsëri</Text>
                 </Pressable>
               )}
               <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={({ pressed }) => [mundetProvohet(gabimi ?? '') ? st.butoni : st.butoniKryesor, pressed && SHTYPUR]}>
-                <Text style={mundetProvohet(gabimi ?? '') ? st.tekstButoni : st.tekstKryesor} maxFontSizeMultiplier={SHKALLA_MAKS}>Kthehu</Text>
+                <Text style={mundetProvohet(gabimi ?? '') ? st.tekstButoni : st.tekstKryesor}>Kthehu</Text>
               </Pressable>
             </View>
           </View>
@@ -555,7 +557,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       )}
 
       {shenimiId !== null && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={st.mbuleseFletes} testID="fleta-shenimit">
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit">
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll shënimin" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => mbyllPjesen('shenimi')} />
           <HyrjaPoshte style={st.fleta}>
             <Text style={st.titulliFletes} accessibilityRole="header">Shënim</Text>
@@ -583,7 +585,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
             <Text style={st.rrugaSeances} testID="seanca-rruga">{karta.rruga}</Text>
             {karta.ide !== null && <Text style={st.rrugaSeances} testID="seanca-ide">{karta.ide}</Text>}
             <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu-seance" onPress={onMbyll} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
-              <Text style={st.tekstKryesor} maxFontSizeMultiplier={SHKALLA_MAKS}>Kthehu</Text>
+              <Text style={st.tekstKryesor}>Kthehu</Text>
             </Pressable>
           </HyrjaPoshte>
         </View>

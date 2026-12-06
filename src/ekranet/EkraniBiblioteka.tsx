@@ -6,7 +6,7 @@ import { eshtePaSkedar } from '../kontrata/kopja';
 import type { RaftiFalas } from '../kontrata/rafti';
 import type { KodiFushes, VazoNeFushe } from '../kontrata/plani';
 import type { Id } from '../kontrata/modeli';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEFushes } from './FletaEFushes';
 import { FletaView } from './FletaHyrese';
 import { Koka } from './Koka';
@@ -379,8 +379,8 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                   <View style={[s.zona, { height: zonaL }]}>
                     <Shishja pjesa={0} ngjyra={NGJYRA.vije} gjeresia={sh.gjeresia} bosh levizjaEReduktuar={p.levizjaEReduktuar} />
                   </View>
-                  <Text style={s.titulliLibrit} numberOfLines={2}>Shto një libër</Text>
-                  <Text style={s.nentitulli} numberOfLines={5}>PDF ose EPUB nga telefoni · skedari mbetet në telefon</Text>
+                  <Text style={s.titulliLibrit}>Shto një libër</Text>
+                  <Text style={s.nentitulli}>PDF ose EPUB nga telefoni · skedari mbetet në telefon</Text>
                 </Pressable>
               </View>
             );
@@ -409,7 +409,7 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
                 accessibilityLabel={`Veprime për «${q.l.liber.titulli}»`}
                 style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}
               >
-                <Text style={s.tripikaTekst}>…</Text>
+                <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
               </Pressable>
             </View>
           );

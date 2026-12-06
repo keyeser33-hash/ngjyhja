@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, ecuriaKoha: 0 };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0 };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -105,7 +105,44 @@
   }
   // Literata (embedded as data: URLs by ndertimi.mjs) must reach each content document epub.js renders in its iframe: no network.
   function futShkronjat(contents) {
-    try { if (typeof SHKRONJAT_CSS === 'string' && SHKRONJAT_CSS) contents.addStylesheetCss(SHKRONJAT_CSS, 'shkronjat-literata'); } catch (e) { shenim(e); }
+    try {
+      if (typeof SHKRONJAT_CSS !== 'string' || !SHKRONJAT_CSS) return;
+      if (contents.document && contents.document.getElementById('epubjs-inserted-css-shkronjat-literata')) return; // once: a second copy would load the fonts again
+      contents.addStylesheetCss(SHKRONJAT_CSS, 'shkronjat-literata');
+    } catch (e) { shenim(e); }
+  }
+  // epub.js lays a book frame out before Literata has loaded in it; when the font arrives the text reflows and the page on screen
+  // no longer holds the place (14 pages off in a long chapter, MESIMET 71). So: wait for the fonts of the frames on screen
+  // (at most `ms`), let epub.js measure the frame again, then show the same place once more. A page turn in between cancels it.
+  function priteShkronjat(ms) {
+    var cs = []; try { cs = [].concat(gjendja.rendition.getContents() || []); } catch (e) { cs = []; }
+    var pritjet = [];
+    cs.forEach(function (c) {
+      var d = c && c.document, f = d && d.fonts;
+      if (!f || typeof f.load !== 'function') return;
+      futShkronjat(c);
+      var gati = false; try { gati = f.status === 'loaded' && f.check('1em Literata'); } catch (e) { gati = false; }
+      if (gati) return;
+      pritjet.push(f.load('1em Literata').then(function () { return f.ready; }));
+    });
+    if (!pritjet.length) return Promise.resolve(false);
+    var mbaroi = Promise.all(pritjet).then(function () { return true; }, function () { return true; });
+    return Promise.race([mbaroi, new Promise(function (r) { setTimeout(function () { r(true); }, ms); })]);
+  }
+  function pasKuadrit() {
+    return new Promise(function (r) {
+      var u = false; function f() { if (!u) { u = true; r(); } }
+      try { requestAnimationFrame(function () { requestAnimationFrame(f); }); } catch (e) { /* timer below */ }
+      setTimeout(f, 150);
+    });
+  }
+  async function mbajVendin(cfi) {
+    var rend = gjendja.rendition, nr = gjendja.nrLevizjes;
+    if (!cfi || !rend) return;
+    if (!(await priteShkronjat(2000))) return;
+    await pasKuadrit();
+    if (nr !== gjendja.nrLevizjes || rend !== gjendja.rendition) return; // the reader turned a page meanwhile: that is the place now
+    await rend.display(cfi);
   }
   function pamjaEpub(ruajVendin) {
     var m = gjendja.pamja, rend = gjendja.rendition;
@@ -143,7 +180,14 @@
       if (n < 1 || n > gjendja.gjithsej) return;
       shkoPdf(n).catch(shenim);
     } else if (gjendja.rendition) {
-      if (drejt === 'para') gjendja.rendition.next(); else gjendja.rendition.prev();
+      var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes;
+      gjendja.levizi = true;
+      Promise.resolve(drejt === 'para' ? rend.next() : rend.prev()).then(function () {
+        // going back into the chapter before lands on its last page, laid out before Literata arrived: hold that page through the reflow
+        if (nr !== gjendja.nrLevizjes) return;
+        var l = rend.currentLocation();
+        return mbajVendin(l && l.start && l.start.cfi);
+      }).catch(shenim);
     }
   }
   function lidhGjestet(doc) {
@@ -277,7 +321,9 @@
     pamjaEpub(false);
     rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
     var gati = false;
-    rend.on('relocated', function (loc) { if (!gati) return; if (!(loc && loc.start && loc.start.cfi === gjendja.cfiFillestar)) gjendja.pritFillestar = false; raportoEpub(loc); }); // the same place again is not a move
+    // Only a page turn or a jump is a move. Until then every report is the opening place (fillestar), so a reflow (a font arriving,
+    // a theme or size change) never overwrites the saved place or ends a jump to an idea.
+    rend.on('relocated', function (loc) { if (!gati) return; if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return; if (gjendja.levizi) gjendja.pritFillestar = false; raportoEpub(loc, !gjendja.levizi); });
     // iPhone WARNING: epub.js sandboxes the book frame WITHOUT allow-scripts. On WebKit (iPhone) that may block
     // this sentence selection and the tap/swipe listeners attached from here. It was NOT tested on an iPhone. Test on a real iPhone before anyone changes the sandbox.
     rend.on('selected', function (cfiRange, contents) {
@@ -292,10 +338,11 @@
       // a saved place epub.js cannot resolve ("No Section Found") must not lock the book: open at the start instead
       try { await rend.display(nga.cfi); } catch (e) { shenim('CFI i ruajtur nuk u zgjidh, hapet nga fillimi: ' + tekstiGabimit(e)); kthyeNeFillim = true; await rend.display(); }
     } else await rend.display();
-    gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim;
+    // the saved place, laid out again once Literata has loaded (the start of the book stays the start)
+    if (!kthyeNeFillim && nga && nga.cfi) { try { await mbajVendin(nga.cfi); } catch (e) { shenim(e); } }
+    gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim; gjendja.levizi = false;
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
     if (gjendja.shenjatPritura) aplikoShenjat(gjendja.shenjatPritura);
-    gjendja.cfiFillestar = (rend.currentLocation() && rend.currentLocation().start && rend.currentLocation().start.cfi) || null;
     // Until the location map exists the percent is only an estimate from the chapter, and it can be far from the exact value saved last time
     // (60% saved, 40% estimated). Opened at the saved place, the estimate is shifted by that difference, so reading on never pulls the saved percent down.
     gjendja.kalibrimi = 0;
@@ -330,7 +377,16 @@
         aplikoShenjat(m.lista);
       } else if (m.t === 'shko') {
         if (gjendja.lloji === 'pdf' && m.faqja) shkoPdf(m.faqja).catch(shenim);
-        else if (gjendja.rendition && m.cfi) Promise.resolve(gjendja.rendition.display(m.cfi)).catch(shenim);
+        else if (gjendja.rendition && m.cfi) {
+          // a jump lands once: the place laid out before Literata arrived is not reported, only where it settles (rule 21: a landing is never saved, a second report would read as a move)
+          var rendShko = gjendja.rendition, nrShko = ++gjendja.nrLevizjes, cfiShko = m.cfi;
+          gjendja.levizi = true; gjendja.heshtNr = nrShko;
+          Promise.resolve(rendShko.display(cfiShko)).then(function () { if (nrShko === gjendja.nrLevizjes) return mbajVendin(cfiShko); }).catch(shenim).then(function () {
+            if (gjendja.heshtNr !== nrShko) return;
+            gjendja.heshtNr = 0;
+            if (nrShko === gjendja.nrLevizjes && rendShko === gjendja.rendition) raportoEpub(rendShko.currentLocation(), false);
+          });
+        }
       }
     } catch (e) { gabim(e); }
   };

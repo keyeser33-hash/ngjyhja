@@ -263,3 +263,4 @@ Rregullat:
 53. Teksti ndjek shkallën e telefonit; vetëm hapësirat e fiksuara kufizohen me `SHKALLA_MAKS`; rreshtat thyhen, asgjë nuk pritet; lartësitë e rreshtave me tekst janë `minHeight`.
 54. Shkronjat serif vijnë vetëm nga `SHKRONJA` (pa `fontWeight`/`fontStyle` mbi to); faqet EPUB përdorin Literata të futur në faqe, pa rrjet.
 55. Një vend bosh tregon `Bosh`: figura, një rresht i ngrohtë, të shumtën një rrugë përpara; kurrë faj.
+56. Faqja e leximit dërgon `gati` për një EPUB vetëm pasi shkronjat e kornizës kanë ardhur dhe vendi i ruajtur është treguar sërish (mësimi 71). Vetëm kthimi i faqes dhe kërcimi (`shko`) janë lëvizje; para tyre çdo `pozicioni` është `fillestar`.
