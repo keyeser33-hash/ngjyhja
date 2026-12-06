@@ -11,7 +11,7 @@ Shfaqen një herë, mbi figurë (figura duket pas tyre), kur depoja s'ka asnjë 
 Një panel i errët e i tejdukshëm në gjysmën e poshtme, me pikat e hapit (1/4) dhe "Kapërce" lart djathtas në çdo hap:
 
 1. **Kjo figurë je ti.** "Çdo fjali që kap gjatë leximit lëshon bojë në trupin e saj: Koka (qetësia), Zemra (bukuria), Barku (disiplina), Duart (çfarë zbaton). Me muaj, figura bëhet portreti i mendjes sate." Katër pikat me ngjyrat e tyre. Butoni "Vazhdo".
-2. **Katër vende rreth saj.** Një kryq i vogël: Përpara **Sot** (ideja e ditës dhe seanca e leximit), Majtas **Thesari** (fjalitë që ke kapur), Pas **Rruga** (çfarë zbaton), Djathtas **Biblioteka** (librat e tu). "Rrëshqit ose prek emrin poshtë figurës." Butoni "Vazhdo".
+2. **Katër vende rreth saj.** Një kryq i vogël: Përpara **Sot** (ideja e ditës dhe seanca e leximit), Majtas **Thesari** (fjalitë që ke kapur), Pas **Rruga** (çfarë zbaton), Djathtas **Biblioteka** (librat e tu). "Prek emrin e një vendi rreth figurës për ta hapur." Butoni "Vazhdo".
 3. **Pak çdo ditë.** Qëllimi ditor me çipet e `QELLIMET_DITORE` (i zgjedhur ai i ruajtur, 20 min si fillim). Poshtë: "Më kujto çdo ditë në 20:00" me ndërprerës dhe orën me − / + (15 min). Leja e njoftimeve kërkohet vetëm kur njeriu ndez ndërprerësin. E refuzuar: "Pa problem. Mund ta ndezësh më vonë te Cilësimet." Në ueb rreshti s'shfaqet. Butoni "Vazhdo".
 4. **Libri i parë.** Tri rrugë: **Libra falas** (rafti i kuruar), **Shto librin tim** (Biblioteka, ku është "Shto libër"), **Më vonë** (figura). Secila i mbyll hapat.
 

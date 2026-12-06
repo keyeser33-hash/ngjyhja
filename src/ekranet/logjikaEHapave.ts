@@ -13,7 +13,7 @@ export const TITUJT_E_HAPAVE: Record<Hapi, string> = {
 
 export const TEKSTET_E_HAPAVE: Record<1 | 2, string> = {
   1: 'Çdo fjali që kap gjatë leximit lëshon bojë në trupin e saj: Koka (qetësia), Zemra (bukuria), Barku (disiplina), Duart (çfarë zbaton). Me muaj, figura bëhet portreti i mendjes sate.',
-  2: 'Rrëshqit ose prek emrin poshtë figurës.',
+  2: 'Prek emrin e një vendi rreth figurës për ta hapur.',
 };
 
 /** The four places of ink, with the colours of the figure. */

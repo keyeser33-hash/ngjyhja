@@ -81,6 +81,12 @@ export default function App() {
     const a = AppState.addEventListener('change', (st) => { if (st === 'active') riplanifiko(); });
     return () => a.remove();
   }, [depo, riplanifiko]);
+  // Someone who opens a place from the figure while the first steps show has found the way alone: the steps count as seen.
+  useEffect(() => {
+    if (vendi.ku === 'bota' || !hapatShfaqur || !depo) return;
+    vendosHapatShfaqur(false);
+    depo.ndryshoPreferencat({ hapatEPare: new Date().toISOString() }).catch((e: unknown) => console.warn('hapatEPare', e));
+  }, [vendi, hapatShfaqur, depo]);
   useEffect(() => {
     if (vendi.ku === 'lexim') { ishteNeLexim.current = true; return; }
     if (ishteNeLexim.current) { ishteNeLexim.current = false; riplanifiko(); }

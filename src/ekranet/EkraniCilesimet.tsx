@@ -137,7 +137,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
               {shfaqja !== 'pa-mbeshtetje' && (
                 <>
                   <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene} onNdez={c.ndezKujtesen} onOra={c.levizOra} />
-                  <Text style={s.teksti}>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Text>
+                  {c.ndezur && <Text style={s.teksti}>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Text>}
                 </>
               )}
               {shfaqja === 'pa-leje' && (
