@@ -1,11 +1,12 @@
 // The free shelf: search and download. Platform differences come in through `Platforma` (see platforma.ts / platforma.web.ts).
 import { GabimDepoje, MADHESIA_MAKS_LIBRIT, type Depo } from '../kontrata/depo';
+import { eshtePaSkedar } from '../kontrata/kopja';
 import type { Liber } from '../kontrata/modeli';
 import { GABIM_SHUME_I_MADH, llojiNgaKoka } from '../kontrata/ndihmese';
 import { KERKIMI_MAKS, KOHA_MAKS_KERKIMIT_MS, KOHA_MAKS_SHKARKIMIT_MS, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
 import {
   DETAJI_NDERPRERE, GABIM_CELESI, GABIM_NDERPRERE, GABIM_RUAJTJA, USER_AGENT,
-  gabimHttp, gabimKoha, gabimJoEpub, gabimLidhja, gabimPergjigja, liberaNgaGutendex, liberaNgaWikisource, skedariNgaCelesi, urlKerkimiGutenberg, urlKerkimiWikisource,
+  GABIM_PA_BURIM, gabimHttp, gabimKoha, gabimJoEpub, gabimLidhja, gabimPergjigja, liberaNgaGutendex, liberaNgaWikisource, skedariNgaCelesi, urlKerkimiGutenberg, urlKerkimiWikisource,
 } from './logjika';
 import type { SkedarIPergatitur } from './platforma';
 
@@ -74,10 +75,11 @@ export function krijoRaftinMe(depo: Depo, platforma: Platforma, o: MundesiteRaft
   async function shkarko(l: LiberFalas, sinjali?: AbortSignal): Promise<Liber> {
     if (sinjali?.aborted) throw nderprere();
     // A shortcut only: when the list cannot be read the download goes on, and shtoLiber still refuses a second copy.
+    // A book on the shelf without its file (restored from a backup, phase 7) is not a shortcut: the download goes on and shtoLiber attaches it.
     let nePerdorim: Liber | undefined;
     try { nePerdorim = (await depo.listoLibrat()).find((x) => x.liber.burimi === l.celesi)?.liber; }
     catch (e) { console.warn('listoLibrat para shkarkimit', e); }
-    if (nePerdorim) return nePerdorim;
+    if (nePerdorim && !eshtePaSkedar(nePerdorim)) return nePerdorim;
     const nga = skedariNgaCelesi(l.celesi);
     if (!nga) throw new GabimDepoje(GABIM_CELESI, `celesi=${String(l.celesi)}`);
     const burimi = nga.burimi;
@@ -107,5 +109,14 @@ export function krijoRaftinMe(depo: Depo, platforma: Platforma, o: MundesiteRaft
     }
   }
 
-  return { kerko, shkarko };
+  async function shkarkoPerseri(liber: Liber, sinjali?: AbortSignal): Promise<Liber> {
+    const celesi = typeof liber?.burimi === 'string' ? liber.burimi : '';
+    if (celesi === '') throw new GabimDepoje(GABIM_PA_BURIM, 'libri nuk ka burim');
+    const nga = skedariNgaCelesi(celesi);
+    if (!nga) throw new GabimDepoje(GABIM_CELESI, `celesi=${celesi}`);
+    // The title and author are the book's own: shtoLiber attaches the file to the book already on the shelf and changes neither.
+    return shkarko({ celesi, burimi: nga.burimi, titulli: liber.titulli, autori: liber.autori, gjuha: null, faqja: '' }, sinjali);
+  }
+
+  return { kerko, shkarko, shkarkoPerseri };
 }

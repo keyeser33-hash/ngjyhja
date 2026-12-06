@@ -23,8 +23,8 @@ type Faza = 'ngarkim' | 'gati' | 'gabim';
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
-export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; sotPret: number; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void }): ReactElement {
-  const { vazhdo, kaLibra, aktiv, onShko, onVazhdo } = p;
+export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; aktiv: boolean; boja: Boja | null; sotPret: number; onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void; onCilesimet: () => void }): ReactElement {
+  const { vazhdo, kaLibra, aktiv, onShko, onVazhdo, onCilesimet } = p;
   const bojaPara = p.boja;
   const bojaPareRef = useRef(bojaPara);
   bojaPareRef.current = bojaPara;
@@ -170,6 +170,15 @@ export function EkraniBota(p: { vazhdo: LiberNeRaft | null; kaLibra: boolean; ak
           <View style={s.kreu} pointerEvents="box-none">
             <Text style={s.etikete} accessibilityRole="header">{etiketaESotme(sot)}</Text>
             <Pressable
+              style={s.cilesimeButon}
+              onPress={onCilesimet}
+              accessibilityRole="button"
+              accessibilityLabel="Cilësimet"
+              accessibilityHint="Hap cilësimet, kopjen rezervë dhe hapat e parë"
+            >
+              <Text style={s.diagButonTekst}>Cilësimet</Text>
+            </Pressable>
+            <Pressable
               style={s.diagButon}
               onPress={ndrysho}
               accessibilityRole="button"
@@ -228,6 +237,7 @@ const s = StyleSheet.create({
   kreu: { height: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.vijeZbehte },
   diagButon: { position: 'absolute', right: HAPESIRA.s, top: 0, minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
+  cilesimeButon: { position: 'absolute', left: HAPESIRA.s, top: 0, minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
   diagButonTekst: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs },
   diagRresht: { position: 'absolute', top: PREKJA_MIN, left: HAPESIRA.l, right: HAPESIRA.l, alignItems: 'center' },
   diag: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },

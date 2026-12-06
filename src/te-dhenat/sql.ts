@@ -98,6 +98,10 @@ export const VERSIONI = MIGRIMET.length;
 export const LEXO_VERSIONIN = 'PRAGMA user_version';
 export const VENDOS_VERSIONIN = (n: number) => `PRAGMA user_version = ${Math.trunc(n)}`;
 export const NDEZ_CELESAT_E_HUAJ = 'PRAGMA foreign_keys = ON';
+/** A write that meets another connection's transaction waits up to this long before it fails (set on every connection, also the ones of exclusive transactions). */
+export const KOHA_PRITJES = 'PRAGMA busy_timeout = 5000';
+/** Writes nothing, but starts the write lock: an exclusive transaction that will write takes it before it reads. */
+export const PRENO_SHKRIMIN = 'DELETE FROM cilesimet WHERE 1 = 0';
 
 export const LISTO_LIBRAT = `SELECT * FROM libra`;
 export const LISTO_POZICIONET = `SELECT * FROM pozicionet`;
@@ -190,3 +194,28 @@ export function listoVazotSql(fusha?: string): { sql: string; parametrat: string
     parametrat: fusha === undefined ? [] : [fusha],
   };
 }
+
+// Phase 7. Preferences live in `cilesimet` under their own key (no migration). The backup reads whole tables and restores with plain INSERTs:
+// never REPLACE or UPDATE, so a row that is already on the phone cannot change (rule 42).
+export const CELESI_PREFERENCAT = 'preferencat';
+export const LISTO_LIBRAT_ID_BURIMI = `SELECT id, burimi FROM libra`;
+export const LISTO_POZICIONET_ID = `SELECT liber_id FROM pozicionet`;
+export const LISTO_IDETE_ID = `SELECT id FROM idete`;
+export const LISTO_RIKUJTIMET_ID = `SELECT ide_id FROM rikujtimet`;
+export const LISTO_SEANCAT_ID = `SELECT id FROM seancat`;
+export const LISTO_PLANET_ID = `SELECT id FROM planet`;
+export const LISTO_VAZOT_E_PLOTA = `SELECT * FROM vazot`;
+export const LISTO_IDETE_E_PLOTA = `SELECT * FROM idete`;
+export const LISTO_RIKUJTIMET_E_PLOTA = `SELECT * FROM rikujtimet`;
+export const LISTO_SEANCAT_E_PLOTA = `SELECT * FROM seancat`;
+export const LISTO_PLANET_E_PLOTA = `SELECT * FROM planet`;
+/** A book from a backup: no file, so `skedari` is NULL. */
+export const SHTO_LIBRIN_NGA_KOPJA = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar, burimi) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)`;
+export const SHTO_POZICIONIN_NGA_KOPJA = `INSERT INTO pozicionet (liber_id, faqja, cfi, perqind, ndryshuar) VALUES (?, ?, ?, ?, ?)`;
+export const SHTO_IDENE_NGA_KOPJA = `INSERT INTO idete (id, liber_id, vendi, teksti, shenimi, faqja, cfi, kapur) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+export const SHTO_RIKUJTIMIN_NGA_KOPJA = `INSERT INTO rikujtimet (ide_id, hapi, radha_tjeter) VALUES (?, ?, ?)`;
+export const SHTO_SEANCEN_NGA_KOPJA = `INSERT INTO seancat (id, liber_id, filloi, mbaroi, sekonda, nga_perqind, deri_perqind, ide) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+export const SHTO_PLANIN_NGA_KOPJA = `INSERT INTO planet (id, ide_id, liber_id, veprimi, afati, kryer, si_shkoi, krijuar) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+export const SHTO_VAZON_NGA_KOPJA = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+/** Attaches a file to a book that has none. 0 changes: the book is gone or got a file meanwhile. */
+export const VENDOS_SKEDARIN = `UPDATE libra SET skedari = ? WHERE id = ? AND skedari IS NULL`;

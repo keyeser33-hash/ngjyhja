@@ -1,4 +1,4 @@
-// Contract: the free shelf, phase 5. Owner: orchestrator. Implemented by src/rafti/ (owner te-dhenat); the screen is src/ekranet/.
+// Contract: the free shelf, phase 5 (and `shkarkoPerseri`, phase 7). Owner: orchestrator. Implemented by src/rafti/ (owner te-dhenat); the screen is src/ekranet/.
 // Sources checked on 6 Dec 2026: Gutenberg file links `https://www.gutenberg.org/ebooks/<id>.epub3.images`; the Gutendex catalogue
 // `https://gutendex.com/books?search=`; Albanian works live on the multilingual wikisource.org (no sq. subdomain), searched through
 // `https://wikisource.org/w/api.php` and exported as EPUB by WS Export: `https://ws-export.wmcloud.org/?format=epub-3&lang=mul&page=<title>`
@@ -35,9 +35,13 @@ export interface RaftiFalas {
    *  Wikisource: main pages only (no "Title/Chapter" subpages). A `sinjali` that aborts rejects with GabimDepoje too. */
   kerko(burimi: BurimiFalas, pyetja: string, sinjali?: AbortSignal): Promise<LiberFalas[]>;
   /** Downloads the EPUB and puts it on the shelf with `depo.shtoLiber(skedari, { titulli, autori, burimi: celesi })`.
-   *  A book already on the shelf with the same `celesi` is returned as it is, with no second download.
+   *  A book already on the shelf with the same `celesi` is returned as it is, with no second download, unless it has no file
+   *  (phase 7, restored from a backup): then the file is downloaded and attached to that book.
    *  Refuses a file over MADHESIA_MAKS_LIBRIT and anything that is not an EPUB (an HTML page, a bot check) before touching the store. */
   shkarko(l: LiberFalas, sinjali?: AbortSignal): Promise<Liber>;
+  /** Phase 7: "Shkarko përsëri" in Biblioteka, for a free book that came back from a backup without its file. Same as `shkarko` for
+   *  the book's `burimi`, keeping its title and author. Refuses (GabimDepoje) a book without `burimi`. */
+  shkarkoPerseri(liber: Liber, sinjali?: AbortSignal): Promise<Liber>;
 }
 
 export const KERKIMI_MAKS = 20;

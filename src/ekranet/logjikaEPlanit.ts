@@ -1,6 +1,7 @@
 // Pure logic for the development plan screens (phase 6): counts, the field open rule, "Për ty" recommendations, free-book offers,
 // labels and dates. No React, no native modules: tested on its own (__tests__/ekranet-plani.test.ts).
 import { GabimDepoje, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo';
+import { eshtePaSkedar } from '../kontrata/kopja';
 import type { Id, Seanca } from '../kontrata/modeli';
 import type { LiberFalas, SeksionIRaftit } from '../kontrata/rafti';
 import {
@@ -38,10 +39,12 @@ export function hartaELibrave(libra: readonly LiberNeRaft[]): Map<Id, LiberNeRaf
   return new Map(libra.map((l) => [l.liber.id, l]));
 }
 
-/** celesi -> id of the book on the shelf that came from it (`Liber.burimi`). */
+/** celesi -> id of the book on the shelf that came from it (`Liber.burimi`) and can be opened. A restored book without its file is
+ *  left out: its card says "Shkarko" (the download attaches the file to that same book). */
 export function hartaEBurimeve(libra: readonly LiberNeRaft[]): Map<string, Id> {
   const h = new Map<string, Id>();
   for (const l of libra) {
+    if (eshtePaSkedar(l.liber)) continue;
     const b = l.liber.burimi;
     if (typeof b === 'string' && b !== '') h.set(b, l.liber.id);
   }
@@ -103,16 +106,33 @@ export function sugjeroMbarimin(g: GjendjaELibrit): boolean {
   return g.lloji === 'lexim' && g.perqind >= PRAGU_I_MBARIMIT;
 }
 
+/** Shown on a book that is on the shelf but has no file to open. */
+export const PA_SKEDAR_TEKST = 'Pa skedar · zgjidhe te Biblioteka';
+
+/** true when the pot's book is on the shelf and can be opened now. */
+export function eLexueshme(vf: VazoNeFushe, harta: ReadonlyMap<Id, LiberNeRaft>): boolean {
+  const l = vf.liberId !== null ? harta.get(vf.liberId) : undefined;
+  return l !== undefined && !eshtePaSkedar(l.liber);
+}
+
 export type VeprimiIVazos =
   | { lloji: 'lexo'; liberId: Id }
   | { lloji: 'shkarko'; liber: LiberFalas }
   | null;
 
-/** The one tap of a pot: Lexo (its book is on the shelf), Shkarko (a curated free book not on the shelf), or nothing (a title for later). */
+/** The one tap of a pot: Lexo (its book is on the shelf and has its file), Shkarko (a curated free book not on the shelf, or on it without
+ *  its file: the download attaches the file), or nothing (a title for later; a picked book without a file, to be chosen in Biblioteka). */
 export function veprimiIVazos(vf: VazoNeFushe, harta: ReadonlyMap<Id, LiberNeRaft>, kuruar: readonly SeksionIRaftit[]): VeprimiIVazos {
-  if (vf.liberId !== null && harta.has(vf.liberId)) return { lloji: 'lexo', liberId: vf.liberId };
-  const falas = kuruarMeCelesi(kuruar, vf.vazo.celesiFalas);
+  if (eLexueshme(vf, harta)) return { lloji: 'lexo', liberId: vf.liberId as Id };
+  const l = vf.liberId !== null ? harta.get(vf.liberId) : undefined;
+  const falas = kuruarMeCelesi(kuruar, vf.vazo.celesiFalas ?? l?.liber.burimi ?? null);
   return falas ? { lloji: 'shkarko', liber: falas } : null;
+}
+
+/** The short status of a pot whose book is on the shelf without its file; null otherwise. */
+export function gjendjaPaSkedar(vf: VazoNeFushe, harta: ReadonlyMap<Id, LiberNeRaft>): string | null {
+  const l = vf.liberId !== null ? harta.get(vf.liberId) : undefined;
+  return l !== undefined && eshtePaSkedar(l.liber) ? PA_SKEDAR_TEKST : null;
 }
 
 /** The title to show: the book's own when on the shelf, else the copy stored in the pot. */
@@ -348,7 +368,7 @@ function kartaEIdeve(
   for (const v of vazot) {
     const gv = gjendjaEVazos(v, harta);
     // From PRAGU_I_MBARIMIT the field suggests marking the book read (its row), not reading on.
-    if (gv.lloji !== 'lexim' || v.liberId === null || sugjeroMbarimin(gv)) continue;
+    if (gv.lloji !== 'lexim' || v.liberId === null || sugjeroMbarimin(gv) || !eLexueshme(v, harta)) continue;
     const t = Date.parse(harta.get(v.liberId)?.pozicioni?.ndryshuar ?? '');
     const ndryshuar = Number.isFinite(t) ? t : 0;
     if (lexim === null || ndryshuar > lexim.ndryshuar) lexim = { vf: v, ndryshuar };
@@ -358,7 +378,7 @@ function kartaEIdeve(
   }
   // Next in line: a book that can be opened now first, then a free book that can be downloaded, then a plain title.
   const radhet = vazot.filter((v) => gjendjaEVazos(v, harta).lloji === 'radhe');
-  const radha = radhet.find((v) => v.liberId !== null) ?? radhet.find((v) => veprimiIVazos(v, harta, h.kuruar) !== null) ?? radhet[0];
+  const radha = radhet.find((v) => eLexueshme(v, harta)) ?? radhet.find((v) => veprimiIVazos(v, harta, h.kuruar) !== null) ?? radhet[0];
   if (radha) {
     const v = veprimiIVazos(radha, harta, h.kuruar);
     const veprimi: VeprimiIKartes | null = v === null ? null

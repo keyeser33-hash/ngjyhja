@@ -10,13 +10,18 @@ import {
   liberNeRresht, librinERi, librinERiMePrejardhje, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
   ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
-  type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiSeance,
+  type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
   GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, renditPlanet, type RreshtiPlan,
 } from './logjika';
 import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
+import type { Preferencat } from '../kontrata/aplikacioni';
+import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit } from '../kontrata/kopja';
+import {
+  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gabimLlojiTjeter, kontrolloKopjen, ndertoKopjen, parePreferencat, planifikoRikthimin,
+} from './logjika';
 import * as SQL from './sql';
 
 const DOSJA = 'librat';
@@ -72,6 +77,7 @@ export async function hapDepon(): Promise<Depo> {
     db = hapur;
     if (anuluar) { await mbyll(hapur); throw new Error('hapja u anulua nga afati'); }
     await hapur.execAsync(SQL.NDEZ_CELESAT_E_HUAJ);
+    await hapur.execAsync(SQL.KOHA_PRITJES);
     await migro(hapur);
     dosjaELibrave().create({ intermediates: true, idempotent: true });
     return hapur;
@@ -106,13 +112,8 @@ export async function hapDepon(): Promise<Depo> {
     return r ? rreshtNeLiber(r) : null;
   }
 
-  async function shtoBrenda(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
-    if (prejardhja) {
-      // Already on the shelf: nothing is copied (the caller's cache copy is removed by shtoLiber).
-      let ekziston: Liber | null;
-      try { ekziston = await gjejNgaBurimi(prejardhja.burimi); } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
-      if (ekziston) return ekziston;
-    }
+  /** Copies the picked file into the app's folder and finds its kind. The copy is removed again when anything fails or the kind is not a book. */
+  async function kopjoSkedarin(s: SkedarIZgjedhur): Promise<{ id: Id; shtegu: string; kopja: File; lloji: 'pdf' | 'epub' }> {
     kontrolloMadhesine(s.madhesia);
     if (!s.uri) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa uri');
     const burimi = new fs.File(s.uri);
@@ -139,6 +140,46 @@ export async function hapDepon(): Promise<Depo> {
       throw gabim('Ky skedar nuk mund të hapet.', e);
     }
     if (!lloji) { hiqSkedarin(kopja); throw new GabimDepoje(GABIM_JO_LIBER); }
+    return { id, shtegu, kopja, lloji };
+  }
+
+  async function merrLibrin(id: Id): Promise<Liber | null> {
+    const r = await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]);
+    return r ? rreshtNeLiber(r) : null;
+  }
+
+  /** Attaches a file to a book that has none (vendosSkedarin). With `kthejNeseKaSkedar` (a download of a book already on the shelf) a book that
+   *  got its file meanwhile is the answer, not an error. */
+  async function vendosBrenda(liberId: Id, s: SkedarIZgjedhur, kthejNeseKaSkedar: boolean): Promise<Liber> {
+    let liber: Liber | null;
+    try { liber = await merrLibrin(liberId); } catch (e) { throw gabim('Skedari nuk u ruajt. Provo përsëri.', e); }
+    if (!liber) throw new GabimDepoje(GABIM_SKEDARI_PA_LIBER, `id=${liberId}`);
+    if (liber.skedari) { if (kthejNeseKaSkedar) return liber; throw new GabimDepoje(GABIM_KA_SKEDAR, `id=${liberId}`); }
+    if (liber.lloji === 'leter') throw new GabimDepoje(GABIM_LIBRI_NE_LETER, `id=${liberId}`);
+    const k = await kopjoSkedarin(s);
+    if (k.lloji !== liber.lloji) { hiqSkedarin(k.kopja); throw new GabimDepoje(gabimLlojiTjeter(liber.lloji), `skedari=${k.lloji}`); }
+    let ndryshime: number;
+    try { ndryshime = (await baza.runAsync(SQL.VENDOS_SKEDARIN, [k.shtegu, liberId])).changes; }
+    catch (e) { hiqSkedarin(k.kopja); throw gabim('Skedari nuk u ruajt. Provo përsëri.', e); }
+    if (ndryshime === 0) {
+      // The book was removed, or another call gave it a file first.
+      hiqSkedarin(k.kopja);
+      let tani: Liber | null = null;
+      try { tani = await merrLibrin(liberId); } catch { /* report below */ }
+      if (tani?.skedari && kthejNeseKaSkedar) return tani;
+      throw new GabimDepoje(tani ? GABIM_KA_SKEDAR : GABIM_SKEDARI_PA_LIBER, `id=${liberId}`);
+    }
+    return { ...liber, skedari: k.shtegu };
+  }
+
+  async function shtoBrenda(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
+    if (prejardhja) {
+      // Already on the shelf: nothing is copied (the caller's cache copy is removed by shtoLiber), unless the book has no file (restored from a backup).
+      let ekziston: Liber | null;
+      try { ekziston = await gjejNgaBurimi(prejardhja.burimi); } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
+      if (ekziston) return eshtePaSkedar(ekziston) ? neRadhe(() => vendosBrenda(ekziston.id, s, true)) : ekziston;
+    }
+    const { id, shtegu, kopja, lloji } = await kopjoSkedarin(s);
 
     const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, shtegu, prejardhja) : librinERi(id, s.emri, lloji, shtegu);
     try {
@@ -159,6 +200,14 @@ export async function hapDepon(): Promise<Depo> {
     return liber;
   }
 
+  // One queue for the writes that need several statements (lesson 18: withTransactionAsync is not exclusive, two at once spoil each other).
+  let radha: Promise<unknown> = Promise.resolve();
+  function neRadhe<T>(pune: () => Promise<T>): Promise<T> {
+    const rezultati = radha.then(pune, pune);
+    radha = rezultati.catch(() => undefined);
+    return rezultati;
+  }
+
   return {
     async listoLibrat() {
       try { return await listo(); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
@@ -172,7 +221,8 @@ export async function hapDepon(): Promise<Depo> {
     fshiLiber(id: Id): Promise<void> {
       const ekzistuese = fshirjet.get(id);
       if (ekzistuese) return ekzistuese;
-      const pune = (async () => {
+      // On the queue with the file attach (vendosBrenda): a file attached between the read of `skedari` and the delete would be left with nobody pointing at it.
+      const pune = neRadhe(async () => {
         let shtegu: string | null = null;
         try {
           shtegu = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]))?.skedari ?? null;
@@ -183,17 +233,19 @@ export async function hapDepon(): Promise<Depo> {
         }
         // The row is gone first: a leftover file is harmless, a row pointing at no file is not.
         if (shtegu) hiqSkedarin(skedariNgaShtegu(shtegu));
-      })().finally(() => { fshirjet.delete(id); });
+      }).finally(() => { fshirjet.delete(id); });
       fshirjet.set(id, pune);
       return pune;
     },
 
     async lexoSkedarin(id: Id): Promise<string> {
-      let shtegu: string | null;
+      let rreshti: RreshtiLiber | null;
       try {
-        shtegu = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]))?.skedari ?? null;
+        rreshti = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id])) ?? null;
       } catch (e) { throw gabim('Libri nuk u hap. Provo përsëri.', e); }
-      if (!shtegu) throw new GabimDepoje('Libri nuk u gjet.', `id=${id}`);
+      if (!rreshti) throw new GabimDepoje('Libri nuk u gjet.', `id=${id}`);
+      const shtegu = rreshti.skedari;
+      if (!shtegu) throw new GabimDepoje(GABIM_PA_SKEDAR, `id=${id}`);
       const f = skedariNgaShtegu(shtegu);
       try {
         if (!f.exists) throw new Error(`mungon ${shtegu}`);
@@ -437,17 +489,106 @@ export async function hapDepon(): Promise<Depo> {
 
     async shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void> {
       const koha = kohaELexuar(kur);
-      try {
-        // One transaction: the book and its pot's copy are written together or not at all. An unknown book rolls back and is refused.
-        await baza.withTransactionAsync(async () => {
-          const ndryshime = (await baza.runAsync(SQL.SHENO_TE_LEXUAR, [koha, liberId])).changes;
-          if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
-          await baza.runAsync(SQL.SHENO_TE_LEXUAR_VAZON, [koha, liberId, liberId]);
-        });
-      } catch (e) {
-        if (e instanceof GabimDepoje) throw e;
-        throw gabim('Libri nuk u shënua. Provo përsëri.', e);
-      }
+      // On the queue and in an exclusive transaction (its own connection): other writes wait instead of joining it (lesson 18).
+      return neRadhe(async () => {
+        try {
+          // One transaction: the book and its pot's copy are written together or not at all. An unknown book rolls back and is refused.
+          await baza.withExclusiveTransactionAsync(async (t) => {
+            await t.execAsync(SQL.KOHA_PRITJES);
+            const ndryshime = (await t.runAsync(SQL.SHENO_TE_LEXUAR, [koha, liberId])).changes;
+            if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
+            await t.runAsync(SQL.SHENO_TE_LEXUAR_VAZON, [koha, liberId, liberId]);
+          });
+        } catch (e) {
+          if (e instanceof GabimDepoje) throw e;
+          throw gabim('Libri nuk u shënua. Provo përsëri.', e);
+        }
+      });
+    },
+
+    async merrPreferencat(): Promise<Preferencat> {
+      try { return parePreferencat((await baza.getFirstAsync<{ vlera: string }>(SQL.MERR_CILESIMET, [SQL.CELESI_PREFERENCAT]))?.vlera); }
+      catch (e) { throw gabim('Preferencat nuk u lexuan.', e); }
+    },
+
+    ndryshoPreferencat(n: Partial<Preferencat>): Promise<Preferencat> {
+      // Read, merge, write: two calls at once (the first steps and the reminder) must not lose each other's part.
+      return neRadhe(async () => {
+        try {
+          const aktuale = parePreferencat((await baza.getFirstAsync<{ vlera: string }>(SQL.MERR_CILESIMET, [SQL.CELESI_PREFERENCAT]))?.vlera);
+          const re = bashkoPreferencat(aktuale, n);
+          await baza.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_PREFERENCAT, JSON.stringify(re)]);
+          return re;
+        } catch (e) { throw gabim('Preferencat nuk u ruajtën. Provo përsëri.', e); }
+      });
+    },
+
+    eksporto(tani: Kur): Promise<KopjaRezerve> {
+      return neRadhe(async () => {
+        try {
+          let kopja!: KopjaRezerve;
+          // One read transaction on its own connection: every table is read from the same moment, and writers are not stopped.
+          await baza.withExclusiveTransactionAsync(async (t) => {
+            kopja = ndertoKopjen(tani, {
+              libra: await t.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT),
+              pozicionet: await t.getAllAsync<RreshtiPozicion>(SQL.LISTO_POZICIONET),
+              idete: await t.getAllAsync<RreshtiIde>(SQL.LISTO_IDETE_E_PLOTA),
+              rikujtimet: await t.getAllAsync<RreshtiRikujtim>(SQL.LISTO_RIKUJTIMET_E_PLOTA),
+              seancat: await t.getAllAsync<RreshtiSeance>(SQL.LISTO_SEANCAT_E_PLOTA),
+              planet: await t.getAllAsync<RreshtiPlan>(SQL.LISTO_PLANET_E_PLOTA),
+              vazot: await t.getAllAsync<RreshtiVazo>(SQL.LISTO_VAZOT_E_PLOTA),
+            });
+          });
+          return kopja;
+        } catch (e) { throw gabim('Kopja nuk u bë. Provo përsëri.', e); }
+      });
+    },
+
+    async rikthe(k: unknown): Promise<PermbledhjaERikthimit> {
+      const kopja = kontrolloKopjen(k); // refuses before anything is read
+      return neRadhe(async () => {
+        try {
+          let permbledhja!: PermbledhjaERikthimit;
+          // One exclusive transaction on its own connection (every query goes through `t`): what is read, decided and written belongs
+          // together, any failure rolls everything back (rule 42), and a write from another screen waits instead of joining it.
+          await baza.withExclusiveTransactionAsync(async (t) => {
+            await t.execAsync(SQL.KOHA_PRITJES);
+            await t.runAsync(SQL.PRENO_SHKRIMIN); // takes the write lock now, before reading: the read cannot go stale before the write
+            const plan = planifikoRikthimin(kopja, {
+              libra: (await t.getAllAsync<{ id: string; burimi: string | null }>(SQL.LISTO_LIBRAT_ID_BURIMI)).map((r) => [r.id, r.burimi ?? null] as const),
+              pozicionet: (await t.getAllAsync<{ liber_id: string }>(SQL.LISTO_POZICIONET_ID)).map((r) => r.liber_id),
+              ideteId: (await t.getAllAsync<{ id: string }>(SQL.LISTO_IDETE_ID)).map((r) => r.id),
+              rikujtimet: (await t.getAllAsync<{ ide_id: string }>(SQL.LISTO_RIKUJTIMET_ID)).map((r) => r.ide_id),
+              seancatId: (await t.getAllAsync<{ id: string }>(SQL.LISTO_SEANCAT_ID)).map((r) => r.id),
+              planetId: (await t.getAllAsync<{ id: string }>(SQL.LISTO_PLANET_ID)).map((r) => r.id),
+              vazot: (await t.getAllAsync<{ id: string; liber_id: string | null; celesi_falas: string | null }>(SQL.LISTO_VAZOT_E_PLOTA)).map((r) => [r.id, r.liber_id ?? null, r.celesi_falas ?? null] as const),
+            });
+            /** One prepared statement per table, used for every row of it, finalized whatever happens. */
+            const shto = async (sql: string, rreshtat: readonly (readonly (string | number | null)[])[]): Promise<void> => {
+              if (rreshtat.length === 0) return;
+              const d = await t.prepareAsync(sql);
+              try {
+                for (const vlerat of rreshtat) { const r = await d.executeAsync([...vlerat]); await r.resetAsync(); }
+              } finally { await d.finalizeAsync(); }
+            };
+            // Books first: positions have a foreign key to them.
+            await shto(SQL.SHTO_LIBRIN_NGA_KOPJA, plan.libra.map((r) => [r.id, r.titulli, r.autori, r.lloji, r.faqe_gjithsej, r.shtuar, r.mbaruar, r.burimi ?? null]));
+            await shto(SQL.SHTO_POZICIONIN_NGA_KOPJA, plan.pozicionet.map((r) => [r.liber_id, r.faqja, r.cfi, r.perqind, r.ndryshuar]));
+            await shto(SQL.SHTO_IDENE_NGA_KOPJA, plan.idete.map((r) => [r.id, r.liber_id, r.vendi, r.teksti, r.shenimi, r.faqja, r.cfi, r.kapur]));
+            await shto(SQL.SHTO_RIKUJTIMIN_NGA_KOPJA, plan.rikujtimet.map((r) => [r.ide_id, r.hapi, r.radha_tjeter]));
+            await shto(SQL.SHTO_SEANCEN_NGA_KOPJA, plan.seancat.map((r) => [r.id, r.liber_id, r.filloi, r.mbaroi, r.sekonda, r.nga_perqind, r.deri_perqind, r.ide]));
+            await shto(SQL.SHTO_PLANIN_NGA_KOPJA, plan.planet.map((r) => [r.id, r.ide_id, r.liber_id, r.veprimi, r.afati, r.kryer, r.si_shkoi, r.krijuar]));
+            await shto(SQL.SHTO_VAZON_NGA_KOPJA, plan.vazot.map((r) => [r.id, r.fusha, r.nendarja, r.liber_id, r.titulli, r.autori, r.celesi_falas, r.shtuar, r.mbaruar]));
+            permbledhja = plan.permbledhja;
+          });
+          return permbledhja;
+        } catch (e) { throw gabim('Rikthimi nuk u bë. Asgjë nuk u ndryshua. Provo përsëri.', e); }
+      });
+    },
+
+    async vendosSkedarin(liberId: Id, s: SkedarIZgjedhur): Promise<Liber> {
+      // The picker's cache copy goes away whether this succeeds, is refused or fails (as in shtoLiber).
+      try { return await neRadhe(() => vendosBrenda(liberId, s, false)); } finally { if (s.uri) hiqKopjenENgaCache(s.uri); }
     },
   };
 }

@@ -17,6 +17,8 @@ export type Vendndodhja =
   | { ku: 'plani' }
   | { ku: 'fusha'; fusha: KodiFushes }
   | { ku: 'historia' }
+  /** Phase 7: settings, from the small button on the figure; back returns to the figure. */
+  | { ku: 'cilesimet' }
   /** `te`: open at a caught idea instead of the saved place (phase 2, from Thesari). Not a reading step: it never overwrites the saved place. */
   | { ku: 'lexim'; liberId: Id; te?: VendiNeLiber };
 

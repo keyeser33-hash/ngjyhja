@@ -7,6 +7,8 @@ export const NGJYRA = {
   sepia: '#e9dcc3',
   koka: '#8ea2ff', zemra: '#ff8fa6', barku: '#ffc061', duart: '#6fd08c',
   gabim: '#ff9a8a',
+  /** Phase 7: the first-steps panel over the figure (night, nearly opaque, so the text reads over the scene). */
+  paneliMbiFigure: 'rgba(9,12,27,0.92)',
   /** Selected text in the reading page. */
   zgjedhje: 'rgba(142,162,255,0.38)',
 } as const;

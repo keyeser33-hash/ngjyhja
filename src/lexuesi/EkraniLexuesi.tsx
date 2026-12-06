@@ -10,7 +10,7 @@ import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema'
 import { Host } from './Host';
 import type { HostiLexuesit } from './host.types';
 import {
-  AFATI_NJOFTIMIT_MS, AFATI_RUAJTJES_MS, VONESA_E_NJOFTIMIT_MS, vendiIKercimit, GABIM_AFATI, GABIM_KAPJA, GABIM_SHENIMI, GABIM_ZHBERJA, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, GABIM_LIBER_LETRE, TEMAT,
+  AFATI_NJOFTIMIT_MS, AFATI_RUAJTJES_MS, VONESA_E_NJOFTIMIT_MS, vendiIKercimit, GABIM_AFATI, GABIM_KAPJA, GABIM_SHENIMI, GABIM_ZHBERJA, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, pengesaPaSkedar, TEMAT,
   SEANCA_KARTA_MIN_SEKONDA, UDHETIMI_BOSH, aktivitet, krijoIdSeance, ndertoSeancen, nisSeancen, plan, sekondatAktive, sfond, tekstetESeances, udhetimiPasPozicionit,
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64, cilaMbyllet, mesazhiShko, ngjyraEVendit, shenjatNgaIdete, tekstiNjoftimit, tekstiNumritTeIdeve, vendiIHapjes,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
@@ -192,7 +192,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         if (!gjalle) return;
         if (!rreshti) { setFaza('mungon'); return; }
         setTitulli(rreshti.liber.titulli);
-        if (rreshti.liber.lloji === 'leter' || rreshti.liber.skedari === null) return deshtim(GABIM_LIBER_LETRE, GABIM_LIBER_LETRE);
+        const pengesa = pengesaPaSkedar(rreshti.liber);
+        if (pengesa) return deshtim(pengesa, pengesa);
         pozRuajtur = await depo.merrPozicionin(liberId); // a failure here stops the opening: never open at page 1 and then overwrite the saved place
         cilesimet = await depo.merrCilesimet().catch((e: unknown) => { console.warn('lexuesi: cilësimet:', detajiGabimit(e)); return CILESIMET_BAZE; });
         if (!gjalle) return;

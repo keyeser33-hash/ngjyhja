@@ -25,14 +25,7 @@ const mockUri = (a: unknown, b?: string): string => {
 };
 
 jest.mock('expo-sqlite', () => ({
-  openDatabaseAsync: async () => ({
-    execAsync: async (s: string) => { mockDb.exec(s); },
-    getFirstAsync: async (s: string, p: unknown[] = []) => mockDb.prepare(s).get(...p) ?? null,
-    getAllAsync: async (s: string, p: unknown[] = []) => mockDb.prepare(s).all(...p),
-    runAsync: async (s: string, p: unknown[] = []) => ({ changes: Number(mockDb.prepare(s).run(...p).changes) }),
-    withTransactionAsync: async (f: () => Promise<void>) => { mockDb.exec('BEGIN'); try { await f(); mockDb.exec('COMMIT'); } catch (e) { mockDb.exec('ROLLBACK'); throw e; } },
-    closeAsync: async () => undefined,
-  }),
+  openDatabaseAsync: async () => (require('./te-dhenat-sqlite-mock') as typeof import('./te-dhenat-sqlite-mock')).krijoDbMock(mockDb),
 }), { virtual: true });
 
 jest.mock('expo-file-system', () => {

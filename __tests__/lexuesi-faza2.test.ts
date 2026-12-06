@@ -1,5 +1,5 @@
 import {
-  AFATI_NJOFTIMIT_MS, GABIM_KAPJA, cilaMbyllet, mesazhiShko, parsoMesazhin, shenjatNgaIdete, tekstiNjoftimit, tekstiNumritTeIdeve, vendiIHapjes, vendiNgaTe,
+  AFATI_NJOFTIMIT_MS, GABIM_KAPJA, GABIM_LIBER_LETRE, GABIM_PA_SKEDAR, pengesaPaSkedar, cilaMbyllet, mesazhiShko, parsoMesazhin, shenjatNgaIdete, tekstiNjoftimit, tekstiNumritTeIdeve, vendiIHapjes, vendiNgaTe,
 } from '../src/lexuesi/logjika';
 import { NGJYRA } from '../src/kontrata/tema';
 import type { Ide, Pozicioni } from '../src/kontrata/modeli';
@@ -96,5 +96,15 @@ describe('vendiIKercimit (a jump to an idea is compared without the percent)', (
   });
   test('another page is another place', () => {
     expect(vendiIKercimit({ faqja: 7, cfi: null })).not.toBe(vendiIKercimit({ faqja: 8, cfi: null }));
+  });
+});
+
+describe('libri pa skedar (kopje e rikthyer)', () => {
+  test('paper book keeps the paper message; restored PDF/EPUB gets the no-file message; a book with a file opens', () => {
+    expect(pengesaPaSkedar({ lloji: 'leter', skedari: null })).toBe(GABIM_LIBER_LETRE);
+    expect(pengesaPaSkedar({ lloji: 'pdf', skedari: null })).toBe(GABIM_PA_SKEDAR);
+    expect(pengesaPaSkedar({ lloji: 'epub', skedari: null })).toBe(GABIM_PA_SKEDAR);
+    expect(GABIM_PA_SKEDAR).toBe('Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.');
+    expect(pengesaPaSkedar({ lloji: 'pdf', skedari: 'a.pdf' })).toBeNull();
   });
 });

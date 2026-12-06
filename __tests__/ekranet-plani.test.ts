@@ -6,15 +6,15 @@ import {
   celesiNePlan, diteMidis, etiketaEFushes, etiketaEVendit, etiketaEVeprimitTeFusha, falasPerFushe, fushaEHapur, gjendjaEVazos, hartaEBurimeve,
   hartaELibrave, idetePerFushe, leximiIFundPerFushe, libraPaVend, mesazhiIGabimit, numratPerFushe, pjesaELexuarEFushes, rekomandimet,
   sugjeroMbarimin, tekstiIGjendjes, tekstiINumrave, vazotENendarjes, veprimiIVazos, titulliIVazos, konfirmimiIHeqjesSeVazos, njoftimIHeqjes,
-  kaKuruarPerFushe, tekstiBoshFalas, kaLiberNeRaft,
+  kaKuruarPerFushe, tekstiBoshFalas, kaLiberNeRaft, gjendjaPaSkedar, eLexueshme, PA_SKEDAR_TEKST,
 } from '../src/ekranet/logjikaEPlanit';
 
 // Local-time dates, so the tests hold in any time zone (rule 24).
 const d = (v: number, m: number, dita: number, ore = 12) => new Date(v, m - 1, dita, ore, 0, 0, 0);
 const TANI = d(2026, 12, 6);
 
-const liber = (id: string, o: { burimi?: string; mbaruar?: string | null; perqind?: number | null; ndryshuar?: string; titulli?: string } = {}): LiberNeRaft => ({
-  liber: { id, titulli: o.titulli ?? `Libri ${id}`, autori: null, lloji: 'epub', skedari: 'x', faqeGjithsej: null, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: o.mbaruar ?? null, burimi: o.burimi ?? null },
+const liber = (id: string, o: { burimi?: string; mbaruar?: string | null; perqind?: number | null; ndryshuar?: string; titulli?: string; paSkedar?: boolean; lloji?: 'pdf' | 'epub' | 'leter' } = {}): LiberNeRaft => ({
+  liber: { id, titulli: o.titulli ?? `Libri ${id}`, autori: null, lloji: o.lloji ?? 'epub', skedari: o.paSkedar ? null : 'x', faqeGjithsej: null, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: o.mbaruar ?? null, burimi: o.burimi ?? null },
   pozicioni: o.perqind == null ? null : { liberId: id, faqja: null, cfi: null, perqind: o.perqind, ndryshuar: o.ndryshuar ?? '2026-12-01T10:00:00.000Z' },
 });
 let n = 0;
@@ -306,5 +306,47 @@ describe('mesazhet', () => {
   it('mesazhi i depos ose rezerva', () => {
     expect(mesazhiIGabimit(new GabimDepoje('Titulli mungon.'), 'rezervë')).toBe('Titulli mungon.');
     expect(mesazhiIGabimit(new Error('x'), 'rezervë')).toBe('rezervë');
+  });
+});
+
+describe('libra pa skedar (rikthyer nga kopja)', () => {
+  const pa = liber('p', { paSkedar: true, burimi: 'gutenberg:2680', perqind: 0.4 });
+  const paPaBurim = liber('q', { paSkedar: true, perqind: 0.4 });
+  const leter = liber('l', { lloji: 'leter', paSkedar: true });
+
+  it('një libër pa skedar nuk lexohet; ai prej letre lexohet', () => {
+    const h = hartaELibrave([pa, leter, liber('a')]);
+    expect(eLexueshme(vazo('mendja', 'qetesia', 'p'), h)).toBe(false);
+    expect(eLexueshme(vazo('mendja', 'qetesia', 'l'), h)).toBe(true);
+    expect(eLexueshme(vazo('mendja', 'qetesia', 'a'), h)).toBe(true);
+    expect(eLexueshme(vazo('mendja', 'qetesia', null), h)).toBe(false);
+  });
+  it('vazoja: libri falas pa skedar merr Shkarko, ai i zgjedhur nuk merr veprim dhe thotë pse', () => {
+    const h = hartaELibrave([pa, paPaBurim]);
+    expect(veprimiIVazos(vazo('mendja', 'qetesia', 'p'), h, kuruar)).toEqual({ lloji: 'shkarko', liber: meditations });
+    expect(veprimiIVazos(vazo('mendja', 'qetesia', 'q'), h, kuruar)).toBeNull();
+    expect(gjendjaPaSkedar(vazo('mendja', 'qetesia', 'q'), h)).toBe(PA_SKEDAR_TEKST);
+    expect(PA_SKEDAR_TEKST).toBe('Pa skedar · zgjidhe te Biblioteka');
+    expect(gjendjaPaSkedar(vazo('mendja', 'qetesia', 'p'), h)).toBe(PA_SKEDAR_TEKST);
+    expect(gjendjaPaSkedar(vazo('mendja', 'qetesia', null), h)).toBeNull();
+    expect(gjendjaPaSkedar(vazo('mendja', 'qetesia', 'zzz'), h)).toBeNull();
+  });
+  it('harta e burimeve nuk e ka librin pa skedar: karta falas thotë Shkarko, jo Lexo', () => {
+    expect(hartaEBurimeve([pa]).size).toBe(0);
+    const r = rekomandimet({ ...{ vazot: [], idete: [], seancat: [], kuruar, tani: TANI }, libra: [pa] });
+    expect(r[0].veprimi).toMatchObject({ lloji: 'shkarko', etiketa: 'Shkarko' });
+  });
+  it('karta e ideve nuk thotë "Vazhdo" për një libër që nuk hapet', () => {
+    const baza = { idete: [ide('1', 'q')], seancat: [], kuruar, tani: TANI };
+    const r = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'q')], libra: [paPaBurim] });
+    expect(r[0].rreshti2).not.toContain('Vazhdo');
+    expect(r[0].veprimi?.lloji).not.toBe('lexo');
+    // A readable second book wins over the file-less one in line.
+    const r2 = rekomandimet({ ...baza, vazot: [vazo('mendja', 'qetesia', 'q'), vazo('mendja', 'kuptimi', 'a')], libra: [paPaBurim, liber('a')] });
+    expect(r2[0].veprimi).toMatchObject({ lloji: 'lexo', liberId: 'a' });
+    // A file-less book in reading with a curated source is offered the download, never "Vazhdo".
+    const r3 = rekomandimet({ ...baza, idete: [ide('1', 'p')], vazot: [vazo('mendja', 'qetesia', 'p')], libra: [pa] });
+    expect(r3[0].rreshti2).not.toContain('Vazhdo');
+    expect(r3[0].veprimi).toMatchObject({ lloji: 'shkarko' });
   });
 });
