@@ -80,3 +80,13 @@ export function ditaVendore(kur: Date | Kur): string {
   const m = d.getMonth() + 1, dd = d.getDate();
   return `${d.getFullYear()}-${m < 10 ? '0' : ''}${m}-${dd < 10 ? '0' : ''}${dd}`;
 }
+
+// ---- Phase 4: soft deadlines, always the end of a local day
+
+/** The four deadline choices, from `tani`: today, tomorrow, this week (Sunday; on Sunday itself, that day), none. As ISO text of 23:59:59.999 local time. */
+export type ZgjedhjaEAfatit = 'sot' | 'neser' | 'javen' | 'pa';
+export function afatiNga(z: ZgjedhjaEAfatit, tani: Date): Kur | null {
+  if (z === 'pa') return null;
+  const shtese = z === 'sot' ? 0 : z === 'neser' ? 1 : (7 - tani.getDay()) % 7; // getDay: 0 = Sunday
+  return new Date(tani.getFullYear(), tani.getMonth(), tani.getDate() + shtese, 23, 59, 59, 999).toISOString();
+}

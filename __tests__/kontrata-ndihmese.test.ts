@@ -142,3 +142,19 @@ describe('faza 3: rikujtimi dhe dita vendore', () => {
     expect(ditaVendore(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
   });
 });
+
+describe('faza 4: afati i butë', () => {
+  const { afatiNga } = require('../src/kontrata/ndihmese') as typeof import('../src/kontrata/ndihmese');
+  const fund = (y: number, m: number, d: number) => new Date(y, m, d, 23, 59, 59, 999).toISOString();
+  test('today, tomorrow, none', () => {
+    const t = new Date(2026, 11, 2, 10); // Wednesday
+    expect(afatiNga('sot', t)).toBe(fund(2026, 11, 2));
+    expect(afatiNga('neser', t)).toBe(fund(2026, 11, 3));
+    expect(afatiNga('pa', t)).toBeNull();
+  });
+  test('this week ends on Sunday; on Sunday it is that day; across a month end', () => {
+    expect(afatiNga('javen', new Date(2026, 11, 2, 10))).toBe(fund(2026, 11, 6));
+    expect(afatiNga('javen', new Date(2026, 11, 6, 22))).toBe(fund(2026, 11, 6));
+    expect(afatiNga('javen', new Date(2026, 11, 29, 9))).toBe(fund(2027, 0, 3));
+  });
+});

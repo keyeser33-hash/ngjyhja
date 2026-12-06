@@ -117,3 +117,23 @@ Rregulla shtesë të fazës 3:
 25. Koha e leximit është vetëm koha aktive: jo kur app-i është në sfond, jo pas 5 minutash pa lëvizje.
 26. Asnjë mesazh faji. Një ditë e humbur nis numërimin nga e para pa koment.
 27. Një ide pa rresht në `rikujtimet` sillet si `rikujtimiFillestar(id, kapur)`; asnjë shkrim nuk bëhet në kohën e kapjes.
+
+## Faza 4: Rruga
+
+Dizajni: `docs/DIZAJNI-faza-4.md`. Llojet e reja: `PlanIRi`, `PlanNeRruge`, `GJATESIA_MAKS_VEPRIMIT` dhe shtatë metodat e reja te `depo.ts`; `afatiNga` dhe `ZgjedhjaEAfatit` te `ndihmese.ts`. `Plan` ishte te `modeli.ts` që në fazën 0.
+
+| Dosja | Pronari | Çfarë mban në fazën 4 |
+|---|---|---|
+| `src/te-dhenat/` | `te-dhenat` | Tabela `planet` (migrimi 3 → 4; IndexedDB versioni 4), pa lidhje fshirjeje me idenë ose librin. |
+| `src/ekranet/` | `ekranet` | Ekrani Rruga; fleta "Ktheje në veprim" (e përbashkët), e hapur nga Thesari dhe nga ideja e ditës te Sot. |
+| `App.tsx` | orkestruesi | Rruga me depon; veprimet e bëra shtojnë bojë te Duart. |
+
+Eksportet (ndryshimet):
+
+- `src/ekranet/index.ts`: shton `EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void }): JSX.Element`. `EkraniVendi` nuk përdoret më nga guaska.
+
+Rregulla shtesë të fazës 4:
+
+28. Heqja e një ideje ose e një libri nuk heq veprimet e lidhura me to.
+29. Afati është gjithmonë fundi i një dite vendore (`afatiNga`). Një afat i kaluar nuk shfaqet me të kuqe dhe nuk quhet "vonesë".
+30. Shënimi "U bë" ruhet me një prekje; "Si shkoi?" është gjithmonë opsionale.
