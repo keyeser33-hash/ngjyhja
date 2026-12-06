@@ -245,6 +245,9 @@ export default function App() {
   const hapFushen = useCallback((fusha: KodiFushes) => vendosVendin({ ku: 'fusha', fusha }), []);
   const hapHistorine = useCallback(() => vendosVendin({ ku: 'historia' }), []);
   const hapCilesimet = useCallback(() => vendosVendin({ ku: 'cilesimet' }), []);
+  // Phase 9: the ways forward from an empty Thesari and an empty Rruga (each is a place beside the figure).
+  const hapThesarin = useCallback(() => vendosVendin({ ku: 'thesari' }), []);
+  const hapBibliotekenNgaThesari = useCallback(() => vendosVendin(BIBLIOTEKA), []);
   const mbyllHapat = useCallback(() => vendosHapatShfaqur(false), []);
   const hapatTeRaftiFalas = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'rafti' }); }, []);
   const hapatTeBiblioteka = useCallback(() => { vendosHapatShfaqur(false); vendosVendin(BIBLIOTEKA); }, []);
@@ -286,9 +289,9 @@ export default function App() {
   let ekrani = null;
   if (vendi.ku === 'bota') ekrani = null;
   else if (!depo) ekrani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'rruga') ekrani = <EkraniRruga depo={depo} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') ekrani = <EkraniSot depo={depo} guri={guri} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'thesari') ekrani = <EkraniThesari depo={depo} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'biblioteka' && rafti) ekrani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rafti' && rafti) ekrani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'plani' && rafti) ekrani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;

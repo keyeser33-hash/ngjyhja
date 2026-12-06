@@ -7,7 +7,7 @@ import { GJATESIA_MAKS_TITULLIT, type Depo, type LiberNeRaft } from '../kontrata
 import type { Id } from '../kontrata/modeli';
 import { fushaMeKod, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, emriIGjuhes, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
 import { meShkarkim, rreshtiAutorGjuhe, type ShkarkimiIKartes } from './logjikaERaftit';
@@ -169,7 +169,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
         {gjendja.lloji === 'gabim' && (
           <View style={s.qender}>
             <Text style={s.teksti} accessibilityRole="alert" accessibilityLiveRegion="polite">{MESAZHET_E_PLANIT.gabimFushes}</Text>
-            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Provo përsëri</Text>
             </Pressable>
           </View>
@@ -189,7 +189,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                       onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'shto', nendarja: n.kodi, hapi: 'zgjedh', sesioni: ++sesioniFletes.current }); }}
                       accessibilityRole="button"
                       accessibilityLabel={`Shto një libër te ${n.emri}`}
-                      style={({ pressed }) => [s.shto, pressed && s.shtypur]}
+                      style={({ pressed }) => [s.shto, pressed && SHTYPUR]}
                     >
                       <Text style={s.shtoTekst}>+ Shto</Text>
                     </Pressable>
@@ -214,7 +214,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                             onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'vazo', id: v.vazo.id }); }}
                             accessibilityRole="button"
                             accessibilityLabel={`Veprime për «${titulli}»`}
-                            style={({ pressed }) => [s.tripika, pressed && s.shtypur]}
+                            style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}
                           >
                             <Text style={s.tripikaTekst}>…</Text>
                           </Pressable>
@@ -228,7 +228,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                               accessibilityRole="button"
                               accessibilityLabel={veprimi.lloji === 'lexo' ? `Lexo «${titulli}»` : sh?.lloji === 'gabim' ? `Provo ta shkarkosh përsëri «${titulli}»` : `Shkarko «${titulli}»`}
                               accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-                              style={({ pressed }) => [s.buton, veprimi.lloji === 'lexo' && s.butonLexo, pressed && s.shtypur]}
+                              style={({ pressed }) => [s.buton, veprimi.lloji === 'lexo' && s.butonLexo, pressed && SHTYPUR]}
                             >
                               {shkarkim ? (
                                 <View style={s.brenda} accessibilityLiveRegion="polite">
@@ -247,7 +247,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                               accessibilityRole="button"
                               accessibilityLabel={`Mbarove «${titulli}»? Shëno si të lexuar`}
                               accessibilityState={{ disabled: zene }}
-                              style={({ pressed }) => [s.buton, pressed && s.shtypur]}
+                              style={({ pressed }) => [s.buton, pressed && SHTYPUR]}
                             >
                               <Text style={s.butonTekst}>{MESAZHET_E_PLANIT.mbarove}</Text>
                             </Pressable>
@@ -272,7 +272,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
             const kaLiber = v.liberId !== null && harta.has(v.liberId);
             return (
               <>
-                <Text style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
+                <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
                 {kaLiber && (
                   <Rreshti
                     tekst={g.lloji === 'lexuar' ? 'Shëno si të palexuar' : 'Shëno si të lexuar'}
@@ -298,7 +298,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
           <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjesSeVazos(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta))}</Text>
           {gabimiFletes !== null && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{gabimiFletes}</Text>}
           <View style={s.fleteRresht}>
-            <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.gjysme]}>
+            <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Anulo</Text>
             </Pressable>
             <Pressable
@@ -307,7 +307,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
               accessibilityRole="button"
               accessibilityLabel="Hiqe nga fusha"
               accessibilityState={{ busy: zene }}
-              style={[s.buton, s.gjysme, s.rrezik]}
+              style={({ pressed }) => [s.buton, s.gjysme, s.rrezik, pressed && SHTYPUR]}
             >
               <Text style={s.rrezikTekst}>{zene ? 'Po hiqet…' : 'Hiqe'}</Text>
             </Pressable>
@@ -363,7 +363,7 @@ function FleteBaze(p: { onMbyll: () => void; children: ReactNode }): JSX.Element
   const { top } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
-      <Pressable style={s.perdele} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
+      <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
       <ScrollView style={s.flete} contentContainerStyle={s.fletePermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
         {p.children}
       </ScrollView>
@@ -379,7 +379,7 @@ function Rreshti(p: { tekst: string; onPress: () => void; rrezik?: boolean; zbeh
       accessibilityRole="button"
       accessibilityLabel={p.tekst}
       accessibilityState={{ disabled: !!p.disabled }}
-      style={({ pressed }) => [s.fleteVeprimi, pressed && s.shtypur]}
+      style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}
     >
       <Text style={p.rrezik ? s.fleteVeprimiRrezik : p.zbehte ? s.butonTekstZbehte : s.fleteVeprimiTekst}>{p.tekst}</Text>
     </Pressable>
@@ -411,7 +411,7 @@ function FleteShtimi(p: {
 
   return (
     <FleteBaze onMbyll={p.onMbyll}>
-      <Text style={s.fleteTitulli}>{`Shto te ${emriINendarjes}`}</Text>
+      <Text accessibilityRole="header" style={s.fleteTitulli}>{`Shto te ${emriINendarjes}`}</Text>
       {hapi === 'zgjedh' && (
         <>
           <Rreshti tekst="Nga rafti" onPress={() => p.onHapi('raft')} />
@@ -430,7 +430,7 @@ function FleteShtimi(p: {
               accessibilityRole="button"
               accessibilityLabel={`Shto «${l.liber.titulli}»`}
               accessibilityState={{ disabled: zene }}
-              style={({ pressed }) => [s.zgjedhje, pressed && s.shtypur]}
+              style={({ pressed }) => [s.zgjedhje, pressed && SHTYPUR]}
             >
               <Text style={s.vazoTitulli}>{l.liber.titulli}</Text>
               {l.liber.autori ? <Text style={s.vazoAutori}>{l.liber.autori}</Text> : null}
@@ -474,7 +474,7 @@ function FleteShtimi(p: {
             accessibilityRole="button"
             accessibilityLabel="Ruaj"
             accessibilityState={{ busy: zene, disabled: zene }}
-            style={[s.buton, s.ruaj]}
+            style={({ pressed }) => [s.buton, s.ruaj, pressed && SHTYPUR]}
           >
             <Text style={s.ruajTekst}>{zene ? MESAZHET_E_PLANIT.poRuhet : 'Ruaj'}</Text>
           </Pressable>
@@ -499,7 +499,7 @@ function FleteShtimi(p: {
                   accessibilityRole="button"
                   accessibilityLabel={`Shkarko dhe shto «${l.titulli}»`}
                   accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-                  style={({ pressed }) => [s.buton, s.rreshtiButon, pressed && s.shtypur]}
+                  style={({ pressed }) => [s.buton, s.rreshtiButon, pressed && SHTYPUR]}
                 >
                   {shkarkim ? (
                     <View style={s.brenda} accessibilityLiveRegion="polite">
@@ -549,7 +549,6 @@ const s = StyleSheet.create({
   butonLexo: { borderColor: NGJYRA.duart },
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   butonTekstZbehte: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m },
-  shtypur: { opacity: 0.7 },
   gabim: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
   mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },

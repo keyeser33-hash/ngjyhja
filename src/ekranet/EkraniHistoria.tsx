@@ -3,8 +3,10 @@ import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet
 import type { Depo } from '../kontrata/depo';
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
 import type { VazoNeFushe } from '../kontrata/plani';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { Bosh } from './Bosh';
 import { Koka } from './Koka';
+import { BOSH_HISTORIA_E_RE } from './kopjaBosh';
 import { lartesiaEShtylles } from './logjika';
 import {
   BOSH_HISTORIA, GABIM_HISTORIA, HISTORIA_U_HAP, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
@@ -63,6 +65,9 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
   return (
     <View style={s.ekrani}>
       <Koka titulli={TITULLI_I_HISTORISE} onMbrapa={onMbrapa} mbrapaTe="Sot" />
+      {g.lloji === 'gati' && historiaEshteBosh(g.seancat, g.muajt) ? (
+        <Bosh titulli={BOSH_HISTORIA_E_RE.titulli} teksti={BOSH_HISTORIA_E_RE.teksti} />
+      ) : (
       <ScrollView contentContainerStyle={s.permbajtja}>
         {g.lloji === 'ngarkim' && (
           <View style={s.rreshtPritjes} accessibilityLiveRegion="polite">
@@ -73,13 +78,14 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
         {g.lloji === 'gabim' && (
           <View style={s.bllok}>
             <Text style={s.teksti} accessibilityRole="alert">{GABIM_HISTORIA}</Text>
-            <Pressable onPress={() => void ngarko()} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={s.buton}>
+            <Pressable onPress={() => void ngarko()} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Provo përsëri</Text>
             </Pressable>
           </View>
         )}
         {g.lloji === 'gati' && <Permbajtja g={g} />}
       </ScrollView>
+      )}
     </View>
   );
 }
@@ -155,7 +161,7 @@ const s = StyleSheet.create({
   permbajtja: { padding: HAPESIRA.l, gap: HAPESIRA.xl, paddingBottom: HAPESIRA.xxl * 2 },
   bllok: { gap: HAPESIRA.m },
   rreshtPritjes: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, minHeight: PREKJA_MIN },
-  rreshtSpace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
+  rreshtSpace: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, flexShrink: 1 },
   vogel: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },

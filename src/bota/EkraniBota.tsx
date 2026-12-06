@@ -10,7 +10,7 @@ import type { Id } from '../kontrata/modeli';
 import type { LiberNeRaft } from '../kontrata/depo';
 import { DREJTIMI_I_ANES, EMRAT_E_ANEVE } from '../kontrata/navigimi';
 import type { Ana } from '../kontrata/navigimi';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
@@ -240,7 +240,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
         <View style={s.mbulese} pointerEvents="box-none">
           <Text style={s.titull}>Bota nuk u hap</Text>
           {!!gabimi && <Text style={s.detaj}>{gabimi}</Text>}
-          <Pressable style={s.butonRiprovo} onPress={riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri">
+          <Pressable style={({ pressed }) => [s.butonRiprovo, pressed && SHTYPUR]} onPress={riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri">
             <Text style={s.butonRiprovoTekst}>Provo përsëri</Text>
           </Pressable>
         </View>
@@ -250,32 +250,32 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       {g && (
         <Animated.View style={[s.shtresa, { opacity: hapja }]} pointerEvents="box-none">
           <View style={s.kreu} pointerEvents="box-none">
-            <Text style={s.etikete} accessibilityRole="header">{etiketaESotme(sot)}</Text>
+            <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.etikete} accessibilityRole="header">{etiketaESotme(sot)}</Text>
             <Pressable
-              style={s.cilesimeButon}
+              style={({ pressed }) => [s.cilesimeButon, pressed && SHTYPUR]}
               onPress={onCilesimet}
               accessibilityRole="button"
               accessibilityLabel="Cilësimet"
               accessibilityHint="Hap cilësimet, kopjen rezervë dhe hapat e parë"
             >
-              <Text style={s.diagButonTekst}>Cilësimet</Text>
+              <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.diagButonTekst}>Cilësimet</Text>
             </Pressable>
             <Pressable
-              style={s.diagButon}
+              style={({ pressed }) => [s.diagButon, pressed && SHTYPUR]}
               onPress={ndrysho}
               accessibilityRole="button"
               accessibilityLabel="Diagnostika"
               accessibilityState={{ expanded: diag }}
             >
-              <Text style={s.diagButonTekst}>Diagnostika</Text>
+              <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.diagButonTekst}>Diagnostika</Text>
             </Pressable>
           </View>
 
           {diag && (
             <View style={s.diagRresht} pointerEvents="none">
-              <Text style={s.diag}>{vijaDiag}</Text>
+              <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.diag}>{vijaDiag}</Text>
               {faza === 'gati' && varianti === 'pa3d' && (
-                <Text style={s.shenim}>Kjo pajisje nuk e hap 3D-në. Bota shfaqet pa 3D.</Text>
+                <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.shenim}>Kjo pajisje nuk e hap 3D-në. Bota shfaqet pa 3D.</Text>
               )}
             </View>
           )}
@@ -285,32 +285,32 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
             return (
               <Pressable
                 key={a}
-                style={[s.ana, { left: r.x, top: r.y, width: r.w, height: r.h }]}
+                style={({ pressed }) => [s.ana, { left: r.x, top: r.y, width: r.w, height: r.h }, pressed && SHTYPUR]}
                 onPress={() => onShko(a)}
                 accessibilityRole="button"
                 accessibilityLabel={a === 'sot' ? etiketaEButonitSot(p.sotPret) : ETIKETAT_E_ANEVE[a]}
               >
-                <Text style={s.anaTekst} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{EMRAT_E_ANEVE[a]}</Text>
+                <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.anaTekst} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{EMRAT_E_ANEVE[a]}</Text>
                 {a === 'sot' && p.sotPret > 0 && <View style={s.pika} pointerEvents="none" />}
               </Pressable>
             );
           })}
 
           <Pressable
-            style={[s.karta, { left: g.karta.x, top: g.karta.y, width: g.karta.w, height: g.karta.h }]}
+            style={({ pressed }) => [s.karta, { left: g.karta.x, top: g.karta.y, width: g.karta.w, height: g.karta.h }, pressed && SHTYPUR]}
             onPress={() => (kk.veprimi.lloji === 'liber' ? onVazhdo(kk.veprimi.liberId) : onShko('biblioteka'))}
             accessibilityRole="button"
             accessibilityLabel={kk.etiketa}
           >
-            {kk.para !== null && <Text style={s.kartaPara} numberOfLines={1}>{kk.para}</Text>}
-            <Text style={s.kartaTitull} numberOfLines={1}>{kk.titulli}</Text>
+            {kk.para !== null && <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.kartaPara} numberOfLines={1}>{kk.para}</Text>}
+            <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.kartaTitull} numberOfLines={1}>{kk.titulli}</Text>
           </Pressable>
           {damar && (
             <Animated.View
               style={[s.damar, { left: g.karta.x, width: g.karta.w, bottom: Math.max(0, (madhesia?.h ?? 0) - g.karta.y + HAPESIRA.s) }, { opacity: hapjaDamarit }]}
               pointerEvents="none"
             >
-              <Text style={s.damarTekst}>{TEKSTI_I_DAMARIT}</Text>
+              <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.damarTekst}>{TEKSTI_I_DAMARIT}</Text>
             </Animated.View>
           )}
         </Animated.View>
@@ -324,7 +324,7 @@ const xham = { backgroundColor: NGJYRA.xham, borderWidth: 1, borderColor: NGJYRA
 const s = StyleSheet.create({
   rrenja: { flex: 1, backgroundColor: NGJYRA.nateThelle },
   shtresa: { ...StyleSheet.absoluteFill },
-  kreu: { height: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
+  kreu: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.vijeZbehte },
   diagButon: { position: 'absolute', right: HAPESIRA.s, top: 0, minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },
   cilesimeButon: { position: 'absolute', left: HAPESIRA.s, top: 0, minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.s },

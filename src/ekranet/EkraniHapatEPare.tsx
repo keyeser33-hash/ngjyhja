@@ -3,8 +3,8 @@ import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Platform, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KujtesaDitore } from '../kontrata/aplikacioni';
 import type { Depo } from '../kontrata/depo';
-import { useLevizjaEReduktuar } from '../kontrata/levizja';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { useHyrja, useLevizjaEReduktuar } from '../kontrata/levizja';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
 import {
@@ -27,6 +27,7 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
   const mbyllurRef = useRef(false);
   const c = perdorCilesimet(depo, kujtesa, onKujtesa, 'hapat');
   const fade = useRef(new Animated.Value(1)).current;
+  const hyrja = useHyrja('poshte');
 
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
@@ -70,14 +71,14 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
     <View style={s.ekrani} pointerEvents="box-none">
       {/* Clear at the top: the figure shows through. It swallows touches so the figure behind is not tapped by accident. */}
       <View style={s.siper} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
-      <View style={[s.paneli, { paddingBottom: HAPESIRA.l + siper.bottom }]} accessibilityViewIsModal accessibilityLabel="Hapat e parë">
+      <Animated.View style={[s.paneli, { paddingBottom: HAPESIRA.l + siper.bottom }, hyrja]} accessibilityViewIsModal accessibilityLabel="Hapat e parë">
         <View style={s.kreu}>
           <View style={s.pikat} accessible accessibilityLabel={etiketaEPikave(hapi)}>
             {Array.from({ length: NUMRI_I_HAPAVE }, (_, i) => (
               <View key={i} style={[s.pika, i + 1 === hapi && s.pikaAktive]} />
             ))}
           </View>
-          <Pressable onPress={() => void mbaro('mbaro')} disabled={duke} accessibilityRole="button" accessibilityLabel="Kapërce hapat e parë" style={({ pressed }) => [s.kapercen, pressed && s.shtypur]}>
+          <Pressable onPress={() => void mbaro('mbaro')} disabled={duke} accessibilityRole="button" accessibilityLabel="Kapërce hapat e parë" style={({ pressed }) => [s.kapercen, pressed && SHTYPUR]}>
             <Text style={s.kapercenTekst}>Kapërce</Text>
           </Pressable>
         </View>
@@ -91,28 +92,28 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
           </Animated.View>
         </ScrollView>
         {hapi < 4 ? (
-          <Pressable onPress={() => setHapi(hapiTjeter(hapi))} accessibilityRole="button" accessibilityLabel="Vazhdo" style={({ pressed }) => [s.buton, s.butonKryesor, pressed && s.shtypur]}>
+          <Pressable onPress={() => setHapi(hapiTjeter(hapi))} accessibilityRole="button" accessibilityLabel="Vazhdo" style={({ pressed }) => [s.buton, s.butonKryesor, pressed && SHTYPUR]}>
             <Text style={s.butonKryesorTekst}>Vazhdo</Text>
           </Pressable>
         ) : (
           <View style={s.tri}>
-            <Pressable onPress={() => void mbaro('libraFalas')} disabled={duke} accessibilityRole="button" accessibilityLabel="Libra falas" accessibilityState={{ busy: duke }} style={({ pressed }) => [s.buton, s.butonKryesor, pressed && s.shtypur]}>
+            <Pressable onPress={() => void mbaro('libraFalas')} disabled={duke} accessibilityRole="button" accessibilityLabel="Libra falas" accessibilityState={{ busy: duke }} style={({ pressed }) => [s.buton, s.butonKryesor, pressed && SHTYPUR]}>
               <Text style={s.butonKryesorTekst}>Libra falas</Text>
             </Pressable>
-            <Pressable onPress={() => void mbaro('biblioteka')} disabled={duke} accessibilityRole="button" accessibilityLabel="Shto librin tim" style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+            <Pressable onPress={() => void mbaro('biblioteka')} disabled={duke} accessibilityRole="button" accessibilityLabel="Shto librin tim" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Shto librin tim</Text>
             </Pressable>
-            <Pressable onPress={() => void mbaro('mbaro')} disabled={duke} accessibilityRole="button" accessibilityLabel="Më vonë" style={({ pressed }) => [s.buton, s.butonPaKufi, pressed && s.shtypur]}>
+            <Pressable onPress={() => void mbaro('mbaro')} disabled={duke} accessibilityRole="button" accessibilityLabel="Më vonë" style={({ pressed }) => [s.buton, s.butonPaKufi, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Më vonë</Text>
             </Pressable>
           </View>
         )}
         {hapi > 1 && (
-          <Pressable onPress={() => setHapi(hapiMbrapa(hapi))} accessibilityRole="button" accessibilityLabel="Kthehu një hap" style={s.mbrapa}>
+          <Pressable onPress={() => setHapi(hapiMbrapa(hapi))} accessibilityRole="button" accessibilityLabel="Kthehu një hap" style={({ pressed }) => [s.mbrapa, pressed && SHTYPUR]}>
             <Text style={s.mbrapaTekst}>‹ Mbrapa</Text>
           </Pressable>
         )}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -166,7 +167,7 @@ function Hapi3({ c }: { c: ReturnType<typeof perdorCilesimet> }): JSX.Element {
     return (
       <View style={{ gap: HAPESIRA.m }}>
         <Text style={s.gabimi} accessibilityRole="alert">Cilësimet nuk u hapën. Mund t'i ndryshosh më vonë te Cilësimet.</Text>
-        <Pressable onPress={c.riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={s.buton}>
+        <Pressable onPress={c.riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
           <Text style={s.butonTekst}>Provo përsëri</Text>
         </Pressable>
       </View>
@@ -197,10 +198,10 @@ const s = StyleSheet.create({
   kapercenTekst: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
   permbajtja: { flexGrow: 0 },
   permbajtjaBrenda: { paddingBottom: HAPESIRA.s },
-  titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.xl },
+  titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.xl },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
-  vendet: { flexDirection: 'row', justifyContent: 'space-between', gap: HAPESIRA.s },
-  vendi: { flex: 1, alignItems: 'center', gap: HAPESIRA.xs },
+  vendet: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: HAPESIRA.s },
+  vendi: { flex: 1, minWidth: 72, alignItems: 'center', gap: HAPESIRA.xs },
   boja: { width: 22, height: 22, borderRadius: RREZE.rreth },
   vendiEmri: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '600' },
   kryqi: { gap: HAPESIRA.s },
@@ -218,5 +219,4 @@ const s = StyleSheet.create({
   butonPaKufi: { backgroundColor: 'transparent', borderColor: 'transparent' },
   mbrapa: { minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
   mbrapaTekst: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  shtypur: { opacity: 0.7 },
 });

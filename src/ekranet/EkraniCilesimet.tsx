@@ -4,8 +4,9 @@ import { VERSIONI_I_APLIKACIONIT, type KujtesaDitore } from '../kontrata/aplikac
 import { GabimDepoje, type Depo } from '../kontrata/depo';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Kur } from '../kontrata/modeli';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { ChipetEQellimit } from './ChipetEQellimit';
+import { FletaView } from './FletaHyrese';
 import { Koka } from './Koka';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
@@ -152,7 +153,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
         {g.lloji === 'gabim' && (
           <View style={s.qender}>
             <Text style={s.teksti} accessibilityRole="alert">Cilësimet nuk u hapën. Provo përsëri.</Text>
-            <Pressable onPress={c.riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={s.buton}>
+            <Pressable onPress={c.riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Provo përsëri</Text>
             </Pressable>
           </View>
@@ -175,7 +176,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
               {shfaqja.kutiaPaLeje && (
                 <View style={s.kuti}>
                   <Text style={s.teksti} accessibilityRole="alert">{PA_LEJE_TITULLI}</Text>
-                  <Pressable onPress={() => { Linking.openSettings().catch((e: unknown) => console.warn('openSettings dështoi', e)); }} accessibilityRole="button" accessibilityLabel={PA_LEJE_BUTONI} style={s.buton}>
+                  <Pressable onPress={() => { Linking.openSettings().catch((e: unknown) => console.warn('openSettings dështoi', e)); }} accessibilityRole="button" accessibilityLabel={PA_LEJE_BUTONI} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
                     <Text style={s.butonTekst}>{PA_LEJE_BUTONI}</Text>
                   </Pressable>
                 </View>
@@ -204,22 +205,22 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
             </Seksion>
 
             <Seksion titulli="Kopja rezervë">
-              <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'ruan' }} style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+              <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'ruan' }} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>{kopja.lloji === 'ruan' ? 'Po përgatitet…' : 'Ruaj një kopje'}</Text>
               </Pressable>
               <Text style={s.teksti}>{tekstiIKopjesSeFundit(kopjaEFundit === undefined ? g.prefs.kopjaEFundit : kopjaEFundit)}</Text>
               <Text style={s.teksti}>{SHPJEGIMI_I_KOPJES}</Text>
-              <Pressable onPress={() => setKonfirmim(true)} disabled={zene} accessibilityRole="button" accessibilityLabel="Rikthe nga një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'rikthen' }} style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+              <Pressable onPress={() => setKonfirmim(true)} disabled={zene} accessibilityRole="button" accessibilityLabel="Rikthe nga një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'rikthen' }} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>{kopja.lloji === 'rikthen' ? 'Po rikthehet…' : 'Rikthe nga një kopje'}</Text>
               </Pressable>
               {kopja.lloji === 'pyet' && (
                 <View style={s.kuti} accessibilityLiveRegion="polite">
                   <Text style={s.rezultati}>{PYETJA_E_KOPJES}</Text>
                   <View style={s.fleteRresht}>
-                    <Pressable onPress={() => void konfirmoRuajtjen(kopja.kur)} accessibilityRole="button" accessibilityLabel="Po, kopja u ruajt" style={[s.buton, s.fleteButon, s.kryesor]}>
+                    <Pressable onPress={() => void konfirmoRuajtjen(kopja.kur)} accessibilityRole="button" accessibilityLabel="Po, kopja u ruajt" style={({ pressed }) => [s.buton, s.fleteButon, s.kryesor, pressed && SHTYPUR]}>
                       <Text style={s.kryesorTekst}>Po, u ruajt</Text>
                     </Pressable>
-                    <Pressable onPress={() => setKopja({ lloji: 'bosh' })} accessibilityRole="button" accessibilityLabel="Jo, kopja nuk u ruajt" style={[s.buton, s.fleteButon]}>
+                    <Pressable onPress={() => setKopja({ lloji: 'bosh' })} accessibilityRole="button" accessibilityLabel="Jo, kopja nuk u ruajt" style={({ pressed }) => [s.buton, s.fleteButon, pressed && SHTYPUR]}>
                       <Text style={s.butonTekst}>Jo</Text>
                     </Pressable>
                   </View>
@@ -236,7 +237,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
             <Seksion titulli="Rreth">
               <Text style={s.emriIAplikacionit}>Ngjyhja {VERSIONI_I_APLIKACIONIT}</Text>
               <Text style={s.teksti}>{PRIVATESIA}</Text>
-              <Pressable onPress={onHapatEPare} accessibilityRole="button" accessibilityLabel="Hapat e parë" style={({ pressed }) => [s.buton, pressed && s.shtypur]}>
+              <Pressable onPress={onHapatEPare} accessibilityRole="button" accessibilityLabel="Hapat e parë" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>Hapat e parë</Text>
               </Pressable>
             </Seksion>
@@ -246,18 +247,18 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
 
       {konfirmim && (
         <View style={s.mbulesa}>
-          <Pressable style={s.perdele} onPress={() => setKonfirmim(false)} accessibilityRole="button" accessibilityLabel="Mbyll" />
-          <View style={s.flete} accessibilityViewIsModal>
+          <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={() => setKonfirmim(false)} accessibilityRole="button" accessibilityLabel="Mbyll" />
+          <FletaView style={s.flete} accessibilityViewIsModal>
             <Text style={s.fleteTeksti} accessibilityRole="alert">{KONFIRMIMI_I_RIKTHIMIT}</Text>
             <View style={s.fleteRresht}>
-              <Pressable onPress={() => setKonfirmim(false)} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.fleteButon]}>
+              <Pressable onPress={() => setKonfirmim(false)} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.fleteButon, pressed && SHTYPUR]}>
                 <Text style={s.butonTekst}>Anulo</Text>
               </Pressable>
-              <Pressable onPress={() => void rikthe()} accessibilityRole="button" accessibilityLabel="Zgjidh skedarin" style={[s.buton, s.fleteButon, s.kryesor]}>
+              <Pressable onPress={() => void rikthe()} accessibilityRole="button" accessibilityLabel="Zgjidh skedarin" style={({ pressed }) => [s.buton, s.fleteButon, s.kryesor, pressed && SHTYPUR]}>
                 <Text style={s.kryesorTekst}>Zgjidh skedarin</Text>
               </Pressable>
             </View>
-          </View>
+          </FletaView>
         </View>
       )}
     </View>
@@ -292,7 +293,6 @@ const s = StyleSheet.create({
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   kryesor: { backgroundColor: NGJYRA.vije, borderColor: NGJYRA.vije },
   kryesorTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
-  shtypur: { opacity: 0.7 },
   mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
   flete: { backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, padding: HAPESIRA.xl, gap: HAPESIRA.l },

@@ -4,8 +4,9 @@ import { QELLIMET_DITORE, QELLIMI_BAZE, type Depo, type LiberNeRaft, type Rikujt
 import type { Id, Ide, Seanca } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { pasRikujtimit } from '../kontrata/ndihmese';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
+import { FletaView } from './FletaHyrese';
 import { Koka } from './Koka';
 import {
   GABIM_IDEJE, GABIM_LEXIMI, GABIM_QELLIMI, GABIM_RIKUJTIMI, LIBER_I_HEQUR, diteRresht, etiketaEShtylles, ideaESotme, lartesiaEShtylles,
@@ -137,7 +138,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
         <ScrollView contentContainerStyle={s.permbajtja}>
           <PjesaELeximit l={leximi} onQellimi={() => { setGabimiIFletes(null); setFleta(true); }} onProvo={() => void ngarkoLeximin()} />
 
-          <Pressable onPress={onHistoria} accessibilityRole="button" accessibilityLabel="Historia e leximit" style={({ pressed }) => [s.rreshtHistoria, pressed && s.shtypur]}>
+          <Pressable onPress={onHistoria} accessibilityRole="button" accessibilityLabel="Historia e leximit" style={({ pressed }) => [s.rreshtHistoria, pressed && SHTYPUR]}>
             <Text style={s.rreshtHistoriaTekst}>Historia e leximit</Text>
             <Text style={s.rreshtHistoriaShigjeta}>›</Text>
           </Pressable>
@@ -147,7 +148,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
               onPress={() => onVazhdo(vazhdo.liber.id)}
               accessibilityRole="button"
               accessibilityLabel={`Vazhdo leximin e «${vazhdo.liber.titulli}», ${perqindjaPerKarten(vazhdo.pozicioni)}`}
-              style={({ pressed }) => [s.karta, pressed && s.shtypur]}
+              style={({ pressed }) => [s.karta, pressed && SHTYPUR]}
             >
               <Text style={s.etikete}>Vazhdo</Text>
               <Text style={s.kartaTitulli} numberOfLines={2}>{vazhdo.liber.titulli}</Text>
@@ -157,7 +158,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
 
           {guri !== null && (
             <View style={s.bllok} accessible accessibilityLabel={guri.etiketa}>
-              <Text style={s.etikete}>Guri yt</Text>
+              <Text accessibilityRole="header" style={s.etikete}>Guri yt</Text>
               <Text style={s.guriEmri}>{guri.emri}</Text>
               {guri.pershkrimi !== '' && <Text style={s.teksti}>{guri.pershkrimi}</Text>}
             </View>
@@ -172,9 +173,9 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       {veprimIde !== null && <FletaEVeprimit depo={depo} ide={veprimIde} onMbyll={() => setVeprimIde(null)} />}
       {fleta && (
         <View style={s.mbulesa}>
-          <Pressable style={s.perdele} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
-          <View style={s.flete} accessibilityViewIsModal>
-            <Text style={s.fleteTitulli}>Qëllimi ditor</Text>
+          <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
+          <FletaView style={s.flete} accessibilityViewIsModal>
+            <Text accessibilityRole="header" style={s.fleteTitulli}>Qëllimi ditor</Text>
             <View style={s.qellimet}>
               {QELLIMET_DITORE.map((m) => {
                 const zgjedhur = leximi.lloji === 'gati' ? leximi.qellimi === m : m === QELLIMI_BAZE;
@@ -186,7 +187,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
                     accessibilityRole="button"
                     accessibilityLabel={`${m} minuta në ditë`}
                     accessibilityState={{ selected: zgjedhur, busy: zene }}
-                    style={[s.cipa, zgjedhur && s.cipaZgjedhur]}
+                    style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && SHTYPUR]}
                   >
                     <Text style={[s.cipaTekst, zgjedhur && s.cipaTekstZgjedhur]}>{m} min</Text>
                   </Pressable>
@@ -194,10 +195,10 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
               })}
             </View>
             {gabimiIFletes !== null && <Text style={s.gabimTekst} accessibilityRole="alert">{gabimiIFletes}</Text>}
-            <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={s.buton}>
+            <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Anulo</Text>
             </Pressable>
-          </View>
+          </FletaView>
         </View>
       )}
     </View>
@@ -208,7 +209,7 @@ function PjesaEGabimit(p: { tekst: string; onProvo: () => void }): JSX.Element {
   return (
     <View style={s.bllok}>
       <Text style={s.teksti} accessibilityRole="alert">{p.tekst}</Text>
-      <Pressable onPress={p.onProvo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={s.buton}>
+      <Pressable onPress={p.onProvo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
         <Text style={s.butonTekst}>Provo përsëri</Text>
       </Pressable>
     </View>
@@ -234,10 +235,10 @@ function PjesaELeximit(p: { l: Leximi; onQellimi: () => void; onProvo: () => voi
   const tekst = tekstiQellimit(minuta, l.qellimi);
   return (
     <View style={s.bllok}>
-      <Text style={s.etikete}>Leximi i sotëm</Text>
+      <Text accessibilityRole="header" style={s.etikete}>Leximi i sotëm</Text>
       <View style={s.rreshtSpace}>
         <Text style={s.madhe} accessibilityLabel={`Sot ${tekst}`}>{tekst}</Text>
-        <Pressable onPress={p.onQellimi} accessibilityRole="button" accessibilityLabel={`Qëllimi, ${l.qellimi} minuta. Ndryshoje`} style={s.buton}>
+        <Pressable onPress={p.onQellimi} accessibilityRole="button" accessibilityLabel={`Qëllimi, ${l.qellimi} minuta. Ndryshoje`} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
           <Text style={s.butonTekst}>Qëllimi</Text>
         </Pressable>
       </View>
@@ -265,7 +266,7 @@ function PjesaEIdese(p: {
   if (a === null) {
     return (
       <View style={s.bllok}>
-        <Text style={s.etikete}>Ideja e ditës</Text>
+        <Text accessibilityRole="header" style={s.etikete}>Ideja e ditës</Text>
         <Text style={s.teksti}>{tekstiBoshIIdeve(i.r)}</Text>
       </View>
     );
@@ -275,7 +276,7 @@ function PjesaEIdese(p: {
   return (
     <View style={s.bllok}>
       <View style={s.rreshtSpace}>
-        <Text style={s.etikete}>Ideja e ditës</Text>
+        <Text accessibilityRole="header" style={s.etikete}>Ideja e ditës</Text>
         {a.numri !== null && <Text style={s.vogel}>{a.numri}</Text>}
       </View>
       <View style={s.ideja}>
@@ -287,18 +288,18 @@ function PjesaEIdese(p: {
       </View>
       {p.gabimi !== null && <Text style={s.gabimTekst} accessibilityRole="alert">{p.gabimi}</Text>}
       <View style={s.rresht}>
-        <Pressable onPress={() => p.onRikujto(true)} disabled={p.zene} accessibilityRole="button" accessibilityLabel="E mbaj mend" accessibilityState={{ busy: p.zene }} style={[s.buton, s.gjysme, s.ruaj]}>
+        <Pressable onPress={() => p.onRikujto(true)} disabled={p.zene} accessibilityRole="button" accessibilityLabel="E mbaj mend" accessibilityState={{ busy: p.zene }} style={({ pressed }) => [s.buton, s.gjysme, s.ruaj, pressed && SHTYPUR]}>
           <Text style={s.ruajTekst}>E mbaj mend</Text>
         </Pressable>
-        <Pressable onPress={() => p.onRikujto(false)} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Përsërite" accessibilityState={{ busy: p.zene }} style={[s.buton, s.gjysme]}>
+        <Pressable onPress={() => p.onRikujto(false)} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Përsërite" accessibilityState={{ busy: p.zene }} style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
           <Text style={s.butonTekst}>Përsërite</Text>
         </Pressable>
       </View>
-      <Pressable onPress={() => p.onVeprim(a.ide.ide)} accessibilityRole="button" accessibilityLabel="Ktheje në veprim" style={s.lidhja}>
+      <Pressable onPress={() => p.onVeprim(a.ide.ide)} accessibilityRole="button" accessibilityLabel="Ktheje në veprim" style={({ pressed }) => [s.lidhja, pressed && SHTYPUR]}>
         <Text style={s.lidhjaTekst}>Ktheje në veprim</Text>
       </Pressable>
       {te !== null && (
-        <Pressable onPress={() => p.onHapTe(a.ide.ide.liberId, te)} accessibilityRole="button" accessibilityLabel="Hap te libri" style={s.lidhja}>
+        <Pressable onPress={() => p.onHapTe(a.ide.ide.liberId, te)} accessibilityRole="button" accessibilityLabel="Hap te libri" style={({ pressed }) => [s.lidhja, pressed && SHTYPUR]}>
           <Text style={s.lidhjaTekst}>Hap te libri</Text>
         </Pressable>
       )}
@@ -311,7 +312,7 @@ function Java(p: { seancat: Seanca[]; tani: Date }): JSX.Element {
   const maks = maksimumiIJaves(sh);
   return (
     <View style={s.bllok}>
-      <Text style={s.etikete}>Java</Text>
+      <Text accessibilityRole="header" style={s.etikete}>Java</Text>
       <View style={s.java}>
         {sh.map((x, k) => (
           <View key={x.dita} style={s.dita} accessible accessibilityLabel={etiketaEShtylles(x, k)}>
@@ -333,16 +334,15 @@ const s = StyleSheet.create({
   bllok: { gap: HAPESIRA.m },
   bllokRresht: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, minHeight: PREKJA_MIN },
   rresht: { flexDirection: 'row', gap: HAPESIRA.m },
-  rreshtSpace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
+  rreshtSpace: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
   gjysme: { flex: 1 },
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
-  madhe: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.xl, flexShrink: 1 },
+  madhe: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.xl, flexShrink: 1 },
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, flexShrink: 1 },
-  guriEmri: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, fontWeight: '600' },
+  guriEmri: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l },
   vogel: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
   shiriti: { height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, overflow: 'hidden' },
   shiritiPlote: { height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.horizont },
-  shtypur: { opacity: 0.7 },
   rreshtHistoria: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.m, backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   rreshtHistoriaTekst: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
   rreshtHistoriaShigjeta: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xl },

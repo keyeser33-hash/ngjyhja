@@ -6,9 +6,12 @@ import type { Id, Ide } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
+import { FletaScroll } from './FletaHyrese';
+import { Bosh } from './Bosh';
 import { Koka } from './Koka';
+import { BOSH_THESARI } from './kopjaBosh';
 import {
   KONFIRMIMI_I_IDES, filtroIdete, mbrapaNeThesar, nentituIIdese, numratEFiltrave, tekstiIThesaritBosh, vendiPerHapje,
   type FiltriThesarit, type FletaThesarit,
@@ -32,11 +35,11 @@ const FILTRAT: readonly { f: FiltriThesarit; emri: string }[] = [
   ...VENDET.map((v) => ({ f: v.vendi as FiltriThesarit, emri: v.emri })),
 ];
 
-export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void }): JSX.Element {
+export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onBiblioteka: () => void }): JSX.Element {
   // The sheet sits below the top safe-area inset and KeyboardAvoidingView measures its place through its parent, so it needs that inset as
   // `keyboardVerticalOffset` or the keyboard covers the bottom of the sheet on an iPhone with a notch (lesson 48).
   const { top } = useSafeAreaInsets();
-  const { depo, onHapTe, onMbrapa } = p;
+  const { depo, onHapTe, onMbrapa, onBiblioteka } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   const [filtri, setFiltri] = useState<FiltriThesarit>('te-gjitha');
   const [fleta, setFleta] = useState<FletaThesarit | null>(null);
@@ -142,7 +145,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
         {gjendja.lloji === 'gabim' && (
           <View style={s.qender}>
             <Text style={s.teksti} accessibilityRole="alert">{GABIM_NGARKIMI}</Text>
-            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={s.buton}>
+            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
               <Text style={s.butonTekst}>Provo përsëri</Text>
             </Pressable>
           </View>
@@ -160,7 +163,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                       accessibilityRole="tab"
                       accessibilityLabel={`Filtri ${emri}, ${numrat[f]}`}
                       accessibilityState={{ selected: zgjedhur }}
-                      style={[s.cipa, zgjedhur && s.cipaZgjedhur]}
+                      style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && SHTYPUR]}
                     >
                       <Text style={[s.cipaTekst, zgjedhur && s.cipaTekstZgjedhur]}>{emri} · {numrat[f]}</Text>
                     </Pressable>
@@ -173,9 +176,11 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                 <Text style={s.mesazhTekst}>{mesazhi}</Text>
               </View>
             )}
-            {listaESiperfaqes.length === 0 ? (
+            {gjendja.idete.length === 0 ? (
+              <Bosh titulli={BOSH_THESARI.titulli} teksti={BOSH_THESARI.teksti} veprimi={{ etiketa: BOSH_THESARI.veprimi, onPress: onBiblioteka }} />
+            ) : listaESiperfaqes.length === 0 ? (
               <View style={s.qender}>
-                <Text style={s.teksti}>{tekstiIThesaritBosh(gjendja.idete.length === 0 ? 'te-gjitha' : filtri)}</Text>
+                <Text style={s.teksti}>{tekstiIThesaritBosh(filtri)}</Text>
               </View>
             ) : (
               <FlatList
@@ -192,42 +197,42 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
       </View>
       {fleta !== null && (
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
-          <Pressable style={s.perdele} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
-          <ScrollView style={s.flete} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
+          <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
+          <FletaScroll style={s.flete} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
             {fleta.lloji === 'veprime' && (
               <>
-                <Text style={s.fleteTitulli} numberOfLines={3}>{fleta.ide.teksti}</Text>
+                <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={3}>{fleta.ide.teksti}</Text>
                 {ideEFletes !== null && vendiPerHapje(ideEFletes) !== null && (
                   <Pressable
                     onPress={() => { const te = vendiPerHapje(ideEFletes); if (te) onHapTe(fleta.ide.liberId, te); }}
-                    accessibilityRole="button" accessibilityLabel="Hap te libri" style={s.veprimi}
+                    accessibilityRole="button" accessibilityLabel="Hap te libri" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}
                   >
                     <Text style={s.veprimiTekst}>Hap te libri</Text>
                   </Pressable>
                 )}
                 <Pressable
                   onPress={() => { setVeprimIde(fleta.ide); setFleta(null); }}
-                  accessibilityRole="button" accessibilityLabel="Ktheje në veprim" style={s.veprimi}
+                  accessibilityRole="button" accessibilityLabel="Ktheje në veprim" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}
                 >
                   <Text style={s.veprimiTekst}>Ktheje në veprim</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => { setShenimi(fleta.ide.shenimi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'shenim', ide: fleta.ide }); }}
-                  accessibilityRole="button" accessibilityLabel={fleta.ide.shenimi ? 'Ndrysho shënimin' : 'Shto shënim'} style={s.veprimi}
+                  accessibilityRole="button" accessibilityLabel={fleta.ide.shenimi ? 'Ndrysho shënimin' : 'Shto shënim'} style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}
                 >
                   <Text style={s.veprimiTekst}>Shënim</Text>
                 </Pressable>
-                <Pressable onPress={() => setFleta({ lloji: 'konfirmo', ide: fleta.ide })} accessibilityRole="button" accessibilityLabel="Hiqe fjalinë" style={s.veprimi}>
+                <Pressable onPress={() => setFleta({ lloji: 'konfirmo', ide: fleta.ide })} accessibilityRole="button" accessibilityLabel="Hiqe fjalinë" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
                   <Text style={s.veprimiRrezik}>Hiqe</Text>
                 </Pressable>
-                <Pressable onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Anulo" style={s.veprimi}>
+                <Pressable onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
                   <Text style={s.veprimiZbehte}>Anulo</Text>
                 </Pressable>
               </>
             )}
             {fleta.lloji === 'shenim' && (
               <>
-                <Text style={s.fleteTitulli} numberOfLines={2}>{fleta.ide.teksti}</Text>
+                <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={2}>{fleta.ide.teksti}</Text>
                 <TextInput
                   value={shenimi}
                   onChangeText={setShenimi}
@@ -242,10 +247,10 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                 />
                 {gabimiIFletes !== null && <Text style={s.mesazhTekst} accessibilityRole="alert">{gabimiIFletes}</Text>}
                 <View style={s.rresht}>
-                  <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.gjysme]}>
+                  <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
                     <Text style={s.butonTekst}>Anulo</Text>
                   </Pressable>
-                  <Pressable onPress={() => void ruajShenimin(fleta.ide.id, shenimi)} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj" accessibilityState={{ busy: zene }} style={[s.buton, s.gjysme, s.ruaj]}>
+                  <Pressable onPress={() => void ruajShenimin(fleta.ide.id, shenimi)} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj" accessibilityState={{ busy: zene }} style={({ pressed }) => [s.buton, s.gjysme, s.ruaj, pressed && SHTYPUR]}>
                     <Text style={s.ruajTekst}>{zene ? 'Po ruhet…' : 'Ruaj'}</Text>
                   </Pressable>
                 </View>
@@ -255,16 +260,16 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
               <>
                 <Text style={s.fleteTeksti} accessibilityRole="alert">{KONFIRMIMI_I_IDES}</Text>
                 <View style={s.rresht}>
-                  <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={[s.buton, s.gjysme]}>
+                  <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
                     <Text style={s.butonTekst}>Anulo</Text>
                   </Pressable>
-                  <Pressable onPress={() => void hiq(fleta.ide.id)} disabled={zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: zene }} style={[s.buton, s.gjysme, s.rrezik]}>
+                  <Pressable onPress={() => void hiq(fleta.ide.id)} disabled={zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: zene }} style={({ pressed }) => [s.buton, s.gjysme, s.rrezik, pressed && SHTYPUR]}>
                     <Text style={s.veprimiRrezik}>{zene ? 'Po hiqet…' : 'Hiqe'}</Text>
                   </Pressable>
                 </View>
               </>
             )}
-          </ScrollView>
+          </FletaScroll>
         </KeyboardAvoidingView>
       )}
       {veprimIde !== null && (
@@ -282,14 +287,16 @@ function Karta(p: { i: IdeNeThesar; onVeprime: (i: IdeNeThesar) => void }): JSX.
       <View style={[s.buzaMajtas, { backgroundColor: NGJYRA_E_VENDIT[i.ide.vendi] }]} />
       <Pressable
         onLongPress={() => p.onVeprime(i)}
+        accessibilityRole="button"
+        accessibilityLabel={`${i.ide.teksti}. ${nentitulli}${i.ide.shenimi ? `. Shënimi: ${i.ide.shenimi}` : ''}`}
         accessibilityHint="Mbaje shtypur për veprime"
-        style={s.kartaPermbajtja}
+        style={({ pressed }) => [s.kartaPermbajtja, pressed && SHTYPUR]}
       >
         <Text style={s.fjalia}>{i.ide.teksti}</Text>
         <Text style={s.nentitulli}>{nentitulli}</Text>
         {!!i.ide.shenimi && <Text style={s.shenimi}>{i.ide.shenimi}</Text>}
       </Pressable>
-      <Pressable onPress={() => p.onVeprime(i)} accessibilityRole="button" accessibilityLabel="Veprime për fjalinë" style={({ pressed }) => [s.tripika, pressed && s.shtypur]}>
+      <Pressable onPress={() => p.onVeprime(i)} accessibilityRole="button" accessibilityLabel="Veprime për fjalinë" style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}>
         <Text style={s.tripikaTekst}>…</Text>
       </Pressable>
     </View>
@@ -315,7 +322,6 @@ const s = StyleSheet.create({
   shenimi: { color: NGJYRA.vije, fontStyle: 'italic', fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
   tripika: { position: 'absolute', top: 0, right: 0, width: PREKJA_MIN, height: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
   tripikaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l, lineHeight: 32, width: 32, height: 32, textAlign: 'center' },
-  shtypur: { opacity: 0.7 },
   buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
   mesazh: { borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.gabim, padding: HAPESIRA.m, marginHorizontal: HAPESIRA.l, marginBottom: HAPESIRA.s },

@@ -103,6 +103,10 @@
     if (gjendja.lloji === 'epub' && gjendja.rendition) pamjaEpub(true);
     else if (gjendja.lloji === 'pdf' && gjendja.pdf && Math.abs(zmadhimi() - gjendja.zmadhimiVizatuar) > 0.001) vizato(gjendja.faqja).catch(shenim);
   }
+  // Literata (embedded as data: URLs by ndertimi.mjs) must reach each content document epub.js renders in its iframe: no network.
+  function futShkronjat(contents) {
+    try { if (typeof SHKRONJAT_CSS === 'string' && SHKRONJAT_CSS) contents.addStylesheetCss(SHKRONJAT_CSS, 'shkronjat-literata'); } catch (e) { shenim(e); }
+  }
   function pamjaEpub(ruajVendin) {
     var m = gjendja.pamja, rend = gjendja.rendition;
     if (!m || !rend) return;
@@ -111,7 +115,7 @@
     var n = m.ngjyrat || {}, emri = 't-' + m.tema + '-' + (++gjendja.nrTemes);
     var rregulla = {
       'html': { background: n.fonu + ' !important', 'touch-action': 'pan-y' },
-      'body': { 'touch-action': 'pan-y', background: n.fonu + ' !important', color: n.teksti + ' !important', 'font-family': 'Georgia, serif', 'line-height': '1.5', padding: '0 4px' },
+      'body': { 'touch-action': 'pan-y', background: n.fonu + ' !important', color: n.teksti + ' !important', 'font-family': 'Literata, Georgia, serif', 'line-height': '1.5', padding: '0 4px' },
       'p, div, span, li, h1, h2, h3, h4, h5, h6, blockquote, em, strong': { color: n.teksti + ' !important' },
       'a': { color: n.teksti + ' !important' },
       '::selection': { background: m.zgjedhja || 'Highlight' }
@@ -271,7 +275,7 @@
     var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
     gjendja.rendition = rend;
     pamjaEpub(false);
-    rend.hooks.content.register(function (contents) { lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
+    rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
     var gati = false;
     rend.on('relocated', function (loc) { if (!gati) return; if (!(loc && loc.start && loc.start.cfi === gjendja.cfiFillestar)) gjendja.pritFillestar = false; raportoEpub(loc); }); // the same place again is not a move
     // iPhone WARNING: epub.js sandboxes the book frame WITHOUT allow-scripts. On WebKit (iPhone) that may block

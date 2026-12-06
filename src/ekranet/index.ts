@@ -9,3 +9,4 @@ export { EkraniFusha } from './EkraniFusha';
 export { EkraniHistoria } from './EkraniHistoria';
 export { EkraniHapatEPare } from './EkraniHapatEPare';
 export { EkraniCilesimet } from './EkraniCilesimet';
+export { Bosh } from './Bosh';

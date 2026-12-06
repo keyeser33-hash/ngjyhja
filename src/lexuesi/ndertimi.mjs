@@ -27,7 +27,15 @@ const puntori = ngaModuli(lexo('node_modules/pdfjs-dist/legacy/build/pdf.worker.
 const jszip = lexo('node_modules/jszip/dist/jszip.min.js');
 const epub = lexo('node_modules/epubjs/dist/epub.min.js').replace(/\/\/# sourceMappingURL=.*$/m, '');
 
+// Literata (OFL) as base64 @font-face rules, injected into every EPUB content document by faqja.js (futShkronjat).
+const SHKRONJAT = [['Literata_400Regular', 400, 'normal'], ['Literata_400Regular_Italic', 400, 'italic'], ['Literata_700Bold', 700, 'normal'], ['Literata_700Bold_Italic', 700, 'italic']];
+const shkronjatCss = SHKRONJAT.map(([skedari, pesha, stili]) => {
+  const b64 = readFileSync(join(rrenja, 'src/lexuesi/faqja/shkronjat', skedari + '.woff2')).toString('base64');
+  return `@font-face{font-family:'Literata';font-weight:${pesha};font-style:${stili};font-display:block;src:url(data:font/woff2;base64,${b64}) format('woff2')}`;
+}).join('\n');
+
 const html = lexo('src/lexuesi/faqja/faqja.html')
+  .replace('/*SHKRONJAT*/', () => JSON.stringify(shkronjatCss))
   .replace('/*CSS*/', () => lexo('src/lexuesi/faqja/faqja.css'))
   .replace('/*PDFJS*/', () => pa(pdf))
   .replace('/*PDFWORKER*/', () => pa(puntori))
