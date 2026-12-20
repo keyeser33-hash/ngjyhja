@@ -3,9 +3,10 @@ import {
   emriIDites,
   etiketaESotme,
   etiketaPerGjuajtesin,
+  PARA_E_VAZHDIMIT,
   karta,
   perqindjaERrumbullakosur,
-  rreshtiIKartes,
+  tekstiIPerqindjes,
 } from '../src/bota/logjika';
 import type { Pozicioni } from '../src/kontrata/modeli';
 
@@ -69,19 +70,16 @@ describe('perqindjaERrumbullakosur', () => {
   });
 });
 
-describe('rreshtiIKartes', () => {
-  test('a book with a position shows its title and the percent', () => {
-    expect(rreshtiIKartes('Dr. Zhivago', poz(0.376))).toBe('Dr. Zhivago · 38%');
+describe('tekstiIPerqindjes (the number at the end of the reading bar)', () => {
+  test('a book with a position shows its rounded percent', () => {
+    expect(tekstiIPerqindjes(poz(0.376))).toBe('38%');
+    expect(tekstiIPerqindjes(poz(0))).toBe('0%');
+    expect(tekstiIPerqindjes(poz(1))).toBe('100%');
   });
 
-  test('a book never opened shows only its title', () => {
-    expect(rreshtiIKartes('Libri', null)).toBe('Libri');
-  });
-
-  test('the title is trimmed, and a blank title becomes "Pa titull"', () => {
-    expect(rreshtiIKartes('  Libri  ', null)).toBe('Libri');
-    expect(rreshtiIKartes('   ', poz(0.5))).toBe('Pa titull · 50%');
-    expect(rreshtiIKartes('', null)).toBe('Pa titull');
+  test('a book never opened, or a broken percent, shows no number', () => {
+    expect(tekstiIPerqindjes(null)).toBeNull();
+    expect(tekstiIPerqindjes(poz(NaN))).toBeNull();
   });
 });
 
@@ -111,13 +109,19 @@ describe('ETIKETAT_E_ANEVE (accessibility labels of the side buttons)', () => {
 });
 
 describe('karta (the bottom card)', () => {
-  test('a book to continue gives "Vazhdo" with its title and percent', () => {
+  test('a book to continue gives "Vazhdo aty ku e le" and the title alone; the label keeps the percent', () => {
+    expect(PARA_E_VAZHDIMIT).toBe('Vazhdo aty ku e le');
     expect(karta({ liber: { titulli: 'Libri' }, pozicioni: poz(0.376) }, true)).toEqual({
       lloji: 'vazhdo',
-      para: 'Vazhdo',
-      titulli: 'Libri · 38%',
+      para: 'Vazhdo aty ku e le',
+      titulli: 'Libri',
       etiketa: 'Vazhdo leximin: Libri, 38 përqind',
     });
+  });
+
+  test('the title is trimmed, and a blank title becomes "Pa titull"', () => {
+    expect(karta({ liber: { titulli: '  Libri  ' }, pozicioni: null }, true).titulli).toBe('Libri');
+    expect(karta({ liber: { titulli: '   ' }, pozicioni: poz(0.5) }, true).titulli).toBe('Pa titull');
   });
 
   test('a shelf with books but nothing started gives "Hap një libër"', () => {

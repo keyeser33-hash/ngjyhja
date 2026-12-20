@@ -26,11 +26,10 @@ export function perqindjaERrumbullakosur(p: Pozicioni | null): number | null {
   return nePerqind(p.perqind);
 }
 
-/** The second line of the "Vazhdo" card: "Meditime · 38%". A book never opened has no percent, so only its title. */
-export function rreshtiIKartes(titulli: string, p: Pozicioni | null): string {
-  const t = titulli.trim() || 'Pa titull';
+/** The small number at the end of the card's reading bar: "38%". A book never opened has no position, so no number (and no bar). */
+export function tekstiIPerqindjes(p: Pozicioni | null): string | null {
   const q = perqindjaERrumbullakosur(p);
-  return q === null ? t : `${t} · ${q}%`;
+  return q === null ? null : `${q}%`;
 }
 
 export function etiketaPerGjuajtesin(titulli: string, p: Pozicioni | null): string {
@@ -59,13 +58,17 @@ export type KartaPerfundimi =
   | { lloji: 'hap'; para: string | null; titulli: string; etiketa: string }
   | { lloji: 'shto'; para: string | null; titulli: string; etiketa: string };
 
+/** The eyebrow of the card when there is a book to continue (sketch A, 20 Dec 2026). */
+export const PARA_E_VAZHDIMIT = 'Vazhdo aty ku e le';
+
 /**
- * The bottom card has three cases: a book to continue ("Vazhdo", title and percent), a shelf with books but nothing
- * started ("Hap një libër", goes to the shelf), and an empty shelf ("Shto librin e parë").
+ * The bottom card has three cases: a book to continue ("Vazhdo aty ku e le" and the title; the percent sits at the end of the
+ * reading bar, not in the title), a shelf with books but nothing started ("Hap një libër", goes to the shelf), and an empty shelf
+ * ("Shto librin e parë"). The screen-reader label keeps the percent.
  */
 export function karta(vazhdo: { liber: { titulli: string }; pozicioni: Pozicioni | null } | null, kaLibra: boolean): KartaPerfundimi {
   if (vazhdo) {
-    return { lloji: 'vazhdo', para: 'Vazhdo', titulli: rreshtiIKartes(vazhdo.liber.titulli, vazhdo.pozicioni), etiketa: etiketaPerGjuajtesin(vazhdo.liber.titulli, vazhdo.pozicioni) };
+    return { lloji: 'vazhdo', para: PARA_E_VAZHDIMIT, titulli: vazhdo.liber.titulli.trim() || 'Pa titull', etiketa: etiketaPerGjuajtesin(vazhdo.liber.titulli, vazhdo.pozicioni) };
   }
   if (kaLibra) return { lloji: 'hap', para: 'Rafti yt të pret', titulli: 'Hap një libër', etiketa: 'Hap një libër. Rafti yt të pret' };
   return { lloji: 'shto', para: null, titulli: 'Shto librin e parë', etiketa: 'Shto librin e parë' };
@@ -95,7 +98,10 @@ export interface PasKremtimit { titulli: string; iRadhes: { liberId: Id; titulli
 /** What a tap on the card does. */
 export type VeprimiIKartes = { lloji: 'liber'; liberId: Id } | { lloji: 'biblioteka' };
 
-export interface KartaEFigures { para: string | null; titulli: string; etiketa: string; veprimi: VeprimiIKartes }
+/** The word on the card's button: a book opens with "Lexo", the shelf with "Hap", an empty shelf asks for the first book with "Shto". */
+export type ButoniIKartes = 'Lexo' | 'Hap' | 'Shto';
+
+export interface KartaEFigures { para: string | null; titulli: string; etiketa: string; veprimi: VeprimiIKartes; butoni: ButoniIKartes }
 
 const pa = (t: string) => t.trim() || 'Pa titull';
 
@@ -116,16 +122,16 @@ export function kartaEFigures(
     const r = pasKremtimit.iRadhes;
     if (r) {
       const titulli = `Libri i radhës: «${pa(r.titulli)}»`;
-      return { para, titulli, etiketa: `${para}. ${titulli}`, veprimi: { lloji: 'liber', liberId: r.liberId } };
+      return { para, titulli, etiketa: `${para}. ${titulli}`, veprimi: { lloji: 'liber', liberId: r.liberId }, butoni: 'Lexo' };
     }
-    return { para, titulli: 'Zgjidh librin e radhës', etiketa: `${para}. Zgjidh librin e radhës`, veprimi: { lloji: 'biblioteka' } };
+    return { para, titulli: 'Zgjidh librin e radhës', etiketa: `${para}. Zgjidh librin e radhës`, veprimi: { lloji: 'biblioteka' }, butoni: 'Hap' };
   }
   const k = karta(vazhdo, kaLibra);
   if (vazhdo) {
     const para = baza === 'pritje' ? PARA_E_PRITJES : k.para;
-    return { para, titulli: k.titulli, etiketa: baza === 'pritje' ? `${PARA_E_PRITJES} ${k.etiketa}` : k.etiketa, veprimi: { lloji: 'liber', liberId: vazhdo.liber.id } };
+    return { para, titulli: k.titulli, etiketa: baza === 'pritje' ? `${PARA_E_PRITJES} ${k.etiketa}` : k.etiketa, veprimi: { lloji: 'liber', liberId: vazhdo.liber.id }, butoni: 'Lexo' };
   }
-  return { para: k.para, titulli: k.titulli, etiketa: k.etiketa, veprimi: { lloji: 'biblioteka' } };
+  return { para: k.para, titulli: k.titulli, etiketa: k.etiketa, veprimi: { lloji: 'biblioteka' }, butoni: k.lloji === 'shto' ? 'Shto' : 'Hap' };
 }
 
 export interface NgjarjaEFigures { id: number; castja: Castja | null; damarIRi: boolean }
