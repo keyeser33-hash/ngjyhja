@@ -11,7 +11,7 @@ Reading-companion app for Android and iPhone (Expo, React Native, TypeScript). T
 - Expo SDK is newer than model knowledge. Read the versioned docs (`https://docs.expo.dev/versions/v58.0.0/`) before using an Expo API, and add packages only with `npx expo install` so versions match the SDK.
 - Only the orchestrator edits `package.json`, `app.json`, `App.tsx`, `metro.config.js` and `src/kontrata/`. Each other folder has one owner (see the contract).
 - Interface copy is Albanian. Identifiers are Albanian without diacritics.
-- The 3D scene (`assets/skena/ngjyhja-bota.html`) is embedded as it is and never edited here.
+- The 3D scene (`assets/skena/ngjyhja-bota.html`) is embedded as it is and never edited here without the owner's go-ahead. One edit so far: gold seams also on the stone (20 Dec 2026, `docs/KONTRATA.md` rule 3).
 - Nothing that spends money, publishes to a store or deletes user data without the owner's go-ahead.
 - One command checks everything: `npm run kontroll` (type check, then tests).
 
