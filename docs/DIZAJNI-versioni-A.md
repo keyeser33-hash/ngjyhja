@@ -9,3 +9,14 @@ Burimi: zgjedhja e pronarit më 20 dhj 2026 (koncepti 6, versioni "A · Karta mb
 - Ikonat vizatohen me pamje të thjeshta (aplikacioni s'ka paketë ikonash).
 - Mbetet për pronarin: buza krem rreth 8 px që skena ka rreth vetes (margin i faqes). Heqja prek pamjen e skenës.
 - `gjeometria.ts` nuk përdoret më nga ekrani; mbetet me testet e veta derisa të vendoset ta heqim.
+
+## Lustrimi i shiritit dhe i kartës (20 dhj 2026)
+
+Burimi: skica "A · Karta mbi shiritin" dhe 20 ekrane nga Mobbin (Spotify, Apple Books, Calm, SoundCloud, Speechify, Matter): karta e "vazhdo"-s rri afër shiritit, ka titullin vetëm, dhe përparimin si vijë e hollë me numrin anash.
+
+- Ikonat e shiritit janë ato të skicës (diell me rreze, gur i çmuar me faqe, rrugë me pika mes dy rrathëve, dy libra dhe një i pjerrët), të vizatuara me vija të holla nga pamje të vogla, pa paketë të re amtare (mësimi 17).
+- "Cilësimet" është buton i rrumbullakët me ingranazh, si te skica; "Diagn." mbetet me tekst, se lista e provave në telefon e kërkon me emër.
+- Karta: mbititulli "Vazhdo aty ku e le"; titulli pa përqindje; përqindja ("38%") del e vogël në fund të vijës së leximit. Butoni thotë "Lexo" kur hap librin, "Hap" kur të çon te Biblioteka, "Shto" kur rafti është bosh. Lexuesi i ekranit e thotë përqindjen një herë (më parë dy herë).
+- Kur ndryshon ç'thotë karta ndërsa figura duket (p.sh. pas një libri të mbaruar), karta e re ngjitet butë 8 px brenda 240 ms. Me lëvizje të reduktuar, dhe kur figura s'duket, del menjëherë.
+- Shiriti ka ngjyrën e natës së guaskës (`NGJYRA.nate`), që nën të, te zona e sigurt e telefonit, të mos dalë një rrip më i çelët.
+- Pa ndryshuar: rreshti i damarit të ri mbi kartë, skena, tekstet e Pritjes dhe Kremtimit, data te pilula (vetëm dita e javës: data e plotë s'hyn në 360 px bashkë me "Diagn.").

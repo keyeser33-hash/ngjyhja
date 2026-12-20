@@ -38,14 +38,22 @@ describe('urdhriPerSkenen, figura and castja', () => {
 describe('kartaEFigures', () => {
   test('qetesi keeps the old card', () => {
     const k = kartaEFigures(vazhdo, true, 'qetesi', null);
-    expect(k.para).toBe('Vazhdo');
+    expect(k.para).toBe('Vazhdo aty ku e le');
+    expect(k.titulli).toBe('Meditime');
     expect(k.veprimi).toEqual({ lloji: 'liber', liberId: 'L1' });
+    expect(k.butoni).toBe('Lexo');
+  });
+  test('the button word follows what the card opens', () => {
+    expect(kartaEFigures(null, true, 'qetesi', null).butoni).toBe('Hap');
+    expect(kartaEFigures(null, false, 'qetesi', null).butoni).toBe('Shto');
+    expect(kartaEFigures(null, false, 'qetesi', { titulli: 'Kanuni', iRadhes: { liberId: 'L2', titulli: 'Rruga' } }).butoni).toBe('Lexo');
+    expect(kartaEFigures(null, false, 'qetesi', { titulli: 'Kanuni', iRadhes: null }).butoni).toBe('Hap');
   });
   test('pritje: the gentle eyebrow, the same book', () => {
     const k = kartaEFigures(vazhdo, true, 'pritje', null);
     expect(k.para).toBe(PARA_E_PRITJES);
     expect(k.para).toBe('Boja nuk humbet, vetëm pret.');
-    expect(k.titulli).toBe('Meditime · 38%');
+    expect(k.titulli).toBe('Meditime');
     expect(k.etiketa).toContain(PARA_E_PRITJES);
     expect(k.veprimi).toEqual({ lloji: 'liber', liberId: 'L1' });
   });
