@@ -14,7 +14,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 | `src/rafti/` | `te-dhenat` | Që nga faza 5: kërkimi dhe shkarkimi i librave falas (Gutenberg, Wikisource). |
 | `src/kujtesa/` | `te-dhenat` | Që nga faza 7: kujtesa ditore me njoftime vendore. |
 | `__tests__/`, `jest.config.js`, skriptet e testimit | `testuesi` | Testet dhe komanda e vetme `npm run kontroll`. |
-| `assets/skena/ngjyhja-bota.html` | askush | Skena, versioni 9. Nuk ndryshohet. |
+| `assets/skena/ngjyhja-bota.html` | askush | Skena, versioni 9. Nuk ndryshohet pa po-në e pronarit. I vetmi ndryshim deri tani: damari i artë edhe te guri (20 dhj 2026, rregulli 3). |
 | `assets/logo/` | askush | Logoja përfundimtare. |
 
 ## Çfarë eksporton secila dosje
@@ -28,7 +28,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 
 1. Tekstet e ndërfaqes në shqip. Emrat në kod në shqip pa shkronja të veçanta.
 2. Aplikacioni duhet të punojë në Android, iPhone dhe në ueb (ueb-i përdoret për kontroll në hapësirën e punës).
-3. Skena futet siç është. Ura bëhet nga jashtë (skript i injektuar ose mbështjellës), jo duke ndryshuar skedarin e skenës.
+3. Skena futet siç është. Ura bëhet nga jashtë (skript i injektuar ose mbështjellës), jo duke ndryshuar skedarin e skenës. Përjashtim i vetëm, me zgjedhjen e pronarit më 20 dhj 2026 (koncepti 6, mundësia "C · Te të dyja"): çdo damar ari i figurës lë edhe një damar ari te guri ku ajo rri (`stoneGold` te `stoneFull`, me të njëjtat `uSeamC`/`uSeamG`, pa të dhëna të reja nga app-i). Burimet e skenës janë jashtë kësaj depoje (`docs/MESIMET-skena.md`): ndryshimi duhet bërë edhe atje para çdo ndërtimi të ri të skenës.
 4. Çdo vend ku të çon një gjest hapet edhe me një buton të dukshëm.
 5. Respektohet cilësimi i telefonit për lëvizje të reduktuar.
 6. Asnjë çelës, fjalëkalim ose e dhënë personale në kod.
@@ -238,7 +238,7 @@ Eksportet (ndryshimet):
 
 Rregulla shtesë të fazës 8:
 
-46. Skena nuk ndryshohet. Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja.bota.mood`, `ngjyhja3d.seams`).
+46. Skena nuk ndryshohet (përjashtimi i vetëm te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja.bota.mood`, `ngjyhja3d.seams`).
 47. Gjendja e figurës del nga leximi i ruajtur (`figuraNgaLeximi`), me ditët vendore; asnjë gjendje dhe asnjë fjalë nuk qorton.
 48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura` vetëm pasi figura e luan (`onNgjarja`). Pas rikthimit të një kopjeje `figura` bëhet null: asgjë e vjetër nuk luhet.
 49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.

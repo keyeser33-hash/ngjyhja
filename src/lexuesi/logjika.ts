@@ -6,7 +6,7 @@ import {
   type CilesimetLeximit, type TemaLeximit,
 } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, VENDET, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
-import { NGJYRA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, RREZE } from '../kontrata/tema';
 
 // The shared sentences live in src/kontrata/ndihmese.ts; they stay importable from here under the same names.
 export { GABIM_JO_LIBER, GABIM_SHUME_I_MADH };
@@ -18,9 +18,12 @@ export type MesazhNgaFaqja =
   | { t: 'faqja_gati' }
   | { t: 'gati'; lloji: LlojiSkedarit; faqeGjithsej: number | null }
   | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true }
-  | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null }
+  /** `kuti` (concept 6): where the selection sits in the reading area, when the page could measure it. Sent again while a PDF scrolls. */
+  | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes }
   /** The selection became empty (main document or any EPUB content document). */
   | { t: 'zgjedhja_hiqet' }
+  /** Concept 6: a PDF page scrolled with nothing selected; whatever stood next to a sentence no longer does. */
+  | { t: 'rrotulloi' }
   | { t: 'gabim'; mesazhi: string }
   /** A late, non-fatal problem inside the open book: the screen only logs it. */
   | { t: 'shenim'; mesazhi: string }
@@ -53,6 +56,19 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const numriOseNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const tekstiOseNull = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
 
+/** Concept 6: the box around the selected text, in the reading page's CSS pixels, which are the reading area's points
+ *  (the page fills the area and is laid out at device width). `x`, `y`: top left corner; `w`, `h`: size. */
+export interface KutiaEZgjedhjes { x: number; y: number; w: number; h: number }
+const KUTIA_MAKS = 100_000;
+/** A box from the page, or null when anything in it is not a usable number (the page is not trusted: lesson 9). */
+export function kutiaNga(v: unknown): KutiaEZgjedhjes | null {
+  if (!isObj(v)) return null;
+  const [x, y, w, h] = [v.x, v.y, v.w, v.h].map(numriOseNull);
+  if (x === null || y === null || w === null || h === null) return null;
+  if (w < 0 || h < 0 || (w === 0 && h === 0) || Math.abs(x) > KUTIA_MAKS || Math.abs(y) > KUTIA_MAKS || w > KUTIA_MAKS || h > KUTIA_MAKS) return null;
+  return { x, y, w, h };
+}
+
 /** Collapse whitespace, trim, cap the length. */
 export function pastroZgjedhjen(teksti: string): string {
   const t = teksti.replace(/\s+/g, ' ').trim();
@@ -78,9 +94,11 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
     case 'zgjedhja': {
       if (typeof m.teksti !== 'string') return null;
       const teksti = pastroZgjedhjen(m.teksti);
-      return teksti ? { t: 'zgjedhja', teksti, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi) } : null;
+      const kuti = kutiaNga(m.kuti);
+      return teksti ? { t: 'zgjedhja', teksti, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), ...(kuti ? { kuti } : {}) } : null;
     }
     case 'zgjedhja_hiqet': return { t: 'zgjedhja_hiqet' };
+    case 'rrotulloi': return { t: 'rrotulloi' };
     case 'gabim': return { t: 'gabim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Gabim i panjohur' };
     case 'shenim': return { t: 'shenim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Shënim i panjohur' };
     case 'ecuria': return { t: 'ecuria' };
@@ -350,6 +368,59 @@ export const AFATI_NJOFTIMIT_MS = 5000;
 export const GABIM_KAPJA = 'Fjalia nuk u kap. Provo përsëri.';
 export const GABIM_ZHBERJA = 'Fjalia nuk u hoq. Provo përsëri.';
 export const GABIM_SHENIMI = 'Shënimi nuk u ruajt. Provo përsëri.';
+
+// ---- Concept 6 (20 Dec 2026): the capture pill next to the sentence, and the notice with the small figure
+
+/** The second line of the notice: "Bukuria mori një pikë bojë" (the quality of the place took a drop of paint). */
+export function tekstiBojes(v: Vendi): string {
+  const c = VENDET.find((x) => x.vendi === v)?.cilesia ?? '';
+  return c ? `${c.charAt(0).toUpperCase()}${c.slice(1)} mori një pikë bojë` : '';
+}
+/** What a place button in the pill says to a screen reader: before the capture it catches the sentence there; after it, the chosen
+ *  place is marked and every other place moves the idea there. */
+export function etiketaEVendit(v: Vendi, kapurTe: Vendi | null): string {
+  const x = VENDET.find((y) => y.vendi === v);
+  if (!x) return '';
+  if (kapurTe === null) return `Kap te ${x.emri}: ${x.cilesia}`;
+  return kapurTe === v ? `Kapur te ${x.emri}` : `Kaloje te ${x.emri}: ${x.cilesia}`;
+}
+export const GABIM_ZHVENDOSJA = 'Vendi nuk u ndryshua. Provo përsëri.';
+
+/** The pill's measures. Below the sentence it leaves room for the selection handles (they hang under the last line on Android and iPhone);
+ *  above it, the phone's own menu (Kopjo…) usually sits, so below comes first. */
+export const PILULA = { anesia: HAPESIRA.l, poshte: 28, siper: HAPESIRA.m, kufiri: HAPESIRA.s, shigjeta: 7, lartesiaFillestare: 72 } as const;
+/** Room kept at the bottom of the reading area for the notice, so the pill never has to move when the notice arrives. */
+export const NJOFTIMI_LARTESIA_FILLESTARE = 76;
+
+export interface VendiIPilules {
+  /** Distance from the top of the reading area. */
+  top: number;
+  /** `poshte`/`siper`: below or above the sentence, with the arrow; `fund`: at the bottom of the area, no arrow (the box is unknown, off screen, or too tall). */
+  ana: 'poshte' | 'siper' | 'fund';
+  /** The arrow's centre, from the pill's left edge; null without an arrow. */
+  shigjetaX: number | null;
+}
+/** Where the pill goes in a reading area of `gjeresia` × `lartesia` points. It never leaves the area and never covers the bottom
+ *  `rezervaPoshte` points (the notice). Pure, so it is tested without a phone. */
+export function vendiIPilules(p: { kuti: KutiaEZgjedhjes | null | undefined; gjeresia: number; lartesia: number; lartesiaPilules: number; rezervaPoshte: number }): VendiIPilules {
+  const h = Number.isFinite(p.lartesiaPilules) && p.lartesiaPilules > 0 ? p.lartesiaPilules : PILULA.lartesiaFillestare;
+  const rez = Number.isFinite(p.rezervaPoshte) && p.rezervaPoshte > 0 ? p.rezervaPoshte : 0;
+  const lart = Number.isFinite(p.lartesia) ? p.lartesia : 0;
+  const maksTop = Math.max(PILULA.kufiri, lart - rez - h);
+  const fund: VendiIPilules = { top: maksTop, ana: 'fund', shigjetaX: null };
+  const k = p.kuti;
+  if (!k || lart <= 0 || !(p.gjeresia > 0)) return fund;
+  if (k.y + k.h <= 0 || k.y >= lart) return fund; // scrolled out of the area
+  const gjeresiaPilules = Math.max(0, p.gjeresia - 2 * PILULA.anesia);
+  const qendra = k.x + k.w / 2 - PILULA.anesia;
+  const kufiShigjetes = RREZE.l + PILULA.shigjeta;
+  const shigjetaX = gjeresiaPilules > 2 * kufiShigjetes ? kufizo(qendra, kufiShigjetes, gjeresiaPilules - kufiShigjetes) : gjeresiaPilules / 2;
+  const poshte = k.y + k.h + PILULA.poshte;
+  if (poshte <= maksTop) return { top: poshte, ana: 'poshte', shigjetaX };
+  const siper = Math.min(k.y - PILULA.siper - h, maksTop); // a sentence low on the page, behind where the notice goes: the pill stays above that room
+  if (siper >= PILULA.kufiri) return { top: siper, ana: 'siper', shigjetaX };
+  return fund;
+}
 
 /** Colour of a place for the highlight and the edge of a card. */
 export function ngjyraEVendit(v: Vendi): string {
