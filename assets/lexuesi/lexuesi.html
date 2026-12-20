@@ -130,16 +130,57 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   // ---- selection: PDF sends {zgjedhja} (EPUB sends it from rendition 'selected'); an emptied selection sends {zgjedhja_hiqet} (main document and every EPUB content document)
+  // Concept 6: the box around the selection (`kuti`), in this page's viewport pixels, so the app can put the capture pill next to the sentence.
+  // A selection inside an EPUB frame is moved by the frame's own place on the page. Anything that cannot be measured sends no box.
+  function kutiaEZgjedhjes(w) {
+    try {
+      var s = w.getSelection();
+      if (!s || s.rangeCount < 1) return null;
+      var r = s.getRangeAt(0);
+      if (!r || typeof r.getBoundingClientRect !== 'function') return null;
+      var b = r.getBoundingClientRect();
+      if (!b || !(b.width > 0 || b.height > 0)) return null;
+      var dx = 0, dy = 0;
+      if (w !== window) {
+        var fe = w.frameElement;
+        if (!fe) return null;
+        var fb = fe.getBoundingClientRect(); dx = fb.left; dy = fb.top;
+      }
+      var k = { x: Math.round(b.left + dx), y: Math.round(b.top + dy), w: Math.round(b.width), h: Math.round(b.height) };
+      return isFinite(k.x) && isFinite(k.y) && isFinite(k.w) && isFinite(k.h) ? k : null;
+    } catch (e) { return null; }
+  }
+  function dergoZgjedhjen(teksti, faqja, cfi, w) {
+    var m = { t: 'zgjedhja', teksti: teksti, faqja: faqja, cfi: cfi };
+    var k = kutiaEZgjedhjes(w);
+    if (k) m.kuti = k;
+    gjendja.zgjedhjeDerguar = true;
+    dergo(m);
+  }
+  function zgjedhjaPdf() {
+    var s = String(window.getSelection() || '').trim();
+    if (s.length > 0) dergoZgjedhjen(s, gjendja.faqja, null, window);
+    else if (gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
+  }
   var kohaZgjedhjes = null;
   document.addEventListener('selectionchange', function () {
     if (gjendja.lloji !== 'pdf') return;
     clearTimeout(kohaZgjedhjes);
-    kohaZgjedhjes = setTimeout(function () {
-      var s = String(window.getSelection() || '').trim();
-      if (s.length > 0) { gjendja.zgjedhjeDerguar = true; dergo({ t: 'zgjedhja', teksti: s, faqja: gjendja.faqja, cfi: null }); }
-      else if (gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
-    }, 350);
+    kohaZgjedhjes = setTimeout(zgjedhjaPdf, 350);
   });
+  // a PDF page taller than the screen (or zoomed) scrolls: the sentence moves, so its box is sent again (at most every 120 ms);
+  // with nothing selected the app only learns that the page moved (once per scroll), so nothing stays pinned to the old place
+  var kohaRrotullimit = null, rrotullimiIFundit = 0;
+  pdfEl.addEventListener('scroll', function () {
+    if (gjendja.lloji !== 'pdf') return;
+    if (gjendja.zgjedhjeDerguar) {
+      if (kohaRrotullimit === null) kohaRrotullimit = setTimeout(function () { kohaRrotullimit = null; if (gjendja.zgjedhjeDerguar) zgjedhjaPdf(); }, 120);
+      return;
+    }
+    var k = Date.now();
+    if (k - rrotullimiIFundit > 400) dergo({ t: 'rrotulloi' });
+    rrotullimiIFundit = k;
+  }, { passive: true });
   // EPUB content documents: the same debounce, and only after a selection was reported (no echo of the app's own clearing)
   function ndiqZgjedhjenEBrendshme(doc) {
     var koha = null;
@@ -421,7 +462,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     // this sentence selection and the tap/swipe listeners attached from here. It was NOT tested on an iPhone. Test on a real iPhone before anyone changes the sandbox.
     rend.on('selected', function (cfiRange, contents) {
       var s = String(contents.window.getSelection() || '').trim();
-      if (s.length > 0) { gjendja.zgjedhjeDerguar = true; dergo({ t: 'zgjedhja', teksti: s, faqja: null, cfi: cfiRange }); }
+      if (s.length > 0) dergoZgjedhjen(s, null, cfiRange, contents.window);
     });
     window.addEventListener('resize', function () { rend.resize('100%', '100%'); });
     try { await Promise.race([libri.ready, deshtoi]); clearTimeout(kohaGuard); } catch (e) { try { libri.destroy(); } catch (e2) { /* nothing to free */ } throw e; }
