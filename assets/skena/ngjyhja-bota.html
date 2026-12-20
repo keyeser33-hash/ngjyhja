@@ -1598,6 +1598,24 @@ vec3 stoneLite(vec3 p, vec3 n){                                               //
   return alb*((AMB*(.4+.12*n.y)+GE*(.5-.5*n.y)*.9)*ao+LC*1.6*max(dot(n,LD),0.));
 }
 vec3 see(vec3 ro, vec3 rd){ vec3 n; float t=hitPlinth(ro,rd,n); return t<1e8 ? stoneLite(ro+rd*t,n) : env(rd); }
+// kintsugi in the rock too: each gold seam of the figure also leaves a vein of gold that wanders across the stone you sit on, at its own place on the front rim (the app, 20 Dec 2026, owner's choice)
+const vec3 GSC[4]=vec3[4](vec3(.16,-.02,.42),vec3(-.36,-.04,.30),vec3(.44,-.05,.10),vec3(-.12,-.06,.50));
+const float GSR[4]=float[4](.27,.2,.13,.1);                                  // each figure seam's full reach (SEAMS), so the vein in the rock grows with it
+float stoneGold(vec3 o, out float tip){
+  float g=0.; tip=0.;
+  if(uSeamC[0].w<=0.) return 0.;                                              // no return yet: no gold, and no samples spent
+  const vec3 K=vec3(.55,1.3,.55); const float h=.02;                         // the veins: where a soft noise crosses its middle, wandering across the rock
+  vec3 q=o*K+vec3(.37,.11,.71); float f=T3(uNoise,q).g-.5;
+  vec3 gr=(vec3(T3(uNoise,q+vec3(h,0.,0.)).g,T3(uNoise,q+vec3(0.,h,0.)).g,T3(uNoise,q+vec3(0.,0.,h)).g)-.5-f)*K/h;
+  float line=1.-smoothstep(.004,.008,abs(f)/max(length(gr),.2));            // measured in the rock, so a vein keeps its width where the noise lies flat
+  for(int i=0;i<4;i++){
+    float r=uSeamC[i].w; if(r<=0.) continue;
+    float reach=r*(.6+.16/GSR[i]), dc=length((o-GSC[i])*vec3(1.,1.6,1.)), e=(dc-reach)/.03;
+    g=max(g,line*(1.-smoothstep(reach-.05,reach,dc)));
+    tip=max(tip,line*exp(-e*e)*uSeamG[i]);
+  }
+  return g;
+}
 vec3 stoneFull(vec3 p, inout vec3 n, vec3 rd, out float rw){
   rw=0.;
   vec3 o=toObj(p), tint=vec3(1.),
@@ -1692,6 +1710,8 @@ vec3 stoneFull(vec3 p, inout vec3 n, vec3 rd, out float rw){
   vec3 amb=AMB*(.34+.2*n.y+.09*dot(n.xz,LD.xz))+SKC*max(dot(n,SKL),0.)+GE*(.5-.5*n.y)*.9, up=(uGr.x>4.5 ? uGd0 : vec3(0.))*smoothstep(.04,-.12,p.y)*(.6-.4*n.y)*(1.+.8*ERF);   // the sky from above, what the ground throws back from below, and the glow of a lava field on the rock's foot
   vec3 c=alb*(amb*ao+up+LC*1.6*(ndl*sh+ca)*tint+fg);   // the sky is brighter on the sun's side, so faces differ by which way they look; a lava field lights the foot from below
   if(gls>.01){ vec3 rr=reflect(rd,n); c=mix(c,env(rr),(.02+.98*pow(1.-max(dot(-rd,n),0.),5.))*gls)+LC*pow(max(dot(rr,LD),0.),90.)*gls*1.5; }   // wet rock shines: it holds the sky and the light
+  { float gt, gg=stoneGold(o,gt); if(gg>.001 || gt>.001){ const vec3 gold=vec3(1.,.74,.3); vec3 rr=reflect(rd,n);
+    c=mix(c,gold*(amb*ao*.5+LC*1.1*ndl*sh)+gold*env(rr)*.4+LC*gold*pow(max(dot(rr,LD),0.),40.)*1.4,gg)+gold*gt*1.6; } }
   return c;
 }
 // a new material climbs the figure from its base: 1 below the front, 0 above it
