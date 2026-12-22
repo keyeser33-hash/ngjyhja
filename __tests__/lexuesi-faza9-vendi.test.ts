@@ -42,6 +42,7 @@ function ngrite(fontiVonohet: boolean) {
     else mbaro();
     doc.fonts = { get status() { return statusi; }, check: () => statusi === 'loaded', load: () => ngarkuar.then(() => [{}]), get ready() { return ngarkuar; } };
     const k = {
+      on: (e: string, f: (x: unknown) => void) => { (ngjarjet['faqe:' + e] ??= []).push(f); },
       document: doc, window: doc.defaultView,
       addStylesheetCss(css: string, key: string) {
         const id = 'epubjs-inserted-css-' + key;
@@ -83,6 +84,10 @@ function ngrite(fontiVonohet: boolean) {
   return {
     w, mesazhet, shfaqjet, kornizat, rrjedhjet: () => rrjedhjet,
     tani: () => tani, radha,
+    /** The page that shows the place starts a little before it. */
+    zhvendos: (cfi: string) => { tani = cfi; },
+    /** A link in the text: epub.js shows its target by itself. */
+    lidhje: (cfi: string) => { ngjarje('faqe:linkClicked', cfi); return rend.display(cfi); },
     /** The map of places, built in the background, is ready. */
     harta: () => { hartaGati(); return prit(0); },
     /** The book scrolled by someone else than the page (a screen reader that reads on). */
@@ -150,6 +155,34 @@ describe('vendi i leximit kur Literata arrin vonë (faza 9)', () => {
     f.w.__nga({ t: 'faqja', drejt: 'para' });
     await prit(250);
     expect(levizjet(f.mesazhet).map((m) => m.cfi)[2]).toBe('K2-100+'); // turned by the reader's own hand: that is the place
+  });
+
+  test('a link inside the book moves the place, also after coming back into the text', async () => {
+    const f = ngrite(false);
+    f.hap('K2-400');
+    await prit(250);
+    f.rreshqit('K2-100');
+    await f.lidhje('K1-50');
+    f.rreshqit('K1-60');
+    expect(levizjet(f.mesazhet).map((m) => m.cfi)).toEqual(['K1-50', 'K1-60']);
+  });
+
+  test('several steps of the letter size hold one place; after a page turn the new page is the place', async () => {
+    const f = ngrite(false);
+    const pamja = (k: number) => f.w.__nga({ t: 'pamja', tema: 'krem', shkronjat: k, zmadhimi: 100, ngjyrat: { fonu: '#fff', teksti: '#000' }, zgjedhja: '#ff0' });
+    pamja(100);
+    f.hap('K2-400');
+    await prit(250);
+    const para = f.shfaqjet.length;
+    for (const k of [110, 120, 130]) { pamja(k); await prit(20); f.zhvendos('K2-39' + (k / 10 - 11)); }
+    expect(f.shfaqjet.slice(para)).toEqual(['K2-400', 'K2-400', 'K2-400']);
+    f.w.__nga({ t: 'faqja', drejt: 'para' });
+    await prit(250);
+    const pas = f.shfaqjet.length;
+    pamja(140);
+    await prit(20);
+    expect(f.shfaqjet.slice(pas)).toEqual([f.tani()]);
+    expect(f.tani()).toMatch(/\+$/);
   });
 
   test('the edge of the book is a page that did not change, not a place that repeats', async () => {

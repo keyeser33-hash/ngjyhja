@@ -31,6 +31,8 @@ export interface Cilesimet {
   gabimi: string | null;
   /** Something else on the page is being done: a save that failed before it is no longer the news. */
   hiqGabimin(): void;
+  /** What the reminder is planned from has changed (a restored copy): plan it again. The shell does it even when this page is gone. */
+  riplanifiko(): void;
   riprovo(): void;
   zgjidhQellimin(minuta: number): void;
   ndezKujtesen(v: boolean): void;
@@ -172,11 +174,20 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: P
   }, [depo, gjendja, punoj]);
 
   const hiqGabimin = useCallback(() => setGabimi(null), []);
+  const ndezurRef = useRef(false);
+  ndezurRef.current = gjendja.lloji === 'gati' && gjendja.prefs.kujtesa.ndezur;
+  const riplanifiko = useCallback(() => planifiko(ndezurRef.current), [planifiko]);
+  // The shell plans again when the app comes back: a failure shown here is tried with it, so the message does not outlive its cause.
+  useEffect(() => {
+    if (!paKujtese) return undefined;
+    const ab = AppState.addEventListener('change', (g) => { if (g === 'active') riplanifiko(); });
+    return () => ab.remove();
+  }, [paKujtese, riplanifiko]);
 
   return {
     gjendja, leja, zene, mesazhi, gabimi, paKujtese,
     ndezur: gjendja.lloji === 'gati' && ndezurNeFakt(gjendja.prefs.kujtesa.ndezur, leja),
     riprovo: () => { void ngarko(); },
-    hiqGabimin, zgjidhQellimin, ndezKujtesen, levizOra, ndryshoFiguren,
+    hiqGabimin, riplanifiko, zgjidhQellimin, ndezKujtesen, levizOra, ndryshoFiguren,
   };
 }

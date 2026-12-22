@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -183,6 +183,7 @@
     if (!(await priteShkronjat(2000))) return;
     await pasKuadrit();
     if (nr !== gjendja.nrLevizjes || rend !== gjendja.rendition) return; // the reader turned a page meanwhile: that is the place now
+    gjendja.prapa = false; // the page's own place again, whatever the reflow did to the scroll
     await rend.display(cfi);
   }
   function pamjaEpub(ruajVendin) {
@@ -201,7 +202,11 @@
     epubEl.style.background = n.fonu || '';
     var madh = Math.round(m.shkronjat) + '%';
     var cfi = null;
-    if (ruajVendin) { var l = rend.currentLocation(); cfi = l && l.start && l.start.cfi; }
+    if (ruajVendin) {
+      var l = rend.currentLocation(); cfi = l && l.start && l.start.cfi;
+      // Several steps of the size in a row hold the same place: the page that shows it starts a little before it, and from there each step would slide back.
+      if (gjendja.spiranca && gjendja.spiranca.nr === gjendja.nrLevizjes) cfi = gjendja.spiranca.cfi;
+    }
     rend.themes.register(emri, rregulla);
     rend.themes.select(emri);
     var ndryshoi = gjendja.madhEpub !== madh;
@@ -209,6 +214,7 @@
     rend.themes.fontSize(madh);
     // a new font size re-flows the pages: come back to the same place
     if (ruajVendin && ndryshoi && cfi) {
+      gjendja.spiranca = { cfi: cfi, nr: gjendja.nrLevizjes };
       // a failure here must not tear the book down: try once more, then only note it
       Promise.resolve().then(function () { return rend.display(cfi); }).catch(function () { return rend.display(cfi); }).catch(shenim);
     }
@@ -376,6 +382,8 @@
     gjendja.rendition = rend;
     pamjaEpub(false);
     rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
+    // A link inside the book is followed by epub.js itself: a move of the reader's, like a page turn.
+    rend.hooks.content.register(function (contents) { if (contents.on) contents.on('linkClicked', function () { gjendja.nrLevizjes++; gjendja.levizi = true; gjendja.prapa = false; }); });
     var gati = false;
     // Only a page turn or a jump is a move. Until then every report is the opening place (fillestar), so a reflow (a font arriving,
     // a theme or size change) never overwrites the saved place or ends a jump to an idea.
@@ -386,7 +394,7 @@
     rend.on('relocated', function (loc) {
       if (!gati) return;
       if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return;
-      if (gjendja.rreshqiti) { gjendja.rreshqiti = false; gjendja.prapa = !perteje(loc, gjendja.cfiLargu); if (!gjendja.prapa) gjendja.levizi = true; }
+      if (gjendja.rreshqiti) { gjendja.rreshqiti = false; gjendja.spiranca = null; gjendja.prapa = !perteje(loc, gjendja.cfiLargu); if (!gjendja.prapa) gjendja.levizi = true; }
       if (gjendja.prapa) { dergo({ t: 'rrotulloi' }); return; }
       if (gjendja.levizi) gjendja.pritFillestar = false;
       raportoEpub(loc, !gjendja.levizi);

@@ -81,7 +81,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const regjistro = useFletaEVendit()?.regjistro;
   useEffect(() => (rikthen ? regjistro?.(() => undefined) : undefined), [rikthen, regjistro]);
 
-  const { hiqGabimin } = c;
+  const { hiqGabimin, riplanifiko } = c;
   const ruaj = useCallback(async () => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
@@ -142,7 +142,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       // Restored ideas, finished books and returns are old news: the figure takes the present as seen and plays nothing for them.
       await depo.ndryshoPreferencat({ figura: null }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
       // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
-      void onKujtesa();
+      riplanifiko();
       if (!gjalle.current) return;
       setKopja({ lloji: 'rikthyer', permbledhja });
       thuaj(rreshtatERikthimit(permbledhja).join(' '));
@@ -152,7 +152,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo, onKujtesa, hiqGabimin]);
+  }, [depo, riplanifiko, hiqGabimin]);
 
   const g = c.gjendja;
   const shfaqja = shfaqjaEKujteses(c.leja);
