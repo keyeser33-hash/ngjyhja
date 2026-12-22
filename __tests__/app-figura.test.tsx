@@ -40,10 +40,10 @@ const ueb = Platform.OS === 'web' && typeof document !== 'undefined' ? describe 
 const VONESA = 8; // each call to the store takes this long
 const pas = <T,>(f: () => T): Promise<T> => new Promise((z) => { setTimeout(() => z(f()), VONESA); });
 function depo(o: any = {}): any {
-  const gj: any = { idete: [], veprimet: [], seancat: [], librat: [], planet: [], sot: [], seancatSot: [], shkrime: [], ...o, pref: { tingulli: false, dridhjet: true, hapatEPare: 'x', figura: o.pare ?? null } };
+  const gj: any = { tehequrit: [], idete: [], veprimet: [], seancat: [], librat: [], planet: [], sot: [], seancatSot: [], shkrime: [], ...o, pref: { tingulli: false, dridhjet: true, hapatEPare: 'x', figura: o.pare ?? null } };
   return {
     gj,
-    merrGjurmetELeximit: () => pas(() => ({ seancat: [...gj.seancat], idete: [...gj.idete], veprimet: [...gj.veprimet] })),
+    merrGjurmetELeximit: () => pas(() => ({ seancat: [...gj.seancat], idete: [...gj.idete], veprimet: [...gj.veprimet], mbaruar: [...gj.tehequrit, ...gj.librat.flatMap((r: any) => (r.liber.mbaruar ? [r.liber.mbaruar] : []))].sort() })),
     merrPreferencat: () => pas(() => ({ ...gj.pref })),
     ndryshoPreferencat: (n: any) => pas(() => ({ ...gj.pref })).then(() => pas(() => { gj.pref = { ...gj.pref, ...n }; if (n.figura) gj.shkrime.push(n.figura); return gj.pref; })), // reads, then writes: two calls, as on the phone
     listoLibrat: () => pas(() => gj.librat), listoVazot: () => pas(() => []), listoPlanet: () => pas(() => gj.planet), listoIdete: () => pas(() => []),
@@ -87,11 +87,11 @@ ueb('the shell and the figure together', () => {
     expect(lloji('boja').map((m) => m.pikat)).toEqual([['koka']]);
     expect(lloji('ngjarja')).toEqual([]);
     await kalo(200);
-    expect(lloji('ngjarja')).toEqual([{ t: 'ngjarja', bien: [{ vendi: 'zemra', mbetet: true }], avull: true, ari: false, castja: 'frymezim', pas: { pikat: ['koka', 'zemra'], baza: 'qetesi', damare: 0 } }]);
+    expect(lloji('ngjarja')).toEqual([{ t: 'ngjarja', bien: [{ vendi: 'zemra', mbetet: true }], avull: true, ari: false, castja: 'frymezim', pas: { pikat: ['koka', 'zemra'], baza: 'qetesi', damare: 0, unaza: 0 } }]);
     await kalo(2000);
     expect(d.gj.pref.figura).toEqual(PARE); // the page has not said that it begins
     await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(100);
-    expect(d.gj.pref.figura).toEqual({ ide: 2, mbaruar: null, damare: 0, veprime: 0, kur: expect.any(String), baza: 'qetesi' });
+    expect(d.gj.pref.figura).toEqual({ ide: 2, mbaruar: null, damare: 0, veprime: 0, kur: expect.any(String), baza: 'qetesi', parakohe: [] });
     expect(lloji('boja').map((m) => m.pikat)).toEqual([['koka'], ['koka', 'zemra']]);
     await kthehu(); await kalo(3000);
     expect(lloji('ngjarja')).toHaveLength(1);
@@ -140,6 +140,7 @@ ueb('the shell and the figure together', () => {
     await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(100);
     expect(d.gj.pref.figura).toMatchObject({ ide: 2, mbaruar: null });
     expect(mockDridhjet).toEqual([]);
+    expect(lloji('figura').map((m) => m.unaza)).toEqual([0]); // its ring comes with it
     // a book opened before it begins does not lose it
     await thote({ t: 'hap', cka: 'rruga' }); await kalo(2000);
     expect(lloji('perpara').at(-1)?.aktiv).toBe(false);
@@ -149,6 +150,17 @@ ueb('the shell and the figure together', () => {
     expect(mockDridhjet).toEqual(['kremtim']);
     expect(d.gj.pref.figura).toMatchObject({ ide: 2, mbaruar: LIBRI.liber.mbaruar });
     expect(lloji('ngjarja')).toHaveLength(2);
+    expect(lloji('figura').map((m) => m.unaza)).toEqual([0, 1]);
+  });
+
+  test('a finished book taken off the shelf: its ring is there; one that left before its Kremtim still gets it, without a sentence about another book', async () => {
+    const d = depo({ ...ME_IDE, librat: [], tehequrit: ['2026-12-01T08:00:00.000Z'], pare: { ...PARE, ide: 2, mbaruar: '2026-12-01T08:00:00.000Z', kur: '2026-12-22T08:55:00.000Z' } });
+    await ndiz(d); await gati(); await kalo(1300);
+    expect([lloji('figura').map((m) => m.unaza), lloji('ngjarja')]).toEqual([[1], []]);
+    d.gj.librat = [{ ...LIBRI, liber: { ...LIBRI.liber, mbaruar: '2026-11-01T08:00:00.000Z' } }]; d.gj.tehequrit.push('2026-12-22T08:50:00.000Z');
+    await kthehu(); await kalo(1300);
+    expect(lloji('ngjarja').map((m) => [m.castja, m.pas.unaza])).toEqual([['kremtim', 3]]);
+    expect(JSON.stringify(mockDergesat)).not.toContain('E mbarove');
   });
 
   test('a place opened between the event and the page\'s answer: what the page has begun counts as seen', async () => {
@@ -211,6 +223,14 @@ ueb('the shell and the figure together', () => {
     expect(mockThene.filter((t) => t.includes('qëllimi u arrit'))).toEqual(['Sot 31 nga 30 minuta, qëllimi u arrit.']);
   });
 
+  test('after a reading the head is bowed for twenty minutes, then the figure is calm again, though nothing was touched', async () => {
+    const d = depo({ seancat: ['2026-12-22T08:41:00.000Z'], pare: { ...PARE, ide: 0 } }); // nineteen minutes ago
+    await ndiz(d); await gati(); await kalo(200);
+    expect(lloji('figura').map((m) => m.baza)).toEqual(['perqendrim']);
+    await kalo(62_000);
+    expect(lloji('figura').map((m) => m.baza)).toEqual(['perqendrim', 'qetesi']);
+  });
+
   test('how the figure stood is remembered while it is looked at: ice seen today stands there until the idea of the return falls', async () => {
     const d = depo({ seancat: ['2026-12-10T08:00:00.000Z'], idete: [ide('2026-12-10T08:00:00.000Z', 'koka')], pare: { ...PARE, kur: '2026-12-10T09:00:00.000Z' } });
     await ndiz(d); await gati(); await kalo(200);
@@ -219,6 +239,6 @@ ueb('the shell and the figure together', () => {
     d.gj.seancat.push('2026-12-22T09:00:00.000Z'); d.gj.idete.push(ide(new Date().toISOString(), 'barku'));
     await act(async () => { mockVendet.rruga.onMbrapa(); }); await kalo(1300);
     expect(lloji('figura').map((m) => [m.baza, m.damare])).toEqual([['pritje', 0]]);
-    expect(lloji('ngjarja')).toEqual([expect.objectContaining({ ari: true, pas: { pikat: ['koka', 'barku'], baza: 'qetesi', damare: 1 } })]);
+    expect(lloji('ngjarja')).toEqual([expect.objectContaining({ ari: true, pas: { pikat: ['koka', 'barku'], baza: 'perqendrim', damare: 1, unaza: 0 } })]);
   });
 });

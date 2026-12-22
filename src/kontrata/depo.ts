@@ -74,7 +74,8 @@ export interface Depo {
    *  Phase 7: except when that book has no file (restored from a backup, `eshtePaSkedar`): the new file is then attached to it, as
    *  `vendosSkedarin` does, and the book is returned with its file. */
   shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber>;
-  /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. */
+  /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. Of a finished book the read mark
+   *  is remembered (id and time only): its ring of gold stays on the water (rule 114). */
   fshiLiber(id: Id): Promise<void>;
   /** The book file as base64, for the reader page. Phase 7: a book without a file is refused with GabimDepoje
    *  ("Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin."). */
@@ -158,8 +159,8 @@ export interface Depo {
   vendosSkedarin(liberId: Id, s: SkedarIZgjedhur): Promise<Liber>;
 
   // ---- Phase 8: the living figure (figura.ts).
-  /** The end of every stored session, the catch time and place of every idea and the time of every done action, oldest first, without any
-   *  text (cheap: read on every change of place). */
+  /** The end of every stored session, the catch time and place of every idea, the time of every done action and the read mark of every finished
+   *  book, also of one removed since, oldest first, without any text (cheap: read on every change of place). */
   merrGjurmetELeximit(): Promise<GjurmetELeximit>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

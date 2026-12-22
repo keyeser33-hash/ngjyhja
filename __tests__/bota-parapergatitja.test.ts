@@ -73,7 +73,7 @@ describe('skena në telefon', () => {
 });
 
 describe('meSkriptNeKrye', () => {
-  const skripti = skriptiIFillimit({ pikat: ['koka'], baza: 'pritje', damare: 1 }, true);
+  const skripti = skriptiIFillimit({ pikat: ['koka'], baza: 'pritje', damare: 1, unaza: 0 }, true);
   test('the script stands before every script of the scene, whole, and nothing in it ends it early', () => {
     const f = meSkriptNeKrye(pergatitSkenen(SKENA, null), skripti);
     expect(f.indexOf('<script>')).toBe(f.indexOf(skripti) - '<script>'.length);

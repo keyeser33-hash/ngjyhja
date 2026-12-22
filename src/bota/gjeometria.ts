@@ -1,5 +1,5 @@
 // Pure layout: where the scene draws its figure, so the shell can lift it while a sheet stands over the lower half of the screen.
-// The scene (never edited) draws the figure by its own rule (`homeSlot` in the page): scale k = min(w/320, 0.66*h/400), frame 320x400 units,
+// The scene draws the figure by its own rule (`homeSlot` in the page): scale k = min(w/320, 0.66*h/400), frame 320x400 units,
 // centred at x = w/2 and y = max(250k+12, h/2). The head's share was measured on pictures of the scene at 360x690 and 412x860: its top is
 // about 0.34 of the frame height above the centre [S]; check it on a phone.
 import { HAPESIRA } from '../kontrata/tema';

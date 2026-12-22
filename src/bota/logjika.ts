@@ -9,10 +9,10 @@ export type FiguraESkenes = PamjaEFigures & { tingulli: boolean };
 
 /** Stable keys, so a new object with the same figure is not sent again. */
 export function celesiIBojes(f: Pick<PamjaEFigures, 'pikat'>): string { return pikatNeKode(f.pikat); }
-export function celesiIFigures(f: Omit<FiguraESkenes, 'pikat'>): string { return `${f.baza}|${f.damare}|${f.tingulli ? 1 : 0}`; }
+export function celesiIFigures(f: Omit<FiguraESkenes, 'pikat'>): string { return `${f.baza}|${f.damare}|${f.unaza}|${f.tingulli ? 1 : 0}`; }
 
 export const mesazhiIBojes = (f: PamjaEFigures): MesazhPerSkenen => ({ t: 'boja', pikat: f.pikat });
-export const mesazhiIFigures = (f: FiguraESkenes): MesazhPerSkenen => ({ t: 'figura', baza: f.baza, damare: f.damare, tingulli: f.tingulli });
+export const mesazhiIFigures = (f: FiguraESkenes): MesazhPerSkenen => ({ t: 'figura', baza: f.baza, damare: f.damare, unaza: f.unaza, tingulli: f.tingulli });
 /** The event as the scene takes it: only ideas lift the figure in steam, and only a drop that stays can lay the new gold. */
 export function mesazhiINgjarjes(n: NgjarjaEFigures, pas: PamjaEFigures): MesazhPerSkenen {
   return { t: 'ngjarja', bien: n.bien, avull: n.frymezim, ari: n.damarIRi && n.bien.some((p) => p.mbetet), castja: n.castja, pas };

@@ -636,7 +636,7 @@ describe('the figure going back and the first-time introduction', () => {
     dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
     jest.advanceTimersByTime(PRITJA_E_NJOHJES_MS + 100);
     expect(localStorage.getItem(CELESI_I_NJOHJES)).toBe('1');
-    dergoNgaApp({ t: 'figura', baza: 'qetesi', damare: 2, tingulli: false });
+    dergoNgaApp({ t: 'figura', baza: 'qetesi', damare: 2, unaza: 0, tingulli: false });
     expect(localStorage.getItem(CELESI_I_NJOHJES)).toBeNull();
   });
 
@@ -657,7 +657,7 @@ describe('the figure going back and the first-time introduction', () => {
     nis();
     localStorage.removeItem(CELESI_I_NJOHJES);
     mendimet();
-    dergoNgaApp({ t: 'figura', baza: 'qetesi', damare: 2, tingulli: false });
+    dergoNgaApp({ t: 'figura', baza: 'qetesi', damare: 2, unaza: 0, tingulli: false });
     dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
     jest.advanceTimersByTime(PRITJA_E_NJOHJES_MS + 100);
     expect(objs().classList.contains('open')).toBe(false);
@@ -900,7 +900,7 @@ describe('a drop falls from the light into the crown', () => {
     document.getElementById('own')!.addEventListener('submit', (e) => { e.preventDefault(); hyne.push((document.querySelector('input[name=reg]:checked') as HTMLInputElement).value); });
     vendosRrethin();
     tick(100);
-    dergoNgaApp({ t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: true }], avull: true, ari: false, castja: 'frymezim', pas: { pikat: ['koka', 'barku'], baza: 'qetesi', damare: 0 } });
+    dergoNgaApp({ t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: true }], avull: true, ari: false, castja: 'frymezim', pas: { pikat: ['koka', 'barku'], baza: 'qetesi', damare: 0, unaza: 0 } });
     expect(llojet('luan')).toEqual([{ t: 'luan', cka: 'ngjarja' }]);
     expect(pikat()).toHaveLength(1);
     tick(BIE_MS - 1);
@@ -916,7 +916,7 @@ describe('a drop falls from the light into the crown', () => {
     pret();
     vendosRrethin();
     tick(100);
-    const NGJ: MesazhPerSkenen = { t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: false }, { vendi: 'koka', mbetet: false }], avull: false, ari: false, castja: null, pas: { pikat: ['koka'], baza: 'qetesi', damare: 0 } };
+    const NGJ: MesazhPerSkenen = { t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: false }, { vendi: 'koka', mbetet: false }], avull: false, ari: false, castja: null, pas: { pikat: ['koka'], baza: 'qetesi', damare: 0, unaza: 0 } };
     punter('pointerdown', 200, 400, 1000); punter('pointermove', 260, 405, 1010);
     dergoNgaApp(NGJ);
     tick(3000);

@@ -243,7 +243,7 @@ function Guaska() {
       if (p.figura === null) ePara.current = null; // never seen, or a copy was restored: the present is taken as seen
       const pare = ePara.current ?? p.figura;
       ePara.current = pare; // the part of an event that has not been shown yet keeps what was seen before it
-      const k = krahasoFiguren(pare, g, iFundit?.liber.mbaruar ?? null, koha);
+      const k = krahasoFiguren(pare, g, koha);
       const n = k.ngjarja;
       vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
       vendosFiguren(k);
@@ -255,7 +255,7 @@ function Guaska() {
         return;
       }
       if (!neBote) return;
-      if (n.castja === 'kremtim' && iFundit) {
+      if (n.castja === 'kremtim' && iFundit?.liber.mbaruar === k.tani.mbaruar) { // a book taken off the shelf before its Kremtim has the ring, not the sentence
         ditaEKremtimit.current = ditaVendore(new Date());
         vendosPasKremtimit({ titulli: iFundit.liber.titulli, iRadhes: libriIRadhes(iFundit.liber.id, librat, vazot) });
       }
@@ -266,6 +266,14 @@ function Guaska() {
     lexo().catch((e: unknown) => console.warn('figura', e)); // the figure keeps its last state
     return () => { gjalle = false; };
   }, [depo, vendi, zgjimi, shenoTePare]);
+
+  // For a while after a reading the figure stays gathered in it; then it is calm again, also when nothing was touched.
+  const perqendrimMs = figura?.perqendrimMs ?? 0;
+  useEffect(() => {
+    if (!perqendrimMs) return undefined;
+    const t = setTimeout(() => vendosZgjimin((z) => z + 1), perqendrimMs + 1000);
+    return () => clearTimeout(t);
+  }, [perqendrimMs]);
 
   const mbrapa = useCallback(() => {
     vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : njeHapMbrapa(v)));
@@ -308,8 +316,8 @@ function Guaska() {
   ngjarjaRef.current = ngjarja;
   const ngjarjaULuajt = useCallback((n: NgjarjaPerSkenen, gjithcka: boolean) => {
     const { id, k } = n as NgjarjaMeFiguren;
-    shenoTePare(gjithcka ? k.tani : { ...k.tani, mbaruar: ePara.current?.mbaruar ?? null });
-    vendosFiguren({ ...k, para: k.pas, ngjarja: null });
+    shenoTePare(gjithcka ? k.tani : { ...k.tani, mbaruar: ePara.current?.mbaruar ?? null, parakohe: ePara.current?.parakohe ?? [] });
+    vendosFiguren({ ...k, para: gjithcka ? k.pas : { ...k.pas, unaza: k.para.unaza }, ngjarja: null }); // the ring of a book comes with its Kremtim
     if (ngjarjaRef.current && ngjarjaRef.current.id !== id) vendosZgjimin((z) => z + 1);
     else vendosNgjarjen(null);
   }, [shenoTePare]);

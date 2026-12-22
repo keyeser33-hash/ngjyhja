@@ -197,6 +197,10 @@ export function listoVazotSql(fusha?: string): { sql: string; parametrat: string
 // Phase 7. Preferences live in `cilesimet` under their own key (no migration). The backup reads whole tables and restores with plain INSERTs:
 // never REPLACE or UPDATE, so a row that is already on the phone cannot change (rule 42).
 export const CELESI_PREFERENCAT = 'preferencat';
+/** Finished books that left the shelf (rule 114), as JSON, under their own key in `cilesimet` (no migration). */
+export const CELESI_TE_HEQURIT = 'librat_e_hequr';
+export const LIBRAT_E_MBARUAR = `SELECT id, burimi, mbaruar FROM libra WHERE mbaruar IS NOT NULL`;
+export const VAZOT_E_LEXUARA = `SELECT liber_id, celesi_falas, mbaruar FROM vazot WHERE mbaruar IS NOT NULL`;
 export const LISTO_LIBRAT_ID_BURIMI = `SELECT id, burimi FROM libra`;
 export const LISTO_POZICIONET_ID = `SELECT liber_id FROM pozicionet`;
 export const LISTO_IDETE_ID = `SELECT id FROM idete`;

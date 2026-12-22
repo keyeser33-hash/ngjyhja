@@ -7,7 +7,7 @@ import {
 } from '../src/te-dhenat/logjika';
 
 const bosh = { libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] };
-const zbrazet: GjendjaERikthimit = { libra: [], pozicionet: [], ideteId: [], rikujtimet: [], seancatId: [], planetId: [], vazot: [] };
+const zbrazet: GjendjaERikthimit = { libra: [], pozicionet: [], ideteId: [], rikujtimet: [], seancatId: [], planetId: [], vazot: [], tehequrit: [] };
 const kopje = (p: object = {}) => ({ lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: 'x', aplikacioni: '1.0.0', ...bosh, ...p });
 const liber = (id: string, p: object = {}) => ({ id, titulli: 'T', autori: null, lloji: 'epub', faqeGjithsej: null, shtuar: '2026-12-01T00:00:00.000Z', mbaruar: null, burimi: null, ...p });
 

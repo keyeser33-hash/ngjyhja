@@ -25,18 +25,24 @@ const EMRAT: Record<Mendimi, EmriIMendimit> = {
 
 describe('urdhriPerSkenen, figura', () => {
   test('maps the lasting state to the scene mood names', () => {
-    expect(urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 2, tingulli: false })).toEqual({ k: 'figura', baza: 'today', damare: 2, tingulli: false });
-    expect(urdhriPerSkenen({ t: 'figura', baza: 'pritje', damare: 0, tingulli: true })).toEqual({ k: 'figura', baza: 'away', damare: 0, tingulli: true });
+    expect(urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 2, unaza: 0, tingulli: false })).toEqual({ k: 'figura', baza: 'today', damare: 2, unaza: 0, tingulli: false });
+    expect(urdhriPerSkenen({ t: 'figura', baza: 'pritje', damare: 0, unaza: 0, tingulli: true })).toEqual({ k: 'figura', baza: 'away', damare: 0, unaza: 0, tingulli: true });
+    expect(urdhriPerSkenen({ t: 'figura', baza: 'perqendrim', damare: 0, unaza: 3, tingulli: false })).toEqual({ k: 'figura', baza: 'reading', damare: 0, unaza: 3, tingulli: false });
+  });
+  test('the rings of the books are whole numbers from 0 to 40, and a message without them is refused', () => {
+    const unaza = (n: unknown) => urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 0, unaza: n, tingulli: false } as never);
+    expect([99, -1, 2.7].map((n) => (unaza(n) as { unaza: number }).unaza)).toEqual([40, 0, 2]);
+    expect([unaza(undefined), unaza('3')]).toEqual([null, null]);
   });
   test('clamps and rounds the seams to 0..4', () => {
-    expect((urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 9, tingulli: false }) as { damare: number }).damare).toBe(4);
-    expect((urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: -3, tingulli: false }) as { damare: number }).damare).toBe(0);
-    expect((urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 2.9, tingulli: false }) as { damare: number }).damare).toBe(2);
+    expect((urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 9, unaza: 0, tingulli: false }) as { damare: number }).damare).toBe(4);
+    expect((urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: -3, unaza: 0, tingulli: false }) as { damare: number }).damare).toBe(0);
+    expect((urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 2.9, unaza: 0, tingulli: false }) as { damare: number }).damare).toBe(2);
   });
   test('rejects bad values', () => {
-    expect(urdhriPerSkenen({ t: 'figura', baza: 'x', damare: 1, tingulli: false } as never)).toBeNull();
-    expect(urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: NaN, tingulli: false })).toBeNull();
-    expect(urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 1, tingulli: 'po' } as never)).toBeNull();
+    expect(urdhriPerSkenen({ t: 'figura', baza: 'x', damare: 1, unaza: 0, tingulli: false } as never)).toBeNull();
+    expect(urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: NaN, unaza: 0, tingulli: false })).toBeNull();
+    expect(urdhriPerSkenen({ t: 'figura', baza: 'qetesi', damare: 1, unaza: 0, tingulli: 'po' } as never)).toBeNull();
   });
   test('the scene keys are the ones the scene reads', () => {
     expect(CELESAT.gjendja).toBe('ngjyhja.bota.mood');

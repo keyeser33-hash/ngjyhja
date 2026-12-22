@@ -1,7 +1,7 @@
 // Pure logic of the bridge between the app and the 3D scene. No React, no native modules: unit testable.
-// The scene file is never edited. Everything here either drives the scene's own page controls (live) or
+// The scene file is not edited from here (its two edits with the owner's yes: rule 3). Everything here either drives the scene's own page controls (live) or
 // writes the keys the scene reads when it starts (then the host restarts the page).
-import { DAMARET_MAKS, PIKA_QE_BIEN, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
+import { DAMARET_MAKS, PIKA_QE_BIEN, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI, UNAZAT_MAKS } from '../kontrata/figura';
 import type { PamjaEFigures, PikaQeBie } from '../kontrata/figura';
 import { PIKAT_MAKS } from '../kontrata/boja';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena } from '../kontrata/mesazhet';
@@ -30,7 +30,9 @@ export const CELESAT = {
   gjendja: 'ngjyhja.bota.mood',
   /** Phase 8: the scene's gold seams ('0'..'4'), read only at start. */
   damare: 'ngjyhja3d.seams',
-  /** The bridge's own: the figure's lasting state for the next start ('away'; absent = today). */
+  /** The rings of gold on the water, one for every finished book ('0'..'40'): the scene reads them at start and takes a new number live (#books). */
+  unaza: 'ngjyhja3d.books',
+  /** The bridge's own: the figure's lasting state for the next start ('away', 'reading'; absent = today). */
   baza: 'ngjyhja.ura.baza',
   /** The bridge's own: the day on which the phone last took the graphics away from the figure. */
   humbja: 'ngjyhja.ura.humbja',
@@ -49,6 +51,9 @@ export const PAS_PIKAVE_MS = 1600;
 /** The scene's own material keys (MAT in its sources). */
 export const LENDET = 'qwkdrftslmhubnaoje';
 
+/** The scene's own names for the figure's lasting states. */
+export type BazaESkenes = 'today' | 'reading' | 'away';
+
 /** What the bridge in the page understands. Already mapped to the scene's own representation. */
 export type Urdhri =
   /** `p`: the figure's drops, oldest first, one letter each (KODI_VENDIT). */
@@ -57,12 +62,12 @@ export type Urdhri =
   | { k: 'lenda'; v: string } // a material key or 'auto'
   | { k: 'lite'; v: boolean }
   | { k: 'diag'; v: boolean }
-  /** `baza`: the scene's own mood name ('today' = Qetësi, 'away' = Pritje). */
-  | { k: 'figura'; baza: 'today' | 'away'; damare: number; tingulli: boolean }
+  /** `baza`: the scene's own mood name ('today' = Qetësi, 'reading' = Përqendrim, 'away' = Pritje). */
+  | { k: 'figura'; baza: BazaESkenes; damare: number; unaza: number; tingulli: boolean }
   /** What is new, shown before the reader's eyes: the drops of `bien` one by one (a capital letter: it stays in the body; a small one: it falls as
-   *  light only), then the moment `v`, the scene's own mood name ('idea' = Frymëzim, 'done' = Kremtim, '' = none). `p`, `baza`, `damare`: the
-   *  figure afterwards. */
-  | { k: 'ngjarja'; bien: string; avull: boolean; ari: boolean; v: 'idea' | 'done' | ''; p: string; baza: 'today' | 'away'; damare: number }
+   *  light only), then the moment `v`, the scene's own mood name ('idea' = Frymëzim, 'done' = Kremtim, '' = none). `p`, `baza`, `damare`, `unaza`:
+   *  the figure afterwards. */
+  | { k: 'ngjarja'; bien: string; avull: boolean; ari: boolean; v: 'idea' | 'done' | ''; p: string; baza: BazaESkenes; damare: number; unaza: number }
   // The app without a menu (uraMendimet.ts): these go to the bridge's second part. Every text is plain, cleaned and cut here.
   | { k: 'dita'; pjesa: number; sot: string; etiketa: string }
   | { k: 'mendimet'; emrat: Record<Mendimi, EmriIMendimit>; lesho: string; mesimi: string }
@@ -134,14 +139,14 @@ function urdhriITrupit(vendet: Record<Vendi, VendiITrupit>): Urdhri | null {
   return { k: 'trupi', vendet: o };
 }
 
-const gjendjaESkenes = (b: unknown): 'today' | 'away' | null => (b === 'qetesi' ? 'today' : b === 'pritje' ? 'away' : null);
-const damareSigurt = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.min(DAMARET_MAKS, Math.max(0, Math.floor(n))) : null);
+const gjendjaESkenes = (b: unknown): BazaESkenes | null => (b === 'qetesi' ? 'today' : b === 'perqendrim' ? 'reading' : b === 'pritje' ? 'away' : null);
+const numriDeri = (n: unknown, maks: number): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.min(maks, Math.max(0, Math.floor(n))) : null);
 
 function urdhriINgjarjes(m: Extract<MesazhPerSkenen, { t: 'ngjarja' }>): Urdhri | null {
-  const baza = gjendjaESkenes(m.pas?.baza), damare = damareSigurt(m.pas?.damare);
+  const baza = gjendjaESkenes(m.pas?.baza), damare = numriDeri(m.pas?.damare, DAMARET_MAKS), unaza = numriDeri(m.pas?.unaza, UNAZAT_MAKS);
   const v = m.castja === 'frymezim' ? 'idea' : m.castja === 'kremtim' ? 'done' : m.castja === null ? '' : null;
-  if (baza === null || damare === null || v === null) return null;
-  return { k: 'ngjarja', bien: bieNeKode(m.bien), avull: m.avull === true, ari: m.ari === true, v, p: pikatNeKode(m.pas.pikat), baza, damare };
+  if (baza === null || damare === null || unaza === null || v === null) return null;
+  return { k: 'ngjarja', bien: bieNeKode(m.bien), avull: m.avull === true, ari: m.ari === true, v, p: pikatNeKode(m.pas.pikat), baza, damare, unaza };
 }
 
 /** Typed app message -> bridge order, or null when the message is not valid. */
@@ -155,8 +160,8 @@ export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
     case 'cilesia': return m.varianti === 'lehte' || m.varianti === 'plote' ? { k: 'lite', v: m.varianti === 'lehte' } : null;
     case 'diag': return { k: 'diag', v: m.aktiv === true };
     case 'figura': {
-      const baza = gjendjaESkenes(m.baza), damare = damareSigurt(m.damare);
-      return baza === null || damare === null || typeof m.tingulli !== 'boolean' ? null : { k: 'figura', baza, damare, tingulli: m.tingulli };
+      const baza = gjendjaESkenes(m.baza), damare = numriDeri(m.damare, DAMARET_MAKS), unaza = numriDeri(m.unaza, UNAZAT_MAKS);
+      return baza === null || damare === null || unaza === null || typeof m.tingulli !== 'boolean' ? null : { k: 'figura', baza, damare, unaza, tingulli: m.tingulli };
     }
     case 'ngjarja': return urdhriINgjarjes(m);
     case 'dita': return { k: 'dita', pjesa: kufizo01(m.pjesa), sot: /^\d{4}-\d\d-\d\d$/.test(String(m.sot)) ? m.sot : '', etiketa: tekstPerFaqen(m.etiketa) };
@@ -233,6 +238,7 @@ const LISTA_ES5 = String.raw`
     if (v === '"away"' && lexo(K.baza) === null) { shkruaj(K.baza, 'away'); }
     shkruaj(K.gjendja, null);
   }
+  function bazeRuajtur(v) { shkruaj(K.baza, v === 'away' || v === 'reading' ? v : null); }
   function zgjedhesi() { return document.getElementById('mood'); }
   function vendosGjendjen(v) {
     var s = zgjedhesi();
@@ -256,8 +262,8 @@ const LISTA_ES5 = String.raw`
     filloi = true;
     if (roja) { roja.disconnect(); roja = null; }
     hiqShembujt();
-    var s = zgjedhesi();
-    if (s && lexo(K.baza) === 'away' && s.value !== 'away') { vendosGjendjen('away'); }
+    var s = zgjedhesi(), b = lexo(K.baza);
+    if (s && (b === 'away' || b === 'reading') && s.value !== b) { vendosGjendjen(b); }
   }
   function priteFillimin() {
     fillo();
@@ -276,8 +282,9 @@ const TRUPI_I_FILLIMIT = String.raw`
   var F = __FILLIMI__;
   kaloGjendjen();
   if (F.p !== null) { shkruaj(K.idete, JSON.stringify(listaMe(listaRuajtur(), F.p))); }
-  if (F.baza) { shkruaj(K.baza, F.baza === 'away' ? 'away' : null); }
+  if (F.baza) { bazeRuajtur(F.baza); }
   if (F.damare !== null) { shkruaj(K.damare, F.damare); }
+  if (F.unaza !== null) { shkruaj(K.unaza, F.unaza); }
   if (F.roje) { priteFillimin(); }
 })();
 `;
@@ -285,7 +292,8 @@ const TRUPI_I_FILLIMIT = String.raw`
 // The bridge that runs inside the page. Plain ES5 on purpose: it is a string, so no transpiler touches it.
 // The scene's whole script sits inside one IIFE: its functions and variables (setMood, mine, saveMine, rebuild...) are NOT reachable from
 // here, only its DOM and localStorage are (checked in a browser, phase 8).
-// Works from outside: the `#mood` select (value + a bubbling `change` runs the scene's own setMood), the `#sound` toggle button, the scene's
+// Works from outside: the `#mood` select (value + a bubbling `change` runs the scene's own setMood), `#books` (the same way: how many rings of
+// gold lie on the water), the `#sound` toggle button, the scene's
 // form for an idea of one's own (`#own`: its submit lets a drop fall through the body, melts the ice and lays the gold of a return), and the
 // keys the scene reads at start.
 // Restart needed (unless it was already known when the page started, `skriptiIFillimit`): boja, tema, lenda, lite, damare. All requests are merged into ONE `{t:'rinis'}` (kerkoRinis).
@@ -383,7 +391,7 @@ const TRUPI_URES = String.raw`
     var f = document.getElementById('own'), t = document.getElementById('own-text'), c = document.getElementById('reg-' + r), s = zgjedhesi();
     if (!f || !t || !c || !s) { return; }
     if (!mbetet) { if (avull && s.value !== 'idea') { vendosGjendjen('idea'); } return; }
-    var para = s.value === 'away' ? 'away' : 'today';
+    var para = s.value === 'away' || s.value === 'reading' ? s.value : 'today';
     if (ari !== (para === 'away')) { vendosGjendjen(ari ? 'away' : 'today'); }
     // The form also chooses the place of the drop. While a place's sentences circle, the reader's own choice stays.
     var st = document.querySelector('.stage'), tags = st && st.classList.contains('reading') ? document.querySelectorAll('#tags .tag') : [], shtypur = [], i;
@@ -420,7 +428,7 @@ const TRUPI_URES = String.raw`
       nisT = 0;
       if (neGisht()) { pritje++; nisT = setTimeout(nis, 200); return; }
       deshiru.baza = u.baza;
-      shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
+      bazeRuajtur(u.baza);
       dergo({ t: 'luan', cka: 'ngjarja' });
       if (!bien && u.v === 'idea') { luajCastin('idea'); }
       tjetra();
@@ -428,7 +436,8 @@ const TRUPI_URES = String.raw`
     function kremtimi() {
       kremtimT = 0;
       if (document.hidden) { u.v = ''; perfundoNgjarjen(u); return; }
-      luajCastin('done'); dergo({ t: 'luan', cka: 'kremtim' });
+      luajCastin('done'); vendosUnazat(u.unaza);   // the scene lights the new ring when its three rings of light have left the body
+      dergo({ t: 'luan', cka: 'kremtim' });
       perfundoNgjarjen(u);
     }
     function tjetra() {
@@ -457,13 +466,20 @@ const TRUPI_URES = String.raw`
     ngjarja.v = '';
     if (kremtimT) { clearTimeout(kremtimT); kremtimT = 0; perfundoNgjarjen(ngjarja); }
   }
+  function vendosUnazat(n) {
+    var v = String(Math.max(0, Math.min(__UNAZAT__, Math.floor(Number(n)) || 0))), b = document.getElementById('books');
+    if ((lexo(K.unaza) || '0') === v) { return; }
+    shkruaj(K.unaza, v);
+    if (b) { b.value = v; b.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
   function merrFiguren(u) {
-    if (u.baza !== 'today' && u.baza !== 'away') { return; }
+    if (u.baza !== 'today' && u.baza !== 'reading' && u.baza !== 'away') { return; }
     var dm = String(Math.max(0, Math.min(4, Math.floor(Number(u.damare)) || 0)));
     var vj = lexo(K.damare) || '0';
     deshiru.baza = u.baza;
     deshiru.tingulli = u.tingulli === true;
-    shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
+    bazeRuajtur(u.baza);
+    vendosUnazat(u.unaza);
     shkruaj(K.damare, dm);
     if (vj !== dm) { kerkoRinis(); }   // the scene reads its seams only at start
     aplikoBazen();
@@ -531,19 +547,19 @@ const TRUPI_URES = String.raw`
 
 const LISTA = LISTA_ES5.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(PIKAT_MAKS));
 
-/** What the app knows when a page of the scene is about to start: the figure's drops, its state and its seams, as the reader last saw it. null: not
+/** What the app knows when a page of the scene is about to start: the figure's drops, its state, its seams and its rings, as the reader last saw it. null: not
  *  known, the page keeps its own. */
 export type FillimiISkenes = PamjaEFigures | null;
 
 /** The script that puts it into the scene's storage before the scene reads it. `neFaqe`: it stands in the scene's own page (phones) and also
  *  waits for the scene's script; false: it runs in the app's page before the frame is made (web: the same storage), and touches nothing else. */
 export function skriptiIFillimit(f: FillimiISkenes, neFaqe: boolean): string {
-  const u = f ? urdhriPerSkenen({ t: 'figura', baza: f.baza, damare: f.damare, tingulli: false }) : null;
-  const vlera = { p: f ? pikatNeKode(f.pikat) : null, baza: u?.k === 'figura' ? u.baza : null, damare: u?.k === 'figura' ? String(u.damare) : null, roje: neFaqe };
+  const u = f ? urdhriPerSkenen({ t: 'figura', baza: f.baza, damare: f.damare, unaza: f.unaza, tingulli: false }) : null;
+  const vlera = { p: f ? pikatNeKode(f.pikat) : null, baza: u?.k === 'figura' ? u.baza : null, damare: u?.k === 'figura' ? String(u.damare) : null, unaza: u?.k === 'figura' ? String(u.unaza) : null, roje: neFaqe };
   return TRUPI_I_FILLIMIT.replace('__LISTA__', () => LISTA).replace('__FILLIMI__', () => jsonSigurt(vlera));
 }
 
 /** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
 export function ndertoSkriptinURes(): string {
-  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
+  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)).replace('__UNAZAT__', String(UNAZAT_MAKS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
 }

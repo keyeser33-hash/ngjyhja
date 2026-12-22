@@ -1,4 +1,4 @@
-// What the host does to the scene's page before opening it. Pure text in, pure text out: the scene file itself is never edited
+// What the host does to the scene's page before opening it. Pure text in, pure text out: the scene file itself is not edited here (rule 3)
 // (contract rule 69). Three things are missing for a phone: the page does not say how wide a phone is, it asks Google Fonts for its
 // typefaces on every start, and it does not reach the edges of the screen.
 
