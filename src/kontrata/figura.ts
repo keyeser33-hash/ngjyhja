@@ -126,7 +126,9 @@ const saPerVend = (p: readonly Vendi[]) => VENDET.map(({ vendi }) => p.filter((v
  */
 export function krahasoFiguren(pare: FiguraEPare | null, g: GjurmetELeximit, mbaruar: Kur | null, koha: Date): KrahasimiIFigures {
   const f = figuraNgaLeximi(g, koha), kur = koha.toISOString();
-  const tani: FiguraTani = { ide: g.idete.length, mbaruar, damare: f.damare, veprime: g.veprimet.length, kur: pare?.kur && pare.kur > kur ? pare.kur : kur, baza: f.baza };
+  // Never before what is already in the body: a first look while the phone's clock is behind must not make everything new once it is right again.
+  const iFundit = pare?.kur ?? [...g.idete.map((i) => i.kur), ...g.veprimet].reduce((a, b) => (Number.isFinite(Date.parse(b)) && b > a ? b : a), kur);
+  const tani: FiguraTani = { ide: g.idete.length, mbaruar, damare: f.damare, veprime: g.veprimet.length, kur: iFundit > kur ? iFundit : kur, baza: f.baza };
   const teReja = (kohet: readonly Kur[], sa: number | undefined): Set<number> => {
     if (!pare || sa === undefined) return new Set();
     const deriTani = kohet.map((k, i) => ({ k, i })).filter((x) => x.k <= kur); // oldest first

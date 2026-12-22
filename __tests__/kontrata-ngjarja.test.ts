@@ -100,6 +100,12 @@ describe('krahasoFiguren', () => {
     expect([prapa.ngjarja, prapa.tani.kur]).toEqual([null, dite(22, 11)]);
     expect(krahasoFiguren(shenimiIPare(mbajtur, prapa.tani, true) ?? mbajtur, gj, null, TANI).ngjarja).toBeNull();
   });
+  test.each([['the very first look', null], ['the first look after an update', pare({ ide: 2 })]])('%s, with the clock behind: nothing falls again when it is right', (_, p) => {
+    const gj = g({ idete: [ide(21, 'koka'), ide(22, 'zemra')] }), prapa = krahasoFiguren(p, gj, null, new Date(2026, 0, 1, 1, 0));
+    const mbajtur = shenimiIPare(p, prapa.tani, true) as FiguraEPare;
+    expect(krahasoFiguren(mbajtur, gj, null, TANI).ngjarja).toBeNull();
+    expect(krahasoFiguren(mbajtur, { ...gj, idete: [...gj.idete, ide(22, 'barku', 11)] }, null, TANI).ngjarja?.bien).toEqual(mbet('barku'));
+  });
   test('looked at while the clock was an hour ahead: an idea caught before that hour still falls after it', () => {
     const k = krahasoFiguren(paKur(dite(22, 11), { ide: 1 }), g({ idete: [ide(21, 'koka'), ide(22, 'barku', 10)] }), null, TANI);
     expect(k.ngjarja?.bien).toEqual(mbet('barku'));
