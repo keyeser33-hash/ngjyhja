@@ -3,7 +3,7 @@ import type { Ide, Pozicioni } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { IdeNeThesar } from '../kontrata/depo';
 import type { VendiNeLiber } from '../kontrata/navigimi';
-import { kufizo01, nePerqind } from '../kontrata/ndihmese';
+import { kufizo01, minutatESotme, minutatNgaSekondat, nePerqind, sekondatSipasDites } from '../kontrata/ndihmese';
 import { NGJYRA } from '../kontrata/tema';
 
 /** The four place colours, in the order the bottles cycle through them. */
@@ -165,28 +165,7 @@ export function ngaPerSeancat(tani: Date): string {
   return new Date(h.getFullYear(), h.getMonth(), h.getDate() - DITE_PARA_JAVES, 0, 0, 0, 0).toISOString();
 }
 
-/** Active seconds per local day ("YYYY-MM-DD"), by the day a session ended. Bad numbers and bad dates are skipped. */
-export function sekondatSipasDites(seancat: readonly Seanca[]): Record<string, number> {
-  const r: Record<string, number> = {};
-  for (const s of seancat) {
-    const t = new Date(s.mbaroi);
-    if (!Number.isFinite(t.getTime())) continue;
-    const sek = typeof s.sekonda === 'number' && Number.isFinite(s.sekonda) && s.sekonda > 0 ? s.sekonda : 0;
-    const d = ditaVendore(t);
-    r[d] = (r[d] ?? 0) + sek;
-  }
-  return r;
-}
-
-/** Whole minutes (rounded down) from seconds. */
-export function minutatNgaSekondat(sek: number): number {
-  return typeof sek === 'number' && Number.isFinite(sek) && sek > 0 ? Math.floor(sek / 60) : 0;
-}
-
-/** Minutes read on the local day of `tani`. */
-export function minutatESotme(seancat: readonly Seanca[], tani: Date): number {
-  return minutatNgaSekondat(sekondatSipasDites(seancat)[ditaVendore(tani)] ?? 0);
-}
+export { minutatESotme, minutatNgaSekondat, sekondatSipasDites };
 
 /** Days in a row with any stored session, counting back from today; a today without reading does not break a streak that ended yesterday. */
 export function diteRresht(seancat: readonly Seanca[], tani: Date): number {
@@ -206,6 +185,11 @@ export function tekstiDiteveRresht(n: number): string | null {
 /** "12 nga 20 min". */
 export function tekstiQellimit(minuta: number, qellimi: number): string {
   return `${minuta} nga ${qellimi} min`;
+}
+
+/** Under "Sot" in Rruga: how many ideas wait today, or null when none does. */
+export function tekstiISotPret(n: number): string | null {
+  return n > 0 ? (n === 1 ? '1 ide të pret' : `${n} ide të presin`) : null;
 }
 
 /** Filled part of the goal bar, 0..1. */
@@ -303,7 +287,7 @@ export const AFATET: readonly { z: ZgjedhjaEAfatit; emri: string }[] = [
 
 const DITET_E_JAVES = ['të dielën', 'të hënën', 'të martën', 'të mërkurën', 'të enjten', 'të premten', 'të shtunën'] as const;
 const DITET_E_ETIKETES = ['e diel', 'e hënë', 'e martë', 'e mërkurë', 'e enjte', 'e premte', 'e shtunë'] as const;
-export function emriIDites(d: Date): string { return DITET_E_ETIKETES[d.getDay()]; }
+export function emriIDites(d: Date): string { return DITET_E_ETIKETES[d.getDay()] ?? ''; }
 /** "deri të premten" for the weekday of `d`. */
 export function deriNeDite(d: Date): string { return `deri ${DITET_E_JAVES[d.getDay()]}`; }
 

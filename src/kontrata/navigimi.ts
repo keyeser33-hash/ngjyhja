@@ -1,27 +1,50 @@
 // Contract: the places of the app, phases 1 and 2. Owner: orchestrator. The shell (App.tsx) owns the current place and the back button.
+import type { Vendi } from './mesazhet';
 import type { Id } from './modeli';
 import type { KodiFushes } from './plani';
 
 /** A place inside a book: a PDF page or an EPUB CFI. */
 export type VendiNeLiber = { faqja?: number; cfi?: string };
 
-/** Version E: the figure is the centre; four sides around it. Front: Sot. Left: Thesari. Behind: Rruga. Right: Biblioteka. */
+/** The four places. Since 22 Dec 2026 they have no bar: Rruga, Biblioteka and Thesari are thoughts over the figure's head, Sot is the
+ *  sentence in the sky and the first row of Rruga. Each opens as a sheet over the figure. */
 export type Ana = 'sot' | 'thesari' | 'rruga' | 'biblioteka';
 
 export type Vendndodhja =
   | { ku: 'bota' }
-  | { ku: Ana }
+  | { ku: 'rruga' | 'biblioteka' }
+  /** `nga`: opened from its row in Rruga, so back returns there; from the sky it returns to the figure. */
+  | { ku: 'sot'; nga?: 'rruga' }
+  /** `vendi`: opened from a place of the body, showing only the sentences that live there. */
+  | { ku: 'thesari'; vendi?: Vendi }
   /** Phase 5: the free shelf, opened from Biblioteka; back returns to Biblioteka. */
   | { ku: 'rafti' }
   /** Phase 6: the development plan (from Biblioteka), one field (from the plan), the reading history (from Sot). Back goes one step up. */
   | { ku: 'plani' }
   | { ku: 'fusha'; fusha: KodiFushes }
-  | { ku: 'historia' }
-  /** Phase 7: settings, from the small button on the figure; back returns to the figure. */
+  | { ku: 'historia'; nga?: 'rruga' }
+  /** Phase 7: settings, one of the five thoughts; back returns to the figure. */
   | { ku: 'cilesimet' }
   /** `te`: open at a caught idea instead of the saved place (phase 2, from Thesari). Not a reading step: it never overwrites the saved place. */
   | { ku: 'lexim'; liberId: Id; te?: VendiNeLiber };
 
 export const EMRAT_E_ANEVE: Record<Ana, string> = { sot: 'Sot', thesari: 'Thesari', rruga: 'Rruga', biblioteka: 'Biblioteka' };
-/** Where each side sits around the figure, as the user sees it from the front. */
-export const DREJTIMI_I_ANES: Record<Ana, 'perpara' | 'majtas' | 'pas' | 'djathtas'> = { sot: 'perpara', thesari: 'majtas', rruga: 'pas', biblioteka: 'djathtas' };
+
+/** One step back towards the figure. Reading goes back to where it was opened from (the shell keeps that). */
+export function njeHapMbrapa(v: Vendndodhja): Vendndodhja {
+  switch (v.ku) {
+    case 'rafti': case 'plani': return { ku: 'biblioteka' };
+    case 'fusha': return { ku: 'plani' };
+    case 'historia': return v.nga ? { ku: 'sot', nga: v.nga } : { ku: 'sot' };
+    case 'sot': return v.nga ? { ku: v.nga } : { ku: 'bota' };
+    default: return { ku: 'bota' };
+  }
+}
+
+/** How deep a place stands under the figure: 1 for the first sheet, one more for each place inside it. Deeper arrives from the right. */
+export function thellesia(v: Vendndodhja): number {
+  if (v.ku === 'lexim') return 0;
+  let n = 0;
+  for (let x: Vendndodhja = v; x.ku !== 'bota' && n < 6; x = njeHapMbrapa(x)) n += 1;
+  return n;
+}

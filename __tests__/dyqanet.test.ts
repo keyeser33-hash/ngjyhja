@@ -64,7 +64,7 @@ describe('tekstet e dyqaneve', () => {
     expect(k.apple.release.automaticRelease).toBe(false); // going on sale is the owner's own press of a button
     for (const [lloji, madhesia] of [['APP_IPHONE_67', { w: 1320, h: 2868 }], ['APP_IPHONE_61', { w: 1206, h: 2622 }]] as const) {
       const foto: string[] = k.apple.info[tekstet.apple.gjuha].screenshots[lloji];
-      expect(foto).toHaveLength(6);
+      expect(foto).toHaveLength(7);
       for (const f of foto) expect(jpg(join(RRENJA, f))).toEqual({ ...madhesia, kanale: 3 });
     }
     expect(k.apple.review).toBeUndefined(); // a phone number and an email never go in a public repository
@@ -151,9 +151,9 @@ describe('pamjet e dyqaneve', () => {
   const D = join(RRENJA, 'dyqanet/pamjet');
   const MADHESITE: Record<string, [number, number]> = { 'apple-6.9': [1320, 2868], 'apple-6.3': [1206, 2622], google: [1080, 1920] };
 
-  test.each(Object.entries(MADHESITE))('%s: gjashtë pamje në madhësinë e kërkuar, pa tejdukshmëri', (dosja, [w, h]) => {
+  test.each(Object.entries(MADHESITE))('%s: shtatë pamje në madhësinë e kërkuar, pa tejdukshmëri', (dosja, [w, h]) => {
     const skedaret = readdirSync(join(D, dosja)).sort();
-    expect(skedaret.map((f) => f[0])).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(skedaret.map((f) => f[0])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     for (const f of skedaret) expect({ f, ...jpg(join(D, dosja, f)) }).toEqual({ f, w, h, kanale: 3 });
   });
 

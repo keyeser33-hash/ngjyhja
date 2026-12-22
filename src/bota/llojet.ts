@@ -13,6 +13,8 @@ export interface SkenaProps {
   onBoja(b: Boja): void;
   /** The page asked to be restarted (material, hour or quality changed: the scene reads those only at start). */
   onRinis(): void;
+  /** A restart is on its way: called before `onRinis`, while the old page still stands. */
+  onRinisPret(): void;
   /** The scene could not be loaded or the page crashed. */
   onGabim(mesazhi: string): void;
 }

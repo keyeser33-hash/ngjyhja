@@ -3,13 +3,13 @@ import { AccessibilityInfo, Animated, BackHandler, Platform, ScrollView, StyleSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KujtesaDitore } from '../kontrata/aplikacioni';
 import type { Depo } from '../kontrata/depo';
-import { useHyrja, useLevizjaEReduktuar } from '../kontrata/levizja';
+import { useHyrja, useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
 import { ButonIkone, Butoni, Gabimi, Ikona, Njoftimi, PikaEBojes, Pritja, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
 import {
-  NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_NE_SHIRIT,
+  NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_ME_ZE, VENDET_NGA_KOKA,
   etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, type Hapi,
 } from './logjikaEHapave';
 import { shfaqjaEKujteses } from './logjikaECilesimeve';
@@ -129,11 +129,11 @@ function Hapi1(): JSX.Element {
 function Hapi2(): JSX.Element {
   return (
     <>
-      <Text style={s.teksti}>{TEKSTET_E_HAPAVE[2]}</Text>
+      <Text style={s.teksti}>{useLexuesiIEkranit() ? VENDET_ME_ZE : TEKSTET_E_HAPAVE[2]}</Text>
       <View style={s.vendet}>
-        {VENDET_NE_SHIRIT.map((v) => (
-          <View key={v.ana} style={s.vendi} accessible accessibilityLabel={`${v.emri}, ${v.pershkrimi}`}>
-            <Ikona emri={v.ana} />
+        {VENDET_NGA_KOKA.map((v) => (
+          <View key={v.ikona} style={s.vendi} accessible accessibilityLabel={`${v.emri}, ${v.pershkrimi}`}>
+            <Ikona emri={v.ikona} />
             <Text style={[faqja.vogel, s.vendiTekst]}><Text style={s.emri}>{v.emri}</Text>{`  ${v.pershkrimi}`}</Text>
           </View>
         ))}

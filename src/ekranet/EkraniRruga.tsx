@@ -3,15 +3,15 @@ import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from '../kontrata/depo';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
-import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Ikona, Njoftimi, Pritja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
 import { Koka } from './Koka';
 import { BOSH_RRUGA_E_RE } from './kopjaBosh';
 import {
   FJALIA_U_HOQ, GABIM_RRUGA, KONFIRMIMI_I_VEPRIMIT, guraEVeprimeve, mbrapaNeRruge, mbushjaEGurit, permbledhjaERruges,
-  tekstiIAfatit, tekstiIGurit, vendiPerVeprim, type FletaERruges, type Guri,
+  tekstiIAfatit, tekstiIGurit, tekstiISotPret, tekstiQellimit, vendiPerVeprim, type FletaERruges, type Guri,
 } from './logjika';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; lista: PlanNeRruge[] };
@@ -32,7 +32,8 @@ const GURI_REND = 52;
 const GABIM_VEPRIMI = 'Ndryshimi nuk u ruajt. Provo përsëri.';
 const GABIM_RIFRESKIMI = 'U ruajt, por lista nuk u rifreskua. Hape Rrugën përsëri.';
 
-export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void }): JSX.Element {
+export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void;
+  /** Today's reading and the ideas that wait: the first row of the place, the way to Sot on any day. */ sot: { minuta: number; qellimi: number } | null; sotPret: number; onSot: () => void }): JSX.Element {
   const { depo, onHapTe, onMbrapa, onThesari } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   /** The open stone; `undefined` until the person opens or closes one, and then the first stone (the newest book) stands open. */
@@ -153,6 +154,11 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const rifresko = useCallback(() => { void ngarko(false); }, [ngarko]);
 
   const teSiShkoi = (pl: Plan) => { setSiShkoi(pl.siShkoi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl }); };
+  const rreshtiISotem = (
+    <Grupi>
+      <Rresht ikona="sot" titulli="Sot" nentitulli={tekstiISotPret(p.sotPret)} vlera={p.sot && tekstiQellimit(p.sot.minuta, p.sot.qellimi)} shigjete onPress={p.onSot} />
+    </Grupi>
+  );
   const titulliIFletes = fleta === null ? undefined : fleta.lloji === 'sishkoi' ? 'Si shkoi?' : fleta.p.plan.veprimi;
 
   return (
@@ -162,11 +168,13 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Rruga…" /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_RRUGA} onProvo={() => void ngarko(true)} neQender />}
         {gjendja.lloji === 'gati' && mesazhi !== null && <View style={s.mesazh}><Njoftimi tekst={mesazhi} /></View>}
+        {!(gjendja.lloji === 'gati' && gjendja.lista.length > 0) && <View style={s.sot}>{rreshtiISotem}</View>}
         {gjendja.lloji === 'gati' && gjendja.lista.length === 0 && (
           <Bosh titulli={BOSH_RRUGA_E_RE.titulli} teksti={BOSH_RRUGA_E_RE.teksti} veprimi={{ etiketa: BOSH_RRUGA_E_RE.veprimi, onPress: onThesari }} />
         )}
         {gjendja.lloji === 'gati' && gjendja.lista.length > 0 && (
           <ScrollView contentContainerStyle={[faqja.permbajtja, s.rruga]}>
+            {rreshtiISotem}
             <Text style={[faqja.vogel, s.permbledhja]} accessibilityLiveRegion="polite">{permbledhjaERruges(gjendja.lista)}</Text>
             {gurat.map((g, k) => (
               <GuriNeShteg
@@ -319,7 +327,8 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
 const s = StyleSheet.create({
   mesazh: { width: '100%', alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },
   rruga: { gap: 0 },
-  permbledhja: { paddingBottom: HAPESIRA.xl },
+  sot: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.l },
+  permbledhja: { paddingVertical: HAPESIRA.xl },
   guriRresht: { flexDirection: 'row', gap: HAPESIRA.l },
   shtegu: { width: GURI, alignItems: 'center' },
   guriVendi: { minHeight: GURI_REND, justifyContent: 'center' },

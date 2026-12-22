@@ -2,9 +2,11 @@
 // The scene file is never edited. Everything here either drives the scene's own page controls (live) or
 // writes the keys the scene reads when it starts (then the host restarts the page).
 import { DAMARET_MAKS, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
-import { lexoNgaSkena, pastroBojen } from '../kontrata/mesazhet';
-import { IDE_NE_BOJE_PLOTE } from '../kontrata/ndihmese';
-import type { Boja, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi } from '../kontrata/mesazhet';
+import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena, pastroBojen } from '../kontrata/mesazhet';
+import { IDE_NE_BOJE_PLOTE, VENDET } from '../kontrata/ndihmese';
+import { SHKALLA_MAKS } from '../kontrata/tema';
+import type { Boja, EmriIMendimit, FjaliaNeQiell, Mendimi, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi, VendiITrupit } from '../kontrata/mesazhet';
+import { skriptiIMendimeve } from './uraMendimet';
 
 /** Fake https origin given to the page so localStorage has a stable, persistent origin on Android and iOS. */
 export const BAZA_URL = 'https://bota.ngjyhja.invalid/';
@@ -31,6 +33,8 @@ export const CELESAT = {
   damare: 'ngjyhja3d.seams',
   /** The bridge's own: a moment waiting for the next start, `{l:'idea'|'done', ska:<ms>}`. Deleted once played or expired. */
   castja: 'ngjyhja.ura.castja',
+  /** The bridge's own: the day on which the phone last took the graphics away from the figure. */
+  humbja: 'ngjyhja.ura.humbja',
 } as const;
 
 /** How long a moment may wait for a restart before it is dropped (it would be stale). */
@@ -49,7 +53,13 @@ export type Urdhri =
   /** `baza`: the scene's own mood name ('today' = Qetësi, 'away' = Pritje). */
   | { k: 'figura'; baza: 'today' | 'away'; damare: number; tingulli: boolean }
   /** `v`: the scene's own mood name of the moment ('idea' = Frymëzim, 'done' = Kremtim). */
-  | { k: 'castja'; v: 'idea' | 'done' };
+  | { k: 'castja'; v: 'idea' | 'done' }
+  // The app without a menu (uraMendimet.ts): these go to the bridge's second part. Every text is plain, cleaned and cut here.
+  | { k: 'mendimet'; emrat: Record<Mendimi, EmriIMendimit>; lesho: string; mesimi: string }
+  | { k: 'qielli'; fjalia: FjaliaNeQiell | null }
+  | { k: 'trupi'; vendet: Record<Vendi, VendiITrupit> }
+  | { k: 'perpara'; aktiv: boolean; siper: number; poshte: number; shkalla: number }
+  | { k: 'pusho' };
 
 /** Ink 0..1 per place -> number of own ideas per place (what the scene draws ink from). */
 export function bojaNeIdete(b: Partial<Record<Vendi, number>>): { K: number; Z: number; B: number; D: number } {
@@ -101,6 +111,45 @@ export function oraNeTeme(ore: number | null): string {
   return 'nate';
 }
 
+/** Longest name or line the page is given (a book's title is cut earlier, at a word). */
+const RRESHTI_MAKS = 160;
+/** Plain text for the page: control characters and runs of space become one space, cut to `maks`; anything but a string becomes ''. */
+export function tekstPerFaqen(v: unknown, maks: number = RRESHTI_MAKS): string {
+  return typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, maks).replace(/[\ud800-\udbff]$/, '') : ''; // never half of a two-part character
+}
+const anesi = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(200, Math.max(0, Math.round(v))) : 0);
+
+function urdhriIMendimeve(m: Extract<MesazhPerSkenen, { t: 'mendimet' }>): Urdhri | null {
+  const emrat = {} as Record<Mendimi, EmriIMendimit>;
+  for (const k of MENDIMET) {
+    const emri = tekstPerFaqen(m.emrat?.[k]?.emri);
+    if (!emri) return null; // a thought without a name would be a button nobody can read
+    emrat[k] = { emri, poshte: tekstPerFaqen(m.emrat[k].poshte) };
+  }
+  return { k: 'mendimet', emrat, lesho: tekstPerFaqen(m.lesho), mesimi: tekstPerFaqen(m.mesimi) };
+}
+
+function urdhriIQiellit(f: FjaliaNeQiell | null): Urdhri | null {
+  const teksti = tekstPerFaqen(f?.teksti, GJATESIA_MAKS_NE_QIELL + 4); // room for the quotation marks and the dots
+  if (!f || !teksti) return { k: 'qielli', fjalia: null };
+  const vendi = VENDET.some((v) => v.vendi === f.vendi) ? f.vendi : null;
+  return { k: 'qielli', fjalia: { teksti, poshte: tekstPerFaqen(f.poshte), vendi, hapet: f.hapet === true, etiketa: tekstPerFaqen(f.etiketa, 400) } };
+}
+
+function urdhriITrupit(vendet: Record<Vendi, VendiITrupit>): Urdhri | null {
+  const o = {} as Record<Vendi, VendiITrupit>;
+  for (const { vendi } of VENDET) {
+    const v = vendet?.[vendi];
+    if (!v) return null;
+    o[vendi] = {
+      fjalite: (Array.isArray(v.fjalite) ? v.fjalite : []).slice(0, FJALI_NE_TRUP).map((t) => tekstPerFaqen(t)),
+      numri: typeof v.numri === 'number' && Number.isFinite(v.numri) ? Math.max(0, Math.floor(v.numri)) : 0,
+      poshte: tekstPerFaqen(v.poshte), veprimi: tekstPerFaqen(v.veprimi),
+    };
+  }
+  return { k: 'trupi', vendet: o };
+}
+
 /** Typed app message -> bridge order, or null when the message is not valid. */
 export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
   switch (m.t) {
@@ -118,6 +167,11 @@ export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
     }
     case 'castja':
       return m.lloji === 'frymezim' ? { k: 'castja', v: 'idea' } : m.lloji === 'kremtim' ? { k: 'castja', v: 'done' } : null;
+    case 'mendimet': return urdhriIMendimeve(m);
+    case 'qielli': return urdhriIQiellit(m.fjalia);
+    case 'trupi': return urdhriITrupit(m.vendet);
+    case 'perpara': return { k: 'perpara', aktiv: m.aktiv === true, siper: anesi(m.siper), poshte: anesi(m.poshte), shkalla: typeof m.shkalla === 'number' && Number.isFinite(m.shkalla) ? Math.min(SHKALLA_MAKS, Math.max(0.85, m.shkalla)) : 1 };
+    case 'pusho': return { k: 'pusho' };
     default: return null;
   }
 }
@@ -138,7 +192,8 @@ export function zarfPerUeb(u: Urdhri): { ngjyhjaUra: Urdhri } {
 }
 
 /** `numri`: internal message (not in the contract): the bridge's own ideas per place at start, as ink, so the host starts from the truth. */
-export type NgaUra = { lloji: 'rinis' } | { lloji: 'numri'; boja: Boja } | { lloji: 'mesazh'; m: MesazhNgaSkena };
+/** `rinis-pret`: a restart is on its way (the page asks for it a moment later, `rinis`): the host covers the scene at once, so the old one is not seen for a blink. */
+export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'numri'; boja: Boja } | { lloji: 'mesazh'; m: MesazhNgaSkena };
 
 /** Read what the page posted: either the bridge's own restart request or a typed scene message. */
 export function lexoNgaUra(raw: unknown): NgaUra | null {
@@ -147,6 +202,7 @@ export function lexoNgaUra(raw: unknown): NgaUra | null {
     try { p = JSON.parse(raw); } catch { return null; }
   }
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis') return { lloji: 'rinis' };
+  if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis-pret') return { lloji: 'rinis-pret' };
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'numri') {
     const n = (p as { n?: unknown }).n;
     if (!n || typeof n !== 'object') return null;
@@ -216,8 +272,20 @@ const TRUPI_URES = String.raw`
     // A moment playing now would be cut by the new page: keep it, so it plays again on the next page (luajTeRuajturin).
     if (castjaVlera) { ruajCastin(castjaVlera); }
     if (rinisT) { return; }
+    if (window.__ngjyhjaUra.paraRinisjes) { window.__ngjyhjaUra.paraRinisjes(); }
+    dergo({ t: 'rinis-pret' });
     rinisT = setTimeout(function () { dergo({ t: 'rinis' }); }, 250);
   }
+  // The phone took the graphics away (short of memory). The scene would reload its own page, which inside an app comes back empty (lesson 6):
+  // the host opens it again instead, under its cover. The second time in one day it comes back in the light version, as the scene itself would.
+  window.addEventListener('webglcontextlost', function (e) {
+    if (lexo(K.lehte) === '1') { return; }   // already light: the scene does not reload, it waits for the phone
+    e.stopImmediatePropagation(); e.preventDefault();
+    var sot = new Date().toDateString();
+    if (lexo(K.humbja) === sot) { shkruaj(K.lehte, '1'); }
+    shkruaj(K.humbja, sot);
+    kerkoRinis();
+  }, true);
   function ruaj(a, live) {
     if (live) { mine = a; saveMine(); } else { shkruaj(K.idete, JSON.stringify(a)); }
   }
@@ -376,8 +444,9 @@ const TRUPI_URES = String.raw`
     else if (u.k === 'figura') { merrFiguren(u); }
     else if (u.k === 'castja') { merrCastin(u.v); }
     else if (u.k === 'lite') { var vi = lexo(K.lehte) === '1'; shkruaj(K.lehte, u.v ? '1' : null); rinis(vi !== (u.v === true)); }
+    else if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); }   // the thoughts, the sky and the body (uraMendimet.ts)
   }
-  window.__ngjyhjaUra = { merr: merr };
+  window.__ngjyhjaUra = { merr: merr, dergo: dergo };
   window.addEventListener('message', function (e) {
     if (e.source !== window.parent) { return; }
     var d = e.data;
@@ -398,6 +467,7 @@ const TRUPI_URES = String.raw`
     if (v && v !== vAktual) {
       vAktual = v;
       dergo({ t: 'numri', n: numro(listaLive() || listaRuajtur()) });   // the truth from storage, before the host hears 'gati'
+      if (window.__ngjyhjaUra.nis) { window.__ngjyhjaUra.nis(v); }   // the second part has its buttons in place before the app answers 'gati'
       dergo({ t: 'gati', varianti: v });
       gati = v !== 'pa3d' && !!zgjedhesi();
       if (gati) { vezhgoGurin(); lexoGurin(); aplikoBazen(); aplikoZerin(); if (deshiru.baza) { luajTeRuajturin(); } }
@@ -409,5 +479,5 @@ const TRUPI_URES = String.raw`
 
 /** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
 export function ndertoSkriptinURes(): string {
-  return TRUPI_URES.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(IDETE_MAKS_SKENA)).replace('__KOHA__', String(SKADIMI_I_CASTIT_MS)).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace('__FRYMEZIMI__', String(SEKONDA_FRYMEZIMI)) + '\ntrue;';
+  return TRUPI_URES.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(IDETE_MAKS_SKENA)).replace('__KOHA__', String(SKADIMI_I_CASTIT_MS)).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace('__FRYMEZIMI__', String(SEKONDA_FRYMEZIMI)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
 }

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar } from '../levizja';
 import { paProvoPerseri } from '../ndihmese';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../tema';
+import { useFletaEVendit } from './fletaEVendit';
 import { Ikona, PikaEBojes } from './ikonat';
 import type { EmriIIkones } from './ikonat';
 
@@ -182,10 +183,15 @@ export function VijaEEcurise(p: { pjesa: number; ngjyra?: string; trashesia?: nu
 
 /** A sheet from below over the place, with a dimmed backdrop that closes it. The screen keeps its own Android back (rule 15) and hides the
  *  page behind it from the screen reader. `tastiera`: it holds a text field, so it stays above the keyboard (lesson 48). It scrolls when
- *  the text is large, so nothing is ever cut; `fundi` stays below what scrolls (what a long list of choices is doing, and the way out). */
+ *  the text is large, so nothing is ever cut; inside a place's sheet it says that it is open, so a touch on the figure closes it first; `fundi` stays below what scrolls (what a long list of choices is doing, and the way out). */
 export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet's own subject reads in the serif (a sentence, a book). */ children?: ReactNode; fundi?: ReactNode; tastiera?: boolean; rreshtaMaks?: number }): ReactElement {
   const hyrja = useHyrja('poshte');
   const { top } = useSafeAreaInsets();
+  const fletaEVendit = useFletaEVendit();
+  const mbyllRef = useRef(p.onMbyll);
+  mbyllRef.current = p.onMbyll;
+  const regjistro = fletaEVendit?.regjistro;
+  useEffect(() => regjistro?.(() => mbyllRef.current()), [regjistro]);
   const brenda = (
     <>
       <Pressable style={({ pressed }) => [s.perdja, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
@@ -199,7 +205,7 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
     </>
   );
   return p.tastiera
-    ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>{brenda}</KeyboardAvoidingView>
+    ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={fletaEVendit?.kreu ?? top} style={s.mbulesa}>{brenda}</KeyboardAvoidingView>
     : <View style={s.mbulesa}>{brenda}</View>;
 }
 

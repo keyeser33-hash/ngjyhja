@@ -5,7 +5,7 @@ import { merrMatjet, rreshtatEMatjeve } from '../kontrata/matjet';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Kur } from '../kontrata/modeli';
-import { Butoni, Celesi, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
+import { Butoni, Celesi, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja, useFletaEVendit } from '../kontrata/pamja';
 import { POLITIKA } from '../kontrata/privatesia';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, SHTYPUR } from '../kontrata/tema';
 import { ChipetEQellimit } from './ChipetEQellimit';
@@ -75,6 +75,10 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     const ab = BackHandler.addEventListener('hardwareBackPress', () => { setPolitika(false); if (!rikthen) setKonfirmim(false); return true; });
     return () => ab.remove();
   }, [fleta, rikthen]);
+
+  // The same for a touch on the figure and a pull on the sheet: during a restore they do nothing.
+  const regjistro = useFletaEVendit()?.regjistro;
+  useEffect(() => (rikthen ? regjistro?.(() => undefined) : undefined), [rikthen, regjistro]);
 
   const ruaj = useCallback(async () => {
     if (kopjaRef.current) return;
@@ -157,7 +161,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   return (
     <View style={faqja.ekrani}>
       <View style={faqja.pjesaKryesore} importantForAccessibility={fleta ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta}>
-        <Koka titulli="Cilësimet" onMbrapa={onMbrapa} />
+        <Koka titulli="Cilësimet" onMbrapa={onMbrapa} zene={rikthen} />
         {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapen cilësimet…" /></View>}
         {g.lloji === 'gabim' && <Gabimi tekst="Cilësimet nuk u hapën. Provo përsëri." onProvo={c.riprovo} neQender />}
         {g.lloji === 'gati' && (

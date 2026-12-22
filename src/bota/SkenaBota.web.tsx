@@ -12,13 +12,13 @@ const SKRIPTI = ndertoSkriptinURes();
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
-export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProps): ReactElement {
+export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
   const kuadri = useRef<HTMLIFrameElement | null>(null);
   const [nr, setNr] = useState(0);
   const src = Asset.fromModule(HTML_SKENA).uri;
 
-  const kthim = useRef({ onMesazh, onBoja, onRinis, onGabim });
-  kthim.current = { onMesazh, onBoja, onRinis, onGabim };
+  const kthim = useRef({ onMesazh, onBoja, onRinis, onRinisPret, onGabim });
+  kthim.current = { onMesazh, onBoja, onRinis, onRinisPret, onGabim };
 
   // The iframe is same-origin with the app; post to that origin only ('*' only if the origin cannot be worked out).
   let origjina = '*';
@@ -42,6 +42,7 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
       const r = lexoNgaUra(e.data);
       if (!r) return;
       if (r.lloji === 'rinis') { kthim.current.onRinis(); setNr((n) => n + 1); }
+      else if (r.lloji === 'rinis-pret') kthim.current.onRinisPret();
       else if (r.lloji === 'numri') kthim.current.onBoja(r.boja);
       else kthim.current.onMesazh(r.m);
     };

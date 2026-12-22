@@ -1,5 +1,7 @@
 # Dizajni: Ngjyhja jote, e përmirësuar, versioni A
 
+> Që nga 1.5.0 ky ekran nuk ekziston më: shih `docs/DIZAJNI-mendimet.md`.
+
 Burimi: zgjedhja e pronarit më 20 dhj 2026 (koncepti 6, versioni "A · Karta mbi shiritin", kanavaca "Ngjyhja · pesë konceptet", faqja "Nr. 6 · tri versionet").
 
 - Figura (skena 3D, e pandryshuar) zë gjithë hapësirën mbi shirit. Skena e vendos vetë figurën sipas lartësisë së saj (`homeSlot`).

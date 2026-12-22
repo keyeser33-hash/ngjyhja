@@ -23,7 +23,7 @@ type Idete = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; r: Rik
 
 const SHTYLLA_MAKS = 72;
 
-export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onHistoria: () => void; onMbrapa: () => void;
+export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onHistoria: () => void; onMbrapa: () => void; /** Opened from its row in Rruga: back goes there. */ mbrapaTe?: string;
   /** Phase 8: the stone the scene has shown (its own words), or null when it has not shown one yet. */
   guri: { emri: string; pershkrimi: string } | null }): JSX.Element {
   const { depo, vazhdo, onVazhdo, onHapTe, onHistoria, onMbrapa } = p;
@@ -139,7 +139,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
   return (
     <View style={faqja.ekrani}>
       <View style={faqja.pjesaKryesore} importantForAccessibility={eMbuluar ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={eMbuluar}>
-        <Koka titulli="Sot" onMbrapa={onMbrapa} />
+        <Koka titulli="Sot" onMbrapa={onMbrapa} mbrapaTe={p.mbrapaTe} />
         <ScrollView contentContainerStyle={faqja.permbajtja}>
           {asgjeSot
             ? <Gabimi tekst={GABIM_SOT} onProvo={() => { void ngarkoLeximin(); void ngarkoIdete(); }} />

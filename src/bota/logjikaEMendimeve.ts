@@ -1,0 +1,158 @@
+// Pure logic of the figure without a menu (the owner's choice, 22 Dec 2026): what stands under the five thoughts, which one sentence hangs
+// in the sky, what lives in each place of the body, and what a touch on any of them opens. No React, no scene: unit testable.
+import type { IdeNeThesar, PlanNeRruge } from '../kontrata/depo';
+import type { GjendjaBaze } from '../kontrata/figura';
+import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL } from '../kontrata/mesazhet';
+import type { EmriIMendimit, FjaliaNeQiell, HapjaNgaFigura, Mendimi, Vendi, VendiITrupit } from '../kontrata/mesazhet';
+import type { Id, Pozicioni } from '../kontrata/modeli';
+import { EMRAT_E_ANEVE, type Vendndodhja } from '../kontrata/navigimi';
+import { VENDET, nePerqind } from '../kontrata/ndihmese';
+
+/** The line in the sky when a new gold seam appears (also announced to screen readers), and how long it stays. */
+export const TEKSTI_I_DAMARIT = 'U ktheve. Pauza mbeti te ti si damar ari.';
+export const KOHA_E_DAMARIT_MS = 5000;
+export const TEKSTI_I_PRITJES = 'Boja nuk humbet, vetëm pret.';
+/** Under the feet, the first time the thoughts come out by themselves. */
+export const MESIMI = 'Rrëshqit lart kur do vendet. Drita mbi kokë bën të njëjtën gjë.';
+/** Longest title of a book under its thought and in the sky; cut at a word. */
+export const TITULLI_MAKS = 44;
+
+export interface PasKremtimit { titulli: string; iRadhes: { liberId: Id; titulli: string } | null }
+
+/** Everything the figure says comes from these; the shell reads them from the store whenever the figure is in front. */
+export interface TeDhenatEFigures {
+  vazhdo: { liber: { id: Id; titulli: string }; pozicioni: Pozicioni | null } | null;
+  /** Books on the shelf; null until the store has answered (nothing is claimed about an unread shelf). */
+  libra: number | null;
+  /** Minutes read today and the daily goal; null until known. */
+  sot: { minuta: number; qellimi: number } | null;
+  /** The sentence waiting for review today, or null. */
+  ideja: { teksti: string; vendi: Vendi } | null;
+  baza: GjendjaBaze;
+  pasKremtimit: PasKremtimit | null;
+}
+
+/** What a touch opens: a book, or a place of the app. */
+export type VeprimiIFigures = { lloji: 'liber'; liberId: Id } | { lloji: 'vend'; vendi: Vendndodhja };
+const teVendi = (vendi: Vendndodhja): VeprimiIFigures => ({ lloji: 'vend', vendi });
+const teLibri = (liberId: Id): VeprimiIFigures => ({ lloji: 'liber', liberId });
+
+/** Cut at a word, with "…", when longer than `maks`. Whitespace becomes single spaces. */
+export function prit(tekst: string, maks: number): string {
+  const t = tekst.replace(/\s+/g, ' ').trim();
+  if (t.length <= maks) return t;
+  const c = t.slice(0, maks - 1).replace(/[\ud800-\udbff]$/, ''); // never half of a two-part character
+  const fjale = c.replace(/[\s,;:.–-]+\S*$/, '');
+  return `${fjale.length > maks / 2 ? fjale : c}…`;
+}
+const titull = (t: string) => prit(t, TITULLI_MAKS) || 'Pa titull';
+
+/** The book thought: the book to read next, wherever the reader stands. After a finished book it is the next one from the plan. */
+export function libriIMendimit(d: TeDhenatEFigures): { emri: string; poshte: string; lesho: string; veprimi: VeprimiIFigures } {
+  const teRafti = { lesho: 'Lësho për të hapur raftin', veprimi: teVendi({ ku: 'biblioteka' }) };
+  if (d.pasKremtimit) {
+    const r = d.pasKremtimit.iRadhes;
+    if (r) return { emri: titull(r.titulli), poshte: 'libri i radhës', lesho: 'Lësho për ta lexuar', veprimi: teLibri(r.liberId) };
+    return { emri: 'Zgjidh librin e radhës', poshte: '', ...teRafti };
+  }
+  if (d.vazhdo) {
+    const p = d.vazhdo.pozicioni;
+    const perqind = p && typeof p.perqind === 'number' && Number.isFinite(p.perqind) ? `${nePerqind(p.perqind)}%` : '';
+    return { emri: titull(d.vazhdo.liber.titulli), poshte: perqind, lesho: 'Lësho për ta lexuar', veprimi: teLibri(d.vazhdo.liber.id) };
+  }
+  if (d.libra === 0) return { emri: 'Shto librin e parë', poshte: '', ...teRafti };
+  return { emri: 'Hap një libër', poshte: '', ...teRafti };
+}
+
+const sa = (n: number, nje: string, shume: string) => `${n} ${n === 1 ? nje : shume}`;
+
+/** The five names and the small line under each: a number the reader would open the place for, never a label. */
+export function emratEMendimeve(d: TeDhenatEFigures, ideteGjithsej: number | null): Record<Mendimi, EmriIMendimit> {
+  const libri = libriIMendimit(d);
+  return {
+    rruga: { emri: EMRAT_E_ANEVE.rruga, poshte: d.sot && d.sot.qellimi > 0 ? `${d.sot.minuta} nga ${d.sot.qellimi} min` : '' },
+    biblioteka: { emri: EMRAT_E_ANEVE.biblioteka, poshte: d.libra ? sa(d.libra, 'libër', 'libra') : '' },
+    libri: { emri: libri.emri, poshte: libri.poshte },
+    thesari: { emri: EMRAT_E_ANEVE.thesari, poshte: ideteGjithsej ? sa(ideteGjithsej, 'ide', 'ide') : '' },
+    cilesimet: { emri: 'Cilësimet', poshte: '' },
+  };
+}
+
+const NGA: Record<Vendi, string> = { koka: 'nga koka', zemra: 'nga zemra', barku: 'nga barku', duart: 'nga duart' };
+
+export interface QielliIFigures { fjalia: FjaliaNeQiell; veprimi: VeprimiIFigures | null }
+
+/**
+ * The one sentence in the sky, or null for an empty one. The most important wins:
+ * the new gold seam (for a few seconds, not a button); a book just finished; the idea waiting today; after a long pause, the ink that waits;
+ * an empty shelf; a shelf where nothing was started. Nothing here scolds, and a normal day without an idea has an empty sky.
+ */
+export function qielliIFigures(d: TeDhenatEFigures, damar: boolean): QielliIFigures | null {
+  const bej = (teksti: string, poshte: string, veprimi: VeprimiIFigures | null, vendi: Vendi | null = null, etiketa = [teksti, poshte].filter(Boolean).join(' ')): QielliIFigures =>
+    ({ fjalia: { teksti, poshte, vendi, hapet: veprimi !== null, etiketa }, veprimi });
+  if (damar) return bej(TEKSTI_I_DAMARIT, '', null);
+  if (d.pasKremtimit) {
+    const teksti = `E mbarove «${titull(d.pasKremtimit.titulli)}».`;
+    const r = d.pasKremtimit.iRadhes;
+    return r
+      ? bej(teksti, `Libri i radhës: «${titull(r.titulli)}»`, teLibri(r.liberId))
+      : bej(teksti, 'Zgjidh librin e radhës', teVendi({ ku: 'biblioteka' }));
+  }
+  if (d.ideja) {
+    const teksti = prit(d.ideja.teksti, GJATESIA_MAKS_NE_QIELL);
+    const poshte = d.baza === 'pritje' ? TEKSTI_I_PRITJES : `Ideja e ditës, ${NGA[d.ideja.vendi]}`;
+    return bej(teksti, poshte, teVendi({ ku: 'sot' }), d.ideja.vendi,
+      `Ideja e ditës, ${NGA[d.ideja.vendi]}: ${/[.!?…]$/.test(teksti) ? teksti : `${teksti}.`} ${d.baza === 'pritje' ? `${TEKSTI_I_PRITJES} ` : ''}Hap Sot.`);
+  }
+  if (d.libra === null) return null;
+  if (d.vazhdo) return d.baza === 'pritje' ? bej(TEKSTI_I_PRITJES, `Vazhdo «${titull(d.vazhdo.liber.titulli)}»`, teLibri(d.vazhdo.liber.id)) : null;
+  if (d.libra === 0) return bej('Figura pret librin e parë.', 'Shto një libër', teVendi({ ku: 'biblioteka' }));
+  return bej('Rafti yt të pret.', 'Hap një libër', teVendi({ ku: 'biblioteka' }));
+}
+
+const TE: Record<Vendi, string> = { koka: 'te Koka', zemra: 'te Zemra', barku: 'te Barku', duart: 'te Duart' };
+
+/** What a place of the body opens: its sentences in Thesari; Duart with only done actions, Rruga; an empty place, nothing. */
+export function veprimiITrupit(vendi: Vendi, ide: number, veprime: number): VeprimiIFigures | null {
+  if (ide > 0) return teVendi({ ku: 'thesari', vendi });
+  return vendi === 'duart' && veprime > 0 ? teVendi({ ku: 'rruga' }) : null;
+}
+
+/** The body: what the page shows for each place, and what a second touch on it opens. */
+export interface TrupiIFigures { vendet: Record<Vendi, VendiITrupit>; hapjet: Record<Vendi, VeprimiIFigures | null> }
+
+/** The reader's own words for the four places: the newest sentences (for Duart also what was done), how many there are, and what leads on. */
+export function trupiIFigures(idete: readonly IdeNeThesar[], planet: readonly PlanNeRruge[]): TrupiIFigures {
+  const o = { vendet: {}, hapjet: {} } as TrupiIFigures;
+  for (const { vendi } of VENDET) {
+    const ide = idete.filter((i) => i.ide.vendi === vendi).map((i) => ({ kur: i.ide.kapur, teksti: i.ide.teksti }));
+    const bere = vendi === 'duart' ? planet.flatMap((p) => (p.plan.kryer ? [{ kur: p.plan.kryer, teksti: p.plan.veprimi }] : [])) : [];
+    const gjitha = [...ide, ...bere].sort((a, b) => (a.kur < b.kur ? 1 : a.kur > b.kur ? -1 : 0));
+    const cfare = [
+      ide.length > 0 ? sa(ide.length, 'fjali', 'fjali') : '',
+      bere.length > 0 ? sa(bere.length, 'veprim i bërë', 'veprime të bëra') : '',
+    ].filter(Boolean).join(' dhe ');
+    const v = veprimiITrupit(vendi, ide.length, bere.length);
+    o.hapjet[vendi] = v;
+    o.vendet[vendi] = {
+      fjalite: gjitha.slice(0, FJALI_NE_TRUP).map((x) => prit(x.teksti, 92)),
+      numri: gjitha.length,
+      poshte: cfare ? `${cfare} ${TE[vendi]}.` : `Ende asnjë fjali ${TE[vendi]}.`,
+      // "Hape" for one, "Hapi" for more; when Duart holds sentences and done actions, the words name what opens.
+      veprimi: v === null ? '' : ide.length === 0 ? `${bere.length === 1 ? 'Hape' : 'Hapi'} te Rruga`
+        : `${ide.length === 1 ? 'Hape' : 'Hapi'}${bere.length === 0 ? '' : ide.length === 1 ? ' fjalinë' : ' fjalitë'} te Thesari`,
+    };
+  }
+  return o;
+}
+
+/** What a touch on the figure opens, from the page's word for it; null when there is nothing behind it (any more). */
+export function hapjaNgaFigura(cka: HapjaNgaFigura, d: TeDhenatEFigures, damar: boolean, trupi: TrupiIFigures | null): VeprimiIFigures | null {
+  switch (cka) {
+    case 'rruga': case 'biblioteka': case 'cilesimet': case 'thesari': return teVendi({ ku: cka });
+    case 'libri': return libriIMendimit(d).veprimi;
+    case 'qielli': return qielliIFigures(d, damar)?.veprimi ?? null;
+    case 'koka': case 'zemra': case 'barku': case 'duart': return trupi?.hapjet[cka] ?? null;
+    default: return null;
+  }
+}

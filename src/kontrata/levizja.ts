@@ -1,4 +1,4 @@
-// Contract: the phone's "reduce motion" setting. Owner: orchestrator. One hook for every screen.
+// Contract: the phone's "reduce motion" and "screen reader" settings, and how things arrive. Owner: orchestrator. One hook each, for every screen.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform } from 'react-native';
 import { KALIMI } from './tema';
@@ -11,6 +11,19 @@ export function useLevizjaEReduktuar(): boolean {
     AccessibilityInfo.isReduceMotionEnabled().then((v) => { if (gjalle) vendos(v); }, () => { if (gjalle) vendos(false); });
     const s = AccessibilityInfo.addEventListener('reduceMotionChanged', vendos);
     return () => { gjalle = false; s.remove(); };
+  }, []);
+  return e;
+}
+
+/** True while the phone's screen reader is on. Not asked on the web, where every browser answers yes; there the page's own buttons speak. */
+export function useLexuesiIEkranit(): boolean {
+  const [e, vendos] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    let gjalle = true;
+    AccessibilityInfo.isScreenReaderEnabled().then((v) => { if (gjalle) vendos(v); }, () => undefined);
+    const a = AccessibilityInfo.addEventListener('screenReaderChanged', vendos);
+    return () => { gjalle = false; a.remove(); };
   }, []);
   return e;
 }
