@@ -13,9 +13,9 @@ export function celesiIFigures(f: Omit<FiguraESkenes, 'pikat'>): string { return
 
 export const mesazhiIBojes = (f: PamjaEFigures): MesazhPerSkenen => ({ t: 'boja', pikat: f.pikat });
 export const mesazhiIFigures = (f: FiguraESkenes): MesazhPerSkenen => ({ t: 'figura', baza: f.baza, damare: f.damare, tingulli: f.tingulli });
-/** The event as the scene takes it: only ideas lift the figure in steam, and only a drop can lay the new gold. */
+/** The event as the scene takes it: only ideas lift the figure in steam, and only a drop that stays can lay the new gold. */
 export function mesazhiINgjarjes(n: NgjarjaEFigures, pas: PamjaEFigures): MesazhPerSkenen {
-  return { t: 'ngjarja', bien: n.bien, avull: n.frymezim, ari: n.damarIRi && n.bien.length > 0, castja: n.castja, pas };
+  return { t: 'ngjarja', bien: n.bien, avull: n.frymezim, ari: n.damarIRi && n.bien.some((p) => p.mbetet), castja: n.castja, pas };
 }
 
 /** The figure comes to rest before the reader's eyes; only then something falls into it. */

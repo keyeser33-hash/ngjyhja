@@ -6,7 +6,6 @@ import {
   MARKA_URES,
   PAS_PIKAVE_MS,
   emriVariantit,
-  fillimiIKremtimit,
   jsonSigurt,
   lexoNgaUra,
   ndertoSkriptinURes,
@@ -28,14 +27,6 @@ describe('pikatNeKode', () => {
     expect(pikatNeKode(['koka', 'x' as never, null as never, 'duart'])).toBe('KD');
     expect(pikatNeKode(null as never)).toBe('');
     expect(pikatNeKode(Array(80).fill('zemra'))).toHaveLength(PIKAT_MAKS);
-  });
-});
-
-describe('fillimiIKremtimit', () => {
-  test('at once without a drop, otherwise after the last one has reached its place', () => {
-    expect(fillimiIKremtimit(0)).toBe(0);
-    expect(fillimiIKremtimit(1)).toBe(HAPI_I_PIKAVE_MS + PAS_PIKAVE_MS);
-    expect(fillimiIKremtimit(3)).toBe(3 * HAPI_I_PIKAVE_MS + PAS_PIKAVE_MS);
   });
 });
 
@@ -79,9 +70,9 @@ describe('urdhriPerSkenen', () => {
 
   test('ngjarja carries the drops, the moment and the figure afterwards in the scene\'s own names', () => {
     const pas = { pikat: ['koka', 'zemra'] as Vendi[], baza: 'qetesi' as const, damare: 2 };
-    expect(urdhriPerSkenen({ t: 'ngjarja', bien: ['zemra'], avull: true, ari: true, castja: 'frymezim', pas })).toEqual({ k: 'ngjarja', bien: 'Z', avull: true, ari: true, v: 'idea', p: 'KZ', baza: 'today', damare: 2 });
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'zemra', mbetet: true }], avull: true, ari: true, castja: 'frymezim', pas })).toEqual({ k: 'ngjarja', bien: 'Z', avull: true, ari: true, v: 'idea', p: 'KZ', baza: 'today', damare: 2 });
     expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'kremtim', pas: { ...pas, baza: 'pritje', damare: 9 } })).toMatchObject({ bien: '', v: 'done', baza: 'away', damare: 4 });
-    expect(urdhriPerSkenen({ t: 'ngjarja', bien: ['duart'], avull: false, ari: false, castja: null, pas })).toMatchObject({ bien: 'D', v: '' });
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'duart', mbetet: true }], avull: false, ari: false, castja: null, pas })).toMatchObject({ bien: 'D', v: '' });
   });
 
   test('ngjarja without the figure afterwards, or with an unknown moment, is rejected', () => {
@@ -89,8 +80,18 @@ describe('urdhriPerSkenen', () => {
     expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'tjeter', pas: { pikat: [], baza: 'qetesi', damare: 0 } } as never)).toBeNull();
   });
 
-  test('dita keeps its two parts between 0 and 1 and its words plain', () => {
-    expect(urdhriPerSkenen({ t: 'dita', pjesa: 1.4, nga: NaN, etiketa: '  Sot 28\nnga 20 ' })).toEqual({ k: 'dita', pjesa: 1, nga: 0, etiketa: 'Sot 28 nga 20' });
+  test('ngjarja says with the letter whether a drop stays, and takes at most the four that fall', () => {
+    const pas = { pikat: ['koka'] as const, baza: 'qetesi' as const, damare: 0 };
+    const bie = (bien: unknown) => (urdhriPerSkenen({ t: 'ngjarja', bien, avull: true, ari: false, castja: null, pas } as never) as { bien: string }).bien;
+    expect(bie([{ vendi: 'koka', mbetet: false }, { vendi: 'duart', mbetet: true }])).toBe('kD');
+    expect(bie([{ vendi: 'gjetiu', mbetet: true }, null, 'x'])).toBe('');
+    expect(bie(Array(9).fill({ vendi: 'barku', mbetet: true }))).toBe('BBBB');
+    expect(bie('K')).toBe('');
+  });
+
+  test('dita keeps its part between 0 and 1, its day a day and its words plain', () => {
+    expect(urdhriPerSkenen({ t: 'dita', pjesa: 1.4, sot: '2026-12-22', etiketa: '  Sot 28\nnga 20 ' })).toEqual({ k: 'dita', pjesa: 1, sot: '2026-12-22', etiketa: 'Sot 28 nga 20' });
+    expect(urdhriPerSkenen({ t: 'dita', pjesa: NaN, sot: 'sot|1', etiketa: '' })).toEqual({ k: 'dita', pjesa: 0, sot: '', etiketa: '' });
   });
 
   test('ora null becomes the sun theme', () => {

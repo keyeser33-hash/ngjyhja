@@ -2,7 +2,7 @@
 // (src/bota/logjikaEMendimeve.ts), and the page script of the thoughts (src/bota/uraMendimet.ts). The old bottom card (kartaEFigures, PARA_E_PRITJES)
 // went with the menu on 22 Dec 2026: its intent is in qielliIFigures and hapjaNgaFigura below; the book thought is tested in bota-logjika.test.ts.
 import {
-  KOHA_E_RRESHTIT_MS, TEKSTI_I_DAMARIT, TEKSTI_I_PRITJES, dritaEDites, hapjaNgaFigura, qielliIFigures, rreshtiICastit, trupiIFigures, type TeDhenatEFigures,
+  KOHA_E_RRESHTIT_MS, TEKSTI_I_DAMARIT, TEKSTI_I_PRITJES, dritaEDites, hapjaNgaFigura, qielliIFigures, rreshtiICastit, rreshtiMeZe, trupiIFigures, type TeDhenatEFigures,
 } from '../src/bota/logjikaEMendimeve';
 import { skriptiIMendimeve } from '../src/bota/uraMendimet';
 import { CELESAT, jsonSigurt, lexoNgaUra, urdhriPerSkenen } from '../src/bota/ura';
@@ -198,7 +198,7 @@ describe('hapjaNgaFigura: what a touch on the figure opens', () => {
 });
 
 describe('rreshtiICastit: what the sky says while something happens to the figure', () => {
-  const n = (o: Partial<NgjarjaEFigures> = {}): NgjarjaEFigures => ({ castja: null, bien: ['duart'], frymezim: false, veprim: true, damarIRi: false, ...o });
+  const n = (o: Partial<NgjarjaEFigures> = {}): NgjarjaEFigures => ({ castja: null, bien: [{ vendi: 'duart', mbetet: true }], frymezim: false, veprim: true, damarIRi: false, ...o });
   test('a done action in the reader\'s own words, with the drop of its place; it is announced and opens nothing', () => {
     const r = rreshtiICastit(n(), ['Shkruaj hapin e parë']);
     expect(r).toEqual({ teksti: 'Shkruaj hapin e parë', poshte: 'E bëre. Boja ra te Duart.', vendi: 'duart' });
@@ -212,6 +212,9 @@ describe('rreshtiICastit: what the sky says while something happens to the figur
   test('new gold comes before a done action; a finished book keeps its own line; an idea alone has none', () => {
     expect(rreshtiICastit(n({ damarIRi: true, frymezim: true }), ['a'])).toEqual(DAMARI);
     expect(rreshtiICastit(n({ castja: 'kremtim' }), ['a'])).toBeNull();
+    expect(rreshtiICastit(n({ castja: 'kremtim', damarIRi: true }), ['a'])).toBeNull(); // the finished book has its own sentence in the sky
+    expect(rreshtiMeZe({ teksti: 'Ec 20 minuta', poshte: 'E bëre. Boja ra te Duart.', vendi: 'duart' })).toBe('Ec 20 minuta. E bëre. Boja ra te Duart.');
+    expect(rreshtiMeZe(DAMARI)).toBe(TEKSTI_I_DAMARIT);
     expect(rreshtiICastit(n({ veprim: false, frymezim: true, castja: 'frymezim' }), [])).toBeNull();
     expect(rreshtiICastit(n(), [])).toBeNull(); // done, then removed before the figure was seen
   });

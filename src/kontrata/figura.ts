@@ -1,10 +1,10 @@
 // Contract: phase 8, the living figure. Owner: orchestrator. The scene already holds these states (its own `MOODS`, the water's ice and
 // steam, the gold seams, the stone that grows); the app only decides WHEN, from the reading, and drives the scene's own controls from
 // outside. The scene file is never edited.
-import { pikatESkenes, type Pike } from './boja';
+import { bojaESkenes, pikatESkenes, type Pike } from './boja';
 import type { Vendi } from './mesazhet';
 import type { Id, Kur, Liber, Pozicioni } from './modeli';
-import { ditaVendore } from './ndihmese';
+import { VENDET, ditaVendore } from './ndihmese';
 import { eshtePaSkedar } from './kopja';
 import { gjendjaELibrit } from './plani';
 import type { VazoNeFushe } from './plani';
@@ -72,42 +72,31 @@ export function figuraNgaLeximi(g: Pick<GjurmetELeximit, 'seancat' | 'idete'>, t
 }
 
 /** What the figure last showed, kept in the preferences (`Preferencat.figura`) so a moment plays once, also across app restarts.
- *  `veprime` came with 1.6.0: missing (an older version wrote it), the actions done so far count as seen. */
-export interface FiguraEPare { ide: number; mbaruar: Kur | null; damare: number; veprime?: number; }
+ *  `veprime`, `kur` and `baza` came with 1.6.0. `kur`: when the figure was last in sight; `baza`: how it stood then. Missing (an older version
+ *  wrote it), the counts say what is new, and the actions done so far count as seen. */
+export interface FiguraEPare { ide: number; mbaruar: Kur | null; damare: number; veprime?: number; kur?: Kur; baza?: GjendjaBaze; }
 
 /** What is true now, to compare with FiguraEPare: all ideas caught, the latest "read" mark on the shelf, the seams, all actions done. */
-export interface FiguraTani { ide: number; mbaruar: Kur | null; damare: number; veprime: number; }
+export type FiguraTani = Required<FiguraEPare>;
 
-export interface NgjarjetEFigures {
-  /** A book was marked read since the figure was last seen: Kremtim (it wins over Frymëzim). */
-  kremtim: boolean;
-  /** Ideas were caught since: Frymëzim. */
-  frymezim: boolean;
-  /** Actions were done since: their drops fall to Duart. */
-  veprim: boolean;
-  /** A new gold seam: the figure says "U ktheve. Pauza mbeti te ti si damar ari." */
-  damarIRi: boolean;
-}
-
-/** Compares what the figure last showed with now. With nothing seen before (first run, or after an update) nothing plays: the present
- *  is simply taken as seen. Fewer ideas or done actions (some removed) is not an event. */
-export function ngjarjetEFigures(pare: FiguraEPare | null, tani: FiguraTani): NgjarjetEFigures {
-  if (!pare) return { kremtim: false, frymezim: false, veprim: false, damarIRi: false };
-  const kremtim = !!tani.mbaruar && (!pare.mbaruar || tani.mbaruar > pare.mbaruar);
-  return { kremtim, frymezim: tani.ide > pare.ide, veprim: pare.veprime !== undefined && tani.veprime > pare.veprime, damarIRi: tani.damare > pare.damare };
-}
-
-/** Everything about the figure that lasts: its drops (as the scene draws them, `pikatESkenes`), its state and its gold. */
+/** Everything about the figure that lasts: its drops (as the scene draws them, `bojaESkenes`), its state and its gold. */
 export interface PamjaEFigures { pikat: Vendi[]; baza: GjendjaBaze; damare: number; }
+
+/** A drop that falls now. `mbetet`: it stays in the body as ink of its own. A full body takes some drops in without room for them
+ *  (`bojaESkenes`): these fall as light and leave nothing that would be gone at the next opening. */
+export interface PikaQeBie { vendi: Vendi; mbetet: boolean; }
 
 /** Something new since the figure was last in sight. It is shown once, before the reader's eyes, and brings the figure from `para` to `pas`. */
 export interface NgjarjaEFigures {
+  /** A book was marked read: Kremtim, which wins over Frymëzim (ideas were caught). */
   castja: Castja | null;
-  /** The drops that fall now, oldest first, by the place they fall to: the newest ideas and done actions, at most PIKA_QE_BIEN. */
-  bien: Vendi[];
-  /** Ideas are among them: the figure rises in steam. Done actions alone fall without it. */
+  /** The drops that fall now, oldest first: the newest ideas and done actions, at most PIKA_QE_BIEN. */
+  bien: PikaQeBie[];
+  /** Ideas were caught: the figure rises in steam. Done actions alone fall without it. */
   frymezim: boolean;
+  /** The drop of a done action is among those that fall. */
   veprim: boolean;
+  /** A new gold seam: the figure says "U ktheve. Pauza mbeti te ti si damar ari." */
   damarIRi: boolean;
 }
 /** More drops at once are a shower nobody can follow: the older ones are already in the body when the last ones fall. */
@@ -122,31 +111,67 @@ export interface KrahasimiIFigures {
   pas: PamjaEFigures;
   para: PamjaEFigures;
   ngjarja: NgjarjaEFigures | null;
+  /** How many actions were done since the figure was last in sight (also those whose drop does not fall now). */
+  veprimeTeReja: number;
 }
 
-/** The figure now, the figure the reader last saw, and what happened in between (rules 48 and 104 to 107). */
+const saPerVend = (p: readonly Vendi[]) => VENDET.map(({ vendi }) => p.filter((v) => v === vendi).length).join('|');
+
+/**
+ * The figure now, the figure the reader last saw, and what happened in between (rules 48 and 104 to 107).
+ * With nothing seen before (first run, or after an update) nothing plays: the present is simply taken as seen. Ideas or actions removed since are
+ * no event either. What is new came after the figure was last in sight; when the phone's clock went back since, or an older version wrote what
+ * was seen, the counts say how many are new. Something dated in the future is in the body at once and never falls again and again.
+ */
 export function krahasoFiguren(pare: FiguraEPare | null, g: GjurmetELeximit, mbaruar: Kur | null, koha: Date): KrahasimiIFigures {
-  const f = figuraNgaLeximi(g, koha);
-  const tani: FiguraTani = { ide: g.idete.length, mbaruar, damare: f.damare, veprime: g.veprimet.length };
-  // The newest ones are those beyond the number already seen: both lists come oldest first.
-  const ideReja = pare ? pare.ide : tani.ide, veprimeReja = pare?.veprime ?? tani.veprime;
+  const f = figuraNgaLeximi(g, koha), kur = koha.toISOString();
+  const tani: FiguraTani = { ide: g.idete.length, mbaruar, damare: f.damare, veprime: g.veprimet.length, kur, baza: f.baza };
+  const teReja = (kohet: readonly Kur[], sa: number | undefined): Set<number> => {
+    if (!pare || sa === undefined) return new Set();
+    const deriTani = kohet.map((k, i) => ({ k, i })).filter((x) => x.k <= kur); // oldest first
+    const nga = pare.kur;
+    if (nga !== undefined && nga <= kur) return new Set(deriTani.filter((x) => x.k > nga).map((x) => x.i));
+    return new Set(kohet.length > sa ? deriTani.slice(-(kohet.length - sa)).map((x) => x.i) : []);
+  };
+  const ideReja = teReja(g.idete.map((i) => i.kur), pare?.ide), veprimeReja = teReja(g.veprimet, pare?.veprime);
   const te: (Pike & { eRe: boolean })[] = [
-    ...g.idete.map((i, k) => ({ kur: i.kur, vendi: i.vendi, lloji: 'ide' as const, eRe: k >= ideReja })),
-    ...g.veprimet.map((kur, k) => ({ kur, vendi: 'duart' as const, lloji: 'veprim' as const, eRe: k >= veprimeReja })),
+    ...g.idete.map((i, k) => ({ kur: i.kur, vendi: i.vendi, lloji: 'ide' as const, eRe: ideReja.has(k) })),
+    ...g.veprimet.map((k, i) => ({ kur: k, vendi: 'duart' as const, lloji: 'veprim' as const, eRe: veprimeReja.has(i) })),
   ].sort((a, b) => (a.kur < b.kur ? -1 : a.kur > b.kur ? 1 : 0));
-  const pikat = te.map((p) => p.vendi);
-  const pas: PamjaEFigures = { pikat: pikatESkenes(pikat), baza: f.baza, damare: f.damare };
-  const n = ngjarjetEFigures(pare, tani);
-  if (!n.kremtim && !n.frymezim && !n.veprim && !n.damarIRi) return { tani, pikat, pas, para: pas, ngjarja: null };
+  const pikat = te.map((p) => p.vendi), boja = bojaESkenes(pikat);
+  const pas: PamjaEFigures = { pikat: boja.pikat, baza: f.baza, damare: f.damare };
+  const kremtim = !!pare && !!mbaruar && (!pare.mbaruar || mbaruar > pare.mbaruar), frymezim = ideReja.size > 0;
+  const damarIRi = !!pare && f.damare > pare.damare;
+  if (!pare || (!kremtim && !frymezim && veprimeReja.size === 0 && !damarIRi)) return { tani, pikat, pas, para: pas, ngjarja: null, veprimeTeReja: 0 };
   const teRejat = te.filter((p) => p.eRe).slice(-PIKA_QE_BIEN);
-  const bien = teRejat.map((p) => p.vendi);
-  // Without a drop that falls nothing can lay the gold in sight: the figure then has it from the start, as before 1.6.0.
-  const ariRritet = n.damarIRi && bien.length > 0;
+  const pikatPara = pikatESkenes(te.filter((p) => !teRejat.includes(p)).map((p) => p.vendi));
+  const mbeten = teRejat.filter((p) => boja.mbetet[te.indexOf(p)]);
+  // What falls must be what stays: the drops that enter the body bring it from the one list to the other, or none of them does.
+  const sakte = saPerVend([...pikatPara, ...mbeten.map((p) => p.vendi)]) === saPerVend(pas.pikat);
+  const bien = teRejat.map((p) => ({ vendi: p.vendi, mbetet: sakte && mbeten.includes(p) }));
+  // Only a drop that stays can lay the gold in sight: without one the figure has it from the start, as before 1.6.0.
+  const ariRritet = damarIRi && bien.some((p) => p.mbetet);
+  // Ice before the drop only for someone who last saw ice, or who has been away long enough to have it: a figure seen melted never freezes again.
+  const larg = !pare.kur || !pare.baza || diteNdermjet(ditaVendore(new Date(pare.kur)), ditaVendore(koha)) >= DITE_PER_PRITJE;
+  const neAkull = f.baza === 'pritje' || (frymezim && bien.length > 0 && (pare.baza === 'pritje' || (ariRritet && larg)));
   return {
     tani, pikat, pas,
-    para: { pikat: pikatESkenes(te.filter((p) => !teRejat.includes(p)).map((p) => p.vendi)), baza: ariRritet ? 'pritje' : f.baza, damare: ariRritet ? f.damare - 1 : f.damare },
-    ngjarja: { castja: n.kremtim ? 'kremtim' : n.frymezim ? 'frymezim' : null, bien, frymezim: n.frymezim, veprim: n.veprim, damarIRi: n.damarIRi },
+    para: { pikat: pikatPara, baza: neAkull ? 'pritje' : 'qetesi', damare: ariRritet ? f.damare - 1 : f.damare },
+    ngjarja: { castja: kremtim ? 'kremtim' : frymezim ? 'frymezim' : null, bien, frymezim, veprim: teRejat.some((p) => p.lloji === 'veprim'), damarIRi },
+    veprimeTeReja: veprimeReja.size,
   };
+}
+
+/** What to keep as seen when there is nothing to show, or null when what is kept already says it. `nePamje`: the figure stands in front; behind a
+ *  place it is not looked at, so when and how it was last in sight stay as they were. */
+export function shenimiIPare(pare: FiguraEPare | null, tani: FiguraTani, nePamje: boolean): FiguraEPare | null {
+  if (!pare) return tani;
+  const dita = (k: Kur | undefined) => (k ? ditaVendore(new Date(k)) : '');
+  const njesoj = pare.ide === tani.ide && pare.mbaruar === tani.mbaruar && pare.damare === tani.damare && pare.veprime === tani.veprime;
+  if (njesoj && (!nePamje || (pare.baza === tani.baza && dita(pare.kur) === dita(tani.kur)))) return null;
+  if (nePamje) return tani;
+  const { ide, mbaruar, damare, veprime } = tani;
+  return { ide, mbaruar, damare, veprime, ...(pare.kur ? { kur: pare.kur } : {}), ...(pare.baza ? { baza: pare.baza } : {}) };
 }
 
 /**

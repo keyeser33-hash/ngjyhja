@@ -1,6 +1,6 @@
 // Pure logic of the settings screen and the first steps (phase 7): no React, no I/O. Tested in __tests__/ekranet-cilesimet.test.ts and ekranet-hapat.test.ts.
 import { oraSiTekst, type GjendjaEKujteses, type OraEKujteses, type Preferencat } from '../kontrata/aplikacioni';
-import { PIKA_PER_DIAMANTIN, PIKA_PER_KRISTALIN, PIKA_PER_NGJYREN, guriNgaPikat, pikatESkenes } from '../kontrata/boja';
+import { PIKA_PER_DIAMANTIN, PIKA_PER_KRISTALIN, PIKA_PER_NGJYREN, guriNgaPikat } from '../kontrata/boja';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Kur } from '../kontrata/modeli';
@@ -130,8 +130,7 @@ const GURI_I_VENDIT: Record<Vendi, string> = { koka: 'safir', zemra: 'rubin', ba
 export function rreshtiIGurit(pikat: readonly Vendi[] | null): { titulli: string; pershkrimi: string } | null {
   if (pikat === null) return null;
   const n = pikat.length;
-  const teVizatuar = pikatESkenes(pikat);
-  const guri = guriNgaPikat(teVizatuar);
+  const guri = guriNgaPikat(pikat); // the scene shows the same one (rule 104)
   const diamanti = `Diamanti vjen kur të katër vendet të jenë në ekuilibër${n < PIKA_PER_DIAMANTIN ? `, pas ${PIKA_PER_DIAMANTIN} pikave: edhe ${PIKA_PER_DIAMANTIN - n}` : ''}.`;
   switch (guri.lloji) {
     case 'pa':
@@ -143,10 +142,10 @@ export function rreshtiIGurit(pikat: readonly Vendi[] | null): { titulli: string
         ? `Erdhi me pikën e ${PIKA_PER_KRISTALIN}-të. Pas ${PIKA_PER_NGJYREN} pikave guri merr ngjyrën e vendit që kryeson: edhe ${PIKA_PER_NGJYREN - n}.`
         : `Asnjë vend nuk kryeson ende. Kur njëri merr kryet, guri merr ngjyrën e tij. ${diamanti}` };
     case 'ngjyre': {
-      const sa = (v: Vendi) => teVizatuar.filter((x) => x === v).length;
+      const sa = (v: Vendi) => pikat.filter((x) => x === v).length;
       const iFundit = VENDET.map((v) => v.vendi).reduce((a, b) => (sa(b) < sa(a) ? b : a));
       return { titulli: `Guri yt: ujë dhe ${GURI_I_VENDIT[guri.vendi]}`, pershkrimi: `${emriIVendit(guri.vendi)} ${guri.vendi === 'duart' ? 'kryesojnë' : 'kryeson'}. ${diamanti} Më pak bojë ka te ${emriIVendit(iFundit)}.` };
     }
-    case 'diamant': return { titulli: 'Guri yt: ujë dhe diamant', pershkrimi: 'Të katër vendet janë në ekuilibër.' };
+    case 'diamant': return { titulli: 'Guri yt: ujë dhe diamant', pershkrimi: 'Të katër vendet arritën ekuilibrin.' };
   }
 }

@@ -1,12 +1,17 @@
 // What is new since the figure was last in sight (krahasoFiguren in src/kontrata/figura.ts, rules 48 and 104 to 107). The clock is Europe/Tirane.
-import { PIKA_QE_BIEN, krahasoFiguren, type FiguraEPare, type GjurmetELeximit } from '../src/kontrata/figura';
+import { PIKA_QE_BIEN, krahasoFiguren, shenimiIPare, type FiguraEPare, type GjurmetELeximit } from '../src/kontrata/figura';
+import { bojaESkenes, guriNgaPikat } from '../src/kontrata/boja';
 import type { Vendi } from '../src/kontrata/mesazhet';
 
 const TANI = new Date(2026, 11, 22, 12, 0);
 const dite = (d: number, ora = 10) => new Date(2026, 11, d, ora, 0).toISOString();
 const ide = (d: number, vendi: Vendi, ora = 10) => ({ kur: dite(d, ora), vendi });
 const g = (o: Partial<GjurmetELeximit> = {}): GjurmetELeximit => ({ seancat: [dite(20), dite(21), dite(22)], idete: [], veprimet: [], ...o });
+/** As 1.6.0 wrote it at first and older versions do: counts, no moment. */
 const pare = (o: Partial<FiguraEPare> = {}): FiguraEPare => ({ ide: 0, mbaruar: null, damare: 0, veprime: 0, ...o });
+/** Seen at a moment, calm unless said otherwise. */
+const paKur = (kur: string, o: Partial<FiguraEPare> = {}): FiguraEPare => pare({ kur, baza: 'qetesi', ...o });
+const mbet = (...v: Vendi[]) => v.map((vendi) => ({ vendi, mbetet: true }));
 
 describe('krahasoFiguren', () => {
   test('nothing seen before: the present is taken as seen, the figure stands as it is now', () => {
@@ -14,7 +19,7 @@ describe('krahasoFiguren', () => {
     expect(k.ngjarja).toBeNull();
     expect(k.para).toEqual(k.pas);
     expect(k.pas).toEqual({ pikat: ['koka', 'zemra', 'duart'], baza: 'qetesi', damare: 0 });
-    expect(k.tani).toEqual({ ide: 2, mbaruar: dite(20), damare: 0, veprime: 1 });
+    expect(k.tani).toEqual({ ide: 2, mbaruar: dite(20), damare: 0, veprime: 1, kur: TANI.toISOString(), baza: 'qetesi' });
   });
   test('ideas and done actions are drops in the order they came', () => {
     const k = krahasoFiguren(null, g({ idete: [ide(20, 'barku'), ide(22, 'koka')], veprimet: [dite(21)] }), null, TANI);
@@ -22,30 +27,30 @@ describe('krahasoFiguren', () => {
   });
   test('a new idea falls: until it is shown the figure stands without it', () => {
     const k = krahasoFiguren(pare({ ide: 1 }), g({ idete: [ide(21, 'koka'), ide(22, 'zemra')] }), null, TANI);
-    expect(k.ngjarja).toEqual({ castja: 'frymezim', bien: ['zemra'], frymezim: true, veprim: false, damarIRi: false });
+    expect(k.ngjarja).toEqual({ castja: 'frymezim', bien: mbet('zemra'), frymezim: true, veprim: false, damarIRi: false });
     expect(k.para.pikat).toEqual(['koka']);
     expect(k.pas.pikat).toEqual(['koka', 'zemra']);
   });
   test('a done action falls to Duart without a moment of its own', () => {
     const k = krahasoFiguren(pare({ ide: 1 }), g({ idete: [ide(21, 'koka')], veprimet: [dite(22)] }), null, TANI);
-    expect(k.ngjarja).toEqual({ castja: null, bien: ['duart'], frymezim: false, veprim: true, damarIRi: false });
+    expect(k.ngjarja).toEqual({ castja: null, bien: mbet('duart'), frymezim: false, veprim: true, damarIRi: false });
   });
   test('a finished book wins the moment; the idea caught with it still falls, in steam', () => {
     const k = krahasoFiguren(pare({ ide: 1 }), g({ idete: [ide(21, 'koka'), ide(22, 'zemra')] }), dite(22, 11), TANI);
-    expect(k.ngjarja).toMatchObject({ castja: 'kremtim', bien: ['zemra'], frymezim: true });
+    expect(k.ngjarja).toMatchObject({ castja: 'kremtim', bien: mbet('zemra'), frymezim: true });
   });
   test('only the last few fall: the older ones are already in the body', () => {
     const idete = Array.from({ length: 9 }, (_, i) => ide(22, (['koka', 'zemra', 'barku', 'duart'] as const)[i % 4], 1 + i));
     const k = krahasoFiguren(pare({ ide: 2 }), g({ idete }), null, TANI);
     expect(PIKA_QE_BIEN).toBe(4);
-    expect(k.ngjarja?.bien).toEqual(['zemra', 'barku', 'duart', 'koka']);
+    expect(k.ngjarja?.bien).toEqual(mbet('zemra', 'barku', 'duart', 'koka'));
     expect(k.para.pikat).toHaveLength(5);
   });
   test('back after a pause with an idea: ice and the old gold until the drop falls', () => {
     const k = krahasoFiguren(pare({ ide: 1 }), { seancat: [dite(10), dite(22)], idete: [ide(10, 'koka'), ide(22, 'barku')], veprimet: [] }, null, TANI);
     expect(k.para).toEqual({ pikat: ['koka'], baza: 'pritje', damare: 0 });
     expect(k.pas).toEqual({ pikat: ['koka', 'barku'], baza: 'qetesi', damare: 1 });
-    expect(k.ngjarja).toMatchObject({ bien: ['barku'], damarIRi: true });
+    expect(k.ngjarja).toMatchObject({ bien: mbet('barku'), damarIRi: true });
   });
   test('new gold without a drop that could lay it stands there from the start', () => {
     const k = krahasoFiguren(pare({ ide: 2 }), { seancat: [dite(10), dite(22)], idete: [ide(10, 'koka'), ide(22, 'barku')], veprimet: [] }, null, TANI);
@@ -55,7 +60,7 @@ describe('krahasoFiguren', () => {
   test('ice with an idea caught before it (the figure was not looked at for days): it falls, and the figure waits again afterwards', () => {
     const k = krahasoFiguren(pare({ ide: 1 }), { seancat: [dite(14), dite(15)], idete: [ide(14, 'koka'), ide(15, 'barku')], veprimet: [] }, null, TANI);
     expect([k.para.baza, k.pas.baza, k.para.damare, k.pas.damare]).toEqual(['pritje', 'pritje', 0, 0]);
-    expect(k.ngjarja).toMatchObject({ bien: ['barku'], damarIRi: false });
+    expect(k.ngjarja).toMatchObject({ bien: mbet('barku'), damarIRi: false });
   });
   test('what 1.5 remembered has no done actions: they count as seen, and nothing falls', () => {
     const k = krahasoFiguren({ ide: 1, mbaruar: null, damare: 0 }, g({ idete: [ide(21, 'koka')], veprimet: [dite(20), dite(21)] }), null, TANI);
@@ -66,5 +71,102 @@ describe('krahasoFiguren', () => {
     const k = krahasoFiguren(pare({ ide: 3 }), g({ idete: [ide(21, 'koka')] }), null, TANI);
     expect(k.ngjarja).toBeNull();
     expect(k.para.pikat).toEqual(['koka']);
+  });
+
+  test('a read mark is a Kremtim only when it is newer than the one seen; the first one ever is one too', () => {
+    const k = (seen: string | null, tani: string | null) => krahasoFiguren(pare({ mbaruar: seen }), g(), tani, TANI).ngjarja?.castja ?? null;
+    expect([k(dite(20), dite(21)), k(dite(20), dite(20)), k(dite(20), dite(19)), k(null, dite(21)), k(null, null), k(dite(20), null)]).toEqual(['kremtim', null, null, 'kremtim', null, null]);
+  });
+
+  test('new is what came after the figure was last in sight, whatever was removed meanwhile', () => {
+    const k = krahasoFiguren(paKur(dite(22, 9), { ide: 2 }), g({ idete: [ide(20, 'koka'), ide(22, 'barku')] }), null, TANI);
+    expect(k.ngjarja?.bien).toEqual(mbet('barku')); // one of the two old ones was deleted: the count alone says that nothing is new
+    const v = krahasoFiguren(paKur(dite(22, 9), { veprime: 1 }), g({ veprimet: [dite(21), dite(22)] }), null, TANI);
+    expect([v.ngjarja?.bien, v.veprimeTeReja]).toEqual([mbet('duart'), 1]);
+  });
+  test('an idea dated in the future is in the body at once, and never falls in place of a new one', () => {
+    const idete = [ide(21, 'koka'), ide(22, 'barku'), { kur: new Date(2027, 5, 1).toISOString(), vendi: 'zemra' as const }];
+    expect(krahasoFiguren(paKur(dite(22, 11), { ide: 3 }), g({ idete }), null, TANI).ngjarja).toBeNull();
+    expect(krahasoFiguren(paKur(dite(22, 9), { ide: 2 }), g({ idete }), null, TANI).ngjarja?.bien).toEqual(mbet('barku'));
+    expect(krahasoFiguren(pare({ ide: 2 }), g({ idete }), null, TANI).ngjarja?.bien).toEqual(mbet('barku')); // also by count
+  });
+  test('the phone\'s clock went back since: the counts say what is new', () => {
+    const k = krahasoFiguren(paKur(new Date(2027, 5, 1).toISOString(), { ide: 1 }), g({ idete: [ide(21, 'koka'), ide(22, 'zemra')] }), null, TANI);
+    expect(k.ngjarja?.bien).toEqual(mbet('zemra'));
+  });
+
+  describe('ice before the drop', () => {
+    const kthim = (o: Partial<GjurmetELeximit> = {}): GjurmetELeximit => ({ seancat: [dite(10), dite(22, 8)], idete: [ide(10, 'koka'), ide(22, 'barku', 11)], veprimet: [], ...o });
+    test('the ice was seen: it stands there until the drop falls', () => {
+      expect(krahasoFiguren(paKur(dite(20), { ide: 1, baza: 'pritje' }), kthim(), null, TANI).para).toEqual({ pikat: ['koka'], baza: 'pritje', damare: 0 });
+    });
+    test('melted by reading and seen so this morning: it does not freeze again, and the gold still grows with the idea', () => {
+      const k = krahasoFiguren(paKur(dite(22, 9), { ide: 1 }), kthim(), null, TANI);
+      expect(k.para).toEqual({ pikat: ['koka'], baza: 'qetesi', damare: 0 });
+      expect([k.pas.damare, k.ngjarja?.damarIRi]).toEqual([1, true]);
+    });
+    test('last seen calm before the pause: the ice it had meanwhile is there', () => {
+      expect(krahasoFiguren(paKur(dite(10, 11), { ide: 1 }), kthim(), null, TANI).para.baza).toBe('pritje');
+    });
+    test('with every seam laid already the ice still waits for the drop', () => {
+      const seancat = [1, 5, 9, 13, 17, 22].map((d) => dite(d, 8)), idete = [1, 5, 9, 13, 17].map((d) => ide(d, 'koka'));
+      const k = krahasoFiguren(paKur(dite(21), { ide: 5, damare: 4, baza: 'pritje' }), { seancat, idete: [...idete, ide(22, 'zemra', 11)], veprimet: [] }, null, TANI);
+      expect([k.para.baza, k.pas.baza, k.para.damare, k.pas.damare, k.ngjarja?.damarIRi]).toEqual(['pritje', 'qetesi', 4, 4, false]);
+    });
+  });
+
+  test('an action done before four later ideas is in the body already: its drop does not fall, and nothing says so', () => {
+    const k = krahasoFiguren(paKur(dite(22, 1)), g({ veprimet: [dite(22, 2)], idete: [3, 4, 5, 6].map((o) => ide(22, 'koka', o)) }), null, TANI);
+    expect([k.ngjarja?.bien, k.ngjarja?.veprim, k.veprimeTeReja]).toEqual([mbet('koka', 'koka', 'koka', 'koka'), false, 1]);
+    expect(k.para.pikat).toEqual(['duart']);
+  });
+});
+
+describe('what falls is what stays', () => {
+  // Thousands of readers, each with their own leaning, long after the last stone: the figure the scene holds after the event must be `pas`.
+  const V: Vendi[] = ['koka', 'zemra', 'barku', 'duart'];
+  const nr = (p: readonly Vendi[]) => V.map((v) => p.filter((x) => x === v).length).join('|');
+  test('either the drops bring the figure to what it is now, with the same stone, or they fall as light only', () => {
+    let x = 11;
+    const r = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+    let mbeten = 0, drite = 0;
+    for (let k = 0; k < 600; k++) {
+      const w = V.map(() => 0.05 + r() ** 2), n = 1 + Math.floor(r() * 260), reja = 1 + Math.floor(r() * 5);
+      const idete = Array.from({ length: n + reja }, (_, i) => { let q = r() * w.reduce((a, b) => a + b); return { kur: new Date(2026, 5, 1, 0, i).toISOString(), vendi: V.find((__, j) => (q -= w[j]) <= 0) ?? 'duart' }; });
+      const c = krahasoFiguren(paKur(idete[n - 1].kur, { ide: n }), g({ idete }), null, TANI);
+      const teMbetura = c.ngjarja!.bien.filter((p) => p.mbetet).map((p) => p.vendi), neSkene = [...c.para.pikat, ...teMbetura];
+      expect(guriNgaPikat(c.pas.pikat)).toEqual(guriNgaPikat(c.pikat));
+      if (teMbetura.length > 0) { mbeten++; expect(nr(neSkene)).toBe(nr(c.pas.pikat)); expect(guriNgaPikat(neSkene)).toEqual(guriNgaPikat(c.pas.pikat)); } else drite++;
+      expect(neSkene.length).toBeLessThanOrEqual(60); // the scene throws its first drop away beyond its room
+    }
+    expect(mbeten).toBeGreaterThan(50); expect(drite).toBeGreaterThan(50); // both ways came up
+  });
+  test('gold that no staying drop could lay stands there from the start', () => {
+    // 60 drops: no room. Seen calm, a pause, and an idea on the return.
+    const idete = [...Array.from({ length: 900 }, (_, i) => ({ kur: new Date(2026, 10, 1, 0, i).toISOString(), vendi: V[i % 4] })), ide(22, 'koka', 11)];
+    const k = krahasoFiguren(paKur(dite(1, 20), { ide: 900 }), { seancat: [dite(22, 10)], idete, veprimet: [] }, null, TANI);
+    expect(bojaESkenes(k.pikat).mbetet.at(-1)).toBe(false);
+    expect([k.ngjarja?.bien, k.ngjarja?.damarIRi, k.para.damare, k.pas.damare]).toEqual([[{ vendi: 'koka', mbetet: false }], true, 1, 1]);
+  });
+});
+
+describe('shenimiIPare: what to keep as seen when nothing is new', () => {
+  const tani = krahasoFiguren(null, g({ idete: [ide(21, 'koka')] }), null, TANI).tani;
+  test('the first time everything is kept; the same day and state again, nothing is written', () => {
+    expect(shenimiIPare(null, tani, false)).toEqual(tani);
+    expect(shenimiIPare({ ...tani, kur: dite(22, 9) }, tani, true)).toBeNull();
+  });
+  test('another day or another state in front of the reader is kept; behind a place it is not seen', () => {
+    expect(shenimiIPare({ ...tani, kur: dite(21) }, tani, true)).toEqual(tani);
+    expect(shenimiIPare({ ...tani, baza: 'pritje' }, tani, true)).toEqual(tani);
+    expect(shenimiIPare({ ...tani, kur: dite(21), baza: 'pritje' }, tani, false)).toBeNull();
+  });
+  test('something removed is kept, also from a place, without saying that the figure was looked at', () => {
+    expect(shenimiIPare({ ...tani, ide: 4, kur: dite(20), baza: 'pritje' }, tani, false)).toEqual({ ...tani, kur: dite(20), baza: 'pritje' });
+  });
+  test('what an older version kept gets its moment only in front of the reader', () => {
+    expect(shenimiIPare(pare({ ide: 1 }), tani, true)).toEqual(tani);
+    expect(shenimiIPare(pare({ ide: 1 }), tani, false)).toBeNull();
+    expect(shenimiIPare(pare({ ide: 4 }), tani, false)).toEqual({ ide: 1, mbaruar: null, damare: 0, veprime: 0 });
   });
 });

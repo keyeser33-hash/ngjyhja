@@ -1,8 +1,8 @@
 // Pure logic of the bridge between the app and the 3D scene. No React, no native modules: unit testable.
 // The scene file is never edited. Everything here either drives the scene's own page controls (live) or
 // writes the keys the scene reads when it starts (then the host restarts the page).
-import { DAMARET_MAKS, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
-import type { PamjaEFigures } from '../kontrata/figura';
+import { DAMARET_MAKS, PIKA_QE_BIEN, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
+import type { PamjaEFigures, PikaQeBie } from '../kontrata/figura';
 import { PIKAT_MAKS } from '../kontrata/boja';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena } from '../kontrata/mesazhet';
 import { VENDET, kufizo01 } from '../kontrata/ndihmese';
@@ -45,8 +45,6 @@ export const HUMBJA_E_RE_MS = 60_000;
 export const HAPI_I_PIKAVE_MS = 900;
 /** A Kremtim comes after the last drop has reached its place. */
 export const PAS_PIKAVE_MS = 1600;
-/** When a Kremtim starts after an event with this many drops (the phone's vibration goes with it). */
-export function fillimiIKremtimit(pika: number): number { return pika > 0 ? pika * HAPI_I_PIKAVE_MS + PAS_PIKAVE_MS : 0; }
 
 /** The scene's own material keys (MAT in its sources). */
 export const LENDET = 'qwkdrftslmhubnaoje';
@@ -61,11 +59,12 @@ export type Urdhri =
   | { k: 'diag'; v: boolean }
   /** `baza`: the scene's own mood name ('today' = Qetësi, 'away' = Pritje). */
   | { k: 'figura'; baza: 'today' | 'away'; damare: number; tingulli: boolean }
-  /** What is new, shown before the reader's eyes: the drops of `bien` one by one, then the moment `v`, the scene's own mood name ('idea' = Frymëzim,
-   *  'done' = Kremtim, '' = none). `p`, `baza`, `damare`: the figure afterwards. */
+  /** What is new, shown before the reader's eyes: the drops of `bien` one by one (a capital letter: it stays in the body; a small one: it falls as
+   *  light only), then the moment `v`, the scene's own mood name ('idea' = Frymëzim, 'done' = Kremtim, '' = none). `p`, `baza`, `damare`: the
+   *  figure afterwards. */
   | { k: 'ngjarja'; bien: string; avull: boolean; ari: boolean; v: 'idea' | 'done' | ''; p: string; baza: 'today' | 'away'; damare: number }
   // The app without a menu (uraMendimet.ts): these go to the bridge's second part. Every text is plain, cleaned and cut here.
-  | { k: 'dita'; pjesa: number; nga: number; etiketa: string }
+  | { k: 'dita'; pjesa: number; sot: string; etiketa: string }
   | { k: 'mendimet'; emrat: Record<Mendimi, EmriIMendimit>; lesho: string; mesimi: string }
   | { k: 'qielli'; fjalia: FjaliaNeQiell | null }
   | { k: 'trupi'; vendet: Record<Vendi, VendiITrupit> }
@@ -75,6 +74,11 @@ export type Urdhri =
 /** Drops as the page takes them: one letter each, at most as many as the scene keeps. Anything that is not a place is left out. */
 export function pikatNeKode(pikat: readonly Vendi[]): string {
   return (Array.isArray(pikat) ? pikat : []).map((v) => KODI_VENDIT[v as Vendi] ?? '').join('').slice(0, PIKAT_MAKS);
+}
+
+/** The drops that fall, one letter each: capital when the drop stays in the body. */
+function bieNeKode(bien: readonly PikaQeBie[]): string {
+  return (Array.isArray(bien) ? bien : []).slice(0, PIKA_QE_BIEN).map((p: PikaQeBie) => { const k: string = KODI_VENDIT[p?.vendi] ?? ''; return p?.mbetet === true ? k : k.toLowerCase(); }).join('');
 }
 
 /** An hour 0-24 -> the scene's nearest fixed theme. null -> 'sun' (the scene follows the real clock). Approximate [S]. */
@@ -137,7 +141,7 @@ function urdhriINgjarjes(m: Extract<MesazhPerSkenen, { t: 'ngjarja' }>): Urdhri 
   const baza = gjendjaESkenes(m.pas?.baza), damare = damareSigurt(m.pas?.damare);
   const v = m.castja === 'frymezim' ? 'idea' : m.castja === 'kremtim' ? 'done' : m.castja === null ? '' : null;
   if (baza === null || damare === null || v === null) return null;
-  return { k: 'ngjarja', bien: pikatNeKode(m.bien), avull: m.avull === true, ari: m.ari === true, v, p: pikatNeKode(m.pas.pikat), baza, damare };
+  return { k: 'ngjarja', bien: bieNeKode(m.bien), avull: m.avull === true, ari: m.ari === true, v, p: pikatNeKode(m.pas.pikat), baza, damare };
 }
 
 /** Typed app message -> bridge order, or null when the message is not valid. */
@@ -155,7 +159,7 @@ export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
       return baza === null || damare === null || typeof m.tingulli !== 'boolean' ? null : { k: 'figura', baza, damare, tingulli: m.tingulli };
     }
     case 'ngjarja': return urdhriINgjarjes(m);
-    case 'dita': return { k: 'dita', pjesa: kufizo01(m.pjesa), nga: kufizo01(m.nga), etiketa: tekstPerFaqen(m.etiketa) };
+    case 'dita': return { k: 'dita', pjesa: kufizo01(m.pjesa), sot: /^\d{4}-\d\d-\d\d$/.test(String(m.sot)) ? m.sot : '', etiketa: tekstPerFaqen(m.etiketa) };
     case 'mendimet': return urdhriIMendimeve(m);
     case 'qielli': return urdhriIQiellit(m.fjalia);
     case 'trupi': return urdhriITrupit(m.vendet);
@@ -290,7 +294,9 @@ const TRUPI_URES = String.raw`
   var VENDET = ['koka', 'zemra', 'barku', 'duart'];
   var vAktual = null, diagOn = false, rafId = 0, gabime = 0;
   var gati = false, rinisT = 0, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null;
-  var luan = false, pritet = { boja: null, figura: null };   // an event is being shown: what the app says about the figure meanwhile waits for its end
+  // An event is being shown: what the app says about the figure meanwhile waits for its end. A Kremtim that has not begun when a place comes over the
+  // figure is called off (nobody would see it): the app then still holds it as new. rinisPas: the figure must be drawn again after the moment.
+  var luan = false, ngjarja = null, kremtimT = 0, rinisPas = false, pritet = { boja: null, figura: null };
   function dergo(m) {
     var s = JSON.stringify(m);
     try {
@@ -352,7 +358,9 @@ const TRUPI_URES = String.raw`
     // The scene's "done" returns by itself, but a slow render loop can leave it lingering: put the base back ourselves.
     var s = zgjedhesi();
     if (s && deshiru.baza) { vendosGjendjen(deshiru.baza); }
+    rinisPasCastit();
   }
+  function rinisPasCastit() { if (rinisPas && !luan && !castjaVlera) { rinisPas = false; kerkoRinis(); } }
   function luajCastin(v) {
     var s = zgjedhesi();
     if (!s || !gati) { return false; }
@@ -363,46 +371,74 @@ const TRUPI_URES = String.raw`
     castjaT = setTimeout(perfundoCastin, ((v === 'done' ? __KREMTIMI__ : __FRYMEZIMI__) + 1) * 1000);
     return true;
   }
-  // One drop falls into the body, by the scene's own form. The form also lifts the figure in steam, and when it stands in ice melts it and lays
-  // the gold of the return: ari puts it in ice first (nothing is drawn in between). Without new gold the ice is lifted before the drop, or the
-  // scene would lay a seam nobody earned; a done action (no avull) falls without steam, and the figure keeps its state.
-  function leshoPiken(r, avull, ari) {
+  // One drop has reached the crown. A drop that stays enters the body by the scene's own form. The form also lifts the figure in steam, and when it
+  // stands in ice melts it and lays the gold of the return: ari puts it in ice first (nothing is drawn in between). Without new gold the ice is
+  // lifted before the drop, or the scene would lay a seam nobody earned; a done action (no avull) falls without steam, and the figure keeps its
+  // state. A drop that does not stay is only light: with an idea it melts the ice and lifts the steam, and leaves no ink.
+  function leshoPiken(r, mbetet, avull, ari) {
     var f = document.getElementById('own'), t = document.getElementById('own-text'), c = document.getElementById('reg-' + r), s = zgjedhesi();
     if (!f || !t || !c || !s) { return; }
+    if (!mbetet) { if (avull && s.value !== 'idea') { vendosGjendjen('idea'); } return; }
     var para = s.value === 'away' ? 'away' : 'today';
     if (ari !== (para === 'away')) { vendosGjendjen(ari ? 'away' : 'today'); }
+    // The form also chooses the place of the drop. While a place's sentences circle, the reader's own choice stays.
+    var st = document.querySelector('.stage'), tags = st && st.classList.contains('reading') ? document.querySelectorAll('#tags .tag') : [], shtypur = [], i;
+    for (i = 0; i < tags.length; i++) { shtypur.push(tags[i].getAttribute('aria-pressed')); }
     c.checked = true; t.value = MARKA;
     f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    if (!avull) { vendosGjendjen(para); }
+    for (i = 0; i < tags.length; i++) { if (shtypur[i] !== null) { tags[i].setAttribute('aria-pressed', shtypur[i]); } }
+    if (!avull && !castjaVlera) { vendosGjendjen(para); }
+  }
+  // The event is over: the figure is what the app says it is. The scene has written the rest (its gold), the list goes back to the app's order. When
+  // the drops that stayed do not bring the scene there (a full body drawn again in new proportions), it is drawn again after the moment.
+  function perfundoNgjarjen(u) {
+    luan = false; ngjarja = null; window.__ngjyhjaUra.luan = false;
+    if (u.bien) {
+      var a = listaRuajtur(), b = listaMe(a, u.p);
+      shkruaj(K.idete, JSON.stringify(b));
+      if (numrat(a) !== numrat(b)) { rinisPas = true; }
+    }
+    var p = pritet; pritet = { boja: null, figura: null };
+    if (p.figura) { merrFiguren(p.figura); }
+    if (p.boja) { zbatoBojen(p.boja.p); }
+    rinisPasCastit();
   }
   function luajNgjarjen(u) {
-    if (!gati || luan || rinisT) { return; }
-    var i = 0, ari = u.ari && (Number(lexo(K.damare)) || 0) < u.damare, bien = String(u.bien || '');
-    luan = true; window.__ngjyhjaUra.luan = true;
+    if (!gati || luan || rinisT) { return; }   // unanswered: the app shows it again when the page can
+    var i = 0, ari = u.ari && (Number(lexo(K.damare)) || 0) < u.damare, bien = String(u.bien || ''), ra = false;
+    luan = true; ngjarja = u; window.__ngjyhjaUra.luan = true;
     deshiru.baza = u.baza;
     shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
-    function fund() {      // the figure is what the app says it is: the scene has written the rest (its gold), the list goes back to the app's order
-      luan = false; window.__ngjyhjaUra.luan = false;
-      if (bien) { shkruaj(K.idete, JSON.stringify(listaMe(listaRuajtur(), u.p))); }
-      var p = pritet; pritet = { boja: null, figura: null };
-      if (p.figura) { merrFiguren(p.figura); }
-      if (p.boja) { zbatoBojen(p.boja.p); }
+    dergo({ t: 'luan', cka: 'ngjarja' });
+    function kremtimi() {
+      kremtimT = 0;
+      luajCastin('done'); dergo({ t: 'luan', cka: 'kremtim' });
+      perfundoNgjarjen(u);
     }
     function tjetra() {
       if (i >= bien.length) {
-        if (u.v === 'done') { setTimeout(function () { luajCastin('done'); fund(); }, bien ? __PASPIKAVE__ : 0); return; }
-        fund(); return;
+        if (u.v !== 'done') { perfundoNgjarjen(u); }
+        else if (ra) { kremtimT = setTimeout(kremtimi, __PASPIKAVE__); }
+        else { kremtimi(); }
+        return;
       }
-      var r = bien.charAt(i), ePara = i === 0, bjer = function () {
+      var k = bien.charAt(i), r = k.toUpperCase(), mbetet = k === r, meAr = ari && mbetet, bjer = function () {
         if (u.avull) { if (castjaT) { clearTimeout(castjaT); } castjaVlera = 'idea'; castjaT = setTimeout(perfundoCastin, (__FRYMEZIMI__ + 1) * 1000); }   // the scene times its own steam; the base must not cut it short
-        leshoPiken(r, u.avull, ari && ePara);
+        leshoPiken(r, mbetet, u.avull, meAr);
       };
+      if (meAr) { ari = false; }
       i++;
-      if (window.__ngjyhjaUra.pika) { window.__ngjyhjaUra.pika(r, bjer); } else { bjer(); }
-      setTimeout(tjetra, __HAPI__);
+      // A drop that is seen falling takes its time; one that nobody can see (no motion wanted, the light covered) is in the body at once.
+      if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, __HAPI__); }
+      else { bjer(); tjetra(); }
     }
     if (!bien && u.v === 'idea') { luajCastin('idea'); }
     tjetra();
+  }
+  function ndalKremtimin() {
+    if (!ngjarja || ngjarja.v !== 'done') { return; }
+    ngjarja.v = '';
+    if (kremtimT) { clearTimeout(kremtimT); kremtimT = 0; perfundoNgjarjen(ngjarja); }
   }
   function merrFiguren(u) {
     if (u.baza !== 'today' && u.baza !== 'away') { return; }
@@ -438,6 +474,7 @@ const TRUPI_URES = String.raw`
     else if (u.k === 'figura') { if (luan) { pritet.figura = u; } else { merrFiguren(u); } }
     else if (u.k === 'ngjarja') { luajNgjarjen(u); }
     else if (u.k === 'lite') { var vi = lexo(K.lehte) === '1'; shkruaj(K.lehte, u.v ? '1' : null); rinis(vi !== (u.v === true)); }
+    else if (u.k === 'perpara' && u.aktiv !== true) { ndalKremtimin(); if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); } }
     else if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); }   // the thoughts, the sky and the body (uraMendimet.ts)
   }
   window.__ngjyhjaUra = { merr: merr, dergo: dergo };

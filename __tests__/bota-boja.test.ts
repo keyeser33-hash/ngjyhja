@@ -20,8 +20,8 @@ describe('the figure sent to the scene', () => {
   test('the event: ideas lift the figure in steam, a done action does not; the gold needs a drop that lays it', () => {
     const n = (o: Partial<NgjarjaEFigures>): NgjarjaEFigures => ({ castja: null, bien: [], frymezim: false, veprim: false, damarIRi: false, ...o });
     const pas = pamja();
-    expect(mesazhiINgjarjes(n({ bien: ['duart'], veprim: true }), pas)).toEqual({ t: 'ngjarja', bien: ['duart'], avull: false, ari: false, castja: null, pas });
-    expect(mesazhiINgjarjes(n({ bien: ['koka'], frymezim: true, damarIRi: true, castja: 'frymezim' }), pas)).toMatchObject({ avull: true, ari: true, castja: 'frymezim' });
+    expect(mesazhiINgjarjes(n({ bien: [{ vendi: 'duart', mbetet: true }], veprim: true }), pas)).toEqual({ t: 'ngjarja', bien: [{ vendi: 'duart', mbetet: true }], avull: false, ari: false, castja: null, pas });
+    expect(mesazhiINgjarjes(n({ bien: [{ vendi: 'koka', mbetet: true }], frymezim: true, damarIRi: true, castja: 'frymezim' }), pas)).toMatchObject({ avull: true, ari: true, castja: 'frymezim' });
     expect(mesazhiINgjarjes(n({ damarIRi: true, castja: 'kremtim' }), pas)).toMatchObject({ bien: [], ari: false, castja: 'kremtim' });
   });
 });

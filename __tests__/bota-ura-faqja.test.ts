@@ -2,6 +2,8 @@
 // idea of one's own, which lets a drop fall).
 import { CELESAT, HAPI_I_PIKAVE_MS, PAS_PIKAVE_MS, ndertoSkriptinURes, skriptiIFillimit } from '../src/bota/ura';
 import type { FillimiISkenes } from '../src/bota/ura';
+import { BIE_MS } from '../src/bota/uraMendimet';
+import { SEKONDA_FRYMEZIMI } from '../src/kontrata/figura';
 import type { Vendi } from '../src/kontrata/mesazhet';
 
 // jsdom is created by hand (not as the jest environment) so the suite also runs under the ios and android presets.
@@ -124,6 +126,10 @@ describe('the bridge in a page', () => {
   const NGJARJA = { k: 'ngjarja', bien: '', avull: false, ari: false, v: '', p: '', baza: 'today', damare: 0 };
   const vendetTani = () => (JSON.parse(localStorage.getItem(CELESAT.idete) ?? '[]') as { r: string }[]).map((x) => x.r).join('');
   const gjendja = () => (document.getElementById('mood') as HTMLSelectElement).value;
+  // The light over the head stands in this page: a drop takes its time to the crown (the real one falls in bota-ura-mendimet.test.ts).
+  let rane: string[] = [];
+  const meDrite = () => { rane = []; window.__ngjyhjaUra.pika = (r: string, pasi: () => void) => { rane.push(r); setTimeout(pasi, BIE_MS); return true; }; };
+  const luajtur = () => llojet('luan').map((m) => m.cka);
 
   test('a moment without drops plays once and the base comes back after its time plus a second', () => {
     nis();
@@ -141,14 +147,19 @@ describe('the bridge in a page', () => {
 
   test('the ideas fall one after the other, the page is not started again, and the storage ends as the app\'s list', () => {
     nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
     merr({ ...NGJARJA, bien: 'ZB', avull: true, v: 'idea', p: 'KZB' });
+    expect(luajtur()).toEqual(['ngjarja']); // the app hears of it as it begins
+    expect(ndrysh()).toEqual([]);
     // what the app says as soon as the event is on its way waits for its end
     merr({ k: 'figura', baza: 'today', damare: 0, tingulli: true });
     merr({ k: 'boja', p: 'KZB' });
+    jest.advanceTimersByTime(BIE_MS);
     expect(ndrysh()).toEqual(['pika Z']);
     expect(kliket).toBe(0);
     jest.advanceTimersByTime(HAPI_I_PIKAVE_MS);
     expect(ndrysh()).toEqual(['pika Z', 'pika B']);
+    expect(rane).toEqual(['Z', 'B']);
     jest.advanceTimersByTime(HAPI_I_PIKAVE_MS);
     expect(kliket).toBe(1);
     expect(vendetTani()).toBe('KZB');
@@ -204,11 +215,14 @@ describe('the bridge in a page', () => {
 
   test('a finished book: the Kremtim starts only when the last drop has reached its place, and wins over the steam', () => {
     nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
     merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
     jest.advanceTimersByTime(HAPI_I_PIKAVE_MS + PAS_PIKAVE_MS - 1);
     expect(ndrysh()).toEqual(['pika Z']);
+    expect(luajtur()).toEqual(['ngjarja']); // not seen yet
     jest.advanceTimersByTime(1);
     expect(ndrysh()).toEqual(['pika Z', 'done']);
+    expect(luajtur()).toEqual(['ngjarja', 'kremtim']);
     jest.advanceTimersByTime(9900);
     expect(gjendja()).toBe('done');
     jest.advanceTimersByTime(200);
@@ -217,6 +231,7 @@ describe('the bridge in a page', () => {
 
   test('a second event while one is being shown, or while the page is about to start again, is not played over it', () => {
     nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
     merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ' });
     merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ' });
     jest.advanceTimersByTime(5000);
@@ -224,6 +239,90 @@ describe('the bridge in a page', () => {
     merr({ k: 'tema', v: 'nate' });
     merr({ ...NGJARJA, bien: 'B', avull: true, v: 'idea', p: 'KZB' });
     expect(ndrysh()).toEqual(['pika Z']);
+    expect(luajtur()).toEqual(['ngjarja']); // the app is told of one: it still holds the last as new, for the next page
+  });
+
+  test('a drop takes less time to the crown than there is until the next: the end never comes before the last one has landed', () => {
+    expect(BIE_MS).toBeLessThan(HAPI_I_PIKAVE_MS);
+  });
+
+  test('where no drop can be seen falling (no motion wanted) the figure is what it is now at once, and the Kremtim does not wait', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    merr({ ...NGJARJA, bien: 'ZBD', avull: true, v: 'done', p: 'KZBD' });
+    expect(ndrysh()).toEqual(['pika Z', 'pika B', 'pika D', 'done']);
+    expect(vendetTani()).toBe('KZBD');
+    expect(luajtur()).toEqual(['ngjarja', 'kremtim']);
+  });
+
+  test('a drop the full body has no room for falls as light: no ink, but the ice melts and the steam rises', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'pritje', damare: 1 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'zb', avull: true, v: 'idea', p: 'K', damare: 1 });
+    jest.advanceTimersByTime(30000);
+    expect(rane).toEqual(['Z', 'B']); // seen all the same
+    expect(ndrysh()).toEqual(['away', 'idea', 'today']);
+    expect(vendetTani()).toBe('K');
+    expect(localStorage.getItem(CELESAT.damare)).toBe('1');
+    expect(llojet('rinis')).toEqual([]);
+  });
+
+  test('the gold comes with the first drop that stays', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'pritje', damare: 0 });
+    merr({ ...NGJARJA, bien: 'zB', avull: true, ari: true, v: 'idea', p: 'KB', damare: 1 });
+    expect(ndrysh()).toEqual(['away', 'idea', 'away', 'pika B']);
+    expect(localStorage.getItem(CELESAT.damare)).toBe('1');
+  });
+
+  test('a body drawn again in new proportions: the page starts again only after the steam', () => {
+    nisMe({}, true, { pikat: ['koka', 'koka', 'zemra'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'z', avull: true, v: 'idea', p: 'KZZ' });
+    merr({ k: 'boja', p: 'KZZ' });
+    jest.advanceTimersByTime(BIE_MS + (SEKONDA_FRYMEZIMI + 1) * 1000 - 1);
+    expect(vendetTani()).toBe('KZZ'); // kept at once, should the app be closed now
+    expect(llojet('rinis-pret')).toEqual([]);
+    jest.advanceTimersByTime(300);
+    expect(llojet('rinis')).toHaveLength(1);
+  });
+
+  test('a place comes over the figure before the Kremtim has begun: it is called off, and the app does not hear that it was seen', () => {
+    for (const ne of [100, HAPI_I_PIKAVE_MS + 100]) { // while the drop falls, and in the pause after it
+      nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+      meDrite();
+      merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+      jest.advanceTimersByTime(ne);
+      merr({ k: 'perpara', aktiv: false, siper: 0, poshte: 0, shkalla: 1 });
+      merr({ k: 'boja', p: 'KZ' });
+      jest.advanceTimersByTime(30000);
+      expect(ndrysh()).toEqual(['pika Z', 'today']);
+      expect(vendetTani()).toBe('KZ');
+      expect(luajtur()).toEqual(['ngjarja']);
+      expect(llojet('rinis')).toEqual([]);
+      merr({ ...NGJARJA, v: 'done', p: 'KZ' }); // back at the figure
+      expect(luajtur()).toEqual(['ngjarja', 'ngjarja', 'kremtim']);
+    }
+  });
+
+  test('the drop of a done action does not end a Kremtim that is still on', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    merr({ ...NGJARJA, v: 'done', p: 'K' });
+    jest.advanceTimersByTime(4000);
+    merr({ ...NGJARJA, bien: 'D', p: 'KD' });
+    expect(ndrysh()).toEqual(['done', 'pika D']);
+    jest.advanceTimersByTime(7000);
+    expect(gjendja()).toBe('today');
+  });
+
+  test('sentences that circle keep their place: the drop does not choose another one for the reader', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    document.body.insertAdjacentHTML('beforeend', '<div class="stage reading"><div id="tags"><i class="tag" aria-pressed="true"></i><i class="tag" aria-pressed="false"></i></div></div>');
+    const te = () => Array.from(document.querySelectorAll('#tags .tag')).map((x) => x.getAttribute('aria-pressed'));
+    document.getElementById('own')!.addEventListener('submit', () => { document.querySelectorAll('#tags .tag').forEach((x, i) => x.setAttribute('aria-pressed', String(i === 1))); });
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ' });
+    expect(te()).toEqual(['true', 'false']);
+    document.querySelector('.stage')!.classList.remove('reading');
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZZ' });
+    expect(te()).toEqual(['false', 'true']);
   });
 
   // A page whose storage already holds something when the bridge comes, as after a restart.

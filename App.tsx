@@ -10,14 +10,14 @@ import type { Id } from './src/kontrata/modeli';
 import { njeHapMbrapa, thellesia, type VendiNeLiber, type Vendndodhja } from './src/kontrata/navigimi';
 import type { KodiFushes } from './src/kontrata/plani';
 import type { GjendjaEKujteses, Preferencat } from './src/kontrata/aplikacioni';
-import { krahasoFiguren, libriIRadhes, type KrahasimiIFigures } from './src/kontrata/figura';
+import { krahasoFiguren, libriIRadhes, shenimiIPare, type FiguraEPare, type KrahasimiIFigures } from './src/kontrata/figura';
 import type { Vendi } from './src/kontrata/mesazhet';
 import { ditaVendore, minutatESotme } from './src/kontrata/ndihmese';
 import { FletaEVendit, Gabimi, Pritja, faqja, vendetEFletes } from './src/kontrata/pamja';
 import { NGJYRA } from './src/kontrata/tema';
 import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
 import { SHKRONJAT } from './src/kontrata/shkronjat';
-import { EkraniBota, ngritjaEFigures, rreshtiICastit, trupiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
+import { EkraniBota, ngritjaEFigures, rreshtiICastit, trupiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type NgjarjaPerSkenen, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
 import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, libriNeDore } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
@@ -53,11 +53,6 @@ function Ardhja({ nga, children }: { nga: Drejtimi; children: ReactNode }) {
 
 /** Midnight of the phone's own day, as stored times are written. */
 function filliminISotem(tani: Date): string { return new Date(tani.getFullYear(), tani.getMonth(), tani.getDate()).toISOString(); }
-
-/** What the figure has shown counts as seen. */
-function shenoTePare(depo: Depo, k: KrahasimiIFigures): void {
-  depo.ndryshoPreferencat({ figura: k.tani }).catch((e: unknown) => console.warn('figura', e));
-}
 
 export default function App() {
   return <SafeAreaProvider><Guaska /></SafeAreaProvider>;
@@ -108,10 +103,17 @@ function Guaska() {
   const ishteNeLexim = useRef(false);
   // Phase 8: the living figure. Its ink, its lasting state and its seams come from the stored reading; what is new (ideas, done actions, a
   // finished book, a new seam) is an event, shown once before the reader's eyes (rules 48 and 105). null until the store answers.
+  const depoRef = useRef<Depo | null>(null);
   const [figura, vendosFiguren] = useState<KrahasimiIFigures | null>(null);
   const [preferencat, vendosPreferencat] = useState<Pick<Preferencat, 'tingulli' | 'dridhjet'> | null>(null);
-  const [ngjarja, vendosNgjarjen] = useState<PropsEkraniBota['ngjarja']>(null);
+  const [ngjarja, vendosNgjarjen] = useState<(NgjarjaPerSkenen & { k: KrahasimiIFigures }) | null>(null);
   const ngjarjaId = useRef(0);
+  // What the reader has seen of the figure, known at once: a comparison that began before the preferences were written must not show it again.
+  const ePara = useRef<FiguraEPare | null>(null);
+  const shenoTePare = useCallback((f: FiguraEPare) => {
+    ePara.current = f;
+    depoRef.current?.ndryshoPreferencat({ figura: f }).catch((e: unknown) => console.warn('figura', e));
+  }, []);
   const [pasKremtimit, vendosPasKremtimit] = useState<PasKremtimit | null>(null);
   const ditaEKremtimit = useRef(''); // the sentence about a finished book belongs to its own day; the next one has its own idea
   // The frame line for a phone test, switched on in the settings; off at every start.
@@ -135,6 +137,7 @@ function Guaska() {
   useEffect(hap, [hap]);
 
   const depo = gjendja.faza === 'gati' ? gjendja.depo : null;
+  depoRef.current = depo;
   // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
   const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
 
@@ -229,20 +232,22 @@ function Guaska() {
     if (!depo || vendi.ku === 'lexim') return;
     let gjalle = true;
     const lexo = async () => {
-      const [g, p, librat, vazot] = await Promise.all([depo.merrGjurmetELeximit(), depo.merrPreferencat(), depo.listoLibrat(), neBote ? depo.listoVazot() : []]);
+      const [g, p, librat, vazot, planet] = await Promise.all([depo.merrGjurmetELeximit(), depo.merrPreferencat(), depo.listoLibrat(), neBote ? depo.listoVazot() : [], neBote ? depo.listoPlanet() : []]);
+      if (!gjalle) return;
       // The book marked read most recently: its time is what a Kremtim compares.
       let iFundit: LiberNeRaft | null = null;
       for (const r of librat) if (r.liber.mbaruar && (!iFundit || r.liber.mbaruar > (iFundit.liber.mbaruar as string))) iFundit = r;
-      const k = krahasoFiguren(p.figura, g, iFundit?.liber.mbaruar ?? null, new Date());
+      if (p.figura === null) ePara.current = null; // never seen, or a copy was restored: the present is taken as seen
+      const pare = ePara.current ?? p.figura;
+      const k = krahasoFiguren(pare, g, iFundit?.liber.mbaruar ?? null, new Date());
       const n = k.ngjarja;
-      const planet = neBote && n?.veprim ? await depo.listoPlanet() : [];
-      if (!gjalle) return;
       vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
       vendosFiguren(k);
       if (!n) {
-        // Nothing to show (also the first time, and after a restore): the present is simply taken as seen.
-        const a = p.figura, b = k.tani;
-        if (!a || a.ide !== b.ide || a.mbaruar !== b.mbaruar || a.damare !== b.damare || a.veprime !== b.veprime) shenoTePare(depo, k);
+        // Nothing to show (also the first time, and after a restore): the present is simply taken as seen, with how the figure stands in it.
+        const f = shenimiIPare(pare, k.tani, neBote);
+        if (f) shenoTePare(f);
+        if (neBote) vendosNgjarjen(null);
         return;
       }
       if (!neBote) return;
@@ -252,11 +257,11 @@ function Guaska() {
       }
       const bere = planet.flatMap((x) => (x.plan.kryer ? [{ kur: x.plan.kryer, teksti: x.plan.veprimi }] : [])).sort((a, b) => (a.kur < b.kur ? 1 : a.kur > b.kur ? -1 : 0));
       ngjarjaId.current += 1;
-      vendosNgjarjen({ id: ngjarjaId.current, cfare: n, pas: k.pas, rreshti: rreshtiICastit(n, bere.slice(0, k.tani.veprime - (p.figura?.veprime ?? 0)).map((x) => x.teksti)) });
+      vendosNgjarjen({ id: ngjarjaId.current, cfare: n, pas: k.pas, k, rreshti: rreshtiICastit(n, bere.slice(0, k.veprimeTeReja).map((x) => x.teksti)) });
     };
     lexo().catch((e: unknown) => console.warn('figura', e)); // the figure keeps its last state
     return () => { gjalle = false; };
-  }, [depo, vendi, zgjimi]);
+  }, [depo, vendi, zgjimi, shenoTePare]);
 
   const mbrapa = useCallback(() => {
     vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : njeHapMbrapa(v)));
@@ -292,13 +297,21 @@ function Guaska() {
   const fletaIku = useCallback(() => { if (hapatPasIkjes.current) { hapatPasIkjes.current = false; vendosHapatShfaqur(true); } }, []);
   const neBoteTani = vendi.ku === 'bota';
   const figuraPerSkenen = useMemo(() => (figura ? { ...figura.para, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
-  // The figure shows the event: from now on it counts as seen, and the shell forgets it (a remounted figure must not show it again).
-  const ngjarjaULuajt = useCallback((id: number) => {
-    if (id !== ngjarjaId.current || !figura || !depo) return;
+  // The figure shows the event: from now on it counts as seen, and the shell forgets it (a remounted figure must not show it again). A Kremtim that has
+  // not begun yet stays new, so a book opened in between does not lose it.
+  const ngjarjaRef = useRef(ngjarja);
+  ngjarjaRef.current = ngjarja;
+  const eDhene = useRef<{ id: number; k: KrahasimiIFigures } | null>(null);
+  const ngjarjaULuajt = useCallback(({ id }: NgjarjaPerSkenen, gjithcka: boolean) => {
+    const tani = ngjarjaRef.current;
+    if (tani?.id === id) eDhene.current = { id, k: tani.k };
+    const k = eDhene.current?.id === id ? eDhene.current.k : null;
+    if (!k) return;
+    shenoTePare(gjithcka ? k.tani : { ...k.tani, mbaruar: ePara.current?.mbaruar ?? null });
+    if (tani && tani.id !== id) { vendosZgjimin((z) => z + 1); return; } // compared again meanwhile, before this one was seen: compare once more
     vendosNgjarjen(null);
-    vendosFiguren({ ...figura, para: figura.pas, ngjarja: null });
-    shenoTePare(depo, figura);
-  }, [depo, figura]);
+    vendosFiguren({ ...k, para: k.pas, ngjarja: null });
+  }, [shenoTePare]);
 
   // While the first steps speak about it, the figure stands higher, whole above their panel; then it comes back down.
   const meHapat = neBoteTani && hapatShfaqur && depo !== null;

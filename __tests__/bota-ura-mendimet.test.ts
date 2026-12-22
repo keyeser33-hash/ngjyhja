@@ -1,7 +1,7 @@
 // The thoughts part of the bridge (uraMendimet.ts) run in a page against a stand-in for the scene's DOM: the five thoughts, the sentence in the
 // sky, the reader's words under the body, the light, the long stroke, the first-time introduction, what the page keeps, and the script's syntax.
 import { BAZA_URL, CELESAT, HUMBJA_E_RE_MS, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from '../src/bota/ura';
-import { BIE_MS, CELESI_I_NJOHJES, GJATESIA_E_RRESHQITJES_TE_LIBRI, PRITJA_E_NJOHJES_MS, QENDRIMI_TE_LIBRI_MS } from '../src/bota/uraMendimet';
+import { BIE_MS, CELESI_I_DITES, CELESI_I_NJOHJES, GJATESIA_E_RRESHQITJES_TE_LIBRI, PRITJA_E_NJOHJES_MS, QENDRIMI_TE_LIBRI_MS } from '../src/bota/uraMendimet';
 import { MENDIMET } from '../src/kontrata/mesazhet';
 import type { EmriIMendimit, Mendimi, MesazhPerSkenen, Vendi, VendiITrupit } from '../src/kontrata/mesazhet';
 
@@ -816,37 +816,57 @@ function vendosRrethin(): void {
 }
 
 describe('the light over the head holds the day', () => {
+  const SOT = '2026-12-22';
   const madhesia = () => Number(drita().style.getPropertyValue('--sa'));
+  const madhesiaBosh = () => { dergoNgaApp({ t: 'dita', pjesa: 0, sot: '', etiketa: '' }); return madhesia(); };
 
   test('it shows what it last showed, then grows to the minutes of today, and its words say them', () => {
     pret();
-    dergoNgaApp({ t: 'dita', pjesa: 0.5, nga: 0.25, etiketa: 'Sot 15 nga 30 minuta' });
+    localStorage.setItem(CELESI_I_DITES, `${SOT}|0.25`);
+    dergoNgaApp({ t: 'dita', pjesa: 0.25, sot: SOT, etiketa: '' });
     const para = madhesia();
+    dergoNgaApp({ t: 'dita', pjesa: 0.5, sot: SOT, etiketa: 'Sot 15 nga 30 minuta' });
+    expect(madhesia()).toBe(para);
     expect(drita().getAttribute('data-d')).toBe('0');
     expect(drita().getAttribute('aria-label')).toBe('Nxirr vendet. Sot 15 nga 30 minuta');
     tick(450);
     expect(madhesia()).toBeGreaterThan(para);
     expect(drita().classList.contains('ngj-mbush')).toBe(false);
+    expect(localStorage.getItem(CELESI_I_DITES)).toBe(`${SOT}|0.5`); // the page remembers it: the app may be closed before the next time
+  });
+
+  test('on a new day, or when the page kept something else, it starts from the small light', () => {
+    for (const v of ['2026-12-21|0.9', `${SOT}|shume`, `${SOT}|7`, 'x']) {
+      pret();
+      const bosh = madhesiaBosh();
+      localStorage.setItem(CELESI_I_DITES, v);
+      dergoNgaApp({ t: 'dita', pjesa: 0.5, sot: SOT, etiketa: '' });
+      expect(madhesia()).toBe(bosh);
+    }
   });
 
   test('the surface, not the width, follows the minutes: half a day adds half of the surface', () => {
     pret();
-    const siperfaqja = (pjesa: number) => { dergoNgaApp({ t: 'dita', pjesa, nga: pjesa, etiketa: '' }); return madhesia() ** 2; };
+    const siperfaqja = (pjesa: number) => { dergoNgaApp({ t: 'dita', pjesa, sot: SOT, etiketa: '' }); tick(450); return madhesia() ** 2; };
     const bosh = siperfaqja(0), gjysma = siperfaqja(0.5), plot = siperfaqja(1);
     expect(plot).toBeCloseTo(1, 2);
     expect(bosh).toBeGreaterThan(0.15);
     expect(gjysma - bosh).toBeCloseTo(plot - gjysma, 2);
   });
 
-  test('the goal closes the ring and lets one wave out, only at the moment it is reached', () => {
+  test('at the goal the ring turns gold and lets one wave out, only at the moment it is reached', () => {
     pret();
-    dergoNgaApp({ t: 'dita', pjesa: 1, nga: 0.8, etiketa: '' });
+    localStorage.setItem(CELESI_I_DITES, `${SOT}|0.8`);
+    dergoNgaApp({ t: 'dita', pjesa: 1, sot: SOT, etiketa: '' });
     expect(drita().getAttribute('data-d')).toBe('0');
     tick(450);
     expect(drita().getAttribute('data-d')).toBe('1');
     expect(drita().classList.contains('ngj-mbush')).toBe(true);
-    // the same day later: full from the start, no second wave
-    dergoNgaApp({ t: 'dita', pjesa: 1, nga: 1, etiketa: '' });
+    // the same day later, also in a new page: full from the start, no second wave
+    const kujtesa = localStorage.getItem(CELESI_I_DITES)!;
+    pret();
+    localStorage.setItem(CELESI_I_DITES, kujtesa);
+    dergoNgaApp({ t: 'dita', pjesa: 1, sot: SOT, etiketa: '' });
     tick(1000);
     expect(drita().getAttribute('data-d')).toBe('1');
     expect(drita().classList.contains('ngj-mbush')).toBe(false);
@@ -854,8 +874,8 @@ describe('the light over the head holds the day', () => {
 
   test('a new message while the last one is still waiting replaces it', () => {
     pret();
-    dergoNgaApp({ t: 'dita', pjesa: 1, nga: 0.5, etiketa: '' });
-    dergoNgaApp({ t: 'dita', pjesa: 0.2, nga: 0.2, etiketa: '' });
+    dergoNgaApp({ t: 'dita', pjesa: 1, sot: SOT, etiketa: '' });
+    dergoNgaApp({ t: 'dita', pjesa: 0.2, sot: SOT, etiketa: '' });
     tick(1000);
     expect(drita().getAttribute('data-d')).toBe('0');
     expect(drita().classList.contains('ngj-mbush')).toBe(false);
@@ -871,6 +891,26 @@ describe('the light over the head holds the day', () => {
 describe('a drop falls from the light into the crown', () => {
   const pikat = () => document.querySelectorAll('.ngj-pike');
   const lesho = (r: string) => { const ra = jest.fn(); window.__ngjyhjaUra.pika(r, ra); return ra; };
+
+  // From the app's message to the scene's form, with the real light: the whole way of one idea.
+  test('an idea told by the app falls first, then enters the scene by its own form, and the page keeps the app\'s list', () => {
+    pret();
+    document.body.insertAdjacentHTML('beforeend', `<form id="own"><input id="own-text">${['K', 'Z', 'B', 'D'].map((r) => `<input type="radio" name="reg" value="${r}" id="reg-${r}">`).join('')}</form>`);
+    const hyne: string[] = [];
+    document.getElementById('own')!.addEventListener('submit', (e) => { e.preventDefault(); hyne.push((document.querySelector('input[name=reg]:checked') as HTMLInputElement).value); });
+    vendosRrethin();
+    tick(100);
+    dergoNgaApp({ t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: true }], avull: true, ari: false, castja: 'frymezim', pas: { pikat: ['koka', 'barku'], baza: 'qetesi', damare: 0 } });
+    expect(llojet('luan')).toEqual([{ t: 'luan', cka: 'ngjarja' }]);
+    expect(pikat()).toHaveLength(1);
+    tick(BIE_MS - 1);
+    expect(hyne).toEqual([]);
+    tick(1);
+    expect(hyne).toEqual(['B']);
+    expect(pikat()).toHaveLength(0);
+    tick(1000);
+    expect((JSON.parse(localStorage.getItem(CELESAT.idete)!) as { r: string }[]).map((x) => x.r)).toEqual(['K', 'B']);
+  });
 
   test('it wears the colour of its place, falls, goes away and only then the scene hears of it', () => {
     pret();
@@ -889,24 +929,24 @@ describe('a drop falls from the light into the crown', () => {
     expect(drita().classList.contains('ngj-lesho')).toBe(false);
   });
 
-  test('where nothing can fall the idea still reaches the body, at once: no motion wanted, thoughts out, a place that is not one', () => {
+  test('where nothing can be seen falling it says so and draws nothing: no motion wanted, thoughts out, a place that is not one', () => {
     pret();
     vendosRrethin();
     tick(100);
-    expect(lesho('X')).toHaveBeenCalledTimes(1);
+    const jo = (r: string) => { const ra = jest.fn(); expect(window.__ngjyhjaUra.pika(r, ra)).toBe(false); tick(BIE_MS); expect(ra).not.toHaveBeenCalled(); expect(pikat()).toHaveLength(0); };
+    jo('X');
     klik(drita());
     tick(100);
-    expect(lesho('K')).toHaveBeenCalledTimes(1);
+    jo('K');
     dergoNgaApp({ t: 'pusho' });
     tick(100);
     window.matchMedia = () => ({ matches: true });
-    expect(lesho('K')).toHaveBeenCalledTimes(1);
-    expect(pikat()).toHaveLength(0);
+    jo('K');
   });
 
   test('before the light has a place nothing is drawn in the corner of the page', () => {
     nis();
-    expect(lesho('K')).toHaveBeenCalledTimes(1);
+    expect(window.__ngjyhjaUra.pika('K', jest.fn())).toBe(false);
     expect(pikat()).toHaveLength(0);
   });
 });

@@ -18,6 +18,8 @@ export const QENDRIMI_TE_LIBRI_MS = 110;
 export const SHPEJTESIA_E_NDALESES = 0.9;
 /** The bridge's own storage key: the thoughts have come out at least once, so they need no introduction. Holds "1", nothing about the reader. */
 export const CELESI_I_NJOHJES = 'ngjyhja.ura.mendimet';
+/** The day and how full the light over the head was then (`2026-12-22|0.4`): it grows from there, also after the app was closed (rule 77). */
+export const CELESI_I_DITES = 'ngjyhja.ura.dita';
 /** How long the figure stands alone before the thoughts come out by themselves, the first time only. */
 export const PRITJA_E_NJOHJES_MS = 1800;
 
@@ -45,6 +47,7 @@ const STILI = [
   '.ngj-drita i{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px;animation:ngjfryme 4.2s ease-in-out infinite}',
   '.ngj-drita i::before{content:"";position:absolute;inset:0;border-radius:50%;border:1.25px solid var(--fg);opacity:0;transition:opacity .6s}.ngj-drita[data-d] i::before{opacity:.34}.ngj-drita[data-d="1"] i::before{border-color:' + NGJYRA.drite + ';opacity:.9}',
   '.ngj-drita b{position:absolute;inset:3px;border-radius:50%;background:' + NGJYRA.drite + ';box-shadow:0 2px 22px 6px ' + NGJYRA.drite + 'bf;box-shadow:0 0 0 3px color-mix(in srgb,var(--fg) 45%,transparent),0 2px 22px 6px ' + NGJYRA.drite + 'bf;transform:scale(var(--sa,.455));transition:transform 1.5s cubic-bezier(.3,.6,.2,1),background-color .35s}',
+  '.ngj-drita.ngj-tani b{transition:none}',
   '.ngj-drita.ngj-lesho b{background-color:var(--c);transition-duration:1.5s,.2s}',
   '@keyframes ngjfryme{0%,100%{transform:translateY(3px) scale(.94);opacity:.8}50%{transform:translateY(-3px) scale(1.04);opacity:1}}',
   // the goal was reached a moment ago: one ring of light leaves the lamp
@@ -73,7 +76,7 @@ const TRUPI_MENDIMEVE = String.raw`
   // the sheet for ever. The address of the figure itself does the same everywhere.
   try { window.history.back = function () { window.location.replace('#sot'); }; } catch (e) {}
   var MENDIMET = ['rruga', 'biblioteka', 'libri', 'thesari', 'cilesimet'], VENDET = ['koka', 'zemra', 'barku', 'duart'], KODET = ['K', 'Z', 'B', 'D'];
-  var BOJA = __BOJA__, KENJOHJES = __NJOHJA__, STILI = __STILI__;
+  var BOJA = __BOJA__, KENJOHJES = __NJOHJA__, KEDITA = __KEDITA__, STILI = __STILI__;
   var emrat = null, lesho = '', mesimi = '', trupi = null, perpara = false, gati = false, pa3d = false;
   var qiell = null, drita = null, fundi = null, gisht = null, hesht = 0, daljaFundit = 'asgje', ndriturFundit = null, dritaY = -1, dritaX = -1, masa = null, masaY = -1;
   var liberOn = false, pulsDeri = 0, pulsVendi = -1, njohjaT = 0, mesimiDeri = 0;
@@ -306,15 +309,21 @@ const TRUPI_MENDIMEVE = String.raw`
     drita.setAttribute('aria-label', 'Nxirr vendet' + (dita && dita.etiketa ? '. ' + dita.etiketa : ''));
     if (!dita) { return; }
     clearTimeout(ditaT);
-    // It shows first what it last showed, then grows (or, on a new day, empties) in sight.
-    mbushDriten(dita.nga, false);
-    if (dita.nga !== dita.pjesa) { ditaT = setTimeout(function () { mbushDriten(dita.pjesa, dita.pjesa >= 1); }, 450); }
+    // It stands at once where it stood when it was last seen today (at nothing on a new day), then grows in sight.
+    drita.classList.add('ngj-tani'); mbushDriten(dita.nga, false); drita.offsetWidth; drita.classList.remove('ngj-tani');
+    if (dita.nga !== dita.pjesa) { ditaT = setTimeout(function () { mbushDriten(dita.pjesa, dita.pjesa >= 1); shenoDiten(); }, 450); } else { shenoDiten(); }
   }
-  // One drop from the light into the crown; pasi is called when it gets there. When the light does not stand there (a place over the figure, the
-  // thoughts out, no motion wanted) it is called at once.
+  function shenoDiten() { dita.nga = dita.pjesa; if (dita.sot) { shkruaj(KEDITA, dita.sot + '|' + dita.pjesa); } }
+  function merrDiten(u) {
+    var v = String(lexo(KEDITA) || '').split('|'), nga = u.sot && v[0] === u.sot ? Number(v[1]) : 0;
+    dita = { pjesa: u.pjesa, nga: nga >= 0 && nga <= 1 ? nga : 0, sot: u.sot, etiketa: u.etiketa };
+    vendosDiten();
+  }
+  // One drop from the light into the crown; pasi is called when it gets there. false: nothing falls and pasi is not called, because the light does not
+  // stand there (a place over the figure, the thoughts out) or no motion is wanted.
   U.pika = function (r, pasi) {
     var ngjyra = BOJA[VENDET[KODET.indexOf(r)]];
-    if (!ngjyra || !drita || dritaY < 0 || !perpara || pa3d || ka(drita, 'ngj-fsheh') || reduktuar()) { pasi(); return; }
+    if (!ngjyra || !drita || dritaY < 0 || !perpara || pa3d || ka(drita, 'ngj-fsheh') || reduktuar()) { return false; }
     var p = document.createElement('div');
     p.className = 'ngj-pike'; p.appendChild(document.createElement('i')); p.setAttribute('aria-hidden', 'true');
     p.style.setProperty('--c', ngjyra); p.style.setProperty('--h', (LARTESIA_E_DRITES - LARTESIA_E_KRYES) * shkalla() + 'px');
@@ -323,6 +332,7 @@ const TRUPI_MENDIMEVE = String.raw`
     drita.parentNode.appendChild(p);
     setTimeout(function () { drita.classList.remove('ngj-lesho'); }, 420);
     setTimeout(function () { if (p.parentNode) { p.parentNode.removeChild(p); } pasi(); }, __BIE__);
+    return true;
   };
 
   // Called by the main bridge just before it tells the app that the scene is ready.
@@ -355,7 +365,7 @@ const TRUPI_MENDIMEVE = String.raw`
     if (tani() < mesimiDeri - 5000) { try { window.localStorage.removeItem(KENJOHJES); } catch (e) {} }
   };
   U.tjera = function (u) {
-    if (u.k === 'dita') { dita = u; vendosDiten(); }
+    if (u.k === 'dita') { merrDiten(u); }
     else if (u.k === 'mendimet') { emrat = u.emrat; lesho = u.lesho; mesimi = u.mesimi; shkruajEmrat(); }
     else if (u.k === 'qielli') { fjalia = u.fjalia; vizatoQiellin(); rrah(); }
     else if (u.k === 'trupi') { trupi = u.vendet; shkruajNumrat(); shkruajFjalite(); rrah(); }
@@ -374,8 +384,8 @@ const TRUPI_MENDIMEVE = String.raw`
 /** The script with its values in place. `sigurt` writes a value as JSON that is safe inside a script. */
 export function skriptiIMendimeve(sigurt: (v: unknown) => string): string {
   const vlerat: Record<string, string> = {
-    __BOJA__: sigurt(NGJYRA_E_VENDIT), __NJOHJA__: sigurt(CELESI_I_NJOHJES), __STILI__: sigurt(STILI), __LARG__: String(GJATESIA_E_RRESHQITJES_TE_LIBRI),
+    __BOJA__: sigurt(NGJYRA_E_VENDIT), __NJOHJA__: sigurt(CELESI_I_NJOHJES), __KEDITA__: sigurt(CELESI_I_DITES), __STILI__: sigurt(STILI), __LARG__: String(GJATESIA_E_RRESHQITJES_TE_LIBRI),
     __QENDRIMI__: String(QENDRIMI_TE_LIBRI_MS), __NDALESA__: String(SHPEJTESIA_E_NDALESES), __PRITJA__: String(PRITJA_E_NJOHJES_MS), __BIE__: String(BIE_MS),
   };
-  return TRUPI_MENDIMEVE.replace(/__(?:BOJA|NJOHJA|STILI|LARG|QENDRIMI|NDALESA|PRITJA|BIE)__/g, (k) => vlerat[k]);
+  return TRUPI_MENDIMEVE.replace(/__[A-Z]+__/g, (k) => vlerat[k]);
 }

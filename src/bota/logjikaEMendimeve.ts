@@ -86,15 +86,19 @@ export interface QielliIFigures { fjalia: FjaliaNeQiell; veprimi: VeprimiIFigure
 /** What the sky says for a few seconds about something that happens to the figure now. */
 export interface RreshtiICastit { teksti: string; poshte: string; vendi: Vendi | null }
 
-/** The line that goes with an event, or null: the new gold; otherwise, when no book was finished (that has its own line), what was done, in the
- *  reader's own words. `bere`: the actions done since the figure was last seen, newest first. */
+/** The line that goes with an event, or null: none when a book was finished (its own sentence stands in the sky); the new gold; otherwise what was
+ *  done, in the reader's own words, when its drop falls. `bere`: the actions done since the figure was last seen, newest first. */
 export function rreshtiICastit(n: NgjarjaEFigures, bere: readonly string[]): RreshtiICastit | null {
+  if (n.castja === 'kremtim') return null;
   if (n.damarIRi) return { teksti: TEKSTI_I_DAMARIT, poshte: '', vendi: null };
-  if (!n.veprim || n.castja === 'kremtim' || bere.length === 0) return null;
+  if (!n.veprim || bere.length === 0) return null;
   return bere.length === 1
     ? { teksti: prit(bere[0], GJATESIA_MAKS_NE_QIELL), poshte: 'E bëre. Boja ra te Duart.', vendi: 'duart' }
     : { teksti: `${bere.length} veprime të bëra.`, poshte: 'Boja ra te Duart.', vendi: 'duart' };
 }
+
+/** The same line for the ear: every part ends as a sentence. */
+export function rreshtiMeZe(r: RreshtiICastit): string { return [r.teksti, r.poshte].filter(Boolean).map((t) => (/[.!?…]$/.test(t) ? t : `${t}.`)).join(' '); }
 
 /** Today's reading as the light over the head holds it: how much of the goal, 0 to 1, and the same in words for the screen reader. */
 export function dritaEDites(sot: TeDhenatEFigures['sot']): { pjesa: number; etiketa: string } | null {
@@ -110,7 +114,7 @@ export function dritaEDites(sot: TeDhenatEFigures['sot']): { pjesa: number; etik
 export function qielliIFigures(d: TeDhenatEFigures, casti: RreshtiICastit | null): QielliIFigures | null {
   const bej = (teksti: string, poshte: string, veprimi: VeprimiIFigures | null, vendi: Vendi | null = null, etiketa = [teksti, poshte].filter(Boolean).join(' ')): QielliIFigures =>
     ({ fjalia: { teksti, poshte, vendi, hapet: veprimi !== null, etiketa }, veprimi });
-  if (casti) return bej(casti.teksti, casti.poshte, null, casti.vendi, [casti.teksti, casti.poshte].filter(Boolean).map((t) => (/[.!?…]$/.test(t) ? t : `${t}.`)).join(' '));
+  if (casti) return bej(casti.teksti, casti.poshte, null, casti.vendi, rreshtiMeZe(casti));
   if (d.pasKremtimit) {
     const teksti = `E mbarove «${titull(d.pasKremtimit.titulli)}».`;
     const r = d.pasKremtimit.iRadhes;

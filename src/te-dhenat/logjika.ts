@@ -457,16 +457,19 @@ function pastroKujtesen(x: unknown): Preferencat['kujtesa'] {
   return { ndezur: o.ndezur === true, ora: oraEVlefshme(o.ora) };
 }
 
-/** Phase 8. What the figure last showed: valid only with a non-negative whole `ide` (and `veprime`, when it is there), a whole `damare` 0..4
- *  and `mbaruar` null or a time that can be read; anything else is null (the present is then taken as seen, nothing plays). */
+/** Phase 8. What the figure last showed: valid only with a non-negative whole `ide` (and `veprime`, when it is there), a whole `damare` 0..4,
+ *  `mbaruar` null or a time that can be read, and, when they are there, a `kur` that can be read and a known `baza`; anything else is null (the present is then taken as seen, nothing plays). */
 export function pastroFiguren(x: unknown): FiguraEPare | null {
   if (!eshteObjekt(x)) return null;
-  const { ide, damare, mbaruar, veprime } = x;
+  const { ide, damare, mbaruar, veprime, kur, baza } = x;
   if (!Number.isInteger(ide) || (ide as number) < 0) return null;
   if (veprime !== undefined && (!Number.isInteger(veprime) || (veprime as number) < 0)) return null;
   if (!Number.isInteger(damare) || (damare as number) < 0 || (damare as number) > DAMARET_MAKS) return null;
   if (mbaruar !== null && (typeof mbaruar !== 'string' || kohaValide(mbaruar) === null)) return null;
-  return { ide: ide as number, damare: damare as number, mbaruar: mbaruar as Kur | null, ...(veprime === undefined ? {} : { veprime: veprime as number }) };
+  if (kur !== undefined && (typeof kur !== 'string' || kohaValide(kur) === null)) return null;
+  if (baza !== undefined && baza !== 'qetesi' && baza !== 'pritje') return null;
+  return { ide: ide as number, damare: damare as number, mbaruar: mbaruar as Kur | null, ...(veprime === undefined ? {} : { veprime: veprime as number }),
+    ...(kur === undefined ? {} : { kur: kur as Kur }), ...(baza === undefined ? {} : { baza }) };
 }
 
 /** Reads the stored preferences text. Every part that is missing or not valid falls back to PREFERENCAT_BAZE on its own; a time through `oraEVlefshme`. */

@@ -1,6 +1,6 @@
 // Contract: messages between the app and the 3D scene (one self-contained HTML page shown in a WebView on phones, an iframe on web).
 // Owner: orchestrator. Change it only by agreement; both sides are typed from this file.
-import type { Castja, GjendjaBaze, PamjaEFigures } from './figura';
+import type { Castja, GjendjaBaze, PamjaEFigures, PikaQeBie } from './figura';
 
 export type Vendi = 'koka' | 'zemra' | 'barku' | 'duart';
 
@@ -37,13 +37,14 @@ export type MesazhPerSkenen =
   /** Phase 8: the figure's lasting state, its gold seams (0..4) and the scene's sound (off unless the user turns it on). Sent whenever
    *  one changes and again after every scene start. Seams and a new lasting state survive a scene restart. */
   | { t: 'figura'; baza: GjendjaBaze; damare: number; tingulli: boolean }
-  /** What is new, shown once before the reader's eyes (rule 105): the drops of `bien` fall one by one, in steam when ideas are among them
-   *  (`avull`), and the first one melts the ice and lays the new gold (`ari`); then a Kremtim, when a book was finished. `pas` is the figure
-   *  afterwards: the page keeps it for its next start and needs no restart. Without drops only the moment plays. */
-  | { t: 'ngjarja'; bien: Vendi[]; avull: boolean; ari: boolean; castja: Castja | null; pas: PamjaEFigures }
-  /** The light over the head holds the day: how much of today's goal is read, 0 to 1. It grows there from `nga`, what it last showed.
-   *  `etiketa`: the same for the screen reader. */
-  | { t: 'dita'; pjesa: number; nga: number; etiketa: string }
+  /** What is new, shown once before the reader's eyes (rule 105): the drops of `bien` fall one by one, in steam when ideas were caught
+   *  (`avull`). The first one melts the ice, the first one that stays lays the new gold (`ari`); then a Kremtim, when a book was finished. `pas` is
+   *  the figure afterwards: the page keeps it for its next start, and starts again after the moment only when the drops that stayed do not already
+   *  bring it there. Without drops only the moment plays. The page answers `luan`. */
+  | { t: 'ngjarja'; bien: PikaQeBie[]; avull: boolean; ari: boolean; castja: Castja | null; pas: PamjaEFigures }
+  /** The light over the head holds the day: how much of today's goal is read, 0 to 1. It grows there from what it last showed on the same day
+   *  (`sot`, the phone's own day), which the page itself remembers. `etiketa`: the same for the screen reader. */
+  | { t: 'dita'; pjesa: number; sot: string; etiketa: string }
   /** The names under the five thoughts; `lesho`: what stands under the book when a long stroke upward will open it; `mesimi`: the line under
    *  the feet the first time the thoughts come out by themselves. The page keeps none of this: it is told again after every start. */
   | { t: 'mendimet'; emrat: Record<Mendimi, EmriIMendimit>; lesho: string; mesimi: string }
@@ -67,6 +68,8 @@ export type MesazhNgaSkena =
   | { t: 'hap'; cka: HapjaNgaFigura }
   /** What stands out of the figure now, so the back button can put it away first. */
   | { t: 'dalja'; cka: 'asgje' | 'mendimet' | 'fjalite' }
+  /** An `ngjarja` begins now, or its Kremtim: only what is really shown counts as seen. */
+  | { t: 'luan'; cka: 'ngjarja' | 'kremtim' }
   /** The sky is bright (day): the phone's clock and battery need dark signs over it. */
   | { t: 'drita'; ndritur: boolean };
 
@@ -89,6 +92,7 @@ export function lexoNgaSkena(raw: unknown): MesazhNgaSkena | null {
     case 'gabim': return typeof o.mesazhi === 'string' ? { t: 'gabim', mesazhi: o.mesazhi } : null;
     case 'hap': return eshteHapje(o.cka) ? { t: 'hap', cka: o.cka } : null;
     case 'dalja': return o.cka === 'asgje' || o.cka === 'mendimet' || o.cka === 'fjalite' ? { t: 'dalja', cka: o.cka } : null;
+    case 'luan': return o.cka === 'ngjarja' || o.cka === 'kremtim' ? { t: 'luan', cka: o.cka } : null;
     case 'drita': return typeof o.ndritur === 'boolean' ? { t: 'drita', ndritur: o.ndritur } : null;
     default: return null;
   }

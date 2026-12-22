@@ -29,7 +29,7 @@ describe('rreshtiIGurit: the numbers are the reader\'s own drops', () => {
     expect(g?.pershkrimi).toBe('Koka kryeson. Diamanti vjen kur të katër vendet të jenë në ekuilibër. Më pak bojë ka te Barku.');
   });
   test('four places in balance: the diamond', () => {
-    expect(rreshtiIGurit(barabar(44))).toEqual({ titulli: 'Guri yt: ujë dhe diamant', pershkrimi: 'Të katër vendet janë në ekuilibër.' });
+    expect(rreshtiIGurit(barabar(44))).toEqual({ titulli: 'Guri yt: ujë dhe diamant', pershkrimi: 'Të katër vendet arritën ekuilibrin.' });
   });
 });
 

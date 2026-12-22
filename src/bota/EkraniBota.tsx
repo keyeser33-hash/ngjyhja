@@ -10,10 +10,10 @@ import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tem
 import { thuaj } from '../kontrata/zeri';
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
-import { emriVariantit, fillimiIKremtimit } from './ura';
+import { emriVariantit } from './ura';
 import { PRITJA_E_NGJARJES_MS, celesiIBojes, celesiIFigures, mesazhiIBojes, mesazhiIFigures, mesazhiINgjarjes } from './logjika';
 import type { FiguraESkenes } from './logjika';
-import { KOHA_E_RRESHTIT_MS, MESIMI, dritaEDites, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures } from './logjikaEMendimeve';
+import { KOHA_E_RRESHTIT_MS, MESIMI, dritaEDites, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures, rreshtiMeZe } from './logjikaEMendimeve';
 import type { RreshtiICastit, TeDhenatEFigures, TrupiIFigures, VeprimiIFigures } from './logjikaEMendimeve';
 import { VendetNeListe, harroRreshtin } from './VendetNeListe';
 import { useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
@@ -25,8 +25,11 @@ const PRITJA_E_LISTES_MS = 700;
 
 type Faza = 'ngarkim' | 'gati' | 'gabim';
 
-/** What the light over the head last showed: it grows from there, also when the figure has been away. */
+/** How much of today's goal was read when the plain list last stood here: there is no light to show that the goal is reached, so it is said. */
 let dritaEFundit: { dita: string; pjesa: number } | null = null;
+
+/** Something new, as the shell gives it: `pas` is the figure afterwards, `rreshti` what the sky says meanwhile. */
+export interface NgjarjaPerSkenen { id: number; cfare: NgjarjaEFigures; pas: PamjaEFigures; rreshti: RreshtiICastit | null; }
 
 export interface PropsEkraniBota {
   /** What the figure says: the thoughts, the sky (logjikaEMendimeve.ts). */
@@ -43,10 +46,10 @@ export interface PropsEkraniBota {
   ngritja: Animated.Value | Animated.AnimatedInterpolation<number>;
   /** The figure as the reader has seen it, until `ngjarja` has been shown; null until the store answers (nothing is sent meanwhile, lesson 37). */
   figura: FiguraESkenes | null;
-  /** Something new: shown once, when the figure stands in front and has come to rest. `pas` is the figure afterwards, `rreshti` what the sky says
-   *  meanwhile. `onNgjarja(id)` tells the shell that it is being shown. */
-  ngjarja: { id: number; cfare: NgjarjaEFigures; pas: PamjaEFigures; rreshti: RreshtiICastit | null } | null;
-  onNgjarja: (id: number) => void;
+  /** Something new: shown once, when the figure stands in front and has come to rest. */
+  ngjarja: NgjarjaPerSkenen | null;
+  /** The event is being shown now. `gjithcka`: all of it; false while its Kremtim has not begun yet (it is told again when it does). */
+  onNgjarja: (n: NgjarjaPerSkenen, gjithcka: boolean) => void;
   dridhjet: boolean;
   /** The frame line for a phone test: switched on in the settings, off in every start (the polish pass took its button off the figure). */
   diag: boolean;
@@ -100,23 +103,34 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const reduktuar = useLevizjaEReduktuar();
   const meLexues = useLexuesiIEkranit();
 
-  // A new event is shown once, when the figure stands in front, ready and at rest; until then it waits. What it brings to the body falls first, a
-  // Kremtim comes after it; what the sky says about it stays a few seconds and is announced.
+  // Without the figure (no 3D, not opened) and with a screen reader the plain list has the places; the scene behind it rests.
   const gati = faza === 'gati';
+  const paFigure = faza === 'gabim' || (gati && varianti === 'pa3d');
+  const neListe = paFigure || meLexues;
+
+  // A new event is shown once, when the figure stands in front, ready and at rest, with nothing out of it; until then it waits. The page answers when
+  // the drops begin to fall and again when the Kremtim begins, and only then each counts as seen. What the sky says about it stays a few seconds and
+  // is announced. With the list as home there is nothing to watch: the words are said, and all of it counts as seen.
   const { ngjarja, dridhjet, onNgjarja } = p;
-  const kremtimiT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(kremtimiT.current), []);
+  const pret = !!ngjarja && aktiv && (paFigure || (gati && (neListe || !dalja)));
+  const eDhene = useRef<NgjarjaPerSkenen | null>(null);
+  const luan = (n: NgjarjaPerSkenen, cka: 'ngjarja' | 'kremtim' | 'gjithcka') => {
+    const kremtim = n.cfare.castja === 'kremtim';
+    if (cka !== 'kremtim' && n.rreshti) { setCasti(n.rreshti); thuaj(rreshtiMeZe(n.rreshti)); }
+    if (cka !== 'ngjarja' && kremtim && dridhjet) void dridh('kremtim');
+    onNgjarja(n, cka !== 'ngjarja' || !kremtim);
+  };
+  const luanRef = useRef(luan);
+  luanRef.current = luan;
   useEffect(() => {
-    if (!ngjarja || !aktiv || !gati) return undefined;
+    if (!ngjarja || !pret) return undefined;
     const t = setTimeout(() => {
-      const { cfare, rreshti } = ngjarja;
-      skena.current?.dergo(mesazhiINgjarjes(cfare, ngjarja.pas));
-      if (dridhjet && cfare.castja === 'kremtim') kremtimiT.current = setTimeout(() => { void dridh('kremtim'); }, fillimiIKremtimit(cfare.bien.length));
-      if (rreshti) { setCasti(rreshti); thuaj([rreshti.teksti, rreshti.poshte].filter(Boolean).join(' ')); }
-      onNgjarja(ngjarja.id);
+      eDhene.current = neListe ? null : ngjarja;
+      if (!paFigure) skena.current?.dergo(mesazhiINgjarjes(ngjarja.cfare, ngjarja.pas));
+      if (neListe) luanRef.current(ngjarja, 'gjithcka');
     }, PRITJA_E_NGJARJES_MS);
     return () => clearTimeout(t);
-  }, [ngjarja, aktiv, gati, dridhjet, onNgjarja]);
+  }, [ngjarja, pret, neListe, paFigure]);
   useEffect(() => {
     if (!casti) return undefined;
     const t = setTimeout(() => setCasti(null), KOHA_E_RRESHTIT_MS);
@@ -136,9 +150,6 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   // ---- What the figure says. Each message goes when its words change, and all of them after every start of the page.
   const emrat = useMemo(() => emratEMendimeve(teDhenat, ideteGjithsej), [teDhenat, ideteGjithsej]);
   const qielli = useMemo(() => qielliIFigures(teDhenat, casti), [teDhenat, casti]);
-  // Without the figure (no 3D, not opened) and with a screen reader the plain list has the places; the scene behind it rests.
-  const paFigure = faza === 'gabim' || (faza === 'gati' && varianti === 'pa3d');
-  const neListe = paFigure || meLexues;
   useEffect(() => { onPaFigure(paFigure); }, [paFigure, onPaFigure]);
   const derguar = useRef<{ nisja: number; te: Partial<Record<MesazhPerSkenen['t'], string>> }>({ nisja: -1, te: {} });
   const mesazhet = useMemo<MesazhPerSkenen[]>(() => [
@@ -158,14 +169,15 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     }
   }, [mesazhet, gati, nisja]);
 
-  // The light over the head fills with today's minutes, and only while it is looked at.
+  // The light over the head fills with today's minutes, and only while it is looked at. The list has no light: it says when the goal is reached.
   const dita = useMemo(() => dritaEDites(teDhenat.sot), [teDhenat.sot]);
   useEffect(() => {
-    if (!gati || !aktiv || !dita) return;
-    const sot = ditaVendore(new Date());
-    skena.current?.dergo({ t: 'dita', ...dita, nga: dritaEFundit?.dita === sot ? dritaEFundit.pjesa : 0 });
+    if (!aktiv || !dita) return;
+    const sot = ditaVendore(new Date()), para = dritaEFundit;
+    if (gati) skena.current?.dergo({ t: 'dita', ...dita, sot });
+    if (neListe && dita.pjesa >= 1 && para?.dita === sot && para.pjesa < 1) thuaj(dita.etiketa);
     dritaEFundit = { dita: sot, pjesa: dita.pjesa };
-  }, [dita, gati, aktiv, nisja]);
+  }, [dita, gati, aktiv, nisja, neListe]);
 
   const hap = (cka: HapjaNgaFigura) => { const v = hapjaNgaFigura(cka, teDhenat, casti, trupi); if (v) onHap(v); };
   const hapRef = useRef(hap);
@@ -204,6 +216,8 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       if (aktivRef.current) hapRef.current(m.cka); // a touch that arrives while a place is opening does not open a second one
     } else if (m.t === 'dalja') {
       setDalja(m.cka !== 'asgje');
+    } else if (m.t === 'luan') {
+      if (eDhene.current) luanRef.current(eDhene.current, m.cka);
     } else if (m.t === 'drita') {
       setNdritur(m.ndritur);
     } else if (m.t === 'diag') {
@@ -278,7 +292,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
               <Image source={require('../../assets/bosh/figura.png')} style={[s.figuraEQete, { marginTop: siper.top + HAPESIRA.xl }]} resizeMode="contain" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             ) : neListe || ngadale ? (
               <VendetNeListe
-                emrat={emrat} qielli={qielli} onHap={hap} meFigure={neListe && (faza !== 'gabim' || !neSkene)} vetemFigura={!neSkene}
+                emrat={emrat} qielli={qielli} dita={dita?.etiketa ?? null} onHap={hap} meFigure={neListe && (faza !== 'gabim' || !neSkene)} vetemFigura={!neSkene}
                 onProvo={faza === 'gabim' ? riprovo : null}
                 siper={siper.top} poshte={faza === 'ngarkim' && !neListe ? 0 : siper.bottom}
               />

@@ -1,7 +1,6 @@
 // Phase 8 contract: src/kontrata/figura.ts (the comparison with what was last seen is in kontrata-ngjarja.test.ts). The clock is Europe/Tirane (jest.config.js sets TZ).
 import {
-  DAMARET_MAKS, DITE_PER_PRITJE, diteNdermjet, figuraNgaLeximi, libriIRadhes, ngjarjetEFigures,
-  type FiguraEPare, type FiguraTani,
+  DAMARET_MAKS, DITE_PER_PRITJE, diteNdermjet, figuraNgaLeximi, libriIRadhes,
 } from '../src/kontrata/figura';
 import type { Liber, Pozicioni } from '../src/kontrata/modeli';
 import type { Vazo, VazoNeFushe } from '../src/kontrata/plani';
@@ -84,45 +83,6 @@ describe('figuraNgaLeximi', () => {
   test('the order of the input does not matter', () => {
     const a = [lok(2026, 12, 5), lok(2026, 11, 20), lok(2026, 10, 1)];
     expect(g([], a)).toEqual(g([], [...a].reverse()));
-  });
-});
-
-describe('ngjarjetEFigures', () => {
-  const pare: FiguraEPare = { ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1, veprime: 2 };
-  const tani = (p: Partial<FiguraTani> = {}): FiguraTani => ({ ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1, veprime: 2, ...p });
-  const asgje = { kremtim: false, frymezim: false, veprim: false, damarIRi: false };
-
-  test('nothing seen before: nothing plays, whatever is true now', () => {
-    expect(ngjarjetEFigures(null, tani({ ide: 50, damare: 4, mbaruar: '2026-12-06T00:00:00.000Z' }))).toEqual(asgje);
-  });
-  test('nothing changed: nothing plays', () => { expect(ngjarjetEFigures(pare, tani())).toEqual(asgje); });
-  test('a newer read mark is Kremtim; the same one is not', () => {
-    expect(ngjarjetEFigures(pare, tani({ mbaruar: '2026-12-05T10:00:00.000Z' })).kremtim).toBe(true);
-    expect(ngjarjetEFigures(pare, tani({ mbaruar: '2026-12-01T10:00:00.000Z' })).kremtim).toBe(false);
-    expect(ngjarjetEFigures(pare, tani({ mbaruar: '2026-11-01T10:00:00.000Z' })).kremtim).toBe(false);
-  });
-  test('the first read mark ever (none seen before) is Kremtim; none now is not', () => {
-    expect(ngjarjetEFigures({ ...pare, mbaruar: null }, tani({ mbaruar: '2026-12-05T10:00:00.000Z' })).kremtim).toBe(true);
-    expect(ngjarjetEFigures({ ...pare, mbaruar: null }, tani({ mbaruar: null })).kremtim).toBe(false);
-    expect(ngjarjetEFigures(pare, tani({ mbaruar: null })).kremtim).toBe(false);
-  });
-  test('more ideas is Frymëzim; fewer ideas is no event', () => {
-    expect(ngjarjetEFigures(pare, tani({ ide: 4 })).frymezim).toBe(true);
-    expect(ngjarjetEFigures(pare, tani({ ide: 3 })).frymezim).toBe(false);
-    expect(ngjarjetEFigures(pare, tani({ ide: 1 }))).toEqual(asgje);
-  });
-  test('more done actions fall as drops; fewer, or none ever counted (before 1.6.0), is no event', () => {
-    expect(ngjarjetEFigures(pare, tani({ veprime: 3 }))).toEqual({ ...asgje, veprim: true });
-    expect(ngjarjetEFigures(pare, tani({ veprime: 1 }))).toEqual(asgje);
-    expect(ngjarjetEFigures({ ide: 3, mbaruar: pare.mbaruar, damare: 1 }, tani({ veprime: 9 }))).toEqual(asgje);
-  });
-  test('both can be true at once (the caller lets Kremtim win)', () => {
-    expect(ngjarjetEFigures(pare, tani({ ide: 5, mbaruar: '2026-12-05T10:00:00.000Z' }))).toMatchObject({ kremtim: true, frymezim: true });
-  });
-  test('a new seam is damarIRi; the same number or fewer is not', () => {
-    expect(ngjarjetEFigures(pare, tani({ damare: 2 })).damarIRi).toBe(true);
-    expect(ngjarjetEFigures(pare, tani({ damare: 1 })).damarIRi).toBe(false);
-    expect(ngjarjetEFigures(pare, tani({ damare: 0 })).damarIRi).toBe(false);
   });
 });
 
