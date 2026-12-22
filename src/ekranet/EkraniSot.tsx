@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { QELLIMI_BAZE, type Depo, type LiberNeRaft, type RikujtimetESotme } from '../kontrata/depo';
 import { useDitaERe } from '../kontrata/dita';
+import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Seanca } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { pasRikujtimit } from '../kontrata/ndihmese';
@@ -26,10 +27,10 @@ type Idete = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; r: Rik
 const SHTYLLA_MAKS = 72;
 
 export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo: (liberId: Id) => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onHistoria: () => void; onMbrapa: () => void; /** Opened from its row in Rruga: back goes there. */ mbrapaTe?: string;
-  /** Phase 8: the stone the scene has shown (its own words), or null when it has not shown one yet. */
-  guri: { emri: string; pershkrimi: string } | null }): JSX.Element {
+  /** All the reader's drops of ink, oldest first: what the stone's words count; null until known. */
+  pikat: readonly Vendi[] | null }): JSX.Element {
   const { depo, vazhdo, onVazhdo, onHapTe, onHistoria, onMbrapa } = p;
-  const guri = rreshtiIGurit(p.guri);
+  const guri = rreshtiIGurit(p.pikat);
   const [leximi, setLeximi] = useState<Leximi>({ lloji: 'ngarkim' });
   const [idete, setIdete] = useState<Idete>({ lloji: 'ngarkim' });
   const [fleta, setFleta] = useState(false);
@@ -163,8 +164,8 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
             <Rresht ikona="ora" titulli="Historia e leximit" shigjete onPress={onHistoria} />
           </Grupi>
           {guri !== null && (
-            <Seksion titulli={`Guri yt: ${guri.emri}`}>
-              {guri.pershkrimi !== '' && <Text style={s.guri}>{guri.pershkrimi}</Text>}
+            <Seksion titulli={guri.titulli}>
+              <Text style={s.guri}>{guri.pershkrimi}</Text>
             </Seksion>
           )}
         </ScrollView>

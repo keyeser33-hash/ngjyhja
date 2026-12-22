@@ -1,11 +1,8 @@
 // Contract: messages between the app and the 3D scene (one self-contained HTML page shown in a WebView on phones, an iframe on web).
 // Owner: orchestrator. Change it only by agreement; both sides are typed from this file.
-import type { Castja, GjendjaBaze } from './figura';
+import type { Castja, GjendjaBaze, PamjaEFigures } from './figura';
 
 export type Vendi = 'koka' | 'zemra' | 'barku' | 'duart';
-
-/** Ink per body place, each 0 (empty) to 1 (full). */
-export type Boja = Record<Vendi, number>;
 
 export type Varianti = 'plote' | 'lehte' | 'pa3d';
 
@@ -31,7 +28,8 @@ export type HapjaNgaFigura = Mendimi | Vendi | 'qielli';
 
 /** App -> scene. */
 export type MesazhPerSkenen =
-  | { t: 'boja'; boja: Boja }
+  /** The figure's ink: its drops, oldest first (`pikatESkenes` in boja.ts). Another list than the page has asks for a restart. */
+  | { t: 'boja'; pikat: Vendi[] }
   | { t: 'ora'; ore: number | null } // 0-24, null = follow the real clock
   | { t: 'lenda'; lenda: string | null } // scene's own material key, null = automatic
   | { t: 'cilesia'; varianti: Exclude<Varianti, 'pa3d'> }
@@ -39,9 +37,13 @@ export type MesazhPerSkenen =
   /** Phase 8: the figure's lasting state, its gold seams (0..4) and the scene's sound (off unless the user turns it on). Sent whenever
    *  one changes and again after every scene start. Seams and a new lasting state survive a scene restart. */
   | { t: 'figura'; baza: GjendjaBaze; damare: number; tingulli: boolean }
-  /** Phase 8: a passing moment (Frymëzim about 10 s, Kremtim about 9 s), then the lasting state returns. Plays once; if the scene is
-   *  restarting it plays right after the new start. */
-  | { t: 'castja'; lloji: Castja }
+  /** What is new, shown once before the reader's eyes (rule 105): the drops of `bien` fall one by one, in steam when ideas are among them
+   *  (`avull`), and the first one melts the ice and lays the new gold (`ari`); then a Kremtim, when a book was finished. `pas` is the figure
+   *  afterwards: the page keeps it for its next start and needs no restart. Without drops only the moment plays. */
+  | { t: 'ngjarja'; bien: Vendi[]; avull: boolean; ari: boolean; castja: Castja | null; pas: PamjaEFigures }
+  /** The light over the head holds the day: how much of today's goal is read, 0 to 1. It grows there from `nga`, what it last showed.
+   *  `etiketa`: the same for the screen reader. */
+  | { t: 'dita'; pjesa: number; nga: number; etiketa: string }
   /** The names under the five thoughts; `lesho`: what stands under the book when a long stroke upward will open it; `mesimi`: the line under
    *  the feet the first time the thoughts come out by themselves. The page keeps none of this: it is told again after every start. */
   | { t: 'mendimet'; emrat: Record<Mendimi, EmriIMendimit>; lesho: string; mesimi: string }
@@ -61,25 +63,12 @@ export type MesazhNgaSkena =
   | { t: 'diag'; msKuader: number; varianti: Varianti }
   | { t: 'prekje'; vendi: Vendi | null }
   | { t: 'gabim'; mesazhi: string }
-  /** Phase 8: the stone the reading has earned, in the scene's own words (its "Guri yt" plaque): `emri` like "Ujë dhe safir.",
-   *  `pershkrimi` why and what comes next. Sent after every start and whenever it changes. Each cut to GJATESIA_MAKS_E_GURIT. */
-  | { t: 'guri'; emri: string; pershkrimi: string }
   /** A touch on a thought, on a place of the body or on the sky, or the long stroke to the book. */
   | { t: 'hap'; cka: HapjaNgaFigura }
   /** What stands out of the figure now, so the back button can put it away first. */
   | { t: 'dalja'; cka: 'asgje' | 'mendimet' | 'fjalite' }
   /** The sky is bright (day): the phone's clock and battery need dark signs over it. */
   | { t: 'drita'; ndritur: boolean };
-
-export const GJATESIA_MAKS_E_GURIT = 300;
-
-export const BOJA_BOSH: Boja = { koka: 0, zemra: 0, barku: 0, duart: 0 };
-
-/** Clamp every place to 0..1 so a bad value can never reach the scene. */
-export function pastroBojen(b: Partial<Boja>): Boja {
-  const k = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
-  return { koka: k(b.koka), zemra: k(b.zemra), barku: k(b.barku), duart: k(b.duart) };
-}
 
 const eshteHapje = (v: unknown): v is HapjaNgaFigura =>
   v === 'qielli' || v === 'koka' || v === 'zemra' || v === 'barku' || v === 'duart' || (MENDIMET as readonly unknown[]).includes(v);
@@ -98,12 +87,6 @@ export function lexoNgaSkena(raw: unknown): MesazhNgaSkena | null {
     case 'diag': return typeof o.msKuader === 'number' && v(o.varianti) ? { t: 'diag', msKuader: o.msKuader, varianti: o.varianti } : null;
     case 'prekje': return o.vendi === null || o.vendi === 'koka' || o.vendi === 'zemra' || o.vendi === 'barku' || o.vendi === 'duart' ? { t: 'prekje', vendi: o.vendi } : null;
     case 'gabim': return typeof o.mesazhi === 'string' ? { t: 'gabim', mesazhi: o.mesazhi } : null;
-    case 'guri': {
-      if (typeof o.emri !== 'string' || typeof o.pershkrimi !== 'string') return null;
-      const pastro = (x: string) => x.replace(/\s+/g, ' ').trim().slice(0, GJATESIA_MAKS_E_GURIT);
-      const emri = pastro(o.emri);
-      return emri ? { t: 'guri', emri, pershkrimi: pastro(o.pershkrimi) } : null;
-    }
     case 'hap': return eshteHapje(o.cka) ? { t: 'hap', cka: o.cka } : null;
     case 'dalja': return o.cka === 'asgje' || o.cka === 'mendimet' || o.cka === 'fjalite' ? { t: 'dalja', cka: o.cka } : null;
     case 'drita': return typeof o.ndritur === 'boolean' ? { t: 'drita', ndritur: o.ndritur } : null;

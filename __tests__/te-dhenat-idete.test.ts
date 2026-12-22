@@ -1,7 +1,7 @@
 import { GJATESIA_MAKS_IDES, GJATESIA_MAKS_SHENIMIT, type IdeNeThesar } from '../src/kontrata/depo';
 import type { Ide } from '../src/kontrata/modeli';
 import {
-  ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, vendiIVlefshem, type RreshtiIde,
+  gjurmetNgaKolonat, ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, vendiIVlefshem, type RreshtiIde,
 } from '../src/te-dhenat/logjika';
 import * as SQL from '../src/te-dhenat/sql';
 
@@ -45,9 +45,9 @@ describe('te-dhenat idete: pure logic', () => {
     expect(renditIdete(l).map((x) => x.ide.id)).toEqual(['c', 'a', 'b']);
     expect(l.map((x) => x.ide.id)).toEqual(['b', 'c', 'a']);
   });
-  test('numroIdetSipasVendit has all four places', () => {
-    expect(numroIdetSipasVendit([])).toEqual({ koka: 0, zemra: 0, barku: 0, duart: 0 });
-    expect(numroIdetSipasVendit([{ vendi: 'zemra' }, { vendi: 'zemra' }, { vendi: 'duart' }, { vendi: 'x' }])).toEqual({ koka: 0, zemra: 2, barku: 0, duart: 1 });
+  test('the traces: oldest first, unreadable times left out, a damaged place falls back like in rreshtNeIde', () => {
+    expect(gjurmetNgaKolonat(['2026-02-01', null, '2026-01-01'], [{ kapur: '2026-03-01', vendi: 'duart' }, { kapur: 5, vendi: 'koka' }, { kapur: '2026-01-05', vendi: 'gabim' }], ['2026-02-02', '2026-01-02', undefined]))
+      .toEqual({ seancat: ['2026-01-01', '2026-02-01'], idete: [{ kur: '2026-01-05', vendi: 'koka' }, { kur: '2026-03-01', vendi: 'duart' }], veprimet: ['2026-01-02', '2026-02-02'] });
   });
 });
 

@@ -100,11 +100,6 @@ describe('depo web: ideas', () => {
     expect((await depo.listoIdete()).map((x) => x.ide.id)).toEqual([b.id]);
   });
 
-  test('counts: all four places, zero when none', async () => {
-    expect(await depo.numeroIdete()).toEqual({ koka: 0, zemra: 0, barku: 0, duart: 0 });
-    for (const v of ['koka', 'zemra', 'zemra', 'duart'] as const) await depo.shtoIde({ liberId: liber.id, vendi: v, teksti: 't', faqja: null, cfi: null });
-    expect(await depo.numeroIdete()).toEqual({ koka: 1, zemra: 2, barku: 0, duart: 1 });
-  });
 });
 
 describe('depo web: upgrade from a version 1 database', () => {

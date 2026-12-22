@@ -38,8 +38,6 @@ export interface IdeNeThesar { ide: Ide; titulliLibrit: string | null; }
 /** Longest caught sentence and longest note, in characters. Longer text is cut, never refused. */
 export const GJATESIA_MAKS_IDES = 1000;
 export const GJATESIA_MAKS_SHENIMIT = 2000;
-/** Ideas per body place. */
-export type NumratEIdeve = Record<Vendi, number>;
 
 /** Phase 3. An idea due for review, with its book title (null when the book was removed) and its review state. */
 export interface IdePerRikujtim { ide: Ide; titulliLibrit: string | null; rikujtim: Rikujtim; }
@@ -96,8 +94,6 @@ export interface Depo {
   ndryshoShenimin(id: Id, shenimi: string | null): Promise<void>;
   /** The screen asks the user to confirm first (except "Zhbëj" right after catching). An unknown id is not an error. */
   fshiIde(id: Id): Promise<void>;
-  /** Ideas per place, every place present (0 when none). */
-  numeroIdete(): Promise<NumratEIdeve>;
 
   // ---- Phase 3: review and reading sessions.
   /** Ideas due today: their review time falls on the phone's local day of `tani` or earlier (rule 24; an idea without a stored row is due
@@ -162,8 +158,8 @@ export interface Depo {
   vendosSkedarin(liberId: Id, s: SkedarIZgjedhur): Promise<Liber>;
 
   // ---- Phase 8: the living figure (figura.ts).
-  /** The end of every stored session and the catch time of every idea, oldest first, without any text (cheap: read on every return
-   *  to the figure). */
+  /** The end of every stored session, the catch time and place of every idea and the time of every done action, oldest first, without any
+   *  text (cheap: read on every change of place). */
   merrGjurmetELeximit(): Promise<GjurmetELeximit>;
 }
 export const SEANCA_MIN_SEKONDA = 20;

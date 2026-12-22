@@ -20,13 +20,13 @@ function shkruajFillimin(skripti: string): void {
   el.remove();
 }
 
-export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
+export function SkenaBota({ ref, fillimi, onMesazh, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
   const kuadri = useRef<HTMLIFrameElement | null>(null);
   const [nr, setNr] = useState(-1); // -1: no frame yet
   const src = Asset.fromModule(HTML_SKENA).uri;
 
-  const kthim = useRef({ fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim });
-  kthim.current = { fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim };
+  const kthim = useRef({ fillimi, onMesazh, onRinis, onRinisPret, onGabim });
+  kthim.current = { fillimi, onMesazh, onRinis, onRinisPret, onGabim };
 
   const faqeERe = useRef(() => { shkruajFillimin(skriptiIFillimit(kthim.current.fillimi(), false)); setNr((n) => n + 1); });
   useEffect(() => { const t = setTimeout(faqeERe.current, PRITJA_E_KUADRIT_MS); return () => clearTimeout(t); }, []);
@@ -54,7 +54,6 @@ export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret
       if (!r) return;
       if (r.lloji === 'rinis') { kthim.current.onRinis(); faqeERe.current(); }
       else if (r.lloji === 'rinis-pret') kthim.current.onRinisPret();
-      else if (r.lloji === 'numri') kthim.current.onBoja(r.boja);
       else kthim.current.onMesazh(r.m);
     };
     window.addEventListener('message', h);

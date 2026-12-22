@@ -2,14 +2,14 @@
 // Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type * as FileSystemModuli from 'expo-file-system';
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, librinERiMePrejardhje, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
-  ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
+  ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
@@ -319,15 +319,6 @@ export async function hapDepon(): Promise<Depo> {
       catch (e) { throw gabim('Ideja nuk u fshi. Provo përsëri.', e); }
     },
 
-    async numeroIdete(): Promise<NumratEIdeve> {
-      try {
-        const rreshtat = await baza.getAllAsync<{ vendi: string; n: number }>(SQL.NUMERO_IDETE);
-        const n = numroIdetSipasVendit([]);
-        for (const r of rreshtat) if (vendiIVlefshem(r.vendi)) n[r.vendi] = r.n;
-        return n;
-      } catch (e) { throw gabim('Numrat e ideve nuk u lexuan.', e); }
-    },
-
     async rikujtimet(tani: Kur): Promise<RikujtimetESotme> {
       try {
         const rr = await baza.getAllAsync<RreshtiIde & { titulli_librit: string | null; r_ide_id: string | null; r_hapi: number | null; r_radha_tjeter: string | null }>(SQL.LISTO_IDETE_PER_RIKUJTIM);
@@ -513,8 +504,9 @@ export async function hapDepon(): Promise<Depo> {
     async merrGjurmetELeximit(): Promise<GjurmetELeximit> {
       try {
         const s = await baza.getAllAsync<{ mbaroi: string }>(SQL.KOHET_E_SEANCAVE);
-        const i = await baza.getAllAsync<{ kapur: string }>(SQL.KOHET_E_IDEVE);
-        return gjurmetNgaKolonat(s.map((r) => r.mbaroi), i.map((r) => r.kapur));
+        const i = await baza.getAllAsync<{ kapur: string; vendi: string }>(SQL.KOHET_E_IDEVE);
+        const v = await baza.getAllAsync<{ kryer: string }>(SQL.KOHET_E_VEPRIMEVE);
+        return gjurmetNgaKolonat(s.map((r) => r.mbaroi), i, v.map((r) => r.kryer));
       } catch (e) { throw gabim('Gjurmët e leximit nuk u lexuan.', e); }
     },
 

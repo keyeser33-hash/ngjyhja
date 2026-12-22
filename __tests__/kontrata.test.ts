@@ -1,35 +1,5 @@
 /// <reference types="jest" />
-import { pastroBojen, lexoNgaSkena, BOJA_BOSH } from '../src/kontrata/mesazhet';
-
-describe('pastroBojen', () => {
-  it('kthen boje bosh kur nuk jepet asgje', () => {
-    expect(pastroBojen({})).toEqual(BOJA_BOSH);
-  });
-
-  it('e mban brenda 0..1', () => {
-    expect(pastroBojen({ koka: -0.5, zemra: 1.7, barku: 0.25, duart: 1 })).toEqual({
-      koka: 0,
-      zemra: 1,
-      barku: 0.25,
-      duart: 1,
-    });
-  });
-
-  it('e kthen NaN, Infinity dhe vlerat jo-numerike ne 0', () => {
-    expect(
-      pastroBojen({
-        koka: NaN,
-        zemra: Infinity,
-        barku: -Infinity,
-        duart: '0.5' as unknown as number,
-      }),
-    ).toEqual({ koka: 0, zemra: 0, barku: 0, duart: 0 });
-  });
-
-  it('vendos 0 per celesat qe mungojne', () => {
-    expect(pastroBojen({ zemra: 0.6 })).toEqual({ koka: 0, zemra: 0.6, barku: 0, duart: 0 });
-  });
-});
+import { lexoNgaSkena } from '../src/kontrata/mesazhet';
 
 describe('lexoNgaSkena', () => {
   const rastet = [
@@ -63,6 +33,7 @@ describe('lexoNgaSkena', () => {
     ['vendi i gabuar', { t: 'prekje', vendi: 'kembe' }],
     ['vendi mungon', { t: 'prekje' }],
     ['mesazhi jo tekst', { t: 'gabim', mesazhi: 42 }],
+    ['guri, që app-i e numëron vetë (rregulli 104)', { t: 'guri', emri: 'Ujë dhe safir.', pershkrimi: 'x' }],
     ['null', null],
     ['numer', 42],
     ['tekst qe del numer', '42'],

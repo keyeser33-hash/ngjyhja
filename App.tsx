@@ -5,20 +5,19 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Depo, IdePerRikujtim, LiberNeRaft, NumratEIdeve } from './src/kontrata/depo';
+import type { Depo, IdePerRikujtim, LiberNeRaft } from './src/kontrata/depo';
 import type { Id } from './src/kontrata/modeli';
 import { njeHapMbrapa, thellesia, type VendiNeLiber, type Vendndodhja } from './src/kontrata/navigimi';
 import type { KodiFushes } from './src/kontrata/plani';
 import type { GjendjaEKujteses, Preferencat } from './src/kontrata/aplikacioni';
-import { figuraNgaLeximi, libriIRadhes, ngjarjetEFigures } from './src/kontrata/figura';
+import { krahasoFiguren, libriIRadhes, type KrahasimiIFigures } from './src/kontrata/figura';
 import type { Vendi } from './src/kontrata/mesazhet';
-import type { Castja, FiguraTani, GjendjaBaze } from './src/kontrata/figura';
-import { bojaNgaIdete, ditaVendore, minutatESotme } from './src/kontrata/ndihmese';
+import { ditaVendore, minutatESotme } from './src/kontrata/ndihmese';
 import { FletaEVendit, Gabimi, Pritja, faqja, vendetEFletes } from './src/kontrata/pamja';
 import { NGJYRA } from './src/kontrata/tema';
 import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
 import { SHKRONJAT } from './src/kontrata/shkronjat';
-import { EkraniBota, ngritjaEFigures, trupiIFigures, type PasKremtimit, type TeDhenatEFigures, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
+import { EkraniBota, ngritjaEFigures, rreshtiICastit, trupiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
 import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, libriNeDore } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
@@ -54,6 +53,11 @@ function Ardhja({ nga, children }: { nga: Drejtimi; children: ReactNode }) {
 
 /** Midnight of the phone's own day, as stored times are written. */
 function filliminISotem(tani: Date): string { return new Date(tani.getFullYear(), tani.getMonth(), tani.getDate()).toISOString(); }
+
+/** What the figure has shown counts as seen. */
+function shenoTePare(depo: Depo, k: KrahasimiIFigures): void {
+  depo.ndryshoPreferencat({ figura: k.tani }).catch((e: unknown) => console.warn('figura', e));
+}
 
 export default function App() {
   return <SafeAreaProvider><Guaska /></SafeAreaProvider>;
@@ -95,10 +99,6 @@ function Guaska() {
   const [rikujtimet, vendosRikujtimet] = useState<IdePerRikujtim[]>([]);
   const [sot, vendosSot] = useState<{ minuta: number; qellimi: number } | null>(null);
   const [trupi, vendosTrupin] = useState<TrupiIFigures | null>(null);
-  // Ideas per place: the figure's ink. Refreshed with the shelf, so a sentence caught while reading shows on the figure on return.
-  // Done actions (Rruga): each adds ink to Duart, like an idea caught there. null until the store answers.
-  const [kryera, vendosKryera] = useState<number | null>(null);
-  const [numrat, vendosNumrat] = useState<NumratEIdeve | null>(null); // null until the store answers: the figure keeps its own ink meanwhile
   // Where "Mbaro" and the back button return to after reading.
   const ngaErdha = useRef<Vendndodhja>(BOTA);
   // Phase 7: the first steps, drawn over the figure. Decided once the store answers (shown only on an empty shelf, never seen before).
@@ -106,20 +106,16 @@ function Guaska() {
   // The daily reminder: one per app run; it only plans local notifications and never asks for permission by itself (rule 41).
   const kujtesa = useMemo(() => krijoKujtesen(), []);
   const ishteNeLexim = useRef(false);
-  // Phase 8: the living figure. Its lasting state and seams come from the stored reading; a moment (Frymëzim, Kremtim) and a new seam
-  // are events, each played once (rule 48). The figure keeps its calm state until the store answers.
-  const [figura, vendosFiguren] = useState<{ baza: GjendjaBaze; damare: number } | null>(null);
+  // Phase 8: the living figure. Its ink, its lasting state and its seams come from the stored reading; what is new (ideas, done actions, a
+  // finished book, a new seam) is an event, shown once before the reader's eyes (rules 48 and 105). null until the store answers.
+  const [figura, vendosFiguren] = useState<KrahasimiIFigures | null>(null);
   const [preferencat, vendosPreferencat] = useState<Pick<Preferencat, 'tingulli' | 'dridhjet'> | null>(null);
-  const [ngjarja, vendosNgjarjen] = useState<{ id: number; castja: Castja | null; damarIRi: boolean } | null>(null);
+  const [ngjarja, vendosNgjarjen] = useState<PropsEkraniBota['ngjarja']>(null);
   const ngjarjaId = useRef(0);
-  // The present for the event waiting to play: stored as seen only once the figure has played it (rule 48).
-  const ngjarjaPritese = useRef<{ id: number; tani: FiguraTani } | null>(null);
   const [pasKremtimit, vendosPasKremtimit] = useState<PasKremtimit | null>(null);
   const ditaEKremtimit = useRef(''); // the sentence about a finished book belongs to its own day; the next one has its own idea
   // The frame line for a phone test, switched on in the settings; off at every start.
   const [diag, vendosDiag] = useState(false);
-  // The stone as the scene names it ("Guri yt" in Sot); the scene tells it after every start.
-  const [guri, vendosGurin] = useState<{ emri: string; pershkrimi: string } | null>(null);
   // Bumped when the app comes back to the front: a day may have passed (the figure's ice, today's reviews).
   const [zgjimi, vendosZgjimin] = useState(0);
   /** The figure cannot be shown on this phone, or did not open: the home is a plain list, and the first steps speak of that. */
@@ -199,14 +195,6 @@ function Guaska() {
       },
       (e: unknown) => { console.warn('listoLibrat', e); if (gjalle) { vendosVazhdo(null); vendosLibra(null); } },
     );
-    depo.numeroIdete().then(
-      (n) => { if (gjalle) vendosNumrat(n); },
-      (e: unknown) => console.warn('numeroIdete', e), // the figure keeps its last ink
-    );
-    depo.numeroPlanetEKryera().then(
-      (n) => { if (gjalle) vendosKryera(n); },
-      (e: unknown) => { console.warn('numeroPlanetEKryera', e); if (gjalle) vendosKryera((k) => k ?? 0); }, // a failed count must not hold the ink back
-    );
     const tani = new Date();
     depo.rikujtimet(tani.toISOString()).then(
       (r) => { if (gjalle) vendosRikujtimet(r.sot); },
@@ -230,44 +218,43 @@ function Guaska() {
     return () => { gjalle = false; };
   }, [depo, vendi, zgjimi]);
 
-  // Phase 8: the figure from the reading (rule 47). Its state is computed on every change of place; the events only at the figure, by
-  // comparing with what it last showed (kept in the preferences, so a moment plays once, also across restarts). Leaving the figure puts
-  // its card back as it was.
+  // Phase 8: the figure from the reading (rule 47), compared with what the reader last saw of it (kept in the preferences, so an event is shown
+  // once, also across restarts). Until it has been shown the figure stays as it was, also above a place; only the figure in front shows it.
+  // Leaving the figure puts its card back as it was.
   useEffect(() => {
     const neBote = vendi.ku === 'bota';
-    // Opening a place, a book from the card included, puts the card back; an event not played yet is computed again on return.
-    if (!neBote) { vendosPasKremtimit(null); vendosNgjarjen(null); ngjarjaPritese.current = null; }
+    // Opening a place, a book from the card included, puts the card back; an event not shown yet is computed again on return.
+    if (!neBote) { vendosPasKremtimit(null); vendosNgjarjen(null); }
     else if (ditaEKremtimit.current !== ditaVendore(new Date())) vendosPasKremtimit(null);
     if (!depo || vendi.ku === 'lexim') return;
     let gjalle = true;
-    Promise.all([depo.merrGjurmetELeximit(), depo.merrPreferencat(), neBote ? depo.listoLibrat() : null, neBote ? depo.listoVazot() : null]).then(
-      ([g, p, librat, vazot]) => {
-        if (!gjalle) return;
-        const f = figuraNgaLeximi(g, new Date());
-        vendosFiguren((v) => (v && v.baza === f.baza && v.damare === f.damare ? v : { baza: f.baza, damare: f.damare }));
-        vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
-        if (!librat || !vazot) return;
-        // The book marked read most recently: its time is what a Kremtim compares.
-        let iFundit: LiberNeRaft | null = null;
-        for (const r of librat) if (r.liber.mbaruar && (!iFundit || r.liber.mbaruar > (iFundit.liber.mbaruar as string))) iFundit = r;
-        const tani: FiguraTani = { ide: g.idete.length, mbaruar: iFundit?.liber.mbaruar ?? null, damare: f.damare };
-        const pare = p.figura;
-        const n = ngjarjetEFigures(pare, tani);
-        if (!n.kremtim && !n.frymezim && !n.damarIRi) {
-          // Nothing to play (also the first time, and after a restore): the present is simply taken as seen.
-          if (!pare || pare.ide !== tani.ide || pare.mbaruar !== tani.mbaruar || pare.damare !== tani.damare) {
-            depo.ndryshoPreferencat({ figura: tani }).catch((e: unknown) => console.warn('figura', e));
-          }
-          return;
-        }
-        if (n.kremtim && iFundit) ditaEKremtimit.current = ditaVendore(new Date());
-        if (n.kremtim && iFundit) vendosPasKremtimit({ titulli: iFundit.liber.titulli, iRadhes: libriIRadhes(iFundit.liber.id, librat, vazot) });
-        ngjarjaId.current += 1;
-        ngjarjaPritese.current = { id: ngjarjaId.current, tani };
-        vendosNgjarjen({ id: ngjarjaId.current, castja: n.kremtim ? 'kremtim' : n.frymezim ? 'frymezim' : null, damarIRi: n.damarIRi });
-      },
-      (e: unknown) => console.warn('figura', e), // the figure keeps its last state
-    );
+    const lexo = async () => {
+      const [g, p, librat, vazot] = await Promise.all([depo.merrGjurmetELeximit(), depo.merrPreferencat(), depo.listoLibrat(), neBote ? depo.listoVazot() : []]);
+      // The book marked read most recently: its time is what a Kremtim compares.
+      let iFundit: LiberNeRaft | null = null;
+      for (const r of librat) if (r.liber.mbaruar && (!iFundit || r.liber.mbaruar > (iFundit.liber.mbaruar as string))) iFundit = r;
+      const k = krahasoFiguren(p.figura, g, iFundit?.liber.mbaruar ?? null, new Date());
+      const n = k.ngjarja;
+      const planet = neBote && n?.veprim ? await depo.listoPlanet() : [];
+      if (!gjalle) return;
+      vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
+      vendosFiguren(k);
+      if (!n) {
+        // Nothing to show (also the first time, and after a restore): the present is simply taken as seen.
+        const a = p.figura, b = k.tani;
+        if (!a || a.ide !== b.ide || a.mbaruar !== b.mbaruar || a.damare !== b.damare || a.veprime !== b.veprime) shenoTePare(depo, k);
+        return;
+      }
+      if (!neBote) return;
+      if (n.castja === 'kremtim' && iFundit) {
+        ditaEKremtimit.current = ditaVendore(new Date());
+        vendosPasKremtimit({ titulli: iFundit.liber.titulli, iRadhes: libriIRadhes(iFundit.liber.id, librat, vazot) });
+      }
+      const bere = planet.flatMap((x) => (x.plan.kryer ? [{ kur: x.plan.kryer, teksti: x.plan.veprimi }] : [])).sort((a, b) => (a.kur < b.kur ? 1 : a.kur > b.kur ? -1 : 0));
+      ngjarjaId.current += 1;
+      vendosNgjarjen({ id: ngjarjaId.current, cfare: n, pas: k.pas, rreshti: rreshtiICastit(n, bere.slice(0, k.tani.veprime - (p.figura?.veprime ?? 0)).map((x) => x.teksti)) });
+    };
+    lexo().catch((e: unknown) => console.warn('figura', e)); // the figure keeps its last state
     return () => { gjalle = false; };
   }, [depo, vendi, zgjimi]);
 
@@ -304,16 +291,14 @@ function Guaska() {
   const rihapHapat = useCallback(() => { hapatPasIkjes.current = true; vendosVendin(BOTA); }, []);
   const fletaIku = useCallback(() => { if (hapatPasIkjes.current) { hapatPasIkjes.current = false; vendosHapatShfaqur(true); } }, []);
   const neBoteTani = vendi.ku === 'bota';
-  const figuraPerSkenen = useMemo(() => (figura ? { ...figura, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
-  // The figure played the event: now it counts as seen, and the shell forgets it (a remounted figure must not play it again).
+  const figuraPerSkenen = useMemo(() => (figura ? { ...figura.para, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
+  // The figure shows the event: from now on it counts as seen, and the shell forgets it (a remounted figure must not show it again).
   const ngjarjaULuajt = useCallback((id: number) => {
-    const pr = ngjarjaPritese.current;
-    vendosNgjarjen((n) => (n && n.id === id ? null : n));
-    if (!pr || pr.id !== id || !depo) return;
-    ngjarjaPritese.current = null;
-    depo.ndryshoPreferencat({ figura: pr.tani }).catch((e: unknown) => console.warn('figura', e));
-  }, [depo]);
-  const boja = useMemo(() => (numrat && kryera !== null ? bojaNgaIdete({ ...numrat, duart: numrat.duart + kryera }) : null), [numrat, kryera]); // only once both counts are known (lesson 37)
+    if (id !== ngjarjaId.current || !figura || !depo) return;
+    vendosNgjarjen(null);
+    vendosFiguren({ ...figura, para: figura.pas, ngjarja: null });
+    shenoTePare(depo, figura);
+  }, [depo, figura]);
 
   // While the first steps speak about it, the figure stands higher, whole above their panel; then it comes back down.
   const meHapat = neBoteTani && hapatShfaqur && depo !== null;
@@ -330,9 +315,8 @@ function Guaska() {
 
   const ideja = rikujtimet[0]?.ide ?? null;
   const teDhenat = useMemo<TeDhenatEFigures>(() => ({
-    vazhdo, libra, sot, ideja: ideja ? { teksti: ideja.teksti, vendi: ideja.vendi } : null, baza: figura?.baza ?? 'qetesi', pasKremtimit,
+    vazhdo, libra, sot, ideja: ideja ? { teksti: ideja.teksti, vendi: ideja.vendi } : null, baza: figura?.pas.baza ?? 'qetesi', pasKremtimit,
   }), [vazhdo, libra, sot, ideja, figura, pasKremtimit]);
-  const ideteGjithsej = numrat ? numrat.koka + numrat.zemra + numrat.barku + numrat.duart : null;
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {
@@ -351,7 +335,7 @@ function Guaska() {
   if (vendi.ku === 'bota') vendiTani = null;
   else if (!depo) vendiTani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rruga') vendiTani = <EkraniRruga depo={depo} sot={sot} sotPret={rikujtimet.length} onSot={hapSot} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'sot') vendiTani = <EkraniSot depo={depo} guri={guri} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} mbrapaTe={vendi.nga ? 'Rruga' : undefined} />;
+  else if (vendi.ku === 'sot') vendiTani = <EkraniSot depo={depo} pikat={figura?.pikat ?? null} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} mbrapaTe={vendi.nga ? 'Rruga' : undefined} />;
   else if (vendi.ku === 'thesari') vendiTani = <EkraniThesari depo={depo} vendi={vendi.vendi} onVendi={shenoFiltrin} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'biblioteka' && rafti) vendiTani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rafti' && rafti) vendiTani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
@@ -375,8 +359,8 @@ function Guaska() {
         <>
           <View style={s.plot} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
             <EkraniBota
-              teDhenat={teDhenat} trupi={trupi} ideteGjithsej={ideteGjithsej} boja={boja} aktiv={figuraEArritshme} neSkene={neBoteTani} mbuluar={mbuluar} ngritja={ngritja}
-              figura={figuraPerSkenen} ngjarja={ngjarja} dridhjet={preferencat?.dridhjet ?? true} diag={diag} onGuri={vendosGurin} onNgjarja={ngjarjaULuajt}
+              teDhenat={teDhenat} trupi={trupi} ideteGjithsej={figura?.tani.ide ?? null} aktiv={figuraEArritshme} neSkene={neBoteTani} mbuluar={mbuluar} ngritja={ngritja}
+              figura={figuraPerSkenen} ngjarja={ngjarja} dridhjet={preferencat?.dridhjet ?? true} diag={diag} onNgjarja={ngjarjaULuajt}
               onHap={hapNgaFigura} onDrita={vendosNdritur} onPaFigure={vendosPaFigure}
             />
           </View>

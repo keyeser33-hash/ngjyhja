@@ -1,9 +1,8 @@
-// Phase 8 contract: src/kontrata/figura.ts and the `guri` message. The clock is Europe/Tirane (jest.config.js sets TZ).
+// Phase 8 contract: src/kontrata/figura.ts (the comparison with what was last seen is in kontrata-ngjarja.test.ts). The clock is Europe/Tirane (jest.config.js sets TZ).
 import {
   DAMARET_MAKS, DITE_PER_PRITJE, diteNdermjet, figuraNgaLeximi, libriIRadhes, ngjarjetEFigures,
   type FiguraEPare, type FiguraTani,
 } from '../src/kontrata/figura';
-import { GJATESIA_MAKS_E_GURIT, lexoNgaSkena } from '../src/kontrata/mesazhet';
 import type { Liber, Pozicioni } from '../src/kontrata/modeli';
 import type { Vazo, VazoNeFushe } from '../src/kontrata/plani';
 
@@ -29,7 +28,7 @@ describe('diteNdermjet', () => {
 describe('figuraNgaLeximi', () => {
   const tani = new Date(2026, 11, 6, 12, 0); // local noon, 6 December
   const lok = (v: number, h: number, d: number, o = 10) => new Date(v, h - 1, d, o, 0).toISOString();
-  const g = (seancat: string[], idete: string[]) => figuraNgaLeximi({ seancat, idete }, tani);
+  const g = (seancat: string[], idete: string[]) => figuraNgaLeximi({ seancat, idete: idete.map((kur) => ({ kur, vendi: 'koka' as const })) }, tani);
 
   test('the zone of the test is the one of the app', () => { expect(process.env.TZ).toBe('Europe/Tirane'); });
   test('no activity: calm, no seams, null days', () => {
@@ -89,9 +88,9 @@ describe('figuraNgaLeximi', () => {
 });
 
 describe('ngjarjetEFigures', () => {
-  const pare: FiguraEPare = { ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1 };
-  const tani = (p: Partial<FiguraTani> = {}): FiguraTani => ({ ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1, ...p });
-  const asgje = { kremtim: false, frymezim: false, damarIRi: false };
+  const pare: FiguraEPare = { ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1, veprime: 2 };
+  const tani = (p: Partial<FiguraTani> = {}): FiguraTani => ({ ide: 3, mbaruar: '2026-12-01T10:00:00.000Z', damare: 1, veprime: 2, ...p });
+  const asgje = { kremtim: false, frymezim: false, veprim: false, damarIRi: false };
 
   test('nothing seen before: nothing plays, whatever is true now', () => {
     expect(ngjarjetEFigures(null, tani({ ide: 50, damare: 4, mbaruar: '2026-12-06T00:00:00.000Z' }))).toEqual(asgje);
@@ -111,6 +110,11 @@ describe('ngjarjetEFigures', () => {
     expect(ngjarjetEFigures(pare, tani({ ide: 4 })).frymezim).toBe(true);
     expect(ngjarjetEFigures(pare, tani({ ide: 3 })).frymezim).toBe(false);
     expect(ngjarjetEFigures(pare, tani({ ide: 1 }))).toEqual(asgje);
+  });
+  test('more done actions fall as drops; fewer, or none ever counted (before 1.6.0), is no event', () => {
+    expect(ngjarjetEFigures(pare, tani({ veprime: 3 }))).toEqual({ ...asgje, veprim: true });
+    expect(ngjarjetEFigures(pare, tani({ veprime: 1 }))).toEqual(asgje);
+    expect(ngjarjetEFigures({ ide: 3, mbaruar: pare.mbaruar, damare: 1 }, tani({ veprime: 9 }))).toEqual(asgje);
   });
   test('both can be true at once (the caller lets Kremtim win)', () => {
     expect(ngjarjetEFigures(pare, tani({ ide: 5, mbaruar: '2026-12-05T10:00:00.000Z' }))).toMatchObject({ kremtim: true, frymezim: true });
@@ -182,32 +186,3 @@ describe('libriIRadhes', () => {
   });
 });
 
-describe('lexoNgaSkena: guri', () => {
-  const lexo = (o: unknown) => lexoNgaSkena(JSON.stringify(o));
-  test('a good message passes', () => {
-    expect(lexo({ t: 'guri', emri: 'Ujë dhe safir.', pershkrimi: 'Një gur që rritet.' })).toEqual({ t: 'guri', emri: 'Ujë dhe safir.', pershkrimi: 'Një gur që rritet.' });
-  });
-  test('whitespace is collapsed and trimmed', () => {
-    expect(lexo({ t: 'guri', emri: '  Ujë \n\t dhe   safir. ', pershkrimi: ' një\n\ngur  ' })).toEqual({ t: 'guri', emri: 'Ujë dhe safir.', pershkrimi: 'një gur' });
-  });
-  test('both texts are cut to GJATESIA_MAKS_E_GURIT', () => {
-    const m = lexo({ t: 'guri', emri: 'a'.repeat(GJATESIA_MAKS_E_GURIT + 50), pershkrimi: 'b'.repeat(2000) }) as { emri: string; pershkrimi: string };
-    expect(m.emri).toHaveLength(GJATESIA_MAKS_E_GURIT);
-    expect(m.pershkrimi).toHaveLength(GJATESIA_MAKS_E_GURIT);
-  });
-  test('an empty name is refused (also one of spaces only); an empty description is allowed', () => {
-    expect(lexo({ t: 'guri', emri: '', pershkrimi: 'x' })).toBeNull();
-    expect(lexo({ t: 'guri', emri: ' \n ', pershkrimi: 'x' })).toBeNull();
-    expect(lexo({ t: 'guri', emri: 'Gur', pershkrimi: '' })).toEqual({ t: 'guri', emri: 'Gur', pershkrimi: '' });
-  });
-  test('wrong types are refused', () => {
-    expect(lexo({ t: 'guri', emri: 5, pershkrimi: 'x' })).toBeNull();
-    expect(lexo({ t: 'guri', emri: 'Gur', pershkrimi: null })).toBeNull();
-    expect(lexo({ t: 'guri', emri: 'Gur' })).toBeNull();
-    expect(lexo({ t: 'guri', pershkrimi: 'x' })).toBeNull();
-    expect(lexo({ t: 'guri', emri: ['Gur'], pershkrimi: 'x' })).toBeNull();
-  });
-  test('text stays text: tags are not interpreted, only kept as characters', () => {
-    expect(lexo({ t: 'guri', emri: '<b>Gur</b>', pershkrimi: 'x' })).toEqual({ t: 'guri', emri: '<b>Gur</b>', pershkrimi: 'x' });
-  });
-});

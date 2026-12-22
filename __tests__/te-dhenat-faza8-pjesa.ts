@@ -3,6 +3,7 @@
 import type { Depo } from '../src/kontrata/depo';
 import { PREFERENCAT_BAZE } from '../src/kontrata/aplikacioni';
 import type { FiguraEPare } from '../src/kontrata/figura';
+import type { Vendi } from '../src/kontrata/mesazhet';
 import { gabimi, mbushe, type Ndertuesi } from './te-dhenat-faza7-pjesa';
 
 /** Only the clock is faked: the stores and fake-indexeddb need their timers. */
@@ -59,6 +60,7 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
       ['five seams', { figura: { ide: 1, mbaruar: null, damare: 5 } }],
       ['an unreadable time', { figura: { ide: 1, mbaruar: 'dje', damare: 0 } }],
       ['a missing field', { figura: { ide: 1, damare: 0 } }],
+      ['a negative count of done actions', { figura: { ide: 1, mbaruar: null, damare: 0, veprime: -1 } }],
     ])('refuses %s and stores nothing', async (_e, n_) => {
       const g = await gabimi(depo.ndryshoPreferencat(n_ as never));
       expect(g.message).toMatch(/Preferenca/);
@@ -72,6 +74,8 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
       ['a figure with -1 seams', { figura: { ide: 2, mbaruar: null, damare: -1 } }, { figura: null }],
       ['a figure with an unreadable time', { figura: { ide: 2, mbaruar: 'dje', damare: 1 } }, { figura: null }],
       ['a figure without the time field', { figura: { ide: 2, damare: 1 } }, { figura: null }],
+      ['a figure with a fractional count of done actions', { figura: { ide: 2, mbaruar: null, damare: 1, veprime: 0.5 } }, { figura: null }],
+      ['a figure with its done actions', { figura: { ide: 2, mbaruar: null, damare: 1, veprime: 3 } }, { figura: { ide: 2, mbaruar: null, damare: 1, veprime: 3 } }],
       ['a figure that is an array', { figura: [1, 2, 3] }, { figura: null }],
       ['a valid figure', { tingulli: true, dridhjet: false, figura: { ide: 0, mbaruar: null, damare: 4 } }, { tingulli: true, dridhjet: false, figura: { ide: 0, mbaruar: null, damare: 4 } }],
     ])('a stored value with %s falls back part by part', async (_e, ruajtur, pritet) => {
@@ -86,33 +90,43 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
     afterEach(() => { jest.useRealTimers(); });
 
     test('an empty store has no traces', async () => {
-      expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [] });
+      expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [], veprimet: [] });
     });
-    test('every session end and every idea time, oldest first, with nothing else', async () => {
+    test('every session end and every idea with its place, oldest first, with nothing else', async () => {
       const b = await mbushe(depo, n);
       const g = await depo.merrGjurmetELeximit();
-      expect(Object.keys(g).sort()).toEqual(['idete', 'seancat']);
+      expect(Object.keys(g).sort()).toEqual(['idete', 'seancat', 'veprimet']);
       expect(g.seancat).toEqual(['2026-12-02T07:30:00.000Z']);
       expect(g.idete).toHaveLength(2);
-      g.idete.forEach((k) => expect(typeof k).toBe('string'));
+      g.idete.forEach((i) => expect(Object.keys(i).sort()).toEqual(['kur', 'vendi']));
       expect(JSON.stringify(g)).not.toMatch(/Qetësia|Bëj një gjë|Shënimi/);
       expect(b.idete).toHaveLength(2);
     });
     test('ideas caught in a mixed order and sessions saved in a mixed order come back sorted', async () => {
       const e = await depo.shtoLiber(n.skedar('epub'));
-      const kap = async (kur: string) => { jest.setSystemTime(new Date(kur)); await depo.shtoIde({ liberId: e.id, vendi: 'koka', teksti: 'Një fjali.', faqja: null, cfi: 'epubcfi(/6/4)' }); };
+      const kap = async (kur: string, vendi: Vendi) => { jest.setSystemTime(new Date(kur)); await depo.shtoIde({ liberId: e.id, vendi, teksti: 'Një fjali.', faqja: null, cfi: 'epubcfi(/6/4)' }); };
       kohaEVrejtur();
       jest.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
-      await kap('2026-12-05T10:00:00.000Z');
-      await kap('2026-12-01T10:00:00.000Z');
-      await kap('2026-12-03T10:00:00.000Z');
+      await kap('2026-12-05T10:00:00.000Z', 'duart');
+      await kap('2026-12-01T10:00:00.000Z', 'zemra');
+      await kap('2026-12-03T10:00:00.000Z', 'barku');
       for (const [id, mbaroi] of [['s-3', '2026-12-04T09:30:00.000Z'], ['s-1', '2026-11-20T09:30:00.000Z'], ['s-2', '2026-12-02T09:30:00.000Z']]) {
         await depo.ruajSeancen({ id, liberId: e.id, filloi: mbaroi.replace('09:30', '09:00'), mbaroi, sekonda: 1800, ngaPerqind: 0, deriPerqind: 0.1, ide: 0 });
       }
       jest.useRealTimers();
       const g = await depo.merrGjurmetELeximit();
-      expect(g.idete).toEqual(['2026-12-01T10:00:00.000Z', '2026-12-03T10:00:00.000Z', '2026-12-05T10:00:00.000Z']);
+      expect(g.idete).toEqual([{ kur: '2026-12-01T10:00:00.000Z', vendi: 'zemra' }, { kur: '2026-12-03T10:00:00.000Z', vendi: 'barku' }, { kur: '2026-12-05T10:00:00.000Z', vendi: 'duart' }]);
       expect(g.seancat).toEqual(['2026-11-20T09:30:00.000Z', '2026-12-02T09:30:00.000Z', '2026-12-04T09:30:00.000Z']);
+    });
+    test('done actions by the time they were done; an open one leaves no trace', async () => {
+      const e = await depo.shtoLiber(n.skedar('epub'));
+      const i = await depo.shtoIde({ liberId: e.id, vendi: 'koka', teksti: 'Një fjali.', faqja: null, cfi: 'epubcfi(/6/4)' });
+      const [a, b, c] = [await depo.shtoPlan({ ideId: i.id, veprimi: 'A', afati: null }), await depo.shtoPlan({ ideId: i.id, veprimi: 'B', afati: null }), await depo.shtoPlan({ ideId: i.id, veprimi: 'C', afati: null })];
+      await depo.shenoKryer(b.id, '2026-12-05T10:00:00.000Z');
+      await depo.shenoKryer(a.id, '2026-12-03T10:00:00.000Z');
+      await depo.shenoKryer(c.id, '2026-12-04T10:00:00.000Z');
+      await depo.shenoKryer(c.id, null);
+      expect((await depo.merrGjurmetELeximit()).veprimet).toEqual(['2026-12-03T10:00:00.000Z', '2026-12-05T10:00:00.000Z']);
     });
     test('a removed idea leaves no trace', async () => {
       const e = await depo.shtoLiber(n.skedar('epub'));
