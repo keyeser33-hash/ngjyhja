@@ -19,6 +19,8 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | Lustrimi | Gjithë ekranet e tjera në nivelin e ekranit të parë, një komplet pjesësh, versioni 1.4.0 (22 dhj 2026, `docs/DIZAJNI-lustrimi.md`) | e bërë; pret provën në telefon |
 | Pa menu | Vendet dalin nga koka e figurës, pa shirit, kartë dhe butona; vendet si fletë mbi figurë, versioni 1.5.0 (22 dhj 2026, `docs/DIZAJNI-mendimet.md`) | e bërë; pret provën në telefon |
 | Cilësia pa menu | Shkronja të mëdha, lexues ekrani, ekrane të vogla, gjendje bosh dhe gabime, versioni 1.5.1 (22 dhj 2026, `docs/KONTRATA.md` 84–93) | e bërë; lexuesi i ekranit pret provën në telefon |
+| Figura e plotë, pjesa 1 | Ideja dhe veprimi bien në trup para syve, guri numëron idetë e vërteta, drita mbi kokë mban minutat, versioni 1.6.0 (22 dhj 2026, `docs/DIZAJNI-figura.md`) | e bërë; pret provën në telefon |
+| Figura e plotë, pjesa 2 | Skena: qëndrimi sipas gjendjes, akulli me bojë të gjallë, unaza e arit për çdo libër, duart dhe beli | në punë |
 | 11 | **iPhone**: cilësimet, ikonat, leja e vetme, politika brenda aplikacionit, skena në gjerësinë e telefonit (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; ndërtimi pret llogarinë e pronarit te Apple |
 | 12 | **Dyqanet**: tekstet shqip e anglisht, pamjet, politika, përgjigjet e formularëve (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; pret pagesat, emrin, kontaktin dhe vendimet e pronarit |
 
