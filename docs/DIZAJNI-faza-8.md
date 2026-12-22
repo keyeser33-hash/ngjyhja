@@ -7,6 +7,8 @@ Figura tregon pa fjalë si po shkon leximi: e qetë kur lexon, e ngrirë kur ke 
 
 ## Gjendjet
 
+*Që nga 1.7.0 qëndrimi i trupit, Përqendrimi, Kremtimi pa avull dhe unazat e arit janë te `docs/DIZAJNI-figura.md`.*
+
 | Kur | Gjendja e skenës | Si duket | Sa zgjat |
 |---|---|---|---|
 | Ke lexuar ose kapur një ide në 3 ditët e fundit, ose s'ke lexuar kurrë | Qetësi (`today`) | ujë i lëngët, dritë e butë | gjendje e qëndrueshme |
