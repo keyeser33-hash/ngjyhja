@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { HTML_SKENA } from './burimi';
 import { NGJYRA } from '../kontrata/tema';
 import type { SkenaProps } from './llojet';
+import { STILI_I_HOSTIT } from './parapergatitja';
 import { lexoNgaUra, ndertoSkriptinURes, urdhriPerSkenen, zarfPerUeb } from './ura';
 
 const SKRIPTI = ndertoSkriptinURes();
@@ -52,6 +53,9 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
     try {
       const d = kuadri.current?.contentDocument;
       if (!d) throw new Error('pa akses');
+      const stili = d.createElement('style');
+      stili.textContent = STILI_I_HOSTIT; // the same edge-to-edge figure as on a phone; the viewport of an iframe is its own size
+      d.head.appendChild(stili);
       const el = d.createElement('script');
       el.textContent = SKRIPTI;
       d.head.appendChild(el);
