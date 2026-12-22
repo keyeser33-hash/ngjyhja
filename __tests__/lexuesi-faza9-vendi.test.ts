@@ -70,7 +70,7 @@ function ngrite(fontiVonohet: boolean) {
     getContents: () => (korniza ? [korniza] : []),
     resize() {},
   };
-  const libri = { ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 2 }, locations: { generate: () => new Promise(() => undefined), length: () => 0 }, renderTo: () => rend };
+  const libri = { ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 2, hooks: { content: { register() {} } } }, locations: { generate: () => new Promise(() => undefined), length: () => 0 }, renderTo: () => rend };
   w.ePub = () => libri;
   w.SHKRONJAT_CSS = "@font-face{font-family:'Literata'}";
   w.setTimeout = setTimeout; w.clearTimeout = clearTimeout;

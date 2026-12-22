@@ -7,9 +7,10 @@ import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import type { WebViewProps } from 'react-native-webview/lib/WebView';
-import { HTML_SKENA } from './burimi';
+import { HTML_SHKRONJAT, HTML_SKENA } from './burimi';
 import { NGJYRA } from '../kontrata/tema';
 import type { SkenaProps } from './llojet';
+import { pergatitSkenen } from './parapergatitja';
 import { BAZA_URL, lexoNgaUra, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from './ura';
 
 const SKRIPTI = ndertoSkriptinURes();
@@ -18,9 +19,9 @@ const SKRIPTI = ndertoSkriptinURes();
 type WebViewMe = { injectJavaScript(js: string): void };
 const WV = WebView as unknown as ComponentType<WebViewProps & { ref?: Ref<WebViewMe> }>;
 
-/** Read the bundled page as text: from the dev server in development, from the app's files in a build. */
-async function lexoHtml(): Promise<string> {
-  const [aseti] = await Asset.loadAsync(HTML_SKENA);
+/** Read a bundled page as text: from the dev server in development, from the app's files in a build. */
+async function lexoAsetin(moduli: number): Promise<string> {
+  const [aseti] = await Asset.loadAsync(moduli);
   const uri = aseti.localUri ?? aseti.uri;
   if (/^https?:/i.test(uri)) {
     const r = await fetch(uri);
@@ -28,6 +29,15 @@ async function lexoHtml(): Promise<string> {
     return r.text();
   }
   return new File(uri).text();
+}
+
+/** The scene ready for a phone: its width, its typefaces from the app and nothing asked from the web. Without the typefaces it opens with the phone's own. */
+async function lexoSkenen(): Promise<string> {
+  const [html, shkronjat] = await Promise.all([
+    lexoAsetin(HTML_SKENA),
+    lexoAsetin(HTML_SHKRONJAT).catch((e: unknown) => { console.warn('Shkronjat e skenës nuk u lexuan:', e); return null; }),
+  ]);
+  return pergatitSkenen(html, shkronjat);
 }
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
@@ -39,7 +49,7 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
 
   useEffect(() => {
     let gjalle = true;
-    lexoHtml().then(
+    lexoSkenen().then(
       (h) => { if (gjalle) setHtml(h); },
       (e) => { console.warn('Skena nuk u lexua:', e); if (gjalle) onGabim(GABIMI); },
     );
@@ -75,7 +85,7 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
       originWhitelist={[BAZA_URL + '*', 'about:blank']}
       javaScriptEnabled
       domStorageEnabled
-      // Before content loads: the scene pulls a stylesheet from the network, so a late "after load" injection could never start.
+      // Before content loads: the bridge waits for the scene itself (lesson 11).
       injectedJavaScriptBeforeContentLoaded={SKRIPTI}
       onMessage={kurMesazh}
       // External links never replace the scene.

@@ -6,8 +6,10 @@ import { GabimDepoje, type Depo } from '../kontrata/depo';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Kur } from '../kontrata/modeli';
 import { Butoni, Celesi, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
+import { POLITIKA } from '../kontrata/privatesia';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, SHTYPUR } from '../kontrata/tema';
 import { ChipetEQellimit } from './ChipetEQellimit';
+import { FletaEPolitikes } from './FletaEPolitikes';
 import { Koka } from './Koka';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
@@ -49,6 +51,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const [kopja, setKopja] = useState<Kopja>({ lloji: 'bosh' });
   const [kopjaEFundit, setKopjaEFundit] = useState<Kur | null | undefined>(undefined);
   const [konfirmim, setKonfirmim] = useState(false);
+  const [politika, setPolitika] = useState(false);
   const [matjet, setMatjet] = useState(() => rreshtatEMatjeve(merrMatjet())); // the numbers of this run (phase 10)
   useEffect(() => { // the scene keeps loading behind this screen: read the numbers again each second while it is open
     const k = setInterval(() => { const r = rreshtatEMatjeve(merrMatjet()); setMatjet((v) => (v.join('|') === r.join('|') ? v : r)); }, 1000);
@@ -64,13 +67,14 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
 
   const zene = kopja.lloji === 'ruan' || kopja.lloji === 'rikthen';
 
-  // Android back: during a restore it does nothing (leaving would hide the result of a write that is still running); else it closes the confirmation.
+  // Android back: during a restore it does nothing (leaving would hide the result of a write that is still running); else it closes the open sheet.
   const rikthen = kopja.lloji === 'rikthen';
+  const fleta = konfirmim || politika;
   useEffect(() => {
-    if ((!konfirmim && !rikthen) || Platform.OS === 'web') return undefined;
-    const ab = BackHandler.addEventListener('hardwareBackPress', () => { if (!rikthen) setKonfirmim(false); return true; });
+    if ((!fleta && !rikthen) || Platform.OS === 'web') return undefined;
+    const ab = BackHandler.addEventListener('hardwareBackPress', () => { setPolitika(false); if (!rikthen) setKonfirmim(false); return true; });
     return () => ab.remove();
-  }, [konfirmim, rikthen]);
+  }, [fleta, rikthen]);
 
   const ruaj = useCallback(async () => {
     if (kopjaRef.current) return;
@@ -152,7 +156,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
 
   return (
     <View style={faqja.ekrani}>
-      <View style={faqja.pjesaKryesore} importantForAccessibility={konfirmim ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={konfirmim}>
+      <View style={faqja.pjesaKryesore} importantForAccessibility={fleta ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta}>
         <Koka titulli="Cilësimet" onMbrapa={onMbrapa} />
         {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapen cilësimet…" /></View>}
         {g.lloji === 'gabim' && <Gabimi tekst="Cilësimet nuk u hapën. Provo përsëri." onProvo={c.riprovo} neQender />}
@@ -216,6 +220,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
               <Grupi>
                 <Rresht titulli="Ngjyhja" vlera={VERSIONI_I_APLIKACIONIT} />
                 <Rresht titulli="Hapat e parë" nentitulli="Shihi përsëri" shigjete onPress={onHapatEPare} etiketa="Hapat e parë" />
+                <Rresht titulli={POLITIKA.titulli} shigjete onPress={() => setPolitika(true)} testID="politika" />
               </Grupi>
               <Shpjegim>{PRIVATESIA}</Shpjegim>
             </Seksion>
@@ -239,6 +244,8 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
           </ScrollView>
         )}
       </View>
+
+      {politika && <FletaEPolitikes onMbyll={() => setPolitika(false)} />}
 
       {konfirmim && (
         <Fleta onMbyll={() => setKonfirmim(false)} titulli="Rikthe nga një kopje">

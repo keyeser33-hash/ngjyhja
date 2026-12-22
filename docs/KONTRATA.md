@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–10 dhe lustrimi)
+# Kontrata (fazat 1–10, lustrimi dhe përgatitja për dyqanet)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -302,3 +302,19 @@ Rregullat:
 66. Një mesazh dështimi rri aty ku syri është: nën kreun e vendit, jo në fillim të një liste që rrëshqet; në një fletë me shumë zgjedhje te `fundi` i `Fleta`-s, që nuk rrëshqet.
 67. Zgjedhja te `Cipa` tregohet me tonim dhe kufi, jo me krem: kremi është vetëm butoni i vetëm kryesor.
 68. Një rresht që shtypet i thotë lexuesit të ekranit gjithçka që tregon (`titulli`, `nentitulli`, `vlera`), përveç kur `etiketa` e thotë më mirë. Kur pas tij është një çelës me të njëjtin emër, merr `emriTeKontrolli`.
+
+## Përgatitja për iPhone dhe dyqanet (22 dhjetor 2026)
+Çfarë është gati, si dërgohet dhe çfarë mbetet te pronari: `docs/DYQANET.md`. Versioni mbetet 1.4.0.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `dyqanet/` (i ri: tekstet, politika anglisht, faqet publike, pamjet, `store.config.js`), `src/kontrata/privatesia.ts` dhe `botuesi.json`, `app.json`, `eas.json`, ikonat e iPhone |
+| ekranet | `src/bota/parapergatitja.ts` (i ri), `SkenaBota.tsx`, `SkenaBota.web.tsx`, `burimi.ts`; `FletaEPolitikes.tsx` dhe rreshti "Politika e privatësisë" te Cilësimet |
+| askush | `assets/skena/shkronjat.html` (tri shkronjat e skenës, OFL: `assets/skena/OFL.txt`) |
+
+Rregullat:
+69. Skena hapet vetëm përmes `pergatitSkenen` (në telefon): gjerësia e telefonit, skaj më skaj në çdo gjerësi, shkronjat nga aplikacioni dhe asnjë kërkesë në rrjet. Në ueb, që është vetëm për kontroll, `STILI_I_HOSTIT` jep vetëm pamjen skaj më skaj; shkronjat vijnë ende nga Google Fonts. Skedari i skenës nuk preket (rregulli 3). Kur skena t'i ketë vetë, ndreqja hiqet; një test e thotë.
+70. Politika e privatësisë ka një burim (`src/kontrata/privatesia.ts`) dhe thotë të vërtetën e kodit. Një faqe e re që kontaktohet, një leje e re ose çdo gjë që del nga telefoni ndryshon së pari politikën (shqip dhe anglisht, bashkë me datën), pastaj kodin.
+71. Tekstet e dyqaneve thonë vetëm çfarë bën aplikacioni sot. Kur një veçori hiqet ose ndryshon, ndryshon edhe `dyqanet/tekstet.js`.
+72. Emri dhe kontakti i pronarit rrinë vetëm te `src/kontrata/botuesi.json`, dhe vetëm pasi i jep ai: depoja është publike. Pa to, faqet publike nuk ndërtohen dhe `store.config.js` refuzon. Telefoni dhe emaili për rishikuesin nuk shkruhen në depo.
+73. Korniza e librit EPUB ka `allow-scripts` që dëgjuesit e faqes të punojnë te iPhone, prandaj `script-src` i faqes së lexuesit mban vetëm gjurmët (hash) e skripteve tona, kurrë `'unsafe-inline'`. Gjurmët i shkruan `npm run ndert-lexuesin`; `lexuesi.html` nuk ndryshohet me dorë.

@@ -7,19 +7,31 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk",
-        "image": "latest"
+        "image": "sdk-58"
       },
       "ios": {
-        "image": "latest"
+        "image": "sdk-58"
       }
     },
     "production": {
       "autoIncrement": true,
       "android": {
-        "image": "latest"
+        "image": "sdk-58"
       },
       "ios": {
-        "image": "latest"
+        "image": "sdk-58"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {
+        "language": "en-GB",
+        "metadataPath": "./dyqanet/store.config.js"
       }
     }
   }
