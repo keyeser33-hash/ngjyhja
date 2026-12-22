@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { AccessibilityInfo, Animated, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
@@ -17,6 +17,7 @@ import { emriVariantit } from './ura';
 import { ETIKETAT_E_ANEVE, KOHA_E_DAMARIT_MS, TEKSTI_I_DAMARIT, celesiIBojes, celesiIFigures, etiketaESotme, etiketaEButonitSot, kartaEFigures, mesazhiIBojes, mesazhiIFigures, perNgjarjen, tekstiIPerqindjes } from './logjika';
 import type { NgjarjaEFigures, PasKremtimit } from './logjika';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
+import { ButonIkone, Butoni, Ikona, VijaEEcurise } from '../kontrata/pamja';
 import { nderpritSkenen, shenoSkenen } from '../kontrata/matjet';
 
 const KOHA_MAKS_MS = 30000;
@@ -36,6 +37,8 @@ export interface PropsEkraniBota {
   onNgjarja: (id: number) => void;
   pasKremtimit: { titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null;
   dridhjet: boolean;
+  /** The frame line for a phone test: switched on in the settings, off in every start (the polish pass took its button off the figure). */
+  diag: boolean;
   onGuri: (g: { emri: string; pershkrimi: string }) => void;
   onShko: (a: Ana) => void; onVazhdo: (liberId: Id) => void; onCilesimet: () => void;
 }
@@ -89,8 +92,9 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const [gabimi, setGabimi] = useState('');
   const [varianti, setVarianti] = useState<Varianti | null>(null);
   const [ms, setMs] = useState<number | null>(null);
-  const [diag, setDiag] = useState(false);
-  const diagRef = useRef(false);
+  const diag = p.diag;
+  const diagRef = useRef(diag);
+  diagRef.current = diag;
   const [madhesia, setMadhesia] = useState<{ w: number; h: number } | null>(null);
   const [kartaH, setKartaH] = useState(64);
   const [sot, setSot] = useState(() => new Date());
@@ -136,11 +140,12 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   }, []);
   useEffect(() => { if (aktiv) setSot(new Date()); }, [aktiv]);
 
-  // While hidden the scene is asked for no diagnostics; shown again, it gets back what the user chose. Nothing reloads.
+  // While hidden the scene is asked for no diagnostics; shown again, it gets back what the settings say. Nothing reloads.
   useEffect(() => {
+    if (!diag) setMs(null);
     if (fazaRef.current !== 'gati') return;
-    skena.current?.dergo({ t: 'diag', aktiv: aktiv && diagRef.current });
-  }, [aktiv]);
+    skena.current?.dergo({ t: 'diag', aktiv: aktiv && diag });
+  }, [aktiv, diag]);
 
   // The ink follows the prop while the scene is ready and shown; hidden, it waits and is sent when the figure is shown again.
   const celesi = bojaPara ? celesiIBojes(bojaPara) : null;
@@ -212,14 +217,6 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     setKy((k) => k + 1);
   };
 
-  const ndrysho = () => {
-    const re = !diagRef.current;
-    diagRef.current = re;
-    setDiag(re);
-    if (!re) setMs(null);
-    if (fazaRef.current === 'gati') skena.current?.dergo({ t: 'diag', aktiv: aktivRef.current && re });
-  };
-
   const kurMatet = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setMadhesia((v) => (v && v.w === width && v.h === height ? v : { w: width, h: height }));
@@ -254,7 +251,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
 
         {faza === 'ngarkim' && (
           <View style={s.mbulese} pointerEvents="none">
-            <Text style={s.titull} accessibilityLiveRegion="polite">Po hapet bota…</Text>
+            <Text style={s.poHapet} accessibilityLiveRegion="polite">Po hapet bota…</Text>
           </View>
         )}
 
@@ -262,9 +259,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
           <View style={s.mbulese} pointerEvents="box-none">
             <Text style={s.titull}>Bota nuk u hap</Text>
             {!!gabimi && <Text style={s.detaj}>{gabimi}</Text>}
-            <Pressable style={({ pressed }) => [s.butonRiprovo, pressed && SHTYPUR]} onPress={riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri">
-              <Text style={s.butonRiprovoTekst}>Provo përsëri</Text>
-            </Pressable>
+            <Butoni tekst="Provo përsëri" lloji="kryesor" onPress={riprovo} stili={s.butonRiprovo} />
           </View>
         )}
 
@@ -275,24 +270,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
                 <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.etikete} accessibilityRole="header" numberOfLines={1}>{etiketaESotme(sot)}</Text>
               </View>
               <View style={s.kreuDjathtas}>
-                <Pressable
-                  style={({ pressed }) => [s.kreuButon, pressed && SHTYPUR]}
-                  onPress={ndrysho}
-                  accessibilityRole="button"
-                  accessibilityLabel="Diagnostika"
-                  accessibilityState={{ expanded: diag }}
-                >
-                  <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.kreuButonTekst}>Diagn.</Text>
-                </Pressable>
-                <Pressable
-                  style={({ pressed }) => [s.kreuRreth, pressed && SHTYPUR]}
-                  onPress={onCilesimet}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cilësimet"
-                  accessibilityHint="Hap cilësimet, kopjen rezervë dhe hapat e parë"
-                >
-                  <Ingranazhi />
-                </Pressable>
+                <ButonIkone ikona="ingranazhi" etiketa="Cilësimet" ndihme="Hap cilësimet, kopjen rezervë dhe hapat e parë" onPress={onCilesimet} pafund stili={s.kreuRreth} />
               </View>
             </View>
 
@@ -328,7 +306,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
                   <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.kartaTitull} numberOfLines={1}>{kk.titulli}</Text>
                   {perqind !== null && (
                     <View style={s.rreshtiILeximit}>
-                      <View style={s.shiritiILeximit}><View style={[s.shiritiIMbushur, { width: `${Math.round(perqind * 100)}%` }]} /></View>
+                      <View style={s.shiritiILeximit}><VijaEEcurise pjesa={perqind} /></View>
                       {tekstiPerqindjes !== null && <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.perqindja} numberOfLines={1}>{tekstiPerqindjes}</Text>}
                     </View>
                   )}
@@ -353,7 +331,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
             accessibilityLabel={a === 'sot' ? etiketaEButonitSot(p.sotPret) : ETIKETAT_E_ANEVE[a]}
           >
             <View style={s.ikona}>
-              <Ikona ana={a} />
+              <Ikona emri={a} />
               {a === 'sot' && p.sotPret > 0 && <View style={s.pika} pointerEvents="none" />}
             </View>
             <Text maxFontSizeMultiplier={SHKALLA_MAKS} style={s.anaTekst} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{EMRAT_E_ANEVE[a]}</Text>
@@ -366,109 +344,6 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
 
 const kufizo01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
-// ---- Icons. The app has no icon package (a new native package means a new phone build, lesson 17), so the line icons of sketch A are
-// drawn with small views: every stroke is a thin rounded bar turned to its angle. Coordinates are on the sketch's 24-unit grid.
-type Pika = readonly [number, number];
-const VIJA = 1.6;
-const MADHESIA_E_IKONES = 22;
-
-/** One straight stroke from `a` to `b` (grid units), `w` thick (pixels), drawn at scale `k`. Round ends reach half a stroke past each
- *  point; a square stroke (`katror`, the gear's teeth) ends at the points. */
-function Vije({ a, b, k, w = VIJA, katror = false }: { a: Pika; b: Pika; k: number; w?: number; katror?: boolean }): ReactElement {
-  const dx = (b[0] - a[0]) * k;
-  const dy = (b[1] - a[1]) * k;
-  const gjatesia = Math.hypot(dx, dy) + (katror ? 0 : w);
-  const cx = ((a[0] + b[0]) / 2) * k;
-  const cy = ((a[1] + b[1]) / 2) * k;
-  const kendi = `${((Math.atan2(dy, dx) * 180) / Math.PI).toFixed(2)}deg`;
-  return <View style={[i.vije, { left: cx - gjatesia / 2, top: cy - w / 2, width: gjatesia, height: w, borderRadius: katror ? 0.5 : w / 2, transform: [{ rotate: kendi }] }]} />;
-}
-
-/** A closed or open line through the points. */
-function Linja({ pikat, k, mbyllur = false }: { pikat: readonly Pika[]; k: number; mbyllur?: boolean }): ReactElement {
-  const n = mbyllur ? pikat.length : pikat.length - 1;
-  return <>{Array.from({ length: n }, (_, j) => <Vije key={j} a={pikat[j]} b={pikat[(j + 1) % pikat.length]} k={k} />)}</>;
-}
-
-/** A ring of radius `r` around `c` (grid units). */
-function Rreth({ c, r, k }: { c: Pika; r: number; k: number }): ReactElement {
-  const d = 2 * r * k + VIJA;
-  return <View style={[i.rreth, { left: c[0] * k - d / 2, top: c[1] * k - d / 2, width: d, height: d }]} />;
-}
-
-/** A rectangle outline (grid units). */
-function Drejtkendesh({ x, y, w, h, k }: { x: number; y: number; w: number; h: number; k: number }): ReactElement {
-  return <View style={[i.drejtkendesh, { left: x * k - VIJA / 2, top: y * k - VIJA / 2, width: w * k + VIJA, height: h * k + VIJA }]} />;
-}
-
-/** Eight short strokes around a centre, from radius `r1` to `r2`. */
-const rrezet = (r1: number, r2: number): Array<[Pika, Pika]> =>
-  Array.from({ length: 8 }, (_, j) => {
-    const t = (j * Math.PI) / 4;
-    return [[12 + r1 * Math.cos(t), 12 + r1 * Math.sin(t)], [12 + r2 * Math.cos(t), 12 + r2 * Math.sin(t)]];
-  });
-const RREZET_E_DIELLIT = rrezet(8, 9.2);
-const DHEMBET = rrezet(6.4, 9.4);
-
-// The path of "Rruga": from the lower circle right, a bend up on the right, back left, a bend up on the left, out to the upper circle,
-// dashed like the sketch (2 on, 3 off). Each dash is a short chord of the path.
-const RRUGA_GJATESIA = 6 + 3 * Math.PI + 4 + 3 * Math.PI + 6;
-function pikaERruges(d: number): Pika {
-  const hark = 3 * Math.PI;
-  if (d <= 6) return [8 + d, 19];
-  d -= 6;
-  if (d <= hark) { const t = Math.PI / 2 - d / 3; return [14 + 3 * Math.cos(t), 16 + 3 * Math.sin(t)]; }
-  d -= hark;
-  if (d <= 4) return [14 - d, 13];
-  d -= 4;
-  if (d <= hark) { const t = Math.PI / 2 + d / 3; return [10 + 3 * Math.cos(t), 10 + 3 * Math.sin(t)]; }
-  d -= hark;
-  return [10 + Math.min(d, 6), 7];
-}
-const VIZAT_E_RRUGES: Array<[Pika, Pika]> = [];
-for (let d = 0; d + 2 <= RRUGA_GJATESIA; d += 5) VIZAT_E_RRUGES.push([pikaERruges(d), pikaERruges(d + 2)]);
-
-/** The four places' line icons, as in sketch A: sun, gem, path, books. Memoized: the bar re-renders with the screen (the diagnostics
- *  line updates every second), the icons never change. */
-const Ikona = memo(function Ikona({ ana }: { ana: Ana }): ReactElement {
-  const k = MADHESIA_E_IKONES / 24;
-  let pjeset: ReactElement;
-  if (ana === 'sot') {
-    pjeset = <><Rreth c={[12, 12]} r={4} k={k} />{RREZET_E_DIELLIT.map(([a, b], j) => <Vije key={j} a={a} b={b} k={k} />)}</>;
-  } else if (ana === 'thesari') {
-    pjeset = (
-      <>
-        <Linja pikat={[[6, 4], [18, 4], [21, 9], [12, 20], [3, 9]]} k={k} mbyllur />
-        <Vije a={[3, 9]} b={[21, 9]} k={k} />
-        <Linja pikat={[[9, 4], [12, 20], [15, 4]]} k={k} />
-      </>
-    );
-  } else if (ana === 'rruga') {
-    pjeset = <><Rreth c={[6, 19]} r={2} k={k} /><Rreth c={[18, 5]} r={2} k={k} />{VIZAT_E_RRUGES.map(([a, b], j) => <Vije key={j} a={a} b={b} k={k} />)}</>;
-  } else {
-    pjeset = (
-      <>
-        <Drejtkendesh x={4} y={4} w={4} h={16} k={k} />
-        <Drejtkendesh x={10} y={4} w={4} h={16} k={k} />
-        <Linja pikat={[[16, 5], [19.5, 4], [22, 19.5], [18.5, 20.5]]} k={k} mbyllur />
-      </>
-    );
-  }
-  return <View style={i.kuti} pointerEvents="none">{pjeset}</View>;
-});
-
-/** The settings gear: a ring with eight teeth (not the rays of "Sot", so the two never look alike on one screen). */
-const Ingranazhi = memo(function Ingranazhi(): ReactElement {
-  const k = 20 / 24;
-  return (
-    <View style={i.kutiEVogel} pointerEvents="none">
-      <Rreth c={[12, 12]} r={6} k={k} />
-      <Rreth c={[12, 12]} r={2.4} k={k} />
-      {DHEMBET.map(([a, b], j) => <Vije key={j} a={a} b={b} k={k} w={2.8} katror />)}
-    </View>
-  );
-});
-
 const xham = { backgroundColor: NGJYRA.xham, borderWidth: 1, borderColor: NGJYRA.vijeHolle } as const;
 
 const s = StyleSheet.create({
@@ -479,9 +354,7 @@ const s = StyleSheet.create({
   dita: { flexShrink: 1, minHeight: 32, justifyContent: 'center', paddingHorizontal: HAPESIRA.m + 2, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.xham },
   etikete: { ...SHKRONJA.etikete, color: NGJYRA.vije },
   kreuDjathtas: { flexDirection: 'row', gap: HAPESIRA.s },
-  kreuButon: { minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAPESIRA.m, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.xham },
-  kreuButonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs, fontWeight: '600' },
-  kreuRreth: { width: PREKJA_MIN, height: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', borderRadius: RREZE.rreth, backgroundColor: NGJYRA.xham },
+  kreuRreth: { backgroundColor: NGJYRA.xham },
   diagRresht: { marginTop: HAPESIRA.s, marginHorizontal: HAPESIRA.l, alignItems: 'center' },
   diag: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },
   shenim: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, marginTop: HAPESIRA.xs, backgroundColor: NGJYRA.xham, paddingHorizontal: HAPESIRA.s, paddingVertical: HAPESIRA.xs, borderRadius: RREZE.s, overflow: 'hidden' },
@@ -495,9 +368,8 @@ const s = StyleSheet.create({
   kartaPara: { color: NGJYRA.horizont, fontSize: 11, letterSpacing: 1.6, fontWeight: '600' },
   kartaTitull: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.m + 1 },
   rreshtiILeximit: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, marginTop: HAPESIRA.xs },
-  shiritiILeximit: { flex: 1, height: 4, borderRadius: 2, backgroundColor: NGJYRA.vijeHolle, overflow: 'hidden' },
+  shiritiILeximit: { flex: 1 },
   perqindja: { color: NGJYRA.vijeZbehte, fontSize: 11, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  shiritiIMbushur: { height: 4, borderRadius: 2, backgroundColor: NGJYRA.vije },
   kartaButon: { minHeight: PREKJA_MIN, justifyContent: 'center', paddingHorizontal: HAPESIRA.xl - 2, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.krem },
   kartaButonTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m - 1, fontWeight: '600' },
   damar: { position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, ...xham, borderRadius: RREZE.m, minHeight: DAMARI_LARTESIA, justifyContent: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.xs },
@@ -508,16 +380,9 @@ const s = StyleSheet.create({
   pika: { position: 'absolute', top: -1, right: -3, width: 9, height: 9, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.horizont, borderWidth: 2, borderColor: NGJYRA.nateThelle },
   anaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs, fontWeight: '500' },
   mbulese: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.nateThelle, alignItems: 'center', justifyContent: 'center', padding: HAPESIRA.xl },
-  titull: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l },
+  titull: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l, textAlign: 'center' },
+  poHapet: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m },
   detaj: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.m, textAlign: 'center' },
-  butonRiprovo: { marginTop: HAPESIRA.xl, minHeight: PREKJA_MIN, justifyContent: 'center', paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vije },
-  butonRiprovoTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
+  butonRiprovo: { marginTop: HAPESIRA.xl },
 });
 
-const i = StyleSheet.create({
-  kuti: { width: MADHESIA_E_IKONES, height: MADHESIA_E_IKONES },
-  kutiEVogel: { width: 20, height: 20 },
-  vije: { position: 'absolute', backgroundColor: NGJYRA.vije },
-  rreth: { position: 'absolute', borderWidth: VIJA, borderColor: NGJYRA.vije, borderRadius: RREZE.rreth },
-  drejtkendesh: { position: 'absolute', borderWidth: VIJA, borderColor: NGJYRA.vije, borderRadius: 1 },
-});

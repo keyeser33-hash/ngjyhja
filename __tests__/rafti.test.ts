@@ -196,8 +196,8 @@ describe.each([['telefon', nativ], ['web', uebi]] as const)('rafti.kerko (%s)', 
   });
   test('failures: no connection, HTTP error, unreadable JSON, wrong JSON shape', async () => {
     const mk = (drejt: Parameters<typeof fetchFals>[0]) => krijoRaftinMe(depoFals().depo, platforma, { fetch: fetchFals(drejt).f });
-    expect((await gabimi(mk(() => new TypeError('Network request failed')).kerko('gutenberg', 'a'))).message).toBe('Nuk u lidh dot me Gutenberg. Kontrollo internetin dhe provo përsëri.');
-    expect((await gabimi(mk(() => new TypeError('x')).kerko('wikisource', 'a'))).message).toBe('Nuk u lidh dot me Wikisource. Kontrollo internetin dhe provo përsëri.');
+    expect((await gabimi(mk(() => new TypeError('Network request failed')).kerko('gutenberg', 'a'))).message).toBe('Nuk u lidh dot me Gutenberg. Kontrollo internetin.');
+    expect((await gabimi(mk(() => new TypeError('x')).kerko('wikisource', 'a'))).message).toBe('Nuk u lidh dot me Wikisource. Kontrollo internetin.');
     expect((await gabimi(mk(() => ({ ok: false, status: 503 })).kerko('gutenberg', 'a'))).message).toBe('Gutenberg nuk u përgjigj. Provo përsëri më vonë.');
     expect((await gabimi(mk(() => ({ ok: false, status: 429 })).kerko('wikisource', 'a'))).message).toBe('Wikisource nuk u përgjigj. Provo përsëri më vonë.');
     expect((await gabimi(mk(() => ({ jsonGabim: true })).kerko('gutenberg', 'a'))).message).toBe('Përgjigja e Gutenberg nuk u kuptua. Provo përsëri.');
@@ -361,7 +361,7 @@ describe.each([['telefon', nativ], ['web', uebi]] as const)('rafti.shkarko (%s)'
     const mk = (drejt: Parameters<typeof fetchFals>[0], libri: LiberFalas) => krijoRaftinMe(depoFals().depo, platforma, { fetch: fetchFals(drejt).f }).shkarko(libri);
     expect((await gabimi(mk(() => ({ ok: false, status: 404 }), libriGutenberg()))).message).toBe('Gutenberg nuk u përgjigj. Provo përsëri më vonë.');
     expect((await gabimi(mk(() => ({ ok: false, status: 403 }), libriWiki()))).message).toBe('Wikisource nuk u përgjigj. Provo përsëri më vonë.');
-    expect((await gabimi(mk(() => new TypeError('offline'), libriWiki()))).message).toBe('Nuk u lidh dot me Wikisource. Kontrollo internetin dhe provo përsëri.');
+    expect((await gabimi(mk(() => new TypeError('offline'), libriWiki()))).message).toBe('Nuk u lidh dot me Wikisource. Kontrollo internetin.');
   });
   test('a failing store: its error is passed on and no cache file is left', async () => {
     const { depo, gjendja } = depoFals();

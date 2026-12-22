@@ -4,10 +4,9 @@
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
 import { JAVE_NE_HISTORI, type VazoNeFushe } from '../kontrata/plani';
 import { ditaVendore } from '../kontrata/ndihmese';
-import { LIBER_I_HEQUR, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
+import { LIBER_I_HEQUR, MUAJT_E_SHKURTER, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
 
 export const TITULLI_I_HISTORISE = 'Historia e leximit';
-export const BOSH_HISTORIA = 'Historia nis me seancën e parë të leximit.';
 export const GABIM_HISTORIA = 'Historia nuk u hap. Provo përsëri.';
 export const PO_HAPET_HISTORIA = 'Po hapet historia…';
 export const HISTORIA_U_HAP = 'Historia u hap.';
@@ -31,14 +30,11 @@ export function tekstiKohesNgaSekondat(sek: number): string {
   return ka && m === 0 ? 'nën 1 min' : tekstiKohes(m);
 }
 
-/** Short label above one of 12 narrow bars: whole minutes with a prime under an hour ("45'"), "H:MM" from an hour ("2:05"), both cut
- *  not rounded. No unit letters: "m", "o" and "h" are not Albanian, and "min" does not fit a 27 px column. Empty for no time. */
-export function etiketaESipermeJaves(minuta: number): string {
-  if (!(minuta > 0)) return '';
-  const m = Math.floor(minuta);
-  if (m < 60) return `${m}'`;
-  const r = m % 60;
-  return `${Math.floor(m / 60)}:${r < 10 ? '0' : ''}${r}`;
+/** Under the bars: the short month name below the first bar of each month, empty below the others.
+ *  A month that shows only its last week at the very start is left out: its name would run into the next one. */
+export function etiketatEMuajve(javet: readonly Pick<JavaNeHistori, 'nga'>[]): string[] {
+  const muaji = javet.map((x) => x.nga.getMonth());
+  return muaji.map((m, k) => ((k > 0 ? muaji[k - 1] === m : muaji.length > 1 && muaji[1] !== m) ? '' : MUAJT_E_SHKURTER[m]));
 }
 
 function ditaMesditeJave(d: Date, n: number): Date { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12, 0, 0, 0); }
@@ -163,9 +159,13 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
 
 /** "Meditations · 2 orë 10 min · 5 ide" ("1 ide", no ideas: omitted). */
 export function rreshtiILibrit(x: LiberNeMuaj): string {
-  const p = [x.titulli, tekstiKohesNgaSekondat(x.sekonda)];
-  if (x.ide > 0) p.push(`${x.ide} ide`);
-  return p.join(' · ');
+  return `${x.titulli} · ${vleraELibrit(x)}`;
+}
+
+/** What stands on the right of a book's row: "2 orë 10 min · 5 ide". */
+export function vleraELibrit(x: LiberNeMuaj): string {
+  const koha = tekstiKohesNgaSekondat(x.sekonda);
+  return x.ide > 0 ? `${koha} · ${x.ide} ide` : koha;
 }
 
 /** "E mbarove më 4 dhj". */

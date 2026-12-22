@@ -1,0 +1,48 @@
+// The polish pass (22 Dec 2026): what the shelf, the history and the error parts say.
+import type { LiberNeRaft } from '../src/kontrata/depo';
+import type { Pozicioni } from '../src/kontrata/modeli';
+import { VENDET, paProvoPerseri } from '../src/kontrata/ndihmese';
+import { etiketaNeRaft, gjendjaNeRaft, libriNeDore, sasiaELibrave } from '../src/ekranet/logjikaEBibliotekes';
+import { rreshtiILibrit, vleraELibrit } from '../src/ekranet/logjikaEHistorise';
+import { emriIVendit } from '../src/ekranet/logjikaEVendeve';
+
+const poz = (perqind: number): Pozicioni => ({ liberId: 'a', faqja: 1, cfi: null, perqind, ndryshuar: '2026-12-20T10:00:00.000Z' });
+const lib = (titulli: string, pozicioni: Pozicioni | null, tjeter: Record<string, unknown> = {}): LiberNeRaft =>
+  ({ liber: { id: titulli, titulli, lloji: 'epub', skedari: 'file:///libri', mbaruar: null, burimi: null, ...tjeter }, pozicioni }) as unknown as LiberNeRaft;
+const FUNDI = '2026-12-01T10:00:00.000Z';
+
+describe('the shelf', () => {
+  test('the book in hand: started, not finished, and it can be opened', () => {
+    expect(libriNeDore([])).toBeNull();
+    expect(libriNeDore([lib('a', null), lib('b', poz(0.2)), lib('c', poz(0.5))])).toBe(1);
+    expect(libriNeDore([lib('a', poz(1), { mbaruar: FUNDI }), lib('b', null)])).toBeNull();
+  });
+  test('the line under a bottle', () => {
+    expect(gjendjaNeRaft(lib('a', null))).toEqual({ tekst: 'Pa nisur', lexuar: false });
+    expect(gjendjaNeRaft(lib('a', poz(0.38)))).toEqual({ tekst: '38%', lexuar: false });
+    expect(gjendjaNeRaft(lib('a', poz(0.99), { mbaruar: FUNDI }))).toEqual({ tekst: 'I lexuar', lexuar: true });
+    expect(gjendjaNeRaft(lib('a', poz(0.4), { skedari: null }))).toEqual({ tekst: 'Pa skedar', lexuar: false });
+    expect(etiketaNeRaft(lib('Hija', null))).toBe('Hap «Hija», pa nisur');
+  });
+  test('how many books', () => {
+    expect(sasiaELibrave(1)).toBe('1 libër');
+    expect(sasiaELibrave(4)).toBe('4 libra');
+  });
+});
+
+test('every place has its name beside its colour', () => {
+  expect(VENDET.map((v) => emriIVendit(v.vendi))).toEqual(['Koka', 'Zemra', 'Barku', 'Duart']);
+});
+
+test('a book of a month: the value on the right is the end of the spoken row', () => {
+  const l = { liberId: 'a', titulli: 'Hija', sekonda: 7800, ide: 5, eHequr: false };
+  expect(vleraELibrit(l)).toBe('2 orë 10 min · 5 ide');
+  expect(vleraELibrit({ ...l, ide: 0 })).toBe('2 orë 10 min');
+  expect(rreshtiILibrit(l)).toBe('Hija · 2 orë 10 min · 5 ide');
+});
+
+test('an error above "Provo përsëri" does not say it twice', () => {
+  expect(paProvoPerseri('Rruga nuk u hap. Provo përsëri.')).toBe('Rruga nuk u hap.');
+  expect(paProvoPerseri('Provo përsëri më vonë.')).toBe('Provo përsëri më vonë.');
+  expect(paProvoPerseri('Libri nuk u hap. Provo përsëri ose zgjidh një skedar tjetër.')).toBe('Libri nuk u hap. Provo përsëri ose zgjidh një skedar tjetër.');
+});

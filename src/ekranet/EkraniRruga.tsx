@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from '../kontrata/depo';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Ikona, Njoftimi, Pritja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
-import { FletaScroll } from './FletaHyrese';
 import { Bosh } from './Bosh';
 import { Koka } from './Koka';
 import { BOSH_RRUGA_E_RE } from './kopjaBosh';
@@ -17,17 +16,27 @@ import {
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; lista: PlanNeRruge[] };
 
+/** The column of the path, as wide as the widest stone. */
 const GURI = 56;
+/** Three pebbles, none a circle: width, height, the four corners (top left, top right, bottom right, bottom left) and how it leans. The path
+ *  takes them in turn. The gold seam stays out: gold means a pause and a return (the figure and its stone). */
+const GURET = [
+  { w: 54, h: 44, r: [27, 20, 24, 17], k: -8 },
+  { w: 52, h: 40, r: [16, 24, 17, 23], k: 7 },
+  { w: 54, h: 40, r: [19, 23, 17, 22], k: -4 },
+] as const;
+/** How far the fill reaches past the edges of the stone, so its turned corners never show. */
+const DERDHJA = 8;
+/** The row of a stone and its book, so the title sits at the middle of the stone. */
+const GURI_REND = 52;
 const GABIM_VEPRIMI = 'Ndryshimi nuk u ruajt. Provo përsëri.';
 const GABIM_RIFRESKIMI = 'U ruajt, por lista nuk u rifreskua. Hape Rrugën përsëri.';
 
 export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void }): JSX.Element {
-  // The sheet sits below the top safe-area inset and KeyboardAvoidingView measures its place through its parent, so it needs that inset as
-  // `keyboardVerticalOffset` or the keyboard covers the bottom of the sheet on an iPhone with a notch (lesson 48).
-  const { top } = useSafeAreaInsets();
   const { depo, onHapTe, onMbrapa, onThesari } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
-  const [hapur, setHapur] = useState<string | null>(null);
+  /** The open stone; `undefined` until the person opens or closes one, and then the first stone (the newest book) stands open. */
+  const [zgjedhur, setZgjedhur] = useState<string | null | undefined>(undefined);
   const [fleta, setFleta] = useState<FletaERruges | null>(null);
   const [siShkoi, setSiShkoi] = useState('');
   const [zene, setZene] = useState(false);
@@ -139,45 +148,36 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
 
   const lista = gjendja.lloji === 'gati' ? gjendja.lista : null;
   const gurat = useMemo(() => guraEVeprimeve(lista ?? []), [lista]);
+  const hapur = zgjedhur === undefined ? gurat[0]?.celesi ?? null : zgjedhur;
   const mbyllEdit = useCallback(() => setFleta(null), []);
   const rifresko = useCallback(() => { void ngarko(false); }, [ngarko]);
 
+  const teSiShkoi = (pl: Plan) => { setSiShkoi(pl.siShkoi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl }); };
+  const titulliIFletes = fleta === null ? undefined : fleta.lloji === 'sishkoi' ? 'Si shkoi?' : fleta.p.plan.veprimi;
+
   return (
-    <View style={s.ekrani}>
-      <View style={s.pjesaKryesore} importantForAccessibility={fletaHapur ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fletaHapur}>
+    <View style={faqja.ekrani}>
+      <View style={faqja.pjesaKryesore} importantForAccessibility={fletaHapur ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fletaHapur}>
         <Koka titulli="Rruga" onMbrapa={onMbrapa} />
-        {gjendja.lloji === 'ngarkim' && (
-          <View style={s.qender} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={NGJYRA.vije} size="large" />
-            <Text style={s.teksti}>Po hapet Rruga…</Text>
-          </View>
-        )}
-        {gjendja.lloji === 'gabim' && (
-          <View style={s.qender}>
-            <Text style={s.teksti} accessibilityRole="alert">{GABIM_RRUGA}</Text>
-            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>Provo përsëri</Text>
-            </Pressable>
-          </View>
-        )}
-        {gjendja.lloji === 'gati' && mesazhi !== null && (
-          <View style={[s.mesazh, s.mesazhSiper]} accessibilityRole="alert"><Text style={s.mesazhTekst}>{mesazhi}</Text></View>
-        )}
+        {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Rruga…" /></View>}
+        {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_RRUGA} onProvo={() => void ngarko(true)} neQender />}
+        {gjendja.lloji === 'gati' && mesazhi !== null && <View style={s.mesazh}><Njoftimi tekst={mesazhi} /></View>}
         {gjendja.lloji === 'gati' && gjendja.lista.length === 0 && (
           <Bosh titulli={BOSH_RRUGA_E_RE.titulli} teksti={BOSH_RRUGA_E_RE.teksti} veprimi={{ etiketa: BOSH_RRUGA_E_RE.veprimi, onPress: onThesari }} />
         )}
         {gjendja.lloji === 'gati' && gjendja.lista.length > 0 && (
-          <ScrollView contentContainerStyle={s.permbajtja}>
-            <Text style={s.permbledhja} accessibilityLiveRegion="polite">{permbledhjaERruges(gjendja.lista)}</Text>
+          <ScrollView contentContainerStyle={[faqja.permbajtja, s.rruga]}>
+            <Text style={[faqja.vogel, s.permbledhja]} accessibilityLiveRegion="polite">{permbledhjaERruges(gjendja.lista)}</Text>
             {gurat.map((g, k) => (
               <GuriNeShteg
                 key={g.celesi}
                 g={g}
+                forma={GURET[k % GURET.length]}
                 fundi={k === gurat.length - 1}
                 hapur={hapur === g.celesi}
                 tani={tani}
                 zene={zene}
-                onPrek={() => setHapur((h) => (h === g.celesi ? null : g.celesi))}
+                onPrek={() => setZgjedhur(hapur === g.celesi ? null : g.celesi)}
                 onKryer={(pl) => void shenoKryer(pl)}
                 onVeprime={(pn) => { setMesazhi(null); setFleta({ lloji: 'veprime', p: pn }); }}
               />
@@ -187,84 +187,59 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
       </View>
 
       {fleta !== null && fleta.lloji !== 'ndrysho' && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
-          <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Mbyll" />
-          <FletaScroll style={s.flete} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
-            {fleta.lloji === 'veprime' && (() => {
-              const pn = fleta.p;
-              const te = vendiPerVeprim(pn);
-              return (
-                <>
-                  <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={3}>{pn.plan.veprimi}</Text>
-                  {pn.plan.kryer !== null && (
-                    <Pressable onPress={() => { setSiShkoi(pn.plan.siShkoi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pn.plan }); }} accessibilityRole="button" accessibilityLabel="Si shkoi?" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
-                      <Text style={s.veprimiTekst}>Si shkoi?</Text>
-                    </Pressable>
-                  )}
-                  <Pressable onPress={() => setFleta({ lloji: 'ndrysho', p: pn })} accessibilityRole="button" accessibilityLabel="Ndrysho veprimin" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
-                    <Text style={s.veprimiTekst}>Ndrysho</Text>
-                  </Pressable>
-                  {te !== null && pn.liberId !== null && (
-                    <Pressable onPress={() => onHapTe(pn.liberId as Id, te)} accessibilityRole="button" accessibilityLabel="Hap te libri" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
-                      <Text style={s.veprimiTekst}>Hap te libri</Text>
-                    </Pressable>
-                  )}
-                  <Pressable onPress={() => setFleta({ lloji: 'konfirmo', p: pn })} accessibilityRole="button" accessibilityLabel="Hiqe veprimin" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
-                    <Text style={s.veprimiRrezik}>Hiqe</Text>
-                  </Pressable>
-                  <Pressable onPress={mbyllFleten} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.veprimi, pressed && SHTYPUR]}>
-                    <Text style={s.veprimiZbehte}>Anulo</Text>
-                  </Pressable>
-                </>
-              );
-            })()}
-            {fleta.lloji === 'konfirmo' && (
+        <Fleta onMbyll={mbyllFleten} titulli={titulliIFletes} tastiera>
+          {fleta.lloji === 'veprime' && (() => {
+            const pn = fleta.p;
+            const te = vendiPerVeprim(pn);
+            return (
               <>
-                <Text style={s.fleteTeksti} accessibilityRole="alert">{KONFIRMIMI_I_VEPRIMIT}</Text>
-                <View style={s.rresht}>
-                  <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
-                    <Text style={s.butonTekst}>Anulo</Text>
-                  </Pressable>
-                  <Pressable onPress={() => void hiq(fleta.p.plan.id)} disabled={zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: zene }} style={({ pressed }) => [s.buton, s.gjysme, s.rrezik, pressed && SHTYPUR]}>
-                    <Text style={s.veprimiRrezik}>{zene ? 'Po hiqet…' : 'Hiqe'}</Text>
-                  </Pressable>
+                <View>
+                  {pn.plan.kryer !== null && <Rresht ikona="shenimi" titulli="Si shkoi?" onPress={() => teSiShkoi(pn.plan)} />}
+                  <Rresht ikona="ndrysho" titulli="Ndrysho" etiketa="Ndrysho veprimin" onPress={() => setFleta({ lloji: 'ndrysho', p: pn })} />
+                  {te !== null && pn.liberId !== null && <Rresht ikona="libri" titulli="Hap te libri" onPress={() => onHapTe(pn.liberId as Id, te)} />}
+                  <Rresht ikona="hiq" titulli="Hiqe" etiketa="Hiqe veprimin" rrezik onPress={() => setFleta({ lloji: 'konfirmo', p: pn })} />
                 </View>
+                <Butoni tekst="Anulo" onPress={mbyllFleten} />
               </>
-            )}
-            {fleta.lloji === 'sishkoi' && (
-              <>
-                <Text accessibilityRole="header" style={s.fleteTitulli}>Si shkoi?</Text>
-                <Text style={s.fleteTeksti} numberOfLines={2}>{fleta.plan.veprimi}</Text>
-                <TextInput
-                  value={siShkoi}
-                  onChangeText={setSiShkoi}
-                  multiline
-                  maxLength={GJATESIA_MAKS_SHENIMIT}
-                  placeholder="Një fjalë a dy, nëse do…"
-                  placeholderTextColor={NGJYRA.vijeZbehte}
-                  accessibilityLabel="Si shkoi?"
-                  editable={!zene}
-                  autoFocus
-                  style={s.fushe}
-                />
-                {gabimiIFletes !== null && <Text style={s.mesazhTekst} accessibilityRole="alert">{gabimiIFletes}</Text>}
-                <View style={s.rresht}>
-                  <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Më vonë" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
-                    <Text style={s.butonTekst}>Më vonë</Text>
-                  </Pressable>
-                  <Pressable onPress={() => void ruajSiShkoi(fleta.plan.id, siShkoi)} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj" accessibilityState={{ busy: zene }} style={({ pressed }) => [s.buton, s.gjysme, s.ruaj, pressed && SHTYPUR]}>
-                    <Text style={s.ruajTekst}>{zene ? 'Po ruhet…' : 'Ruaj'}</Text>
-                  </Pressable>
-                </View>
-              </>
-            )}
-          </FletaScroll>
-        </KeyboardAvoidingView>
+            );
+          })()}
+          {fleta.lloji === 'konfirmo' && (
+            <>
+              <Text style={faqja.teksti} accessibilityRole="alert">{KONFIRMIMI_I_VEPRIMIT}</Text>
+              <Cifti>
+                <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
+                <Butoni tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.p.plan.id)} zene={zene} />
+              </Cifti>
+            </>
+          )}
+          {fleta.lloji === 'sishkoi' && (
+            <>
+              <Shpjegim>{fleta.plan.veprimi}</Shpjegim>
+              <TextInput
+                value={siShkoi}
+                onChangeText={setSiShkoi}
+                multiline
+                maxLength={GJATESIA_MAKS_SHENIMIT}
+                placeholder="Një fjalë a dy, nëse do…"
+                placeholderTextColor={NGJYRA.vijeZbehte}
+                accessibilityLabel="Si shkoi?"
+                editable={!zene}
+                autoFocus
+                style={[faqja.fusheTeksti, s.fushe]}
+              />
+              {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
+              <Cifti>
+                <Butoni tekst="Më vonë" onPress={mbyllFleten} caktivizuar={zene} />
+                <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajSiShkoi(fleta.plan.id, siShkoi)} zene={zene} />
+              </Cifti>
+            </>
+          )}
+        </Fleta>
       )}
       {fleta !== null && fleta.lloji === 'ndrysho' && (
         <FletaEVeprimit
           depo={depo}
-          ide={{ id: fleta.p.plan.ideId, teksti: fleta.p.ide?.teksti ?? FJALIA_U_HOQ, vendi: fleta.p.ide?.vendi ?? 'duart' }}
+          ide={{ id: fleta.p.plan.ideId, teksti: fleta.p.ide?.teksti ?? FJALIA_U_HOQ, vendi: fleta.p.ide?.vendi ?? null }}
           plan={fleta.p.plan}
           onMbyll={mbyllEdit}
           onRuajtur={rifresko}
@@ -274,18 +249,22 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   );
 }
 
+/** One stone on the path: it fills from below as the actions of its book are done, and opens to show them. */
 function GuriNeShteg(p: {
-  g: Guri; fundi: boolean; hapur: boolean; tani: Date; zene: boolean;
+  g: Guri; forma: (typeof GURET)[number]; fundi: boolean; hapur: boolean; tani: Date; zene: boolean;
   onPrek: () => void; onKryer: (pl: Plan) => void; onVeprime: (pn: PlanNeRruge) => void;
 }): JSX.Element {
   const { g } = p;
+  const { w, h, r, k } = p.forma;
+  const mbushja = mbushjaEGurit(g.pjesa, h);
   const tekstGurit = tekstiIGurit(g);
   return (
     <View style={s.guriRresht}>
       <View style={s.shtegu}>
-        <View style={s.gurLarte}>
-          <View style={s.guri}>
-            <View style={[s.mbushja, { height: mbushjaEGurit(g.pjesa, GURI) }]} />
+        <View style={s.guriVendi}>
+          <View style={[s.guri, { width: w, height: h, borderTopLeftRadius: r[0], borderTopRightRadius: r[1], borderBottomRightRadius: r[2], borderBottomLeftRadius: r[3], transform: [{ rotate: `${k}deg` }] }]}>
+            {/* the stone leans, what fills it stays level */}
+            {mbushja > 0 && <View style={[s.mbushja, { height: mbushja + DERDHJA, transform: [{ rotate: `${-k}deg` }] }]} />}
           </View>
         </View>
         {!p.fundi && <View style={s.vija} />}
@@ -298,14 +277,13 @@ function GuriNeShteg(p: {
           accessibilityState={{ expanded: p.hapur }}
           style={({ pressed }) => [s.guriTitulli, pressed && SHTYPUR]}
         >
-          <Text style={s.titulli} numberOfLines={2}>{g.titulli}</Text>
-          <Text style={s.nentitulli}>{tekstGurit}</Text>
-        </Pressable>
-        {p.hapur && (
-          <View style={s.veprimet}>
-            {g.veprimet.map((pn) => <Veprimi key={pn.plan.id} pn={pn} tani={p.tani} zene={p.zene} onKryer={p.onKryer} onVeprime={p.onVeprime} />)}
+          <View style={s.guriEmri}>
+            <Text style={s.titulli}>{g.titulli}</Text>
+            <Text style={faqja.vogel}>{`${tekstGurit} të bëra`}</Text>
           </View>
-        )}
+          <Ikona emri={p.hapur ? 'poshte' : 'para'} madhesia={16} ngjyra={NGJYRA.vijeZbehte} />
+        </Pressable>
+        {p.hapur && g.veprimet.map((pn) => <Veprimi key={pn.plan.id} pn={pn} tani={p.tani} zene={p.zene} onKryer={p.onKryer} onVeprime={p.onVeprime} />)}
       </View>
     </View>
   );
@@ -316,7 +294,7 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
   const kryer = pn.plan.kryer !== null;
   const afati = tekstiIAfatit(pn.plan.afati, kryer, p.tani);
   return (
-    <View style={s.veprimiKarta}>
+    <View style={s.veprimi}>
       <Pressable
         onPress={() => p.onKryer(pn.plan)}
         disabled={p.zene}
@@ -325,71 +303,41 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
         accessibilityState={{ checked: kryer, busy: p.zene }}
         style={({ pressed }) => [s.rrethZona, pressed && SHTYPUR]}
       >
-        <View style={[s.rreth, kryer && s.rrethBere]}>{kryer && <Text style={s.shenja}>✓</Text>}</View>
+        <View style={[s.rreth, kryer && s.rrethBere]}>{kryer && <Ikona emri="po" madhesia={16} ngjyra={NGJYRA.nate} />}</View>
       </Pressable>
       <View style={s.veprimiTeksti}>
-        <Text style={[s.veprimiEmri, kryer && s.veprimiBere]}>{pn.plan.veprimi}</Text>
-        <Text style={s.burimi} numberOfLines={1}>{pn.ide === null ? FJALIA_U_HOQ : pn.ide.teksti}</Text>
+        <Text style={[faqja.teksti, kryer && s.bere]}>{pn.plan.veprimi}</Text>
         {afati !== '' && <Text style={s.afati}>{afati}</Text>}
-        {kryer && !!pn.plan.siShkoi && <Text style={s.siShkoi}>{pn.plan.siShkoi}</Text>}
+        <Text style={s.burimi} numberOfLines={2}>{pn.ide === null ? FJALIA_U_HOQ : pn.ide.teksti}</Text>
+        {kryer && !!pn.plan.siShkoi && <Text style={faqja.vogel}>{`Si shkoi: ${pn.plan.siShkoi}`}</Text>}
       </View>
-      <Pressable onPress={() => p.onVeprime(pn)} accessibilityRole="button" accessibilityLabel="Veprime për veprimin" style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}>
-        <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
-      </Pressable>
+      <ButonIkone ikona="tripika" etiketa="Veprime për veprimin" onPress={() => p.onVeprime(pn)} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
-  pjesaKryesore: { flex: 1 },
-  qender: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
-  teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, textAlign: 'center', lineHeight: 24 },
-  permbajtja: { padding: HAPESIRA.l, paddingBottom: HAPESIRA.xxl * 2 },
-  permbledhja: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, marginBottom: HAPESIRA.l },
+  mesazh: { width: '100%', alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },
+  rruga: { gap: 0 },
+  permbledhja: { paddingBottom: HAPESIRA.xl },
   guriRresht: { flexDirection: 'row', gap: HAPESIRA.l },
   shtegu: { width: GURI, alignItems: 'center' },
-  gurLarte: { width: GURI, height: GURI },
-  guri: { width: GURI, height: GURI, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle, overflow: 'hidden', justifyContent: 'flex-end' },
-  mbushja: { width: GURI, backgroundColor: NGJYRA.duart },
-  vija: { flex: 1, width: 2, minHeight: HAPESIRA.xl, backgroundColor: NGJYRA.vijeHolle },
-  guriPermbajtja: { flex: 1, paddingBottom: HAPESIRA.xl },
-  guriTitulli: { minHeight: GURI, justifyContent: 'center', gap: HAPESIRA.xs },
-  titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  nentitulli: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  veprimet: { gap: HAPESIRA.s, marginTop: HAPESIRA.s },
-  veprimiKarta: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: NGJYRA.xham, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  rrethZona: { width: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
-  rreth: { width: 28, height: 28, borderRadius: RREZE.rreth, borderWidth: 2, borderColor: NGJYRA.vijeZbehte, alignItems: 'center', justifyContent: 'center' },
+  guriVendi: { minHeight: GURI_REND, justifyContent: 'center' },
+  guri: { borderWidth: 1.5, borderColor: NGJYRA.vijeHolle, backgroundColor: NGJYRA.nateLart, overflow: 'hidden', justifyContent: 'flex-end' },
+  mbushja: { position: 'absolute', left: -DERDHJA, right: -DERDHJA, bottom: -DERDHJA, backgroundColor: NGJYRA.duart },
+  vija: { flex: 1, width: 2, marginVertical: HAPESIRA.xs, borderRadius: 1, backgroundColor: NGJYRA.vijeHolle },
+  guriPermbajtja: { flex: 1, minWidth: 0, paddingBottom: HAPESIRA.xxl },
+  guriTitulli: { minHeight: GURI_REND, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, paddingBottom: HAPESIRA.xs },
+  guriEmri: { flex: 1, minWidth: 0, gap: 2 },
+  titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 24 },
+  veprimi: { flexDirection: 'row', alignItems: 'flex-start', borderTopWidth: 1, borderTopColor: NGJYRA.ndarese, paddingVertical: HAPESIRA.xs },
+  rrethZona: { width: PREKJA_MIN, minHeight: PREKJA_MIN, marginLeft: -HAPESIRA.m, alignItems: 'center', justifyContent: 'center' },
+  rreth: { width: 26, height: 26, borderRadius: RREZE.rreth, borderWidth: 1.5, borderColor: NGJYRA.vijeZbehte, alignItems: 'center', justifyContent: 'center' },
   rrethBere: { backgroundColor: NGJYRA.duart, borderColor: NGJYRA.duart },
-  shenja: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.s, fontWeight: '700' },
-  veprimiTeksti: { flex: 1, paddingVertical: HAPESIRA.m, gap: HAPESIRA.xs },
-  veprimiEmri: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 22 },
-  veprimiBere: { color: NGJYRA.vijeZbehte },
-  burimi: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.s },
-  afati: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.s },
-  siShkoi: { color: NGJYRA.vije, fontStyle: 'italic', fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
-  tripika: { width: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
-  tripikaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l, lineHeight: 32, width: 32, height: 32, textAlign: 'center' },
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  mesazh: { borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.gabim, padding: HAPESIRA.m, marginBottom: HAPESIRA.m },
-  mesazhSiper: { marginHorizontal: HAPESIRA.l, marginTop: HAPESIRA.m, marginBottom: 0 },
-  mesazhTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
-  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  flete: { flexGrow: 0, maxHeight: '90%', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l },
-  fletaPermbajtja: { padding: HAPESIRA.xl, gap: HAPESIRA.m },
-  fleteTitulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  fleteTeksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
-  veprimi: { minHeight: PREKJA_MIN, justifyContent: 'center' },
-  veprimiTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  veprimiZbehte: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m },
-  veprimiRrezik: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.m },
-  fushe: { minHeight: PREKJA_MIN * 2, maxHeight: 200, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, backgroundColor: NGJYRA.nate, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, padding: HAPESIRA.m, textAlignVertical: 'top' },
-  rresht: { flexDirection: 'row', gap: HAPESIRA.m },
-  gjysme: { flex: 1 },
-  ruaj: { backgroundColor: NGJYRA.vije },
-  ruajTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
-  rrezik: { borderColor: NGJYRA.gabim },
+  veprimiTeksti: { flex: 1, minWidth: 0, gap: HAPESIRA.xs, paddingVertical: HAPESIRA.m },
+  bere: { color: NGJYRA.vijeZbehte },
+  afati: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
+  burimi: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.s, lineHeight: 21 },
+  tripika: { marginRight: -HAPESIRA.m },
+  fushe: { minHeight: 96, textAlignVertical: 'top' },
 });

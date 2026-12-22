@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { VERSIONI_I_APLIKACIONIT, type KujtesaDitore } from '../kontrata/aplikacioni';
 import { merrMatjet, rreshtatEMatjeve } from '../kontrata/matjet';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
 import type { Kur } from '../kontrata/modeli';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { Butoni, Celesi, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PREKJA_MIN, SHTYPUR } from '../kontrata/tema';
 import { ChipetEQellimit } from './ChipetEQellimit';
-import { FletaView } from './FletaHyrese';
 import { Koka } from './Koka';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
@@ -19,6 +19,8 @@ import { RreshtiIKujteses } from './RreshtiIKujteses';
 
 const SHPJEGIMI_I_KOPJES = 'Kopja mban librat, idetë, veprimet, planin dhe historinë. Skedarët e librave nuk futen: i shton përsëri, ose i shkarkon përsëri kur janë falas.';
 const KONFIRMIMI_I_RIKTHIMIT = 'Rikthimi shton vetëm çfarë mungon. Asgjë që ke tani nuk ndryshohet dhe nuk fshihet.';
+/** The numbers for a phone test (phase 10): folded away, because they mean nothing to someone who only reads. */
+const PER_PROVEN = 'Për provën';
 const PRIVATESIA = 'Të dhënat e tua mbeten në këtë telefon. Aplikacioni lidhet me internetin vetëm kur kërkon ose shkarkon një libër falas.';
 const GABIMI_I_KOPJES = 'Kopja nuk u ruajt. Provo përsëri.';
 const GABIMI_I_RIKTHIMIT = 'Rikthimi nuk u krye. Asgjë nuk ndryshoi. Provo përsëri.';
@@ -39,8 +41,10 @@ function mesazhiNga(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: () => void; onHapatEPare: () => void; onMbrapa: () => void }): JSX.Element {
-  const { depo, kujtesa, onKujtesa, onHapatEPare, onMbrapa } = p;
+export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: () => void;
+  /** The frame line over the figure, for a phone test. */ diag: boolean; onDiag: (v: boolean) => void; onHapatEPare: () => void; onMbrapa: () => void }): JSX.Element {
+  const { depo, kujtesa, onKujtesa, diag, onDiag, onHapatEPare, onMbrapa } = p;
+  const [prova, setProva] = useState(diag);
   const c = perdorCilesimet(depo, kujtesa, onKujtesa);
   const [kopja, setKopja] = useState<Kopja>({ lloji: 'bosh' });
   const [kopjaEFundit, setKopjaEFundit] = useState<Kur | null | undefined>(undefined);
@@ -147,167 +151,110 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const shfaqja = shfaqjaEKujteses(c.leja);
 
   return (
-    <View style={s.ekrani}>
-      <View style={s.pjesa} importantForAccessibility={konfirmim ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={konfirmim}>
+    <View style={faqja.ekrani}>
+      <View style={faqja.pjesaKryesore} importantForAccessibility={konfirmim ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={konfirmim}>
         <Koka titulli="Cilësimet" onMbrapa={onMbrapa} />
-        {g.lloji === 'ngarkim' && (
-          <View style={s.qender} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={NGJYRA.vije} size="large" />
-            <Text style={s.teksti}>Po hapen cilësimet…</Text>
-          </View>
-        )}
-        {g.lloji === 'gabim' && (
-          <View style={s.qender}>
-            <Text style={s.teksti} accessibilityRole="alert">Cilësimet nuk u hapën. Provo përsëri.</Text>
-            <Pressable onPress={c.riprovo} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>Provo përsëri</Text>
-            </Pressable>
-          </View>
-        )}
+        {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapen cilësimet…" /></View>}
+        {g.lloji === 'gabim' && <Gabimi tekst="Cilësimet nuk u hapën. Provo përsëri." onProvo={c.riprovo} neQender />}
         {g.lloji === 'gati' && (
-          <ScrollView contentContainerStyle={s.lista} keyboardShouldPersistTaps="handled">
-            <Seksion titulli="Qëllimi ditor">
-              <Text style={s.teksti}>Sa minuta lexim në ditë.</Text>
+          <ScrollView contentContainerStyle={faqja.permbajtja} keyboardShouldPersistTaps="handled">
+            <Seksion titulli="Sa minuta lexim në ditë">
               <ChipetEQellimit qellimi={g.qellimi} zene={c.zene || rikthen} onZgjidh={c.zgjidhQellimin} />
             </Seksion>
 
             <Seksion titulli="Kujtesa ditore">
               {shfaqja.rreshti && (
-                <>
+                <Grupi>
                   <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene || rikthen} onNdez={c.ndezKujtesen} onOra={c.levizOra} />
-                  {c.ndezur && <Text style={s.teksti}>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Text>}
+                </Grupi>
+              )}
+              {shfaqja.rreshti && c.ndezur && <Shpjegim>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Shpjegim>}
+              {shfaqja.mesazhi !== null && (shfaqja.rreshti ? <Njoftimi tekst={shfaqja.mesazhi} lloji="qete" /> : <Shpjegim>{shfaqja.mesazhi}</Shpjegim>)}
+              {shfaqja.kutiaPaLeje && (
+                <>
+                  <Njoftimi tekst={PA_LEJE_TITULLI} lloji="qete" />
+                  <Butoni tekst={PA_LEJE_BUTONI} onPress={() => { Linking.openSettings().catch((e: unknown) => console.warn('openSettings dështoi', e)); }} />
                 </>
               )}
-              {shfaqja.mesazhi !== null && <Text style={s.teksti} accessibilityRole={shfaqja.rreshti ? 'alert' : undefined}>{shfaqja.mesazhi}</Text>}
-              {shfaqja.kutiaPaLeje && (
-                <View style={s.kuti}>
-                  <Text style={s.teksti} accessibilityRole="alert">{PA_LEJE_TITULLI}</Text>
-                  <Pressable onPress={() => { Linking.openSettings().catch((e: unknown) => console.warn('openSettings dështoi', e)); }} accessibilityRole="button" accessibilityLabel={PA_LEJE_BUTONI} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-                    <Text style={s.butonTekst}>{PA_LEJE_BUTONI}</Text>
-                  </Pressable>
-                </View>
-              )}
-              {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Text style={s.mesazhi} accessibilityRole="alert" accessibilityLiveRegion="polite">{c.mesazhi}</Text>}
+              {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
             </Seksion>
 
             <Seksion titulli={TITULLI_I_FIGURES}>
-              {rreshtatEFigures(g.prefs).map((r) => (
-                <View key={r.fusha}>
-                  <View style={s.rreshtSwitch}>
-                    <Text style={s.etiketaSwitch} accessible={false}>{r.etiketa}</Text>
-                    <Switch
-                      value={r.ndezur}
-                      disabled={c.zene || rikthen}
-                      onValueChange={(v) => c.ndryshoFiguren(r.fusha, v)}
-                      accessibilityLabel={r.etiketa}
-                      accessibilityState={{ checked: r.ndezur, disabled: c.zene || rikthen, busy: c.zene }}
-                      trackColor={{ false: NGJYRA.vijeHolle, true: NGJYRA.koka }}
-                      thumbColor={NGJYRA.vije}
-                    />
-                  </View>
-                  <Text style={s.teksti}>{r.shpjegimi}</Text>
-                </View>
-              ))}
+              <Grupi>
+                {rreshtatEFigures(g.prefs).map((r) => (
+                  <Rresht
+                    key={r.fusha}
+                    emriTeKontrolli
+                    titulli={r.etiketa}
+                    nentitulli={r.shpjegimi}
+                    pas={<Celesi etiketa={r.etiketa} ndezur={r.ndezur} caktivizuar={rikthen} zene={c.zene} onNdrysho={(v) => c.ndryshoFiguren(r.fusha, v)} />}
+                  />
+                ))}
+              </Grupi>
             </Seksion>
 
             <Seksion titulli="Kopja rezervë">
-              <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'ruan' }} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-                <Text style={s.butonTekst}>{kopja.lloji === 'ruan' ? 'Po përgatitet…' : 'Ruaj një kopje'}</Text>
-              </Pressable>
-              <Text style={s.teksti}>{tekstiIKopjesSeFundit(kopjaEFundit === undefined ? g.prefs.kopjaEFundit : kopjaEFundit)}</Text>
-              <Text style={s.teksti}>{SHPJEGIMI_I_KOPJES}</Text>
-              <Pressable onPress={() => setKonfirmim(true)} disabled={zene} accessibilityRole="button" accessibilityLabel="Rikthe nga një kopje" accessibilityState={{ disabled: zene, busy: kopja.lloji === 'rikthen' }} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-                <Text style={s.butonTekst}>{kopja.lloji === 'rikthen' ? 'Po rikthehet…' : 'Rikthe nga një kopje'}</Text>
-              </Pressable>
+              <Grupi>
+                <Rresht ikona="shkarko" titulli={kopja.lloji === 'ruan' ? 'Po përgatitet…' : 'Ruaj një kopje'} nentitulli={tekstiIKopjesSeFundit(kopjaEFundit === undefined ? g.prefs.kopjaEFundit : kopjaEFundit)} onPress={() => void ruaj()} caktivizuar={rikthen} zene={kopja.lloji === 'ruan'} />
+                <Rresht ikona="ora" titulli={rikthen ? 'Po rikthehet…' : 'Rikthe nga një kopje'} etiketa="Rikthe nga një kopje" onPress={() => setKonfirmim(true)} caktivizuar={kopja.lloji === 'ruan'} zene={rikthen} />
+              </Grupi>
               {kopja.lloji === 'pyet' && (
-                <View style={s.kuti} accessibilityLiveRegion="polite">
-                  <Text style={s.rezultati}>{PYETJA_E_KOPJES}</Text>
-                  <View style={s.fleteRresht}>
-                    <Pressable onPress={() => void konfirmoRuajtjen(kopja.kur)} accessibilityRole="button" accessibilityLabel="Po, kopja u ruajt" style={({ pressed }) => [s.buton, s.fleteButon, s.kryesor, pressed && SHTYPUR]}>
-                      <Text style={s.kryesorTekst}>Po, u ruajt</Text>
-                    </Pressable>
-                    <Pressable onPress={() => setKopja({ lloji: 'bosh' })} accessibilityRole="button" accessibilityLabel="Jo, kopja nuk u ruajt" style={({ pressed }) => [s.buton, s.fleteButon, pressed && SHTYPUR]}>
-                      <Text style={s.butonTekst}>Jo</Text>
-                    </Pressable>
-                  </View>
+                <View style={s.pyetja} accessibilityLiveRegion="polite">
+                  <Text style={faqja.teksti}>{PYETJA_E_KOPJES}</Text>
+                  <Cifti>
+                    <Butoni tekst="Jo" etiketa="Jo, kopja nuk u ruajt" onPress={() => setKopja({ lloji: 'bosh' })} />
+                    <Butoni tekst="Po, u ruajt" etiketa="Po, kopja u ruajt" lloji="kryesor" onPress={() => void konfirmoRuajtjen(kopja.kur)} />
+                  </Cifti>
                 </View>
               )}
-              {kopja.lloji === 'rikthyer' && (
-                <View style={s.kuti} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                  {rreshtatERikthimit(kopja.permbledhja).map((r) => <Text key={r} style={s.rezultati}>{r}</Text>)}
-                </View>
-              )}
-              {kopja.lloji === 'gabim' && <Text style={s.gabimi} accessibilityRole="alert" accessibilityLiveRegion="polite">{kopja.mesazhi}</Text>}
+              {kopja.lloji === 'rikthyer' && <Njoftimi tekst={rreshtatERikthimit(kopja.permbledhja).join('\n')} lloji="qete" />}
+              {kopja.lloji === 'gabim' && <Njoftimi tekst={kopja.mesazhi} />}
+              <Shpjegim>{SHPJEGIMI_I_KOPJES}</Shpjegim>
             </Seksion>
 
-            <Seksion titulli="Rreth">
-              <Text style={s.emriIAplikacionit}>Ngjyhja {VERSIONI_I_APLIKACIONIT}</Text>
-              <Text style={s.teksti}>{PRIVATESIA}</Text>
-              <View accessible accessibilityLabel={`Matjet. ${matjet.join(' ')}`} testID="matjet">
-                <Text style={s.etiketaMatjeve}>Matjet</Text>
-                {matjet.map((r) => <Text key={r} style={s.teksti}>{r}</Text>)}
-              </View>
-              <Pressable onPress={onHapatEPare} accessibilityRole="button" accessibilityLabel="Hapat e parë" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-                <Text style={s.butonTekst}>Hapat e parë</Text>
-              </Pressable>
+            <Seksion titulli="Rreth aplikacionit">
+              <Grupi>
+                <Rresht titulli="Ngjyhja" vlera={VERSIONI_I_APLIKACIONIT} />
+                <Rresht titulli="Hapat e parë" nentitulli="Shihi përsëri" shigjete onPress={onHapatEPare} etiketa="Hapat e parë" />
+              </Grupi>
+              <Shpjegim>{PRIVATESIA}</Shpjegim>
             </Seksion>
+
+            <View style={s.prova}>
+              <Pressable onPress={() => setProva((v) => !v)} accessibilityRole="button" accessibilityLabel={PER_PROVEN} accessibilityState={{ expanded: prova }} style={({ pressed }) => [s.provaKreu, pressed && SHTYPUR]}>
+                <Text style={faqja.vogel}>{PER_PROVEN}</Text>
+                <Ikona emri={prova ? 'poshte' : 'para'} madhesia={14} ngjyra={NGJYRA.vijeZbehte} />
+              </Pressable>
+              {prova && (
+                <>
+                  <View accessible accessibilityLabel={`Matjet. ${matjet.join(' ')}`} testID="matjet">
+                    {matjet.map((r) => <Text key={r} style={faqja.vogel}>{r}</Text>)}
+                  </View>
+                  <Grupi>
+                    <Rresht emriTeKontrolli titulli="Trego matjet mbi figurë" nentitulli="Një rresht i vogël me shpejtësinë e skenës, derisa ta mbyllësh aplikacionin." pas={<Celesi etiketa="Trego matjet mbi figurë" ndezur={diag} onNdrysho={onDiag} />} />
+                  </Grupi>
+                </>
+              )}
+            </View>
           </ScrollView>
         )}
       </View>
 
       {konfirmim && (
-        <View style={s.mbulesa}>
-          <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={() => setKonfirmim(false)} accessibilityRole="button" accessibilityLabel="Mbyll" />
-          <FletaView style={s.flete} accessibilityViewIsModal>
-            <Text style={s.fleteTeksti} accessibilityRole="alert">{KONFIRMIMI_I_RIKTHIMIT}</Text>
-            <View style={s.fleteRresht}>
-              <Pressable onPress={() => setKonfirmim(false)} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.fleteButon, pressed && SHTYPUR]}>
-                <Text style={s.butonTekst}>Anulo</Text>
-              </Pressable>
-              <Pressable onPress={() => void rikthe()} accessibilityRole="button" accessibilityLabel="Zgjidh skedarin" style={({ pressed }) => [s.buton, s.fleteButon, s.kryesor, pressed && SHTYPUR]}>
-                <Text style={s.kryesorTekst}>Zgjidh skedarin</Text>
-              </Pressable>
-            </View>
-          </FletaView>
-        </View>
+        <Fleta onMbyll={() => setKonfirmim(false)} titulli="Rikthe nga një kopje">
+          <Text style={faqja.teksti} accessibilityRole="alert">{KONFIRMIMI_I_RIKTHIMIT}</Text>
+          <Cifti>
+            <Butoni tekst="Anulo" onPress={() => setKonfirmim(false)} />
+            <Butoni tekst="Zgjidh skedarin" lloji="kryesor" onPress={() => void rikthe()} />
+          </Cifti>
+        </Fleta>
       )}
     </View>
   );
 }
 
-function Seksion(p: { titulli: string; children: React.ReactNode }): JSX.Element {
-  return (
-    <View style={s.seksion}>
-      <Text style={s.seksionTitulli} accessibilityRole="header">{p.titulli}</Text>
-      {p.children}
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
-  ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
-  pjesa: { flex: 1 },
-  qender: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
-  lista: { paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.m, paddingBottom: HAPESIRA.xxl * 2, gap: HAPESIRA.xl },
-  seksion: { gap: HAPESIRA.m },
-  seksionTitulli: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
-  rreshtSwitch: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
-  etiketaSwitch: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s + 1, lineHeight: 22 },
-  etiketaMatjeve: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.s },
-  emriIAplikacionit: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  kuti: { gap: HAPESIRA.s, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, backgroundColor: NGJYRA.nateLart, padding: HAPESIRA.m },
-  rezultati: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s + 1, lineHeight: 22 },
-  mesazhi: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
-  gabimi: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
-  buton: { minHeight: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, alignItems: 'center', justifyContent: 'center', backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  kryesor: { backgroundColor: NGJYRA.vije, borderColor: NGJYRA.vije },
-  kryesorTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
-  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  flete: { backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, padding: HAPESIRA.xl, gap: HAPESIRA.l },
-  fleteTeksti: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
-  fleteRresht: { flexDirection: 'row', gap: HAPESIRA.m },
-  fleteButon: { flex: 1 },
+  pyetja: { gap: HAPESIRA.m },
+  prova: { gap: HAPESIRA.m },
+  provaKreu: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, alignSelf: 'flex-start' },
 });

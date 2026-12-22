@@ -6,28 +6,30 @@ import { eshtePaSkedar } from '../kontrata/kopja';
 import type { RaftiFalas } from '../kontrata/rafti';
 import type { KodiFushes, VazoNeFushe } from '../kontrata/plani';
 import type { Id } from '../kontrata/modeli';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { Bosh } from './Bosh';
 import { FletaEFushes } from './FletaEFushes';
-import { FletaView } from './FletaHyrese';
 import { Koka } from './Koka';
+import { BOSH_BIBLIOTEKA } from './kopjaBosh';
 import { etiketaEVeprimitTeFusha, njoftimIVendosjes, vazoELibrit } from './logjikaEPlanit';
 import { Shishja } from './Shishja';
 import { pergatitSkedarin } from './skedari';
-import { PA_SKEDAR, etiketaEPaSkedar, mundetTeShkarkohetPerseri, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit } from './logjikaEBibliotekes';
+import { etiketaNeRaft, gjendjaNeRaft, libriNeDore, mundetTeShkarkohetPerseri, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit, sasiaELibrave } from './logjikaEBibliotekes';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
-import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, perqindjaTekst, permasatEShishes, pjesaELexuar } from './logjika';
+import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, permasatEShishes, pjesaELexuar } from './logjika';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; libra: LiberNeRaft[] };
 type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' | 'fusha' };
-/** One cell of the shelf: the "add" bottle first, then the books, then (for an odd count) an empty filler. */
-type Qeliza = { lloji: 'shto' } | { lloji: 'liber'; l: LiberNeRaft; indeksi: number } | { lloji: 'bosh' };
+/** A book on the shelf. `indeksi` is its place in the whole library, so its ink keeps the same colour in hand and on the shelf. */
+type NeRaft = { l: LiberNeRaft; indeksi: number };
 
-const RAFTI_LARTESIA = 18;
+const RAFTI_LARTESIA = 12;
 /** How far the bottle sinks into the ledge, so it stands on it. */
-const NGULJA = 6;
-
+const NGULJA = 4;
 const ANESORE = HAPESIRA.l;
-const HENDEKU = HAPESIRA.m;
+const HENDEKU = HAPESIRA.s;
+const SHISHJA_NE_DORE = 78;
 
 function tekstiGabimit(e: unknown, rezerva: string): string {
   if (e instanceof GabimDepoje) { console.warn(e.mesazhi, e.detaji); return e.mesazhi; }
@@ -37,7 +39,8 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
 
 export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void }): JSX.Element {
   const { depo, rafti, onHap, onMbrapa, onRaftiFalas, onPlani } = p;
-  const { width } = useWindowDimensions();
+  const { width: gjeresiaEEkranit, fontScale } = useWindowDimensions();
+  const width = Math.min(gjeresiaEEkranit, PERMBAJTJA_MAKS);
   const levizjaEReduktuar = useLevizjaEReduktuar();
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   const [shtimi, setShtimi] = useState(false);
@@ -83,6 +86,9 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
 
   useEffect(() => { void ngarko(true); }, [ngarko]);
 
+  /** A failure is shown under the header, where it stays in sight however far the shelf is scrolled, and said aloud (lesson 45). */
+  const njofto = useCallback((m: string) => { setMesazhi(m); AccessibilityInfo.announceForAccessibility(m); }, []);
+
   const shto = useCallback(async () => {
     if (shtimiRef.current) return;
     shtimiRef.current = true;
@@ -93,7 +99,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
         // '*/*': some Android providers report another type for an EPUB; the store checks the real type from the first bytes.
         rezultati = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false, base64: false });
       } catch (e) {
-        if (gjalle.current) setMesazhi(tekstiGabimit(e, MESAZHET.gabimShtimi));
+        if (gjalle.current) njofto(tekstiGabimit(e, MESAZHET.gabimShtimi));
         return;
       }
       if (rezultati.canceled || !rezultati.assets || rezultati.assets.length === 0) return;
@@ -103,14 +109,14 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
         await depo.shtoLiber(skedari);
         if (gjalle.current) await ngarko(false);
       } catch (e) {
-        if (gjalle.current) setMesazhi(tekstiGabimit(e, MESAZHET.gabimShtimi));
+        if (gjalle.current) njofto(tekstiGabimit(e, MESAZHET.gabimShtimi));
       } finally {
         if (gjalle.current) setShtimi(false);
       }
     } finally {
       shtimiRef.current = false;
     }
-  }, [depo, ngarko]);
+  }, [depo, ngarko, njofto]);
 
   const hiq = useCallback(async (l: LiberNeRaft) => {
     if (hiqjaRef.current) return;
@@ -121,12 +127,12 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       await depo.fshiLiber(l.liber.id);
       if (gjalle.current) { setVeprimi(null); await ngarko(false); }
     } catch (e) {
-      if (gjalle.current) { setVeprimi(null); setMesazhi(tekstiGabimit(e, MESAZHET.gabimHeqjeje)); }
+      if (gjalle.current) { setVeprimi(null); njofto(tekstiGabimit(e, MESAZHET.gabimHeqjeje)); }
     } finally {
       hiqjaRef.current = false;
       if (gjalle.current) setDukeHequr(false);
     }
-  }, [depo, ngarko]);
+  }, [depo, ngarko, njofto]);
 
   const vendos = useCallback(async (l: LiberNeRaft, fusha: KodiFushes, nendarja: string) => {
     if (vendosjaRef.current) return;
@@ -233,95 +239,79 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     return () => ab.remove();
   }, [fletaHapur, mbyllFleten]);
 
-  const kolonat = kolonatERafit(width);
+  const kolonat = kolonatERafit(width, fontScale);
   const gjeresiaCelules = gjeresiaECelules(width, kolonat, ANESORE, HENDEKU);
   const libra = gjendja.lloji === 'gati' ? gjendja.libra : null;
+  const neDore = useMemo(() => libriNeDore(libra ?? []), [libra]);
   const rreshtat = useMemo(() => {
-    if (libra === null) return [];
-    const qelizat: Qeliza[] = [{ lloji: 'shto' }, ...libra.map((l, indeksi): Qeliza => ({ lloji: 'liber', l, indeksi }))];
-    while (qelizat.length % kolonat !== 0) qelizat.push({ lloji: 'bosh' });
-    return ndajNeRreshta(qelizat, kolonat);
-  }, [libra, kolonat]);
+    const neRaft = (libra ?? []).map((l, indeksi): NeRaft => ({ l, indeksi })).filter((x) => x.indeksi !== neDore);
+    return ndajNeRreshta(neRaft, kolonat);
+  }, [libra, neDore, kolonat]);
+  const hapVeprimet = useCallback((l: LiberNeRaft) => { setGabimiSkedarit(null); setVeprimi({ liber: l, hapi: 'veprime' }); }, []);
 
-  const kreu = mesazhi !== null ? (
-    <View style={s.mesazh} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Text style={s.mesazhTekst}>{mesazhi}</Text>
+  const tePlani = <Rresht ikona="plani" titulli="Plani i zhvillimit" vlera="7 fusha" shigjete onPress={onPlani} etiketa="Plani i zhvillimit. 7 fusha." />;
+  const teLibraFalas = <Rresht ikona="libri" titulli="Libra falas" nentitulli="Gutenberg dhe Wikisource" shigjete onPress={onRaftiFalas} etiketa="Libra falas. Gutenberg dhe Wikisource." />;
+  const rruget = (
+    <Grupi>
+      {teLibraFalas}
+      {tePlani}
+      <Rresht ikona="skedari" titulli="Shto nga telefoni" nentitulli="PDF ose EPUB; skedari mbetet në telefon" onPress={() => void shto()} zene={shtimi} etiketa="Shto një libër nga telefoni. PDF ose EPUB, skedari mbetet në telefon." />
+    </Grupi>
+  );
+  const kreu = libra !== null && (
+    <View style={s.kreu}>
+      {neDore !== null && <NeDore x={{ l: libra[neDore], indeksi: neDore }} levizjaEReduktuar={levizjaEReduktuar} onHap={onHap} onVeprime={hapVeprimet} />}
+      {rreshtat.length > 0 && <Seksion titulli="Rafti" djathtas={sasiaELibrave(libra.length - (neDore === null ? 0 : 1))} />}
     </View>
-  ) : null;
+  );
 
   return (
-    <View style={s.ekrani}>
+    <View style={faqja.ekrani}>
       <View
-        style={s.pjesaKryesore}
+        style={faqja.pjesaKryesore}
         importantForAccessibility={fletaHapur ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={fletaHapur}
       >
-        <Koka titulli="Biblioteka" onMbrapa={onMbrapa} />
-        <Pressable
-          onPress={onRaftiFalas}
-          accessibilityRole="button"
-          accessibilityLabel="Libra falas. Gutenberg dhe Wikisource."
-          style={({ pressed }) => [s.falas, pressed && SHTYPUR]}
-        >
-          <Text style={s.falasTekst}>Libra falas · Gutenberg dhe Wikisource</Text>
-          <Text style={s.falasShigjeta}>›</Text>
-        </Pressable>
-        <Pressable
-          onPress={onPlani}
-          accessibilityRole="button"
-          accessibilityLabel="Plani i zhvillimit. 7 fusha."
-          style={({ pressed }) => [s.falas, pressed && SHTYPUR]}
-        >
-          <Text style={s.falasTekst}>Plani i zhvillimit · 7 fusha</Text>
-          <Text style={s.falasShigjeta}>›</Text>
-        </Pressable>
-        {gjendja.lloji === 'ngarkim' && (
-          <View style={s.qender} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={NGJYRA.vije} size="large" />
-            <Text style={s.teksti}>Po hapet rafti…</Text>
-          </View>
-        )}
+        <Koka titulli="Biblioteka" onMbrapa={onMbrapa} djathtas={<ButonIkone ikona="plus" etiketa="Shto një libër" ndihme="PDF ose EPUB nga telefoni, skedari mbetet në telefon" onPress={() => void shto()} caktivizuar={shtimi || gjendja.lloji !== 'gati'} />} />
+        {mesazhi !== null && <View style={s.fundi}><Njoftimi tekst={mesazhi} /></View>}
+        {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet rafti…" forma="rafti" sa={kolonat * 2} /></View>}
         {gjendja.lloji === 'gabim' && (
-          <View style={s.qender}>
-            <Text style={s.teksti} accessibilityRole="alert">{MESAZHET.gabimNgarkimi}</Text>
-            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>Provo përsëri</Text>
-            </Pressable>
+          <View style={s.plot}>
+            <Gabimi tekst={MESAZHET.gabimNgarkimi} onProvo={() => void ngarko(true)} neQender />
+            <View style={s.fundi}><Grupi>{teLibraFalas}{tePlani}</Grupi></View>
           </View>
         )}
-        {gjendja.lloji === 'gati' && (
+        {gjendja.lloji === 'gati' && gjendja.libra.length === 0 && (
+          <View style={s.plot}>
+            <Bosh pamja={<RaftiBosh onShto={() => void shto()} />} titulli={BOSH_BIBLIOTEKA.titulli} teksti={BOSH_BIBLIOTEKA.teksti} veprimi={{ etiketa: BOSH_BIBLIOTEKA.veprimi, onPress: () => void shto() }} tjetri={{ etiketa: BOSH_BIBLIOTEKA.tjetri, onPress: onRaftiFalas }} />
+            <View style={s.fundi}><Grupi>{tePlani}</Grupi></View>
+          </View>
+        )}
+        {gjendja.lloji === 'gati' && gjendja.libra.length > 0 && (
           <FlatList
             key={`kolonat-${kolonat}`}
             data={rreshtat}
-            keyExtractor={(r) => r.map((q) => (q.lloji === 'liber' ? q.l.liber.id : q.lloji)).join('|')}
-            ListHeaderComponent={kreu ?? undefined}
-            ListFooterComponent={gjendja.libra.length === 0 ? <Text style={[s.teksti, s.bosh]}>Rafti është bosh. Shto librin e parë ose merr një libër falas.</Text> : undefined}
+            keyExtractor={(r) => r.map((x) => x.l.liber.id).join('|')}
+            ListHeaderComponent={kreu || undefined}
+            ListFooterComponent={rruget}
             contentContainerStyle={s.lista}
             initialNumToRender={6}
             windowSize={7}
             removeClippedSubviews
             renderItem={({ item }) => (
-              <Rafti
-                qelizat={item}
-                gjeresia={gjeresiaCelules}
-                zene={shtimi}
-                levizjaEReduktuar={levizjaEReduktuar}
-                onShto={() => void shto()}
-                onHap={onHap}
-                onVeprime={(l) => { setGabimiSkedarit(null); setVeprimi({ liber: l, hapi: 'veprime' }); }}
-              />
+              <Rafti librat={item} gjeresia={gjeresiaCelules} levizjaEReduktuar={levizjaEReduktuar} onHap={onHap} onVeprime={hapVeprimet} />
             )}
           />
         )}
         {shtimi && (
           <View style={s.shtimi} accessibilityRole="alert" accessibilityLiveRegion="polite">
             <ActivityIndicator color={NGJYRA.vije} />
-            <Text style={s.shtimiTekst}>{MESAZHET.shtimiNeRrjedhe}</Text>
+            <Text style={faqja.teksti}>{MESAZHET.shtimiNeRrjedhe}</Text>
           </View>
         )}
       </View>
       {veprimi !== null && veprimi.hapi !== 'fusha' && (
-        <Fleta
+        <FletaELibrit
           veprimi={veprimi}
           zene={dukeHequr}
           etiketaEFushes={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id))}
@@ -354,63 +344,61 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   );
 }
 
-/** One row of the shelf: the cells side by side, and one continuous stone ledge under the bottles. */
-function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaEReduktuar: boolean; onShto: () => void; onHap: (id: Id) => void; onVeprime: (l: LiberNeRaft) => void }): JSX.Element {
+/** The book in hand: the one read last and not finished. The first thing on the page, with the one thing to do. */
+function NeDore(p: { x: NeRaft; levizjaEReduktuar: boolean; onHap: (id: Id) => void; onVeprime: (l: LiberNeRaft) => void }): JSX.Element {
+  const { l, indeksi } = p.x;
+  const nen = [l.liber.autori?.trim(), gjendjaNeRaft(l).tekst].filter(Boolean).join(' · ');
+  return (
+    <View>
+      <Pressable
+        onPress={() => p.onHap(l.liber.id)}
+        onLongPress={() => p.onVeprime(l)}
+        accessibilityRole="button"
+        accessibilityLabel={etiketaNeRaft(l)}
+        style={({ pressed }) => [s.neDore, pressed && SHTYPUR]}
+      >
+        <Shishja pjesa={pjesaELexuar(l.pozicioni)} ngjyra={ngjyraEShishes(indeksi)} gjeresia={SHISHJA_NE_DORE} levizjaEReduktuar={p.levizjaEReduktuar} />
+        <View style={s.neDoreTekst}>
+          <Text style={s.neDoreTitull} numberOfLines={3}>{l.liber.titulli}</Text>
+          <Text style={faqja.vogel}>{nen}</Text>
+          <View style={s.lexo}><Text style={s.lexoTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>Lexo</Text></View>
+        </View>
+      </Pressable>
+      <ButonIkone ikona="tripika" etiketa={`Veprime për «${l.liber.titulli}»`} onPress={() => p.onVeprime(l)} pafund stili={s.tripikaNeDore} />
+    </View>
+  );
+}
+
+/** One row of the shelf: the bottles side by side on one continuous stone ledge. */
+function Rafti(p: { librat: NeRaft[]; gjeresia: number; levizjaEReduktuar: boolean; onHap: (id: Id) => void; onVeprime: (l: LiberNeRaft) => void }): JSX.Element {
   const { gjeresia: gj } = p;
   const sh = permasatEShishes(gj);
-  const zonaL = sh.lartesia + NGULJA;
   return (
     <View style={s.rafti}>
       <View style={[s.guri, { top: sh.lartesia - NGULJA, height: RAFTI_LARTESIA }]} />
       <View style={s.rreshti}>
-        {p.qelizat.map((q, i) => {
-          if (q.lloji === 'bosh') return <View key={`b${i}`} style={{ width: gj }} />;
-          if (q.lloji === 'shto') {
-            return (
-              <View key="shto" style={{ width: gj }}>
-                <Pressable
-                  onPress={p.onShto}
-                  disabled={p.zene}
-                  accessibilityRole="button"
-                  accessibilityLabel="Shto një libër. PDF ose EPUB nga telefoni, skedari mbetet në telefon."
-                  accessibilityState={{ disabled: p.zene, busy: p.zene }}
-                  style={({ pressed }) => [s.qeliza, pressed && SHTYPUR]}
-                >
-                  <View style={[s.zona, { height: zonaL }]}>
-                    <Shishja pjesa={0} ngjyra={NGJYRA.vije} gjeresia={sh.gjeresia} bosh levizjaEReduktuar={p.levizjaEReduktuar} />
-                  </View>
-                  <Text style={s.titulliLibrit}>Shto një libër</Text>
-                  <Text style={s.nentitulli}>PDF ose EPUB nga telefoni · skedari mbetet në telefon</Text>
-                </Pressable>
-              </View>
-            );
-          }
-          const tekstiPerqindjes = perqindjaTekst(q.l.pozicioni);
-          const paSkedar = eshtePaSkedar(q.l.liber);
+        {p.librat.map(({ l, indeksi }) => {
+          const paSkedar = eshtePaSkedar(l.liber);
+          const gjendja = gjendjaNeRaft(l);
           return (
-            <View key={q.l.liber.id} style={{ width: gj }}>
+            <View key={l.liber.id} style={{ width: gj }}>
               <Pressable
-                onPress={() => (prekjaELibrit(q.l.liber) === 'lexo' ? p.onHap(q.l.liber.id) : p.onVeprime(q.l))}
-                onLongPress={() => p.onVeprime(q.l)}
+                onPress={() => (prekjaELibrit(l.liber) === 'lexo' ? p.onHap(l.liber.id) : p.onVeprime(l))}
+                onLongPress={() => p.onVeprime(l)}
                 accessibilityRole="button"
-                accessibilityLabel={paSkedar ? etiketaEPaSkedar(q.l.liber.titulli) : `Hap «${q.l.liber.titulli}», ${tekstiPerqindjes}`}
-                accessibilityHint={paSkedar ? undefined : 'Mbaje shtypur për të hequr nga rafti'}
+                accessibilityLabel={etiketaNeRaft(l)}
                 style={({ pressed }) => [s.qeliza, pressed && SHTYPUR]}
               >
-                <View style={[s.zona, { height: zonaL }, paSkedar && s.zbehur]}>
-                  <Shishja pjesa={pjesaELexuar(q.l.pozicioni)} ngjyra={ngjyraEShishes(q.indeksi)} gjeresia={sh.gjeresia} levizjaEReduktuar={p.levizjaEReduktuar} />
+                <View style={[{ height: sh.lartesia + RAFTI_LARTESIA - NGULJA }, paSkedar && s.zbehur]}>
+                  <Shishja pjesa={pjesaELexuar(l.pozicioni)} ngjyra={ngjyraEShishes(indeksi)} gjeresia={sh.gjeresia} levizjaEReduktuar={p.levizjaEReduktuar} />
                 </View>
-                <Text style={s.titulliLibrit} numberOfLines={2}>{q.l.liber.titulli}</Text>
-                <Text style={s.nentitulli}>{paSkedar ? PA_SKEDAR : tekstiPerqindjes}</Text>
+                <Text style={s.titulliLibrit} numberOfLines={2}>{l.liber.titulli}</Text>
+                <View style={s.gjendja}>
+                  {gjendja.lexuar && <Ikona emri="po" madhesia={14} ngjyra={NGJYRA.duart} />}
+                  <Text style={faqja.vogel}>{gjendja.tekst}</Text>
+                </View>
               </Pressable>
-              <Pressable
-                onPress={() => p.onVeprime(q.l)}
-                accessibilityRole="button"
-                accessibilityLabel={`Veprime për «${q.l.liber.titulli}»`}
-                style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}
-              >
-                <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
-              </Pressable>
+              <ButonIkone ikona="tripika" etiketa={`Veprime për «${l.liber.titulli}»`} onPress={() => p.onVeprime(l)} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />
             </View>
           );
         })}
@@ -419,101 +407,71 @@ function Rafti(p: { qelizat: Qeliza[]; gjeresia: number; zene: boolean; levizjaE
   );
 }
 
-function Fleta(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
+function FletaELibrit(p: { veprimi: Veprimi; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
   const titulli = p.veprimi.liber.liber.titulli;
+  const ndalur = p.skedariZene !== null;
+  if (p.veprimi.hapi === 'konfirmo') {
+    return (
+      <Fleta onMbyll={p.onMbyll}>
+        <Text style={faqja.teksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli, p.kaVend)}</Text>
+        <Cifti>
+          <Butoni tekst="Anulo" onPress={p.onMbrapaNgaKonfirmimi} caktivizuar={p.zene} />
+          <Butoni tekst={p.zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={p.onHiq} zene={p.zene} />
+        </Cifti>
+      </Fleta>
+    );
+  }
   return (
-    <View style={s.mbulesa}>
-      <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <FletaView style={s.flete} accessibilityViewIsModal>
-        {p.veprimi.hapi === 'veprime' ? (
-          <>
-            <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
-            {p.paSkedar && (
-              <>
-                <Text style={s.fleteTeksti}>Ky libër nuk ka skedar në këtë telefon.</Text>
-                <Pressable onPress={p.onZgjidhSkedarin} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel="Zgjidh skedarin" accessibilityState={{ disabled: p.skedariZene !== null, busy: p.skedariZene === 'zgjidh' }} style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}>
-                  <Text style={s.butonTekst}>{p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : 'Zgjidh skedarin'}</Text>
-                </Pressable>
-                {p.mundShkarkim && (
-                  <Pressable onPress={p.onShkarkoPerseri} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel="Shkarko përsëri" accessibilityState={{ disabled: p.skedariZene !== null, busy: p.skedariZene === 'shkarko' }} style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}>
-                    <Text style={s.butonTekst}>{p.skedariZene === 'shkarko' ? 'Po shkarkohet…' : 'Shkarko përsëri'}</Text>
-                  </Pressable>
-                )}
-                {p.skedariZene === 'shkarko' && <ActivityIndicator color={NGJYRA.vije} />}
-                {p.gabimiSkedarit !== null && <Text style={s.fleteGabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.gabimiSkedarit}</Text>}
-              </>
-            )}
-            <Pressable onPress={p.onFusha} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={p.etiketaPerLexues} accessibilityState={{ disabled: p.skedariZene !== null }} style={({ pressed }) => [s.fleteVeprimi, p.skedariZene !== null && s.zbehur, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>{p.etiketaEFushes}</Text>
-            </Pressable>
-            <Pressable onPress={p.onKonfirmo} disabled={p.skedariZene !== null} accessibilityRole="button" accessibilityLabel={`Hiqe «${titulli}» nga rafti`} accessibilityState={{ disabled: p.skedariZene !== null }} style={({ pressed }) => [s.fleteVeprimi, p.skedariZene !== null && s.zbehur, pressed && SHTYPUR]}>
-              <Text style={s.fleteVeprimiTekst}>Hiqe nga rafti</Text>
-            </Pressable>
-            <Pressable onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}>
-              <Text style={s.butonTekstVije}>Anulo</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjes(titulli, p.kaVend)}</Text>
-            <View style={s.fleteRresht}>
-              <Pressable onPress={p.onMbrapaNgaKonfirmimi} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.fleteButon, pressed && SHTYPUR]}>
-                <Text style={s.butonTekst}>Anulo</Text>
-              </Pressable>
-              <Pressable onPress={p.onHiq} disabled={p.zene} accessibilityRole="button" accessibilityLabel="Hiqe" accessibilityState={{ busy: p.zene }} style={({ pressed }) => [s.buton, s.fleteButon, s.rrezik, pressed && SHTYPUR]}>
-                <Text style={s.rrezikTekst}>{p.zene ? 'Po hiqet…' : 'Hiqe'}</Text>
-              </Pressable>
-            </View>
-          </>
-        )}
-      </FletaView>
-    </View>
+    <Fleta onMbyll={p.onMbyll} titulli={titulli} rreshtaMaks={2}>
+      {p.paSkedar && <Shpjegim>Ky libër nuk ka skedar në këtë telefon.</Shpjegim>}
+      {p.gabimiSkedarit !== null && <Njoftimi tekst={p.gabimiSkedarit} />}
+      <View>
+        {p.paSkedar && <Rresht ikona="skedari" titulli={p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : 'Zgjidh skedarin'} etiketa="Zgjidh skedarin" onPress={p.onZgjidhSkedarin} caktivizuar={p.skedariZene === 'shkarko'} zene={p.skedariZene === 'zgjidh'} />}
+        {p.paSkedar && p.mundShkarkim && <Rresht ikona="shkarko" titulli={p.skedariZene === 'shkarko' ? 'Po shkarkohet…' : 'Shkarko përsëri'} etiketa="Shkarko përsëri" onPress={p.onShkarkoPerseri} caktivizuar={p.skedariZene === 'zgjidh'} zene={p.skedariZene === 'shkarko'} pas={p.skedariZene === 'shkarko' ? <ActivityIndicator color={NGJYRA.vije} /> : undefined} />}
+        <Rresht ikona="plani" titulli={p.etiketaEFushes} etiketa={p.etiketaPerLexues} onPress={p.onFusha} caktivizuar={ndalur} />
+        <Rresht ikona="hiq" titulli="Hiqe nga rafti" etiketa={`Hiqe «${titulli}» nga rafti`} rrezik onPress={p.onKonfirmo} caktivizuar={ndalur} />
+      </View>
+      <Butoni tekst="Anulo" onPress={p.onMbyll} />
+    </Fleta>
+  );
+}
+
+/** The empty library: the stone ledge of the shelf with one bottle still to be filled. A tap on it adds a book, like the button below; the
+ *  screen reader hears only the button. */
+function RaftiBosh(p: { onShto: () => void }): JSX.Element {
+  return (
+    <Pressable onPress={p.onShto} focusable={false} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={({ pressed }) => [s.raftiBosh, pressed && SHTYPUR]}>
+      <View style={s.shishjaBosh}><Shishja pjesa={0} ngjyra={NGJYRA.vijeZbehte} gjeresia={74} bosh levizjaEReduktuar /></View>
+      <View style={[s.guri, s.guriBosh]} />
+    </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
-  pjesaKryesore: { flex: 1 },
-  qender: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
-  teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, textAlign: 'center' },
-  bosh: { paddingTop: HAPESIRA.xl, paddingHorizontal: HAPESIRA.l },
-  lista: { paddingHorizontal: ANESORE, paddingTop: HAPESIRA.m, paddingBottom: HAPESIRA.xxl * 2 },
+  plot: { flex: 1 },
+  lista: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: ANESORE, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.xxl * 2 },
+  kreu: { gap: HAPESIRA.xl, paddingBottom: HAPESIRA.l },
+  fundi: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: ANESORE, paddingBottom: HAPESIRA.l },
+  neDore: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.l + 2, padding: HAPESIRA.l + 2, borderRadius: RREZE.l, backgroundColor: NGJYRA.nateLart },
+  neDoreTekst: { flex: 1, minWidth: 0, gap: HAPESIRA.xs, alignItems: 'flex-start' },
+  neDoreTitull: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l, lineHeight: 27, paddingRight: HAPESIRA.xl },
+  lexo: { minHeight: PREKJA_MIN - 4, justifyContent: 'center', marginTop: HAPESIRA.s, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.krem },
+  lexoTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
+  tripikaNeDore: { position: 'absolute', top: HAPESIRA.xs, right: HAPESIRA.xs },
   rafti: { marginBottom: HAPESIRA.xl },
-  rreshti: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  rreshti: { flexDirection: 'row', gap: HENDEKU, alignItems: 'flex-start' },
   guri: {
-    position: 'absolute', left: -ANESORE / 2, right: -ANESORE / 2,
-    borderRadius: RREZE.s, backgroundColor: NGJYRA.nateLart,
-    borderTopWidth: 1, borderTopColor: NGJYRA.vijeHolle,
-    borderBottomWidth: 4, borderBottomColor: NGJYRA.nateThelle,
+    position: 'absolute', left: 0, right: 0, borderRadius: RREZE.s / 2, backgroundColor: NGJYRA.nateLart,
+    borderTopWidth: 1, borderTopColor: NGJYRA.vijeHolle, borderBottomWidth: 3, borderBottomColor: NGJYRA.nateThelle,
   },
+  raftiBosh: { width: 220, alignItems: 'center', marginBottom: HAPESIRA.s },
+  shishjaBosh: { zIndex: 1, marginBottom: -NGULJA },
+  guriBosh: { position: 'relative', alignSelf: 'stretch', height: RAFTI_LARTESIA },
   // Only the bottle is dimmed, never the text (lesson 49).
   zbehur: { opacity: 0.4 },
-  falas: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginHorizontal: ANESORE, marginTop: HAPESIRA.xs, paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.m, backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  falasTekst: { flex: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
-  falasShigjeta: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xl },
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  butonTekstVije: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m },
-  mesazh: { borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.gabim, padding: HAPESIRA.m, marginBottom: HAPESIRA.m },
-  mesazhTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
   qeliza: { alignItems: 'center', minHeight: PREKJA_MIN },
-  zona: { alignItems: 'center', justifyContent: 'flex-start', alignSelf: 'stretch' },
-  titulliLibrit: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m, textAlign: 'center', marginTop: HAPESIRA.m, paddingHorizontal: HAPESIRA.xs },
-  nentitulli: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs + 1, textAlign: 'center', marginTop: HAPESIRA.xs, paddingHorizontal: HAPESIRA.xs },
-  tripika: { position: 'absolute', top: 0, right: 0, width: PREKJA_MIN, height: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
-  tripikaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l, lineHeight: 32, backgroundColor: NGJYRA.xham, borderRadius: RREZE.rreth, width: 32, height: 32, textAlign: 'center', overflow: 'hidden' },
-  shtimi: { position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, bottom: HAPESIRA.l, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.l, padding: HAPESIRA.l, minHeight: PREKJA_MIN },
-  shtimiTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  flete: { backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, padding: HAPESIRA.xl, gap: HAPESIRA.m },
-  fleteTitulli: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
-  fleteTeksti: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
-  fleteVeprimi: { minHeight: PREKJA_MIN, justifyContent: 'center' },
-  fleteGabim: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
-  fleteVeprimiTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.m },
-  fleteRresht: { flexDirection: 'row', gap: HAPESIRA.m },
-  fleteButon: { flex: 1 },
-  rrezik: { borderColor: NGJYRA.gabim },
-  rrezikTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.m },
+  titulliLibrit: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.s, lineHeight: 20, textAlign: 'center', marginTop: HAPESIRA.s, paddingHorizontal: 2 },
+  gjendja: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.xs },
+  tripika: { position: 'absolute', top: -HAPESIRA.m, right: -HAPESIRA.s },
+  shtimi: { position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, bottom: HAPESIRA.l, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.l, borderWidth: 1, borderColor: NGJYRA.vijeHolle, padding: HAPESIRA.l, minHeight: PREKJA_MIN },
 });

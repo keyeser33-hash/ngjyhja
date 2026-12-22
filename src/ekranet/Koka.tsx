@@ -1,31 +1,20 @@
-import type { JSX } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import type { JSX, ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ButonIkone } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, SHKRONJA } from '../kontrata/tema';
 
-/** Header shared by every screen here: a visible back button and the place name. */
-export function Koka(p: { titulli: string; onMbrapa: () => void; /** Where back goes; the figure unless said otherwise. */ mbrapaTe?: string }): JSX.Element {
-  const ku = p.mbrapaTe ?? 'Figura';
+/** Header shared by every place: the way back, the place's name, and at most one thing to do on the right. */
+export function Koka(p: { titulli: string; onMbrapa: () => void; /** Where back goes; the figure unless said otherwise. */ mbrapaTe?: string; djathtas?: ReactNode }): JSX.Element {
   return (
     <View style={s.rresht}>
-      <Pressable
-        onPress={p.onMbrapa}
-        accessibilityRole="button"
-        accessibilityLabel={`Kthehu te ${p.mbrapaTe ?? 'figura'}`}
-        hitSlop={4}
-        style={({ pressed }) => [s.mbrapa, pressed && SHTYPUR]}
-      >
-        <Text style={s.shigjeta}>‹</Text>
-        <Text style={s.mbrapaTekst}>{ku}</Text>
-      </Pressable>
+      <ButonIkone ikona="mbrapa" etiketa={`Kthehu te ${p.mbrapaTe ?? 'figura'}`} onPress={p.onMbrapa} />
       <Text accessibilityRole="header" style={s.titulli}>{p.titulli}</Text>
+      {p.djathtas}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  rresht: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: HAPESIRA.m, paddingVertical: HAPESIRA.s, gap: HAPESIRA.m },
-  mbrapa: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.xs, paddingHorizontal: HAPESIRA.m, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart },
-  shigjeta: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xl, lineHeight: SHKRONJA.madhesi.xl + 4 },
-  mbrapaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
-  titulli: { flex: 1, color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.xl },
+  rresht: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s },
+  titulli: { flex: 1, color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.xl, lineHeight: 32 },
 });

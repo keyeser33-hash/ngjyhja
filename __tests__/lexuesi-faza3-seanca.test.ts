@@ -102,14 +102,14 @@ describe('udhetimi i seances', () => {
 describe('tekstet e kartes', () => {
   const u = { nga: 0.34, deri: 0.41, ngaFaqja: 12, deriFaqja: 20 };
   test('epub: minutes, percent, ideas', () => {
-    expect(tekstetESeances({ sekonda: 18 * 60 + 10, lloji: 'epub', udhetimi: u, ide: 2 })).toEqual({ koha: '18 min', rruga: '34% → 41%', ide: '2 ide' });
+    expect(tekstetESeances({ sekonda: 18 * 60 + 10, lloji: 'epub', udhetimi: u, ide: 2 })).toEqual({ koha: '18 min', rruga: 'nga 34% në 41%', ide: '2 ide' });
   });
   test('pdf: pages; no ideas -> omitted', () => {
-    expect(tekstetESeances({ sekonda: 75, lloji: 'pdf', udhetimi: u, ide: 0 })).toEqual({ koha: '1 min', rruga: 'f. 12 → f. 20', ide: null });
+    expect(tekstetESeances({ sekonda: 75, lloji: 'pdf', udhetimi: u, ide: 0 })).toEqual({ koha: '1 min', rruga: 'nga f. 12 në f. 20', ide: null });
   });
-  test('pdf without page numbers falls back to percent; never under 1 min', () => {
+  test('pdf without page numbers falls back to percent; a place that did not move is said once; never under 1 min', () => {
     const t = tekstetESeances({ sekonda: 60, lloji: 'pdf', udhetimi: { nga: 0.1, deri: null, ngaFaqja: null, deriFaqja: null }, ide: 0 });
-    expect(t.rruga).toBe('10% → 10%'); expect(t.koha).toBe('1 min');
+    expect(t.rruga).toBe('10%'); expect(t.koha).toBe('1 min');
   });
 });
 

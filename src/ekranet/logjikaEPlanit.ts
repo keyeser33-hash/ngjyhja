@@ -91,12 +91,12 @@ export function perqindaPaRrumbullakosje(v: number): number {
   return Number.isFinite(v) ? Math.min(100, Math.max(0, Math.floor(v * 100 + 1e-9))) : 0;
 }
 
-/** "Në radhë", "Në lexim · 38%", "E lexuar · 4 dhj". */
+/** "Në radhë", "Në lexim · 38%", "I lexuar · 4 dhj". */
 export function tekstiIGjendjes(g: GjendjaELibrit): string {
   switch (g.lloji) {
     // Floor, never round: 99.5% must not read "100%" while the book is not at its end.
     case 'lexim': return `Në lexim · ${perqindaPaRrumbullakosje(g.perqind)}%`;
-    case 'lexuar': { const d = dataShkurter(g.kur); return d === '' ? 'E lexuar' : `E lexuar · ${d}`; }
+    case 'lexuar': { const d = dataShkurter(g.kur); return d === '' ? 'I lexuar' : `I lexuar · ${d}`; }
     default: return 'Në radhë';
   }
 }

@@ -1,11 +1,12 @@
 // Concept 6 ("Ngjyhja jote, e përmirësuar", the owner's choice on 20 Dec 2026): a sentence is caught with one tap on the colour of its
 // place, in a dark pill next to the sentence; the notice below shows the small figure taking a drop of paint where the idea lives.
 // Night colours on every reading theme (as in the sketch); on the dark theme, whose page is already night, one step lighter (`erret`).
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import type { Vendi } from '../kontrata/mesazhet';
 import { VENDET } from '../kontrata/ndihmese';
 import { useHyrja } from '../kontrata/levizja';
+import { Ikona } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { PILULA, etiketaEVendit, ngjyraEVendit, tekstiBojes, tekstiNjoftimit, type VendiIPilules } from './logjika';
 
@@ -40,12 +41,12 @@ export function PilulaEKapjes(p: {
         })}
         {p.kapurTe === null ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll zgjedhjen" testID="btn-hiq-zgjedhjen" onPress={p.onMbyll} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
-            <Ikona><Text style={st.x} maxFontSizeMultiplier={SHKALLA_MAKS}>×</Text></Ikona>
+            <View style={st.unaza}><Ikona emri="mbyll" madhesia={20} /></View>
             <Text style={st.emri} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={1}>Mbyll</Text>
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel="Shto një shënim" testID="btn-shenim" onPress={p.onShenim} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
-            <Ikona><Lapsi /></Ikona>
+            <View style={st.unaza}><Ikona emri="ndrysho" madhesia={20} /></View>
             <Text style={st.emri} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={1}>Shënim</Text>
           </Pressable>
         )}
@@ -104,17 +105,6 @@ function FiguraEVogel(p: { vendi: Vendi }) {
   );
 }
 
-function Ikona(p: { children: ReactNode }) { return <View style={st.unaza}>{p.children}</View>; }
-/** A pencil from two shapes (the app has no icon set). */
-function Lapsi() {
-  return (
-    <View style={st.lapsi} accessible={false}>
-      <View style={st.lapsiTrupi} />
-      <View style={st.lapsiMaja} />
-    </View>
-  );
-}
-
 const st = StyleSheet.create({
   pilula: {
     position: 'absolute', left: PILULA.anesia, right: PILULA.anesia, backgroundColor: NGJYRA.nate, borderRadius: RREZE.l, borderWidth: 1, borderColor: NGJYRA.vijeHolle,
@@ -132,10 +122,6 @@ const st = StyleSheet.create({
   pika: { width: 22, height: 22, borderRadius: RREZE.rreth },
   emri: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs },
   emriZgjedhur: { fontWeight: '600' },
-  x: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l, lineHeight: SHKRONJA.madhesi.l + 2 },
-  lapsi: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] },
-  lapsiTrupi: { width: 5, height: 14, borderRadius: 1, borderWidth: 1.5, borderColor: NGJYRA.vije },
-  lapsiMaja: { width: 0, height: 0, borderLeftWidth: 2.5, borderRightWidth: 2.5, borderTopWidth: 4, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: NGJYRA.vije },
   gabimi: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', paddingHorizontal: HAPESIRA.s, paddingBottom: HAPESIRA.xs },
   njoftimi: {
     position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, bottom: HAPESIRA.s, minHeight: 76, backgroundColor: NGJYRA.nate, borderRadius: RREZE.l,

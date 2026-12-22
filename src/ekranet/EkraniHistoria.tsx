@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Depo } from '../kontrata/depo';
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
 import type { VazoNeFushe } from '../kontrata/plani';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { Gabimi, Grupi, Ikona, Pritja, Rresht, Seksion, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
 import { Bosh } from './Bosh';
 import { Koka } from './Koka';
 import { BOSH_HISTORIA_E_RE } from './kopjaBosh';
 import { lartesiaEShtylles } from './logjika';
 import {
-  BOSH_HISTORIA, GABIM_HISTORIA, HISTORIA_U_HAP, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
-  etiketaEJaves, etiketaESipermeJaves, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, numratEHistorise,
-  permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat, type JavaNeHistori, type MuajNeHistori, type NumratEHistorise,
+  GABIM_HISTORIA, HISTORIA_U_HAP, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
+  etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, numratEHistorise,
+  permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat, vleraELibrit, type JavaNeHistori, type MuajNeHistori, type NumratEHistorise,
 } from './logjikaEHistorise';
 
 type Gjendja =
@@ -63,124 +64,75 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
   useEffect(() => { void ngarko(); }, [ngarko]);
 
   return (
-    <View style={s.ekrani}>
+    <View style={faqja.ekrani}>
       <Koka titulli={TITULLI_I_HISTORISE} onMbrapa={onMbrapa} mbrapaTe="Sot" />
-      {g.lloji === 'gati' && historiaEshteBosh(g.seancat, g.muajt) ? (
-        <Bosh titulli={BOSH_HISTORIA_E_RE.titulli} teksti={BOSH_HISTORIA_E_RE.teksti} />
-      ) : (
-      <ScrollView contentContainerStyle={s.permbajtja}>
-        {g.lloji === 'ngarkim' && (
-          <View style={s.rreshtPritjes} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={NGJYRA.vije} />
-            <Text style={s.teksti}>{PO_HAPET_HISTORIA}</Text>
-          </View>
-        )}
-        {g.lloji === 'gabim' && (
-          <View style={s.bllok}>
-            <Text style={s.teksti} accessibilityRole="alert">{GABIM_HISTORIA}</Text>
-            <Pressable onPress={() => void ngarko()} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>Provo përsëri</Text>
-            </Pressable>
-          </View>
-        )}
-        {g.lloji === 'gati' && <Permbajtja g={g} />}
-      </ScrollView>
+      {g.lloji === 'gabim' && <Gabimi tekst={GABIM_HISTORIA} onProvo={() => void ngarko()} neQender />}
+      {g.lloji === 'gati' && historiaEshteBosh(g.seancat, g.muajt) && <Bosh titulli={BOSH_HISTORIA_E_RE.titulli} teksti={BOSH_HISTORIA_E_RE.teksti} />}
+      {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={PO_HAPET_HISTORIA} sa={5} /></View>}
+      {g.lloji === 'gati' && !historiaEshteBosh(g.seancat, g.muajt) && (
+        <ScrollView contentContainerStyle={faqja.permbajtja}><Permbajtja g={g} /></ScrollView>
       )}
-    </View>
-  );
-}
-
-function Numri(p: { vlera: string; etiketa: string }): JSX.Element {
-  return (
-    <View style={s.numri} accessible accessibilityLabel={`${p.etiketa} ${p.vlera}`}>
-      <Text style={s.numriVlera}>{p.vlera}</Text>
-      <Text style={s.numriEtiketa}>{p.etiketa}</Text>
     </View>
   );
 }
 
 function Permbajtja(p: { g: Extract<Gjendja, { lloji: 'gati' }> }): JSX.Element {
-  const { javet, muajt, numrat, seancat } = p.g;
-  const bosh = historiaEshteBosh(seancat, muajt);
+  const { javet, muajt, numrat } = p.g;
   const maks = maksimumiIJaveve(javet);
   const permbledhja = permbledhjaEGrafikut(javet);
+  const muajt12 = etiketatEMuajve(javet);
+  const lartesite = javet.map((x) => Math.max(4, Math.round(lartesiaEShtylles(x.minuta, maks) * SHTYLLA_MAKS)));
+  const numri = (titulli: string, vlera: string) => <Rresht titulli={titulli} etiketa={`${titulli} ${vlera}`} pas={<Text style={s.vlera}>{vlera}</Text>} />;
   return (
     <>
-      <View style={s.numrat}>
-        <Numri etiketa="Këtë javë" vlera={tekstiKohes(numrat.keteJave)} />
-        <Numri etiketa="Këtë muaj" vlera={tekstiKohes(numrat.keteMuaj)} />
-        <Numri etiketa="Libra të lexuar" vlera={String(numrat.libraTeLexuar)} />
-        <Numri etiketa="Ide" vlera={String(numrat.ide)} />
-      </View>
-      <Text style={s.teksti} accessibilityLabel={`Veprime të bëra ${numrat.veprimeTeBera}`}>Veprime të bëra {numrat.veprimeTeBera}</Text>
-
-      {bosh ? (
-        <Text style={s.teksti}>{BOSH_HISTORIA}</Text>
-      ) : (
-        <>
-          <View style={s.bllok}>
-            <Text accessibilityRole="header" style={s.etikete}>12 javët e fundit</Text>
-            <View style={s.grafiku}>
-              {javet.map((x) => (
-                <View key={x.dita} style={s.java} accessible accessibilityLabel={etiketaEJaves(x)}>
-                  <Text style={[s.sipermja, x.eKetije && s.sipermjaKetije]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{etiketaESipermeJaves(x.minuta)}</Text>
-                  <View style={s.shtyllaVend}>
-                    <View style={[s.shtylla, x.eKetije && s.shtyllaKetije, { height: Math.max(3, Math.round(lartesiaEShtylles(x.minuta, maks) * SHTYLLA_MAKS)) }]} />
-                  </View>
-                  <Text style={[s.diteEtiketa, x.eKetije && s.diteEtiketaKetije]}>{x.nga.getDate()}</Text>
-                </View>
-              ))}
-            </View>
-            <Text style={s.vogel}>Çdo shtyllë është një javë, nga e hëna; numri poshtë është dita e së hënës.</Text>
-            {permbledhja !== null && <Text style={s.vogel}>{permbledhja}</Text>}
-          </View>
-
-          <Text accessibilityRole="header" style={s.etikete}>Sipas muajve</Text>
-          {muajt.map((m) => (
-            <View key={m.celesi} style={s.bllok}>
-              <View style={s.rreshtSpace}>
-                <Text accessibilityRole="header" style={s.muajiTitulli}>{m.emri}</Text>
-                {m.sekonda > 0 && <Text style={s.vogel}>{tekstiKohesNgaSekondat(m.sekonda)}</Text>}
+      <Seksion titulli="12 javët e fundit">
+        <View style={s.grafiku}>
+          {javet.map((x, k) => (
+            <View key={x.dita} style={x.eKetije ? s.javaETanishme : s.java} accessible accessibilityLabel={etiketaEJaves(x)}>
+              <View style={s.shtyllaVend}>
+                {/* only this week says its time, on its own bar: hours over minutes, so it stays as narrow as the column */}
+                {x.eKetije && x.minuta > 0 && <Text style={s.koha} maxFontSizeMultiplier={SHKALLA_MAKS}>{tekstiKohes(x.minuta).replace(' orë ', ' orë\n')}</Text>}
+                <View style={[s.shtylla, x.minuta > 0 && s.shtyllaPlot, x.eKetije && x.minuta > 0 && s.shtyllaKetije, { height: lartesite[k] }]} />
               </View>
-              {m.libra.map((l) => (
-                <Text key={l.liberId} style={s.libri}>{rreshtiILibrit(l)}</Text>
-              ))}
-              {m.mbaruar.map((l) => (
-                <Text key={`m${l.liberId}`} style={s.mbaruar}>{rreshtiIMbaruar(l)}</Text>
-              ))}
+              <View style={s.muajiVendi}><Text style={s.muaji} maxFontSizeMultiplier={SHKALLA_MAKS}>{muajt12[k]}</Text></View>
             </View>
           ))}
-        </>
-      )}
+        </View>
+        {permbledhja !== null && <Text style={faqja.teksti}>{permbledhja}</Text>}
+      </Seksion>
+
+      <Grupi>
+        {numri('Këtë javë', tekstiKohes(numrat.keteJave))}
+        {numri('Këtë muaj', tekstiKohes(numrat.keteMuaj))}
+        {numri('Libra të lexuar', String(numrat.libraTeLexuar))}
+        {numri('Ide', String(numrat.ide))}
+        {numri('Veprime të bëra', String(numrat.veprimeTeBera))}
+      </Grupi>
+
+      {muajt.map((m) => (
+        <Seksion key={m.celesi} titulli={m.emri} djathtas={m.sekonda > 0 ? tekstiKohesNgaSekondat(m.sekonda) : undefined}>
+          <Grupi>
+            {m.libra.map((l) => <Rresht key={l.liberId} serif titulli={l.titulli} vlera={vleraELibrit(l)} etiketa={rreshtiILibrit(l)} />)}
+            {m.mbaruar.map((l) => <Rresht key={`m${l.liberId}`} serif titulli={l.titulli} nentitulli={`E mbarove më ${l.data}`} etiketa={rreshtiIMbaruar(l)} pas={<Ikona emri="po" madhesia={20} ngjyra={NGJYRA.duart} />} />)}
+          </Grupi>
+        </Seksion>
+      ))}
     </>
   );
 }
 
 const s = StyleSheet.create({
-  ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
-  permbajtja: { padding: HAPESIRA.l, gap: HAPESIRA.xl, paddingBottom: HAPESIRA.xxl * 2 },
-  bllok: { gap: HAPESIRA.m },
-  rreshtPritjes: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, minHeight: PREKJA_MIN },
-  rreshtSpace: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
-  etikete: { ...SHKRONJA.etikete, color: NGJYRA.horizont },
-  teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, flexShrink: 1 },
-  vogel: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, alignSelf: 'flex-start', paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  numrat: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.m },
-  numri: { flexGrow: 1, flexBasis: '45%', backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, padding: HAPESIRA.l, gap: HAPESIRA.xs },
-  numriVlera: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  numriEtiketa: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  grafiku: { flexDirection: 'row', justifyContent: 'space-between', gap: 2 },
+  vlera: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 24, flexShrink: 1, maxWidth: '55%', textAlign: 'right' },
+  grafiku: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 2 },
   java: { flex: 1, alignItems: 'center', gap: HAPESIRA.xs },
-  sipermja: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, minHeight: 16, alignSelf: 'stretch', textAlign: 'center' },
-  sipermjaKetije: { color: NGJYRA.horizont, fontWeight: '600' },
-  shtyllaVend: { height: SHTYLLA_MAKS, justifyContent: 'flex-end' },
-  shtylla: { width: 14, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vijeHolle },
+  /** As wide as its time, so the number never reaches over last week's bar. */
+  javaETanishme: { minWidth: 28, alignItems: 'center', gap: HAPESIRA.xs },
+  koha: { textAlign: 'center', color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.xs, lineHeight: 15, fontWeight: '600' },
+  shtyllaVend: { minHeight: SHTYLLA_MAKS, gap: HAPESIRA.xs, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'flex-end' },
+  shtylla: { width: 14, borderRadius: RREZE.s / 2, backgroundColor: NGJYRA.shteg },
+  shtyllaPlot: { backgroundColor: NGJYRA.vijeZbehte },
   shtyllaKetije: { backgroundColor: NGJYRA.horizont },
-  diteEtiketa: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs },
-  diteEtiketaKetije: { color: NGJYRA.horizont, fontWeight: '600' },
-  muajiTitulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  libri: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
-  mbaruar: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
+  /** Wider than a bar's column (20 px on a small phone), so a month is never cut. */
+  muajiVendi: { width: 44, minHeight: 16, alignItems: 'center' },
+  muaji: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs },
 });

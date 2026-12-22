@@ -5,7 +5,7 @@ export const USER_AGENT = 'Ngjyhja/0.5 (aplikacion leximi)';
 export const EMRI_I_BURIMIT: Record<BurimiFalas, string> = EMRAT;
 
 // ---- Messages (every failure shown to the person is one of these; the screen shows `mesazhi` as it is)
-export const gabimLidhja = (b: BurimiFalas) => `Nuk u lidh dot me ${EMRI_I_BURIMIT[b]}. Kontrollo internetin dhe provo përsëri.`;
+export const gabimLidhja = (b: BurimiFalas) => `Nuk u lidh dot me ${EMRI_I_BURIMIT[b]}. Kontrollo internetin.`;
 /** The time limit ran out: not the same as no connection (a big book on a slow line). */
 export const gabimKoha = (b: BurimiFalas) => `${EMRI_I_BURIMIT[b]} po zgjat shumë. Provo përsëri më vonë.`;
 export const gabimHttp = (b: BurimiFalas) => `${EMRI_I_BURIMIT[b]} nuk u përgjigj. Provo përsëri më vonë.`;

@@ -1,6 +1,8 @@
-// Pure logic of the shelf for a book without its file (phase 7).
+// Pure logic of the shelf: the book in hand, what each bottle says, and a book without its file (phase 7).
 import { eshtePaSkedar } from '../kontrata/kopja';
+import type { LiberNeRaft } from '../kontrata/depo';
 import type { Liber } from '../kontrata/modeli';
+import { perqindjaPerKarten } from './logjika';
 
 export const PA_SKEDAR = 'Pa skedar';
 
@@ -25,3 +27,24 @@ export function njoftimIShkarkimitPerseri(titulli: string, mesazhi: string | nul
 export function njoftimIZgjedhjesSeSkedarit(titulli: string, mesazhi: string | null): string {
   return mesazhi === null ? `Skedari u shtua te «${titulli}».` : mesazhi;
 }
+
+/** The book in hand: the first of the list (newest reading first) that has been started, is not finished and can be opened. Its index, or
+ *  null when there is none. */
+export function libriNeDore(libra: readonly LiberNeRaft[]): number | null {
+  const i = libra.findIndex((x) => x.pozicioni !== null && x.liber.mbaruar === null && !eshtePaSkedar(x.liber));
+  return i < 0 ? null : i;
+}
+
+/** The line under a bottle. A finished book says so instead of a percent; one without its file says that first, because it cannot be opened. */
+export function gjendjaNeRaft(x: LiberNeRaft): { tekst: string; lexuar: boolean } {
+  if (eshtePaSkedar(x.liber)) return { tekst: PA_SKEDAR, lexuar: false };
+  if (x.liber.mbaruar !== null) return { tekst: 'I lexuar', lexuar: true };
+  return { tekst: x.pozicioni === null ? 'Pa nisur' : perqindjaPerKarten(x.pozicioni), lexuar: false };
+}
+
+/** What the screen reader hears on a bottle. */
+export function etiketaNeRaft(x: LiberNeRaft): string {
+  return eshtePaSkedar(x.liber) ? etiketaEPaSkedar(x.liber.titulli) : `Hap «${x.liber.titulli}», ${gjendjaNeRaft(x).tekst.toLowerCase()}`;
+}
+
+export function sasiaELibrave(n: number): string { return n === 1 ? '1 libër' : `${n} libra`; }
