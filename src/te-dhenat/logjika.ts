@@ -177,16 +177,15 @@ function kufizoHapin(v: unknown, k: { min: number; max: number; hap: number }, b
 /** Clamps stored or incoming settings to the contract's bounds. A missing field (older stored settings) takes its default. */
 export function kufizoCilesimet(c: Partial<CilesimetLeximit> | null | undefined): CilesimetLeximit {
   const tema = c && TEMAT.includes(c.tema as TemaLeximit) ? (c.tema as TemaLeximit) : CILESIMET_BAZE.tema;
-  return {
-    tema,
-    madhesiaShkronjave: kufizoHapin(c?.madhesiaShkronjave, KUFIJTE_E_SHKRONJAVE, CILESIMET_BAZE.madhesiaShkronjave),
-    zmadhimiPdf: kufizoHapin(c?.zmadhimiPdf, KUFIJTE_E_ZMADHIMIT, CILESIMET_BAZE.zmadhimiPdf),
-  };
+  const zmadhimiPdf = kufizoHapin(c?.zmadhimiPdf, KUFIJTE_E_ZMADHIMIT, CILESIMET_BAZE.zmadhimiPdf);
+  // Letters never chosen are not stored as a size: what the phone asked for that day must not stay for good.
+  if (c?.paZgjedhur === true) return { tema, madhesiaShkronjave: CILESIMET_BAZE.madhesiaShkronjave, zmadhimiPdf, paZgjedhur: true };
+  return { tema, madhesiaShkronjave: kufizoHapin(c?.madhesiaShkronjave, KUFIJTE_E_SHKRONJAVE, CILESIMET_BAZE.madhesiaShkronjave), zmadhimiPdf };
 }
 
 /** Reads the stored settings text; anything missing or damaged gives the defaults. */
 export function pareCilesimet(tekst: string | null | undefined): CilesimetLeximit {
-  if (!tekst) return { ...CILESIMET_BAZE };
+  if (!tekst) return { ...CILESIMET_BAZE, paZgjedhur: true };
   try { return kufizoCilesimet(JSON.parse(tekst) as Partial<CilesimetLeximit>); } catch { return { ...CILESIMET_BAZE }; }
 }
 

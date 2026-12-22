@@ -28,7 +28,7 @@ export function FletaEFushes(p: {
     <Fleta
       onMbyll={mbyll}
       titulli={p.titulli}
-      rreshtaMaks={2}
+      rreshtaMaks={5}
       fundi={(
         <>
           {zene && <Njoftimi tekst="Po ruhet…" lloji="qete" />}

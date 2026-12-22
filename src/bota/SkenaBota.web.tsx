@@ -6,19 +6,30 @@ import { HTML_SKENA } from './burimi';
 import { NGJYRA } from '../kontrata/tema';
 import type { SkenaProps } from './llojet';
 import { STILI_I_HOSTIT } from './parapergatitja';
-import { lexoNgaUra, ndertoSkriptinURes, urdhriPerSkenen, zarfPerUeb } from './ura';
+import { lexoNgaUra, ndertoSkriptinURes, skriptiIFillimit, urdhriPerSkenen, zarfPerUeb } from './ura';
 
 const SKRIPTI = ndertoSkriptinURes();
+/** On a phone the page waits for its file to be read; here the frame waits this long for the shelf to answer, so it too opens once. */
+const PRITJA_E_KUADRIT_MS = 150;
 
-const GABIMI = 'Skena nuk u hap. Provo përsëri.';
+/** The frame shares the app's storage, so what the scene starts from is written from here. */
+function shkruajFillimin(skripti: string): void {
+  const el = document.createElement('script');
+  el.textContent = skripti;
+  document.head.appendChild(el);
+  el.remove();
+}
 
-export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
+export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
   const kuadri = useRef<HTMLIFrameElement | null>(null);
-  const [nr, setNr] = useState(0);
+  const [nr, setNr] = useState(-1); // -1: no frame yet
   const src = Asset.fromModule(HTML_SKENA).uri;
 
-  const kthim = useRef({ onMesazh, onBoja, onRinis, onRinisPret, onGabim });
-  kthim.current = { onMesazh, onBoja, onRinis, onRinisPret, onGabim };
+  const kthim = useRef({ fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim });
+  kthim.current = { fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim };
+
+  const faqeERe = useRef(() => { shkruajFillimin(skriptiIFillimit(kthim.current.fillimi(), false)); setNr((n) => n + 1); });
+  useEffect(() => { const t = setTimeout(faqeERe.current, PRITJA_E_KUADRIT_MS); return () => clearTimeout(t); }, []);
 
   // The iframe is same-origin with the app; post to that origin only ('*' only if the origin cannot be worked out).
   let origjina = '*';
@@ -41,7 +52,7 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim
       if (!w || e.source !== w) return;
       const r = lexoNgaUra(e.data);
       if (!r) return;
-      if (r.lloji === 'rinis') { kthim.current.onRinis(); setNr((n) => n + 1); }
+      if (r.lloji === 'rinis') { kthim.current.onRinis(); faqeERe.current(); }
       else if (r.lloji === 'rinis-pret') kthim.current.onRinisPret();
       else if (r.lloji === 'numri') kthim.current.onBoja(r.boja);
       else kthim.current.onMesazh(r.m);
@@ -62,10 +73,11 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim
       d.head.appendChild(el);
     } catch (e) {
       console.warn('Ura nuk u lidh me skenën (iframe nga një origjinë tjetër):', e);
-      kthim.current.onGabim(GABIMI);
+      kthim.current.onGabim();
     }
   };
 
+  if (nr < 0) return createElement('div', { style: { flex: 1, backgroundColor: NGJYRA.nateThelle } });
   return createElement('iframe', {
     key: nr,
     ref: kuadri,

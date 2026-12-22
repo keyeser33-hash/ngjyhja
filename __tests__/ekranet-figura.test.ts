@@ -1,6 +1,13 @@
 import { ndryshimiIFigures, rreshtatEFigures, rreshtiIGurit } from '../src/ekranet/logjikaECilesimeve';
 
 describe('rreshtiIGurit', () => {
+  test('the scene counts drops, not ideas: its numbers never reach the reader, the sentence keeps its meaning', () => {
+    const para = rreshtiIGurit({ emri: 'Ujë.', pershkrimi: 'Ende pa gur. Kristal pas 17 ideve (edhe 13).' });
+    expect(para?.pershkrimi).toBe('Ende pa gur. Kristali vjen kur të kesh mbledhur më shumë ide.');
+    expect(para?.etiketa).not.toMatch(/\d/);
+    const pas = rreshtiIGurit({ emri: 'Ujë dhe kristal.', pershkrimi: 'Sepse kape 17 idetë e para. Guri rritet nga baza me çdo ide; koka dhe zemra mbeten ujë.' });
+    expect(pas?.pershkrimi).toBe('Sepse kape idetë e para. Guri rritet nga baza me çdo ide; koka dhe zemra mbeten ujë.');
+  });
   test('nothing when the scene has shown no stone', () => {
     expect(rreshtiIGurit(null)).toBeNull();
     expect(rreshtiIGurit({ emri: '  ', pershkrimi: 'x' })).toBeNull();

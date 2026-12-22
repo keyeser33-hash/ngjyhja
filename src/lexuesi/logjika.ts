@@ -24,6 +24,8 @@ export type MesazhNgaFaqja =
   | { t: 'zgjedhja_hiqet' }
   /** Concept 6: a PDF page scrolled with nothing selected; whatever stood next to a sentence no longer does. */
   | { t: 'rrotulloi' }
+  /** A page turn found no page that way: the book begins or ends here. */
+  | { t: 'skaj'; drejt: 'para' | 'mbrapa' }
   | { t: 'gabim'; mesazhi: string }
   /** A late, non-fatal problem inside the open book: the screen only logs it. */
   | { t: 'shenim'; mesazhi: string }
@@ -99,6 +101,7 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
     }
     case 'zgjedhja_hiqet': return { t: 'zgjedhja_hiqet' };
     case 'rrotulloi': return { t: 'rrotulloi' };
+    case 'skaj': return m.drejt === 'para' || m.drejt === 'mbrapa' ? { t: 'skaj', drejt: m.drejt } : null;
     case 'gabim': return { t: 'gabim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Gabim i panjohur' };
     case 'shenim': return { t: 'shenim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Shënim i panjohur' };
     case 'ecuria': return { t: 'ecuria' };
@@ -176,7 +179,7 @@ export const GABIM_I_DEMTUAR = 'Ky skedar duket i dëmtuar dhe nuk u hap.';
 export const GABIM_LEXUESI_MBYLLUR = 'Lexuesi u mbyll nga telefoni, ndoshta libri është shumë i madh. Provo përsëri.';
 export const GABIM_FAQJA = 'Lexuesi nuk u përgatit. Provo përsëri.';
 export const GABIM_AFATI = 'Libri po vonon shumë për t\u2019u hapur. Provo përsëri.';
-export const GABIM_PERGJITHSHEM = 'Libri nuk u hap. Provo përsëri ose zgjidh një skedar tjetër.';
+export const GABIM_PERGJITHSHEM = 'Libri nuk u hap. Provo përsëri.';
 const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
 
 /** Size cap. `madhesiaBajte` is the picker's size (null/undefined when unknown); `gjatesiaB64` is the base64 length after reading (null before reading). Returns the Albanian message when over the cap, else null. */
@@ -188,9 +191,9 @@ export function kontrolloMadhesine(madhesiaBajte: number | null | undefined, gja
   return null;
 }
 
-/** Is a retry worth offering? Not when the file itself is not a book: the user has to remove it. */
+/** Is a retry worth offering? Not when the file itself is not a book (the user has to remove it), and not when there is no file to read. */
 export function mundetProvohet(mesazhi: string): boolean {
-  return mesazhi !== GABIM_EPUB_I_PAVLEFSHEM && mesazhi !== GABIM_JO_LIBER;
+  return ![GABIM_EPUB_I_PAVLEFSHEM, GABIM_JO_LIBER, GABIM_PA_SKEDAR, GABIM_LIBER_LETRE].includes(mesazhi);
 }
 
 /** The raw detail of a failure (for console.warn only, never shown to the user). */
@@ -232,6 +235,25 @@ export function rregulloShkronjat(v: unknown): number {
   const k = KUFIJTE_E_SHKRONJAVE;
   if (typeof v !== 'number' || !Number.isFinite(v)) return CILESIMET_BAZE.madhesiaShkronjave;
   return kufizo(Math.round(v / k.hap) * k.hap, k.min, k.max);
+}
+
+/** Runs a write now, not a moment later: the screen that opens next reads what is stored, and must come after it. A throw becomes a refusal. */
+export function nisTani<T>(f: () => T | Promise<T>): Promise<T> {
+  return new Promise<T>((po) => { po(f()); });
+}
+
+/** The settings a book opens with. Until the reader has chosen a letter size in "Aa", the book's letters follow the phone's text size (never
+ *  smaller than the base), like every other text in the app; from that choice on, theirs count. */
+export function cilesimetEHapjes(c: CilesimetLeximit, shkalla: number): CilesimetLeximit {
+  const r = rregulloCilesimet(c);
+  if (c.paZgjedhur !== true) return r;
+  return { ...r, madhesiaShkronjave: rregulloShkronjat(100 * (Number.isFinite(shkalla) ? Math.max(1, shkalla) : 1)), paZgjedhur: true };
+}
+
+/** The settings after a change in "Aa". A new theme or PDF zoom says nothing about the letters: those stay unchosen until their own buttons are used. */
+export function cilesimetPasNdryshimit(tani: CilesimetLeximit, c: Partial<CilesimetLeximit>): CilesimetLeximit {
+  const { paZgjedhur, ...re } = { ...tani, ...c };
+  return paZgjedhur === true && c.madhesiaShkronjave === undefined ? { ...re, paZgjedhur: true } : re;
 }
 
 /** Whatever was stored, as a valid PDF zoom percent: finite, a step of 25, within the contract's 100..250. Anything else gives the base (100). */
@@ -365,7 +387,16 @@ export function tekstiNjoftimit(v: Vendi): string {
   return `U kap te ${emriVendit(v)}`;
 }
 export const AFATI_NJOFTIMIT_MS = 5000;
+/** With a screen reader the notice must first be found, swipe by swipe, before "Zhbëj" can be pressed. */
+export const AFATI_NJOFTIMIT_ME_ZE_MS = 45_000;
+/** Said aloud when a page button has no page to turn to. */
+export function tekstiISkajit(drejt: 'para' | 'mbrapa'): string {
+  return drejt === 'para' ? 'Je te fundi i librit.' : 'Je te fillimi i librit.';
+}
 export const GABIM_KAPJA = 'Fjalia nuk u kap. Provo përsëri.';
+/** The closing card, when the time or the place could not be stored. */
+export const GABIM_LEXIMI = 'Leximi nuk u ruajt.';
+export const LEXIMI_U_RUAJT = 'Leximi u ruajt.';
 export const GABIM_ZHBERJA = 'Fjalia nuk u hoq. Provo përsëri.';
 export const GABIM_SHENIMI = 'Shënimi nuk u ruajt. Provo përsëri.';
 

@@ -68,6 +68,25 @@ nese('depo e telefonit, faza 7', () => {
 
   suiteEFazes7('telefoni', ndertuesi);
 
+  test('a file gone from the phone: the book stays, without a file, and takes one again; a read that fails changes nothing', async () => {
+    const depo = await ndertuesi.hap();
+    const b = await mbushe(depo, ndertuesi);
+    const shtegu = [...mockSkedaret.keys()].find((k) => k.startsWith('file:///doc/') && k.includes(b.pdf))!;
+    const baj = mockSkedaret.get(shtegu)!;
+    // there, but it cannot be read now (no memory): the row keeps its file
+    mockSkedaret.set(shtegu, null as unknown as Uint8Array);
+    expect((await gabimi(depo.lexoSkedarin(b.pdf))).mesazhi).toBe('Libri nuk u hap. Provo përsëri.');
+    expect((await depo.listoLibrat()).find((x) => x.liber.id === b.pdf)!.liber.skedari).not.toBeNull();
+    mockSkedaret.delete(shtegu);
+    expect((await gabimi(depo.lexoSkedarin(b.pdf))).mesazhi).toBe('Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.');
+    const pas = (await depo.listoLibrat()).find((x) => x.liber.id === b.pdf)!;
+    expect(pas.liber.skedari).toBeNull();
+    expect(pas.pozicioni).toMatchObject({ faqja: 12 });
+    expect((await depo.listoIdete()).some((x) => x.ide.id === b.idete[1])).toBe(true);
+    await depo.vendosSkedarin(b.pdf, ndertuesi.skedar('pdf'));
+    expect(await depo.lexoSkedarin(b.pdf)).toBe(Buffer.from(baj).toString('base64'));
+  });
+
   describe('telefoni: veçoritë e SQLite-it dhe të skedarëve', () => {
     let depo: Depo;
     const nr = (t: string) => (mockDb.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;

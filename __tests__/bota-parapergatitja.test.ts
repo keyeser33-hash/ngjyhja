@@ -1,7 +1,8 @@
 // The scene's page as the phone opens it: the width of the phone, no request to the web, the scene's own typefaces (contract rule 69).
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { PAMJA_E_TELEFONIT, STILI_I_HOSTIT, pergatitSkenen } from '../src/bota/parapergatitja';
+import { PAMJA_E_TELEFONIT, STILI_I_HOSTIT, meSkriptNeKrye, pergatitSkenen } from '../src/bota/parapergatitja';
+import { skriptiIFillimit } from '../src/bota/ura';
 
 const lexo = (emri: string): string => readFileSync(join(__dirname, '../assets/skena', emri), 'utf8');
 const SKENA = lexo('ngjyhja-bota.html');
@@ -68,5 +69,18 @@ describe('skena në telefon', () => {
 
   test('faqe pa titull', () => {
     expect(pergatitSkenen('<p>b</p>', null)).toMatch(/viewport.*[\s\S]*<p>b<\/p>$/);
+  });
+});
+
+describe('meSkriptNeKrye', () => {
+  const skripti = skriptiIFillimit({ boja: { koka: 1, zemra: 0, barku: 0, duart: 0 }, figura: { baza: 'pritje', damare: 1 } }, true);
+  test('the script stands before every script of the scene, whole, and nothing in it ends it early', () => {
+    const f = meSkriptNeKrye(pergatitSkenen(SKENA, null), skripti);
+    expect(f.indexOf('<script>')).toBe(f.indexOf(skripti) - '<script>'.length);
+    expect(skripti).not.toMatch(/<\/script|<!--/i);
+    expect(f.length).toBeGreaterThan(SKENA.length);
+  });
+  test('a page without a title still gets it first', () => {
+    expect(meSkriptNeKrye('<p>b</p>', 'var a = "$&";')).toBe('<script>var a = "$&";</script><p>b</p>');
   });
 });

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Depo } from '../kontrata/depo';
+import { useDitaERe } from '../kontrata/dita';
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
 import type { VazoNeFushe } from '../kontrata/plani';
 import { Gabimi, Grupi, Ikona, Pritja, Rresht, Seksion, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { Bosh } from './Bosh';
 import { Koka } from './Koka';
 import { BOSH_HISTORIA_E_RE } from './kopjaBosh';
@@ -51,17 +53,17 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
         muajt: muajtEHistorise(seancat, libra, ide, vazot),
         numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani, vazot),
       });
-      AccessibilityInfo.announceForAccessibility(HISTORIA_U_HAP);
+      thuaj(HISTORIA_U_HAP);
     } catch (e) {
       console.warn('Historia dështoi', e);
       if (!gjalle.current || k !== nr.current) return;
       setG({ lloji: 'gabim' });
-      AccessibilityInfo.announceForAccessibility(GABIM_HISTORIA);
     }
   }, [depo]);
 
   // The screen mounts on each visit, so this reloads every time it is shown.
   useEffect(() => { void ngarko(); }, [ngarko]);
+  useDitaERe(() => void ngarko());
 
   return (
     <View style={faqja.ekrani}>

@@ -417,9 +417,9 @@ describe('hapjaNgaFigura (what a touch on the figure opens)', () => {
     expect(hapjaNgaFigura('duart', d, false, t)).toEqual(vend('rruga'));
   });
 
-  test('without the reader\'s data (the body not known yet), the places of the body open nothing, the thoughts still open', () => {
+  test('without the reader\'s data (the store does not answer), a place of the body opens Thesari there, which says so; the thoughts still open', () => {
     const cka: HapjaNgaFigura[] = ['koka', 'zemra', 'barku', 'duart'];
-    for (const c of cka) expect(hapjaNgaFigura(c, d, false, null)).toBeNull();
+    for (const c of cka) expect(hapjaNgaFigura(c, d, false, null)).toEqual({ lloji: 'vend', vendi: { ku: 'thesari', vendi: c } });
     expect(hapjaNgaFigura('rruga', d, false, null)).toEqual(vend('rruga'));
   });
 

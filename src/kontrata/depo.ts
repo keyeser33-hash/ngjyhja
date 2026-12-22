@@ -24,6 +24,8 @@ export interface CilesimetLeximit {
   madhesiaShkronjave: number;
   /** PDF zoom, percent of fit-to-width: 100..250 in steps of 25. Kept apart from the EPUB size so one does not disturb the other. */
   zmadhimiPdf: number;
+  /** The letter size was never chosen: the book follows the phone's text size, and the value here is only what that gave. */
+  paZgjedhur?: true;
 }
 export const KUFIJTE_E_SHKRONJAVE = { min: 80, max: 160, hap: 10 } as const;
 export const KUFIJTE_E_ZMADHIMIT = { min: 100, max: 250, hap: 25 } as const;

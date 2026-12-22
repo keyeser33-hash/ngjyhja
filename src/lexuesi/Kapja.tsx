@@ -2,12 +2,13 @@
 // place, in a dark pill next to the sentence; the notice below shows the small figure taking a drop of paint where the idea lives.
 // Night colours on every reading theme (as in the sketch); on the dark theme, whose page is already night, one step lighter (`erret`).
 import type { JSX } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import type { Vendi } from '../kontrata/mesazhet';
-import { VENDET } from '../kontrata/ndihmese';
+import { VENDET, shkallaPerFjalen } from '../kontrata/ndihmese';
 import { useHyrja } from '../kontrata/levizja';
 import { Ikona } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { useThene } from '../kontrata/zeri';
 import { PILULA, etiketaEVendit, ngjyraEVendit, tekstiBojes, tekstiNjoftimit, type VendiIPilules } from './logjika';
 
 /** The pill. `kapurTe` null: the sentence is still to be caught (four places and "Mbyll"). Otherwise the idea was caught there: that
@@ -17,6 +18,10 @@ export function PilulaEKapjes(p: {
   onVendi: (v: Vendi) => void; onMbyll: () => void; onShenim: () => void; onLartesia: (h: number) => void;
 }): JSX.Element {
   const hyrja = useHyrja(p.vendi.ana === 'siper' ? 'poshte' : 'lart');
+  useThene(p.gabimi);
+  // Five equal columns: on a narrow phone the longest label sets how far all five may grow, or it would be cut to "Shën…".
+  const kolona = (useWindowDimensions().width - 2 * (PILULA.anesia + HAPESIRA.s + 1)) / (VENDET.length + 1);
+  const shkalla = Math.min(SHKALLA_MAKS, shkallaPerFjalen('Shënim', SHKRONJA.madhesi.xs, kolona));
   const sfondi = p.erret ? st.sfondiErret : null;
   const shigjeta = p.vendi.shigjetaX !== null && p.vendi.ana !== 'fund'
     ? <View pointerEvents="none" style={[st.shigjeta, sfondi, p.vendi.ana === 'poshte' ? st.shigjetaLart : st.shigjetaPoshte, { left: p.vendi.shigjetaX - PILULA.shigjeta }]} />
@@ -35,35 +40,37 @@ export function PilulaEKapjes(p: {
               <View style={[st.unaza, zgjedhur && { borderColor: ngjyraEVendit(v.vendi) }]}>
                 <View style={[st.pika, { backgroundColor: ngjyraEVendit(v.vendi) }]} />
               </View>
-              <Text style={[st.emri, zgjedhur && st.emriZgjedhur]} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={1}>{v.emri}</Text>
+              <Text style={[st.emri, zgjedhur && st.emriZgjedhur]} maxFontSizeMultiplier={shkalla} numberOfLines={1}>{v.emri}</Text>
             </Pressable>
           );
         })}
         {p.kapurTe === null ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll zgjedhjen" testID="btn-hiq-zgjedhjen" onPress={p.onMbyll} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
             <View style={st.unaza}><Ikona emri="mbyll" madhesia={20} /></View>
-            <Text style={st.emri} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={1}>Mbyll</Text>
+            <Text style={st.emri} maxFontSizeMultiplier={shkalla} numberOfLines={1}>Mbyll</Text>
           </Pressable>
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel="Shto një shënim" testID="btn-shenim" onPress={p.onShenim} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
             <View style={st.unaza}><Ikona emri="ndrysho" madhesia={20} /></View>
-            <Text style={st.emri} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={1}>Shënim</Text>
+            <Text style={st.emri} maxFontSizeMultiplier={shkalla} numberOfLines={1}>Shënim</Text>
           </Pressable>
         )}
       </View>
-      {p.gabimi !== null && <Text style={st.gabimi} accessibilityRole="alert" testID="gabim-kapjes">{p.gabimi}</Text>}
+      {p.gabimi !== null && <Text style={st.gabimi} testID="gabim-kapjes">{p.gabimi}</Text>}
     </Animated.View>
   );
 }
 
-/** The notice after a capture: the small figure with its new drop, "U kap te Zemra", "Bukuria mori një pikë bojë", and "Zhbëj". */
+/** The notice after a capture: the small figure with its new drop, "U kap te Zemra", "Bukuria mori një pikë bojë", and "Zhbëj". The reader
+ *  says it aloud when it appears; two in a row can be the same words. */
 export function NjoftimiIKapjes(p: { vendi: Vendi; gabimi: string | null; erret: boolean; onZhbej: () => void; onLartesia: (h: number) => void }): JSX.Element {
   const hyrja = useHyrja('poshte');
+  useThene(p.gabimi);
   return (
     <Animated.View style={[st.njoftimi, p.erret && st.sfondiErret, hyrja]} testID="njoftimi-kapjes" onLayout={(e: LayoutChangeEvent) => p.onLartesia(e.nativeEvent.layout.height)}>
       <View style={st.rreshtiNjoftimit}>
         <FiguraEVogel vendi={p.vendi} />
-        <View style={st.tekstet} accessibilityLiveRegion="polite">
+        <View style={st.tekstet}>
           <Text style={st.titulli} testID="njoftimi-titulli">{tekstiNjoftimit(p.vendi)}</Text>
           <Text style={st.nentitulli} testID="njoftimi-boja">{tekstiBojes(p.vendi)}</Text>
         </View>
@@ -71,7 +78,7 @@ export function NjoftimiIKapjes(p: { vendi: Vendi; gabimi: string | null; erret:
           <Text style={st.tekstiZhbej} maxFontSizeMultiplier={SHKALLA_MAKS}>Zhbëj</Text>
         </Pressable>
       </View>
-      {p.gabimi !== null && <Text style={st.gabimi} accessibilityRole="alert" testID="gabim-njoftimit">{p.gabimi}</Text>}
+      {p.gabimi !== null && <Text style={st.gabimi} testID="gabim-njoftimit">{p.gabimi}</Text>}
     </Animated.View>
   );
 }

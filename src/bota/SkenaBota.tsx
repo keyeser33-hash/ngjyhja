@@ -1,17 +1,18 @@
 // Native (Android, iOS): the scene runs in react-native-webview. Web uses SkenaBota.web.tsx.
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { ComponentType, ReactElement, Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewMessageEvent } from 'react-native-webview';
 import type { WebViewProps } from 'react-native-webview/lib/WebView';
 import { HTML_SHKRONJAT, HTML_SKENA } from './burimi';
 import { NGJYRA } from '../kontrata/tema';
 import type { SkenaProps } from './llojet';
-import { pergatitSkenen } from './parapergatitja';
-import { BAZA_URL, lexoNgaUra, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from './ura';
+import { rinisetVete } from './logjika';
+import { meSkriptNeKrye, pergatitSkenen } from './parapergatitja';
+import { BAZA_URL, lexoNgaUra, ndertoSkriptinURes, skriptPerNativ, skriptiIFillimit, urdhriPerSkenen } from './ura';
 
 const SKRIPTI = ndertoSkriptinURes();
 
@@ -40,18 +41,17 @@ async function lexoSkenen(): Promise<string> {
   return pergatitSkenen(html, shkronjat);
 }
 
-const GABIMI = 'Skena nuk u hap. Provo përsëri.';
-
-export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
+export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
   const wv = useRef<WebViewMe>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [nr, setNr] = useState(0);
+  const uHap = useRef(false); // this scene has opened (`gati`) at least once; a start of the page does not take that back
 
   useEffect(() => {
     let gjalle = true;
     lexoSkenen().then(
       (h) => { if (gjalle) setHtml(h); },
-      (e) => { console.warn('Skena nuk u lexua:', e); if (gjalle) onGabim(GABIMI); },
+      (e) => { console.warn('Skena nuk u lexua:', e); if (gjalle) onGabim(); },
     );
     return () => { gjalle = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -67,21 +67,47 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim
   const kurMesazh = useCallback((e: WebViewMessageEvent) => {
     const r = lexoNgaUra(e.nativeEvent.data);
     if (!r) return;
-    if (r.lloji === 'rinis') { onRinis(); setNr((n) => n + 1); } else if (r.lloji === 'rinis-pret') onRinisPret(); else if (r.lloji === 'numri') onBoja(r.boja); else onMesazh(r.m);
+    if (r.lloji === 'rinis') { onRinis(); setNr((n) => n + 1); }
+    else if (r.lloji === 'rinis-pret') onRinisPret();
+    else if (r.lloji === 'numri') onBoja(r.boja);
+    else { if (r.m.t === 'gati') uHap.current = true; onMesazh(r.m); }
   }, [onMesazh, onBoja, onRinis, onRinisPret]);
 
   const kurGabim = useCallback((hollesi: unknown) => {
     console.warn('Gabim në WebView:', hollesi);
-    onGabim(GABIMI);
+    onGabim();
   }, [onGabim]);
 
-  if (html === null) return <View style={s.mbushje} />;
+  // A phone short of memory ends the page's process, most often while the app is behind another one. That is no error: the page starts again,
+  // once the app is in front (behind it the new page would only be ended too, and the time to open would run out unseen).
+  const rinisjaEFundit = useRef<number | null>(null);
+  const pret = useRef<{ remove(): void } | null>(null);
+  useEffect(() => () => pret.current?.remove(), []);
+  const kurVdes = useCallback((hollesi: unknown) => {
+    if (pret.current !== null) return;
+    if (!rinisetVete(uHap.current, rinisjaEFundit.current, Date.now())) { kurGabim(hollesi); return; }
+    console.warn('Procesi i skenës u mbyll nga telefoni; skena rinis:', hollesi);
+    const rinis = () => { rinisjaEFundit.current = Date.now(); onRinis(); setNr((n) => n + 1); };
+    if (AppState.currentState === 'active') { rinis(); return; }
+    pret.current = AppState.addEventListener('change', (g) => {
+      if (g !== 'active') return;
+      pret.current?.remove(); pret.current = null;
+      rinis();
+    });
+  }, [kurGabim, onRinis]);
+
+  // What the page starts from is asked when the page is made (the file has been read, or the page starts again), not when the screen is: by
+  // then the shelf has usually answered.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const faqja = useMemo(() => (html === null ? null : meSkriptNeKrye(html, skriptiIFillimit(fillimi(), true))), [html, nr]);
+
+  if (faqja === null) return <View style={s.mbushje} />;
   return (
     <WV
       key={nr}
       ref={wv}
       style={s.mbushje}
-      source={{ html, baseUrl: BAZA_URL }}
+      source={{ html: faqja, baseUrl: BAZA_URL }}
       originWhitelist={[BAZA_URL + '*', 'about:blank']}
       javaScriptEnabled
       domStorageEnabled
@@ -92,8 +118,8 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim
       onShouldStartLoadWithRequest={(r) => r.url === 'about:blank' || r.url.startsWith(BAZA_URL)}
       onError={(e) => kurGabim(e.nativeEvent)}
       onHttpError={(e) => kurGabim(e.nativeEvent)}
-      onRenderProcessGone={(e) => kurGabim(e.nativeEvent)}
-      onContentProcessDidTerminate={(e) => kurGabim(e.nativeEvent)}
+      onRenderProcessGone={(e) => kurVdes(e.nativeEvent)}
+      onContentProcessDidTerminate={(e) => kurVdes(e.nativeEvent)}
       setSupportMultipleWindows={false}
       allowsInlineMediaPlayback
       // The figure's sound (off until the user turns it on) must start without a touch on the page.

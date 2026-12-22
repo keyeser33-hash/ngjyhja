@@ -1,5 +1,6 @@
 // The in-page bridge run for real in jsdom against a stand-in for the scene's DOM (the scene's controls: #mood, #sound, #p-gem, #p-gemd).
-import { CELESAT, ndertoSkriptinURes } from '../src/bota/ura';
+import { CELESAT, ndertoSkriptinURes, skriptiIFillimit } from '../src/bota/ura';
+import type { FillimiISkenes } from '../src/bota/ura';
 
 // jsdom is created by hand (not as the jest environment) so the suite also runs under the ios and android presets.
 // The web preset (already jsdom) lacks TextEncoder, which jsdom needs.
@@ -76,15 +77,16 @@ describe('the bridge in a page', () => {
     expect(llojet('guri')).toHaveLength(2);
   });
 
-  test('base mood: live #mood change and the storage key, no restart', () => {
+  test('base mood: live #mood change and the bridge\'s own key, no restart; the scene\'s key for a mood chosen by hand stays empty', () => {
     nis();
     merr({ k: 'figura', baza: 'away', damare: 0, tingulli: false });
     expect(ndrysh()).toEqual(['away']);
-    expect(localStorage.getItem(CELESAT.gjendja)).toBe('"away"');
+    expect(localStorage.getItem(CELESAT.baza)).toBe('away');
+    expect(localStorage.getItem(CELESAT.gjendja)).toBeNull(); // with it the land would stay ice after the figure has melted
     merr({ k: 'figura', baza: 'away', damare: 0, tingulli: false });
     expect(ndrysh()).toEqual(['away']); // no repeated change
     merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
-    expect(localStorage.getItem(CELESAT.gjendja)).toBeNull();
+    expect(localStorage.getItem(CELESAT.baza)).toBeNull();
     jest.advanceTimersByTime(1000);
     expect(llojet('rinis')).toHaveLength(0);
   });
@@ -200,6 +202,120 @@ describe('the bridge in a page', () => {
     merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
     expect(ndrysh()).toEqual([]);
     expect(localStorage.getItem(CELESAT.castja)).toBeNull();
+  });
+
+  // A page whose storage already holds something when the bridge comes, as after a restart.
+  function nisMe(ruajtur: Record<string, string>, gati: boolean, fillimi?: FillimiISkenes, lexuar = 'interactive'): void {
+    jest.useFakeTimers();
+    faqeRe();
+    Object.defineProperty(document, 'readyState', { get: () => lexuar, configurable: true });
+    mesazhet = []; kliket = 0;
+    (window as unknown as { __ndrysh: string[] }).__ndrysh = [];
+    (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: (s: string) => mesazhet.push(JSON.parse(s)) };
+    for (const [k, v] of Object.entries(ruajtur)) localStorage.setItem(k, v);
+    if (fillimi) window.eval(skriptiIFillimit(fillimi, false));
+    ngrite(gati);
+    const m = document.createElement('input'); m.id = 'month'; m.value = '4'; document.body.appendChild(m);
+    m.addEventListener('input', () => { muajt.push(m.value); });
+    document.body.appendChild(document.createElement('form')).id = 'own';
+    muajt = [];
+    window.eval(ndertoSkriptinURes());
+    jest.advanceTimersByTime(350);
+  }
+  let muajt: string[] = [];
+
+  test('the sample ideas are gone before the page is ready, without a word from the app: under a place no ink is sent', () => {
+    nisMe({}, false);
+    expect(muajt).toEqual(['0']);
+    expect(llojet('gati')).toEqual([]);
+    document.querySelector('.app')!.classList.add('ready');
+    jest.advanceTimersByTime(350);
+    expect(llojet('gati')).toHaveLength(1);
+    expect(muajt).toEqual(['0']);
+  });
+
+  test('nothing is touched while the page is still being read: the scene\'s own script has not run yet', () => {
+    nisMe({ [CELESAT.baza]: 'away' }, false, undefined, 'loading');
+    expect(muajt).toEqual([]);
+    expect(ndrysh()).toEqual([]);
+    Object.defineProperty(document, 'readyState', { get: () => 'interactive', configurable: true });
+    document.dispatchEvent(new window.Event('DOMContentLoaded'));
+    expect(muajt).toEqual(['0']);
+    expect(ndrysh()).toEqual(['away']);
+  });
+
+  test('it does not wait for the whole page: the first picture, which chooses the land, comes before that', async () => {
+    nisMe({ [CELESAT.baza]: 'away' }, false, undefined, 'loading');
+    const lendet = document.createElement('div'); lendet.id = 'mats'; document.body.appendChild(lendet);
+    await Promise.resolve();
+    expect(ndrysh()).toEqual([]); // the list is there, the script has not filled it yet
+    lendet.appendChild(document.createElement('button'));
+    await Promise.resolve(); // the watcher is a microtask: right after the script, before the next frame
+    expect(muajt).toEqual(['0']);
+    expect(ndrysh()).toEqual(['away']);
+  });
+
+  test('a page that starts while the reader is away is ice from the start, by the scene\'s own control', () => {
+    nisMe({ [CELESAT.baza]: 'away' }, false);
+    expect(ndrysh()).toEqual(['away']);
+    document.querySelector('.app')!.classList.add('ready');
+    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false }); // back after a book: it melts, the land too
+    jest.advanceTimersByTime(350);
+    expect(ndrysh()).toEqual(['away', 'today']);
+  });
+
+  test('what an older version left in the scene\'s key moves to the bridge\'s own', () => {
+    nisMe({ [CELESAT.gjendja]: '"away"' }, true);
+    expect(localStorage.getItem(CELESAT.gjendja)).toBeNull();
+    expect(localStorage.getItem(CELESAT.baza)).toBe('away');
+    expect(ndrysh()).toEqual(['away']);
+  });
+
+  const BOJA = { koka: 3 / 12, zemra: 0, barku: 1 / 12, duart: 0 };
+  const vendet = () => (JSON.parse(localStorage.getItem(CELESAT.idete) ?? '[]') as { r: string }[]).map((x) => x.r).join('');
+
+  test('what the app knows is in place before the scene reads it: the same ink afterwards asks for no restart', () => {
+    nisMe({ [CELESAT.idete]: JSON.stringify([{ t: 'x', r: 'K', ura: 1 }, { t: 'e imja', r: 'Z' }, { t: 'x', r: 'D', ura: 1 }]) }, true, { boja: BOJA, figura: { baza: 'pritje', damare: 2 } });
+    expect(vendet()).toBe('KZKKB'); // the reader's own entry stays, the bridge's follow the counts
+    expect(localStorage.getItem(CELESAT.damare)).toBe('2');
+    expect(ndrysh()).toEqual(['away']);
+    merr({ k: 'boja', n: { K: 3, Z: 0, B: 1, D: 0 } });
+    merr({ k: 'figura', baza: 'away', damare: 2, tingulli: false });
+    jest.advanceTimersByTime(1000);
+    expect(llojet('rinis')).toEqual([]);
+  });
+
+  // As a phone opens it: the script stands in the head of the scene's page, and the bridge may come only after the scene has started (Android).
+  test('in the page\'s own head it sets the start without the bridge, before the first picture; the app\'s own page is never watched', async () => {
+    jest.useFakeTimers();
+    for (const neFaqe of [true, false]) {
+      faqeRe();
+      Object.defineProperty(document, 'readyState', { get: () => 'loading', configurable: true });
+      (window as unknown as { __ndrysh: string[] }).__ndrysh = [];
+      window.eval(skriptiIFillimit({ boja: null, figura: { baza: 'pritje', damare: 0 } }, neFaqe));
+      ngrite(false);
+      const m = document.createElement('div'); m.id = 'mats'; m.innerHTML = '<button></button>'; document.body.appendChild(m);
+      await Promise.resolve();
+      expect(ndrysh()).toEqual(neFaqe ? ['away'] : []);
+      expect(localStorage.getItem(CELESAT.baza)).toBe('away');
+    }
+  });
+
+  test('what the app does not know yet stays as the page had it', () => {
+    nisMe({ [CELESAT.idete]: JSON.stringify([{ t: 'x', r: 'K', ura: 1 }]), [CELESAT.damare]: '1', [CELESAT.baza]: 'away' }, true, { boja: null, figura: null });
+    expect(vendet()).toBe('K');
+    expect(localStorage.getItem(CELESAT.damare)).toBe('1');
+    expect(localStorage.getItem(CELESAT.baza)).toBe('away');
+  });
+
+  test('a scene that has already started is left alone: storage changed under it would hide the difference from the bridge', () => {
+    nisMe({}, true);
+    window.eval(skriptiIFillimit({ boja: BOJA, figura: { baza: 'pritje', damare: 3 } }, true));
+    expect(localStorage.getItem(CELESAT.idete)).toBeNull();
+    expect(localStorage.getItem(CELESAT.damare)).toBeNull();
+    merr({ k: 'boja', n: { K: 3, Z: 0, B: 1, D: 0 } });
+    jest.advanceTimersByTime(300);
+    expect(llojet('rinis')).toHaveLength(1);
   });
 
   test('before ready nothing is dispatched; the base is applied at ready', () => {

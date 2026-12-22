@@ -6,7 +6,7 @@ import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
-import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Rresht, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
@@ -210,7 +210,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
           )}
           {fleta.lloji === 'konfirmo' && (
             <>
-              <Text style={faqja.teksti} accessibilityRole="alert">{KONFIRMIMI_I_IDES}</Text>
+              <Pyetja tekst={KONFIRMIMI_I_IDES} />
               <Cifti>
                 <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
                 <Butoni tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.ide.id)} zene={zene} />

@@ -3,7 +3,7 @@ import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from '../kontrata/depo';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
-import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Pyetja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
@@ -30,7 +30,7 @@ const DERDHJA = 8;
 /** The row of a stone and its book, so the title sits at the middle of the stone. */
 const GURI_REND = 52;
 const GABIM_VEPRIMI = 'Ndryshimi nuk u ruajt. Provo përsëri.';
-const GABIM_RIFRESKIMI = 'U ruajt, por lista nuk u rifreskua. Hape Rrugën përsëri.';
+const GABIM_RIFRESKIMI = 'Ndryshimi u bë, por lista nuk u rifreskua. Provo përsëri.';
 
 export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void;
   /** Today's reading and the ideas that wait: the first row of the place, the way to Sot on any day. */ sot: { minuta: number; qellimi: number } | null; sotPret: number; onSot: () => void }): JSX.Element {
@@ -42,6 +42,8 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const [siShkoi, setSiShkoi] = useState('');
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
+  /** A change was made, but the list on the screen is still the one before it. */
+  const [eVjeter, setEVjeter] = useState(false);
   const [tani, setTani] = useState(() => new Date());
   const [gabimiIFletes, setGabimiIFletes] = useState<string | null>(null);
   const gjalle = useRef(true);
@@ -61,6 +63,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const ngarko = useCallback(async (dukshem: boolean) => {
     const nr = ++ngarkimi.current;
     if (dukshem) setGjendja({ lloji: 'ngarkim' });
+    setEVjeter(false); // a new try: when it fails too, that is said again
     try {
       const lista = await depo.listoPlanet();
       if (gjalle.current && nr === ngarkimi.current) { setGjendja({ lloji: 'gati', lista }); setTani(new Date()); }
@@ -69,7 +72,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
       if (gjalle.current && nr === ngarkimi.current) {
         // A silent refresh keeps the list on screen; only a visible (first or retried) load shows the error screen.
         if (dukshem) setGjendja({ lloji: 'gabim' });
-        else { setGjendja((g) => (g.lloji === 'gati' ? g : { lloji: 'gabim' })); setMesazhi(GABIM_RIFRESKIMI); }
+        else { setGjendja((g) => (g.lloji === 'gati' ? g : { lloji: 'gabim' })); setEVjeter(true); }
       }
     }
   }, [depo]);
@@ -137,7 +140,11 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
     setZene(true);
     try {
       await depo.fshiPlan(id);
-      if (gjalle.current) { setFleta(null); setMesazhi(null); await ngarko(false); }
+      if (gjalle.current) {
+        setFleta(null); setMesazhi(null);
+        setGjendja((g) => (g.lloji === 'gati' ? { ...g, lista: g.lista.filter((x) => x.plan.id !== id) } : g)); // gone, whatever the next read says
+        await ngarko(false);
+      }
     } catch (e) {
       console.warn('fshiPlan dështoi', e);
       if (gjalle.current) { setFleta(null); setMesazhi('Veprimi nuk u hoq. Provo përsëri.'); }
@@ -167,7 +174,8 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
         <Koka titulli="Rruga" onMbrapa={onMbrapa} />
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Rruga…" /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_RRUGA} onProvo={() => void ngarko(true)} neQender />}
-        {gjendja.lloji === 'gati' && mesazhi !== null && <View style={s.mesazh}><Njoftimi tekst={mesazhi} /></View>}
+        {gjendja.lloji === 'gati' && mesazhi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={mesazhi} /></View>}
+        {gjendja.lloji === 'gati' && eVjeter && <View style={faqja.nenKoke}><Gabimi tekst={GABIM_RIFRESKIMI} onProvo={() => void ngarko(false)} /></View>}
         {!(gjendja.lloji === 'gati' && gjendja.lista.length > 0) && <View style={s.sot}>{rreshtiISotem}</View>}
         {gjendja.lloji === 'gati' && gjendja.lista.length === 0 && (
           <Bosh titulli={BOSH_RRUGA_E_RE.titulli} teksti={BOSH_RRUGA_E_RE.teksti} veprimi={{ etiketa: BOSH_RRUGA_E_RE.veprimi, onPress: onThesari }} />
@@ -213,7 +221,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
           })()}
           {fleta.lloji === 'konfirmo' && (
             <>
-              <Text style={faqja.teksti} accessibilityRole="alert">{KONFIRMIMI_I_VEPRIMIT}</Text>
+              <Pyetja tekst={KONFIRMIMI_I_VEPRIMIT} />
               <Cifti>
                 <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
                 <Butoni tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.p.plan.id)} zene={zene} />
@@ -307,7 +315,7 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
         onPress={() => p.onKryer(pn.plan)}
         disabled={p.zene}
         accessibilityRole="checkbox"
-        accessibilityLabel={kryer ? 'Shëno si të pabërë' : 'Shëno si të bërë'}
+        accessibilityLabel={`${kryer ? 'E bërë' : 'Ende pa bërë'}: ${pn.plan.veprimi}`}
         accessibilityState={{ checked: kryer, busy: p.zene }}
         style={({ pressed }) => [s.rrethZona, pressed && SHTYPUR]}
       >
@@ -319,13 +327,12 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
         <Text style={s.burimi} numberOfLines={2}>{pn.ide === null ? FJALIA_U_HOQ : pn.ide.teksti}</Text>
         {kryer && !!pn.plan.siShkoi && <Text style={faqja.vogel}>{`Si shkoi: ${pn.plan.siShkoi}`}</Text>}
       </View>
-      <ButonIkone ikona="tripika" etiketa="Veprime për veprimin" onPress={() => p.onVeprime(pn)} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />
+      <ButonIkone ikona="tripika" etiketa={`Veprime për «${pn.plan.veprimi}»`} onPress={() => p.onVeprime(pn)} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  mesazh: { width: '100%', alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },
   rruga: { gap: 0 },
   sot: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.l },
   permbledhja: { paddingVertical: HAPESIRA.xl },

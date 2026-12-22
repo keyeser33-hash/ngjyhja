@@ -248,10 +248,13 @@ export async function hapDepon(): Promise<Depo> {
       const shtegu = rreshti.skedari;
       if (!shtegu) throw new GabimDepoje(GABIM_PA_SKEDAR, `id=${id}`);
       const f = skedariNgaShtegu(shtegu);
-      try {
-        if (!f.exists) throw new Error(`mungon ${shtegu}`);
-        return await f.base64();
-      } catch (e) { throw gabim('Skedari i librit nuk u gjet. Provo ta shtosh përsëri.', e); }
+      if (!f.exists) {
+        // Gone from the phone: from now on the book is one without a file, so the Library offers to choose or download it again. Its ideas,
+        // its place in the plan and where the reading stopped stay. A read that fails for another reason (below) never comes here.
+        try { await baza.runAsync(SQL.HIQ_SKEDARIN, [id, shtegu]); } catch (e) { console.warn('skedari që mungon nuk u shënua:', e); }
+        throw new GabimDepoje(GABIM_PA_SKEDAR, `mungon ${shtegu}`);
+      }
+      try { return await f.base64(); } catch (e) { throw gabim('Libri nuk u hap. Provo përsëri.', e); }
     },
 
     async merrPozicionin(liberId: Id): Promise<Pozicioni | null> {

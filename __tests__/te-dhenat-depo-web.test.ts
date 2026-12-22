@@ -96,9 +96,7 @@ describe('depo web: reading the file back', () => {
   });
 
   test('a book id with no file is refused with the Albanian sentence', async () => {
-    await expect(depo.lexoSkedarin('nuk-ekziston')).rejects.toMatchObject({
-      mesazhi: 'Skedari i librit nuk u gjet. Provo ta shtosh përsëri.',
-    });
+    await expect(depo.lexoSkedarin('nuk-ekziston')).rejects.toMatchObject({ mesazhi: 'Libri nuk u gjet.' });
   });
 });
 
@@ -150,7 +148,7 @@ describe('depo web: removing a book', () => {
 
 describe('depo web: settings', () => {
   test('the default settings are the cream theme at 100% for the text and the PDF zoom', async () => {
-    expect(await depo.merrCilesimet()).toEqual(CILESIMET_BAZE);
+    expect(await depo.merrCilesimet()).toEqual({ ...CILESIMET_BAZE, paZgjedhur: true });
   });
 
   test('saved settings come back the same, also after the store is opened again', async () => {

@@ -32,7 +32,8 @@ export function RreshtiILibrit(p: {
           {p.pas}
         </View>
       </View>
-      {!!p.gabimi && <Njoftimi tekst={p.gabimi} />}
+      {/* Said when the download fails, by the page; not again each time the row comes back into sight. */}
+      {!!p.gabimi && <Njoftimi tekst={p.gabimi} paZe />}
       {p.poshte}
     </View>
   );

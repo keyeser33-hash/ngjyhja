@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–10, lustrimi, përgatitja për dyqanet dhe aplikacioni pa menu)
+# Kontrata (fazat 1–10, lustrimi, përgatitja për dyqanet, aplikacioni pa menu dhe kontrolli i cilësisë)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -238,7 +238,7 @@ Eksportet (ndryshimet):
 
 Rregulla shtesë të fazës 8:
 
-46. Skena nuk ndryshohet (përjashtimi i vetëm te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja.bota.mood`, `ngjyhja3d.seams`).
+46. Skena nuk ndryshohet (përjashtimi i vetëm te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja3d.mine`, `ngjyhja3d.seams`); çelësi `ngjyhja.bota.mood` nuk shkruhet kurrë nga app-i (rregulli 94).
 47. Gjendja e figurës del nga leximi i ruajtur (`figuraNgaLeximi`), me ditët vendore; asnjë gjendje dhe asnjë fjalë nuk qorton.
 48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura` vetëm pasi figura e luan (`onNgjarja`). Pas rikthimit të një kopjeje `figura` bëhet null: asgjë e vjetër nuk luhet.
 49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.
@@ -342,3 +342,36 @@ Rregullat:
 81. Koha e një gjesti matet me orën e vetë ngjarjes (`e.timeStamp`), kurrë me orën e kuadrit (mësimi 98). Ajo që premtohet me fjalë gjatë gjestit dhe ajo që bën lëshimi vendosen nga i njëjti kusht.
 82. Një vlerë e animuar ka një pronar në një kohë. Kur dy pjesë lëvizin të njëjtën (`y` e fletës dhe ngritja e hapave të parë), e dyta nis vetëm pasi e para ka mbaruar (`onIku`).
 83. Faqja e skenës nuk vendos për telefonin: dridhjet e saj janë të heshtura (rregulli 49), kthimi nuk kalon nga historia e faqes, dhe rinisjen e bën gjithmonë app-i, edhe kur telefoni merr grafikën.
+
+## Kontrolli i cilësisë pa menu (22 dhjetor 2026, versioni 1.5.1)
+Shkronja të mëdha, lexues ekrani, ekrane të vogla, gjendje bosh dhe gabime. Asnjë paketë e re, asnjë fushë e re te të dhënat, skena 3D e paprekur.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/zeri.ts` (`thuaj`, `useThene`, `perqendro`, `useTheksi`) dhe `dita.ts` (`useDitaERe`), të reja; `ndihmese.ts` `shkallaPerFjalen`; `pamja/` `Pyetja`, `faqja.nenKoke`; `App.tsx`: `riplanifiko` kthen si shkoi planifikimi, `paFigure` për hapat e parë |
+| ekranet | `EkraniBota` merr `onPaFigure`; `SkenaProps.onGabim` pa tekst; `EkraniHapatEPare` merr `paFigure`; `perdorCilesimet` ndan `gabimi` (nuk u ruajt) nga `mesazhi` (kujtesa) |
+| lexuesi | Faqja dërgon `skaj` kur s'ka më faqe nga ajo anë, dhe e quan lexim edhe lëvizjen që bën vetë lexuesi i ekranit; karta e mbylljes tregon kur leximi nuk u ruajt |
+| te-dhenat | `lexoSkedarin` (telefoni dhe uebi): skedari që mungon shënohet te libri (`SQL.HIQ_SKEDARIN`); `merrCilesimet` jep `paZgjedhur` kur pamja e faqes nuk është zgjedhur ende |
+| ekranet (`src/bota/`) | `SkenaProps.fillimi`; `skriptiIFillimit` te `ura.ts` dhe `meSkriptNeKrye` te `parapergatitja.ts` |
+
+Rregullat:
+84. Çdo gjë që ndryshon pa u prekur vetë thuhet me `thuaj` nga `zeri.ts`, me të njëjtat fjalë që duken. Gabimet i thonë vetë `Gabimi` dhe `Njoftimi`; suksesin e thotë ekrani që e bëri. Përjashtim është gabimi brenda një rreshti liste (`RreshtiILibrit`, `paZe`): e thotë ekrani një herë, kur ndodh, sepse rreshti lind përsëri sa herë kthehet në pamje. As `accessibilityLiveRegion` (vetëm Android), as roli "alert" (asnjëri) nuk mjaftojnë për të dy telefonat.
+85. Çdo gjë që hapet e merr lexuesin e ekranit te titulli i vet (`Koka`, `Fleta`, `Pyetja`, lexuesi), përveç kur njeriu po shkruan. Kur mbyllet një vend, lexuesi kthehet te rreshti që e hapi.
+86. Ajo që rri nën një fletë është e fshehur për lexuesin e ekranit, dhe gjesti i kthimit i VoiceOver-it (`onAccessibilityEscape`) mbyll atë që është përpara.
+87. Shkronjat e mëdha nuk presin fjalë. Një titull që s'e nxë fjalën e tij më të gjatë zvogëlohet aq sa duhet (`shkallaPerFjalen`); vlera e një rreshti zbret poshtë titullit nga shkalla 1,4; butonat e një ekrani mbeten brenda tij edhe te 320 pika me shkronja të dyfishta. `SHKALLA_MAKS` vetëm aty ku vendi është i ngurtë.
+88. Një numër që app-i nuk e di ende nuk vizatohet, as si zero. Numrat pranë vendeve të trupit dalin vetëm pasi app-i i ka thënë.
+89. Një faqe që flet për sot lexohet përsëri kur app-i kthehet përpara një ditë tjetër (`useDitaERe`), pa u rihapur dhe pa humbur çfarë po shkruhet.
+90. Një gabim duket pa rrëshqitur: poshtë kokës (`faqja.nenKoke`) ose te fundi i fletës (`fundi`), kurrë brenda asaj që lëviz. "Provo përsëri" rri vetëm aty ku mund të ndihmojë. Çfarë nuk u ruajt thuhet; asnjë kartë nuk mbyllet sikur u ruajt.
+91. Një libër të cilit i mungon skedari mbetet libër: idetë, vendi në plan dhe vendi i leximit ruhen, dhe Biblioteka ofron ta zgjedhësh ose ta shkarkosh skedarin përsëri. Shënohet pa skedar vetëm kur skedari nuk është aty, jo kur leximi i tij dështon.
+92. Kur telefoni mbyll procesin e skenës, app-i e nis përsëri vetë, vetëm kur është përpara. Gabim quhet vetëm kur nuk ishte hapur kurrë ose kur ndodh dy herë brenda një minute.
+93. Asnjë tekst nuk mëson një gjest që ai ekran nuk e ka: kur ekrani i parë është listë (lexues ekrani, pa 3D, figura nuk u hap), hapat e parë flasin për listën. Fjalët gjatë një gjesti ("Lësho për ta lexuar") dalin vetëm kur lëshimi e bën vërtet atë punë.
+94. Gjendja e qëndrueshme e figurës ruhet te çelësi i urës (`ngjyhja.ura.baza`) dhe i jepet skenës vetëm me kontrollin e saj. Çelësi `ngjyhja.bota.mood` është zgjedhja me dorë e skenës: kur ai është i mbushur, peizazhi ngrin te ajo gjendje edhe pasi trupi shkrin. Vlera e vjetër kalohet një herë te çelësi i ri dhe hiqet.
+95. Një faqe e re e skenës niset nga ajo që app-i di tashmë (`fillimi`: boja, gjendja, damarët), që figura të hapet një herë dhe jo dy. Kjo shkruhet para skriptit të skenës: te telefoni në kreun e vetë faqes (`meSkriptNeKrye`), te uebi nga faqja e app-it para se të ngrihet korniza. `injectedJavaScriptBeforeContentLoaded` nuk mjafton: te Android-i mund të vijë pasi skena ka nisur.
+96. Muaji dhe pesëmbëdhjetë idetë shembull të skenës nuk numërohen kurrë: `#month` bëhet 0 sapo skripti i skenës mbaron, edhe kur një vend është hapur mbi figurë.
+97. Fjalitë e skenës që numërojnë ide ("Kristal pas 17 ideve") nuk tregohen me numra te app-i, sepse skena numëron bojën, jo idetë (`pershkrimiIGurit`).
+98. Kur varianti i lehtë humb grafikën, faqja rinis një herë; humbja e dytë brenda një minute ia lë vendin listës.
+99. Një vend i sapohapur nuk merr prekje për 350 ms (`PRITJA_E_PREKJES_MS`), që prekja e dytë e një dyshi të mos e mbyllë.
+100. Fjalia e qiellit nuk e prek dritën e mendimeve: zvogëlohet me hapa derisa të mbetet hapësirë, deri te një rresht i vetëm për burimin.
+101. Shkronjat e librit ndjekin madhësinë e telefonit derisa njeriu të prekë vetë − ose + te një EPUB; nga ai çast vlen zgjedhja e tij. Tema dhe zmadhimi i PDF-së nuk janë zgjedhje e shkronjave (`paZgjedhur`).
+102. Lëvizja që bën lexuesi i ekranit quhet lexim vetëm përtej vendit të fundit që u numërua. Kur ai rikthehet te rreshti i parë i kapitullit, vendi i ruajtur nuk lëviz; app-i merr vesh vetëm se dikush është aty. Butoni i faqes, kërcimi te një ide dhe një lidhje brenda librit e lëvizin gjithmonë. Disa hapa të madhësisë njëri pas tjetrit mbajnë të njëjtin vend.
+103. Seanca i jepet depos në çast (`nisTani`), jo pak më vonë: ekrani që hapet pas librit lexon minutat e sotme menjëherë.

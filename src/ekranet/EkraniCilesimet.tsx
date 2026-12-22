@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { VERSIONI_I_APLIKACIONIT, type KujtesaDitore } from '../kontrata/aplikacioni';
 import { merrMatjet, rreshtatEMatjeve } from '../kontrata/matjet';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
@@ -8,15 +8,16 @@ import type { Kur } from '../kontrata/modeli';
 import { Butoni, Celesi, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja, useFletaEVendit } from '../kontrata/pamja';
 import { POLITIKA } from '../kontrata/privatesia';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, SHTYPUR } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { FletaEPolitikes } from './FletaEPolitikes';
 import { Koka } from './Koka';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
-  TITULLI_I_FIGURES, rreshtatEFigures,
+  KUJTESA_GABIM, TITULLI_I_FIGURES, rreshtatEFigures,
   PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from './logjikaECilesimeve';
-import { perdorCilesimet } from './perdorCilesimet';
+import { perdorCilesimet, type PlanifikimiIKujteses } from './perdorCilesimet';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
 
 const SHPJEGIMI_I_KOPJES = 'Kopja mban librat, idetë, veprimet, planin dhe historinë. Skedarët e librave nuk futen: i shton përsëri, ose i shkarkon përsëri kur janë falas.';
@@ -43,7 +44,7 @@ function mesazhiNga(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: () => void;
+export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: PlanifikimiIKujteses;
   /** The frame line over the figure, for a phone test. */ diag: boolean; onDiag: (v: boolean) => void; onHapatEPare: () => void; onMbrapa: () => void }): JSX.Element {
   const { depo, kujtesa, onKujtesa, diag, onDiag, onHapatEPare, onMbrapa } = p;
   const [prova, setProva] = useState(diag);
@@ -80,9 +81,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const regjistro = useFletaEVendit()?.regjistro;
   useEffect(() => (rikthen ? regjistro?.(() => undefined) : undefined), [rikthen, regjistro]);
 
+  const { hiqGabimin, riplanifiko } = c;
   const ruaj = useCallback(async () => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
+    hiqGabimin();
     setKopja({ lloji: 'ruan' });
     try {
       const tani = new Date().toISOString();
@@ -91,47 +94,45 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       if (kopjaDuhetPyetur(Platform.OS)) {
         // The sheet resolves the same way when the file was sent and when it was dismissed: only the person knows.
         setKopja({ lloji: 'pyet', kur: tani });
-        AccessibilityInfo.announceForAccessibility(PYETJA_E_KOPJES);
+        thuaj(PYETJA_E_KOPJES);
       } else {
         // The browser download has been made.
         await depo.ndryshoPreferencat({ kopjaEFundit: tani });
         if (!gjalle.current) return;
         setKopjaEFundit(tani);
         setKopja({ lloji: 'ruajtur' });
-        AccessibilityInfo.announceForAccessibility('Kopja u përgatit.');
+        thuaj('Kopja u përgatit.');
       }
     } catch (e) {
       if (!gjalle.current) return;
-      const m = mesazhiNga(e, GABIMI_I_KOPJES);
-      setKopja({ lloji: 'gabim', mesazhi: m });
-      AccessibilityInfo.announceForAccessibility(m);
+      setKopja({ lloji: 'gabim', mesazhi: mesazhiNga(e, GABIMI_I_KOPJES) });
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo]);
+  }, [depo, hiqGabimin]);
 
   const konfirmoRuajtjen = useCallback(async (kur: Kur) => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
+    hiqGabimin();
     try {
       await depo.ndryshoPreferencat({ kopjaEFundit: kur });
       if (!gjalle.current) return;
       setKopjaEFundit(kur);
       setKopja({ lloji: 'ruajtur' });
-      AccessibilityInfo.announceForAccessibility('Kopja e fundit u shënua.');
+      thuaj('Kopja e fundit u shënua.');
     } catch (e) {
       if (!gjalle.current) return;
-      const m = mesazhiNga(e, GABIMI_I_KOPJES);
-      setKopja({ lloji: 'gabim', mesazhi: m });
-      AccessibilityInfo.announceForAccessibility(m);
+      setKopja({ lloji: 'gabim', mesazhi: mesazhiNga(e, GABIMI_I_KOPJES) });
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo]);
+  }, [depo, hiqGabimin]);
 
   const rikthe = useCallback(async () => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
+    hiqGabimin();
     setKonfirmim(false);
     setKopja({ lloji: 'rikthen' });
     try {
@@ -141,19 +142,17 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       // Restored ideas, finished books and returns are old news: the figure takes the present as seen and plays nothing for them.
       await depo.ndryshoPreferencat({ figura: null }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
       // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
-      onKujtesa();
+      riplanifiko();
       if (!gjalle.current) return;
       setKopja({ lloji: 'rikthyer', permbledhja });
-      AccessibilityInfo.announceForAccessibility(rreshtatERikthimit(permbledhja).join(' '));
+      thuaj(rreshtatERikthimit(permbledhja).join(' '));
     } catch (e) {
       if (!gjalle.current) return;
-      const m = mesazhiNga(e, GABIMI_I_RIKTHIMIT);
-      setKopja({ lloji: 'gabim', mesazhi: m });
-      AccessibilityInfo.announceForAccessibility(m);
+      setKopja({ lloji: 'gabim', mesazhi: mesazhiNga(e, GABIMI_I_RIKTHIMIT) });
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo, onKujtesa]);
+  }, [depo, riplanifiko, hiqGabimin]);
 
   const g = c.gjendja;
   const shfaqja = shfaqjaEKujteses(c.leja);
@@ -162,6 +161,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     <View style={faqja.ekrani}>
       <View style={faqja.pjesaKryesore} importantForAccessibility={fleta ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta}>
         <Koka titulli="Cilësimet" onMbrapa={onMbrapa} zene={rikthen} />
+        {c.gabimi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={c.gabimi} /></View>}
         {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapen cilësimet…" /></View>}
         {g.lloji === 'gabim' && <Gabimi tekst="Cilësimet nuk u hapën. Provo përsëri." onProvo={c.riprovo} neQender />}
         {g.lloji === 'gati' && (
@@ -176,7 +176,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                   <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene || rikthen} onNdez={c.ndezKujtesen} onOra={c.levizOra} />
                 </Grupi>
               )}
-              {shfaqja.rreshti && c.ndezur && <Shpjegim>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Shpjegim>}
+              {shfaqja.rreshti && c.ndezur && !c.paKujtese && <Shpjegim>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Shpjegim>}
               {shfaqja.mesazhi !== null && (shfaqja.rreshti ? <Njoftimi tekst={shfaqja.mesazhi} lloji="qete" /> : <Shpjegim>{shfaqja.mesazhi}</Shpjegim>)}
               {shfaqja.kutiaPaLeje && (
                 <>
@@ -185,6 +185,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                 </>
               )}
               {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
+              {c.paKujtese && c.ndezur && shfaqja.mesazhi !== KUJTESA_GABIM && <Njoftimi tekst={KUJTESA_GABIM} lloji="qete" />}
             </Seksion>
 
             <Seksion titulli={TITULLI_I_FIGURES}>
@@ -207,7 +208,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                 <Rresht ikona="ora" titulli={rikthen ? 'Po rikthehet…' : 'Rikthe nga një kopje'} etiketa="Rikthe nga një kopje" onPress={() => setKonfirmim(true)} caktivizuar={kopja.lloji === 'ruan'} zene={rikthen} />
               </Grupi>
               {kopja.lloji === 'pyet' && (
-                <View style={s.pyetja} accessibilityLiveRegion="polite">
+                <View style={s.pyetja}>
                   <Text style={faqja.teksti}>{PYETJA_E_KOPJES}</Text>
                   <Cifti>
                     <Butoni tekst="Jo" etiketa="Jo, kopja nuk u ruajt" onPress={() => setKopja({ lloji: 'bosh' })} />
@@ -223,7 +224,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
             <Seksion titulli="Rreth aplikacionit">
               <Grupi>
                 <Rresht titulli="Ngjyhja" vlera={VERSIONI_I_APLIKACIONIT} />
-                <Rresht titulli="Hapat e parë" nentitulli="Shihi përsëri" shigjete onPress={onHapatEPare} etiketa="Hapat e parë" />
+                <Rresht titulli="Hapat e parë" nentitulli="Shihi përsëri" shigjete onPress={onHapatEPare} />
                 <Rresht titulli={POLITIKA.titulli} shigjete onPress={() => setPolitika(true)} testID="politika" />
               </Grupi>
               <Shpjegim>{PRIVATESIA}</Shpjegim>
@@ -253,7 +254,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
 
       {konfirmim && (
         <Fleta onMbyll={() => setKonfirmim(false)} titulli="Rikthe nga një kopje">
-          <Text style={faqja.teksti} accessibilityRole="alert">{KONFIRMIMI_I_RIKTHIMIT}</Text>
+          <Text style={faqja.teksti}>{KONFIRMIMI_I_RIKTHIMIT}</Text>
           <Cifti>
             <Butoni tekst="Anulo" onPress={() => setKonfirmim(false)} />
             <Butoni tekst="Zgjidh skedarin" lloji="kryesor" onPress={() => void rikthe()} />

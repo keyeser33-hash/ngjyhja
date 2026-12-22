@@ -18,6 +18,8 @@ const KREU_QE_TERHIQET = LARTESIA_E_DOREZES + PREKJA_MIN + HAPESIRA.l;
 const TERHEQJA_PER_MBYLLJE = 90;
 const NGRITJA_MS = 320;
 const ULJA_MS = 240;
+/** A place that has just come takes no touch for this long: the second of two quick touches belongs to what stood there before. */
+export const PRITJA_E_PREKJES_MS = 350;
 
 /** Where the sheet stands, from the top of the screen, for a screen of `lartesia`. */
 export function vendetEFletes(lartesia: number, siper: number): { plote: number; gjysme: number } {
@@ -46,6 +48,7 @@ export function useFletaEVendit(): NeFlete | null { return useContext(Konteksti)
 
 export function FletaEVendit(p: {
   /** The place to show; null closes the sheet. The last place stays drawn until it is out of sight. */ children: ReactNode | null;
+  /** Which place it is: a new one starts without touches (above). */ celesi: string;
   lartesia: number; siper: number; poshte: number;
   plote: boolean; onPlote: (v: boolean) => void;
   /** Where the top of the sheet is now; the shell lifts the figure with it. */ y: Animated.Value;
@@ -54,7 +57,7 @@ export function FletaEVendit(p: {
   /** The sheet has gone out of sight: `y` is free for others from here on. */ onIku: () => void;
   /** A sheet of the place itself is open, so the figure's strip is dark. */ onErrur: (v: boolean) => void;
 }): ReactElement | null {
-  const { lartesia, siper, plote, onPlote, y, onMbyll, onMbuluar, onIku, onErrur } = p;
+  const { celesi, lartesia, siper, plote, onPlote, y, onMbyll, onMbuluar, onIku, onErrur } = p;
   const hapur = p.children !== null;
   const v = useMemo(() => vendetEFletes(lartesia, siper), [lartesia, siper]);
   const reduktuar = useLevizjaEReduktuar();
@@ -65,6 +68,13 @@ export function FletaEVendit(p: {
   const [eGjate, setEGjate] = useState(plote);
   const brenda = useRef<(() => void)[]>([]);
   const [meFlete, setMeFlete] = useState(false);
+
+  const [iPrekshem, setIPrekshem] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hapur) { setIPrekshem(null); return undefined; }
+    const t = setTimeout(() => setIPrekshem(celesi), PRITJA_E_PREKJES_MS);
+    return () => clearTimeout(t);
+  }, [hapur, celesi]);
 
   useEffect(() => { onErrur(meFlete); return () => onErrur(false); }, [meFlete, onErrur]);
 
@@ -151,7 +161,7 @@ export function FletaEVendit(p: {
       {hapur && (
         <Pressable style={({ pressed }) => [s.siperFletes, { height: v.gjysme + RREZE.l }, meFlete && s.errur, pressed && meFlete && SHTYPUR]} onPress={mbiFigure} accessibilityRole="button" accessibilityLabel={meFlete ? 'Mbyll' : 'Kthehu te figura'} />
       )}
-      <Animated.View style={[s.fleta, { height: lartesia, transform: [{ translateY: y }] }]} pointerEvents={hapur ? 'auto' : 'none'} accessibilityViewIsModal={hapur} {...terheqja.panHandlers}>
+      <Animated.View style={[s.fleta, { height: lartesia, transform: [{ translateY: y }] }]} pointerEvents={hapur ? 'auto' : 'none'} accessibilityViewIsModal={hapur} onAccessibilityEscape={mbiFigure} {...terheqja.panHandlers}>
         <View style={{ height: lartesia - (eGjate ? v.plote : v.gjysme) }}>
           <Pressable
             style={({ pressed }) => [s.doreza, pressed && SHTYPUR]} onPress={() => onPlote(!plote)} hitSlop={{ left: 0, right: 0, top: HAPESIRA.m, bottom: 0 }}
@@ -165,6 +175,7 @@ export function FletaEVendit(p: {
           {meFlete && <View style={s.dorezaErrur} pointerEvents="none" />}
         </View>
       </Animated.View>
+      {hapur && iPrekshem !== celesi && <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} accessible={false} importantForAccessibility="no" />}
     </View>
   );
 }
