@@ -147,17 +147,18 @@ describe('libra falas', () => {
   it('një libër me pot (me celesiFalas ose me librin e shkarkuar) nuk ofrohet më', () => {
     const v1 = vazo('mendja', 'qetesia', null, { celesiFalas: 'gutenberg:2680' });
     expect(falasPerFushe(kuruar, 'mendja', [v1], new Map()).some((l) => l.celesi === 'gutenberg:2680')).toBe(false);
-    const h = hartaELibrave([liber('x', { burimi: 'gutenberg:45109' })]);
+    const h = hartaELibrave([liber('x', { burimi: 'gutenberg:10661' })]);
     const v2 = vazo('mendja', 'qetesia', 'x');
-    expect([...celesiNePlan([v2], h)]).toEqual(['gutenberg:45109']);
-    expect(falasPerFushe(kuruar, 'mendja', [v2], h).some((l) => l.celesi === 'gutenberg:45109')).toBe(false);
+    expect([...celesiNePlan([v2], h)]).toEqual(['gutenberg:10661']);
+    expect(falasPerFushe(kuruar, 'mendja', [v2], h).some((l) => l.celesi === 'gutenberg:10661')).toBe(false);
   });
   it('një fushë pa libra të kuruar jep listë bosh', () => {
-    expect(falasPerFushe(kuruar, 'paraja', [], new Map())).toEqual([]);
+    const vetemMendja = kuruar.map((x) => ({ ...x, librat: x.librat.filter((l) => l.vendi?.fusha === 'mendja') }));
+    expect(falasPerFushe(vetemMendja, 'paraja', [], new Map())).toEqual([]);
   });
   it('"Libra falas për këtë fushë" ofrohet vetëm kur fusha ka libra të kuruar; teksti bosh pa "të tjerë" kur s\'ka pasur kurrë', () => {
     expect(kaKuruarPerFushe(kuruar, 'mendja')).toBe(true);
-    expect(kaKuruarPerFushe(kuruar, 'paraja')).toBe(false);
+    expect(kaKuruarPerFushe([{ titulli: 'x', librat: [meditations] }], 'paraja')).toBe(false);
     expect(tekstiBoshFalas(true)).toBe('Nuk ka libra falas të tjerë për këtë fushë.');
     expect(tekstiBoshFalas(false)).toBe('Nuk ka libra falas për këtë fushë.');
   });
@@ -269,7 +270,7 @@ describe('rekomandimet', () => {
   });
   it('fushë pa libër falas të mbetur: vetëm fjalia, pa veprim', () => {
     const a = liber('a', { mbaruar: '2026-12-01T10:00:00.000Z' });
-    const r = rekomandimet({ ...baza, vazot: [vazo('paraja', 'kursimi', 'a')], libra: [a], idete: [ide('1', 'a')] });
+    const r = rekomandimet({ ...baza, kuruar: [{ titulli: 'x', librat: [meditations] }], vazot: [vazo('paraja', 'kursimi', 'a')], libra: [a], idete: [ide('1', 'a')] });
     expect(r[0]).toMatchObject({ fusha: 'paraja', tekst: 'Te Paraja ke 1 ide nga librat e tu.', rreshti2: null, veprimi: null });
   });
   it('ftesa vjen në 21 ditë e jo në 20, pa fjalë faji', () => {

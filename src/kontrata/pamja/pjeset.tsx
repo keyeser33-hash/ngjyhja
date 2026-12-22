@@ -285,9 +285,9 @@ export function Gabimi(p: { tekst: string; onProvo: () => void; neQender?: boole
 }
 
 /** A short message about something just tried. A failure ("gabim", the usual one) says itself aloud; a quiet one may also stand there from the
- *  start, so what makes it appear says it (`thuaj`). */
-export function Njoftimi(p: { tekst: string; lloji?: 'gabim' | 'qete' }): ReactElement {
-  useThene(p.lloji === 'qete' ? null : p.tekst);
+ *  start, so what makes it appear says it (`thuaj`). `paZe`: the same for a failure that stands in a row of a list. */
+export function Njoftimi(p: { tekst: string; lloji?: 'gabim' | 'qete'; paZe?: boolean }): ReactElement {
+  useThene(p.lloji === 'qete' || p.paZe === true ? null : p.tekst);
   return <Text style={[s.njoftimi, p.lloji !== 'qete' && s.njoftimiGabim]} accessibilityRole="alert">{p.tekst}</Text>;
 }
 

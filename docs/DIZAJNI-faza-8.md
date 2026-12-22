@@ -33,7 +33,7 @@ Rreshti "Guri yt": emri dhe pse, me fjalët e vetë skenës ("Ujë dhe safir. Se
 - **Dridhjet e lehta**: të ndezura. Një prekje e lehtë kur kap një fjali; një "sukses" kur figura kremton.
 
 ## Si lidhet (pa prekur skenën)
-- Gjendja e qëndrueshme: ura vendos `#mood` dhe ngjarjen `change` të skenës, dhe e mban te çelësi i vet `ngjyhja.ura.baza`, që skena ta nisë drejt në akull pas një rinisjeje. Deri te 1.5.0 përdorte çelësin e skenës `ngjyhja.bota.mood`, dhe peizazhi mbetej i ngrirë pas kthimit (rregulli 94, mësimi 115).
+- Gjendja e qëndrueshme: ura vendos `#mood` dhe ngjarjen `change` të skenës, dhe e mban te çelësi i vet `ngjyhja.ura.baza`, që skena ta nisë drejt në akull pas një rinisjeje. Deri te 1.5.0 përdorte çelësin e skenës `ngjyhja.bota.mood`, dhe peizazhi mbetej i ngrirë pas kthimit (rregulli 94, mësimi 116).
 - Damarët: çelësi i skenës `ngjyhja3d.seams`; skena e lexon vetëm kur niset, ndaj ura kërkon një rinisje kur numri ndryshon (bashkë me bojën, një rinisje e vetme).
 - Çastet: `#mood` = `idea` ose `done`, pastaj ura e kthen gjendjen e qëndrueshme pas 10 s. Nëse skena po riniset, çasti pret nisjen e re.
 - Tingulli: butoni i skenës `#sound` (`aria-pressed`). WebView-i lejon zërin pa prekje (`mediaPlaybackRequiresUserAction={false}`).

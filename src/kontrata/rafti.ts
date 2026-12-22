@@ -68,41 +68,90 @@ const wikisource = (faqja: string, autori: string, pershkrimi: string, ku: Ku): 
   faqja: `https://wikisource.org/wiki/${encodeURIComponent(faqja.replace(/ /g, '_'))}`, vendi: vendiNga(ku),
 });
 
-/** The curated shelf. Every Gutenberg number was checked against its catalogue page on 6 Dec 2026; the Wikisource titles are pages of
- *  wikisource.org found the same day. Only books whose author and translator died more than 70 years ago: public domain in Albania and
- *  the EU too, not only in the USA (Gutendex's `copyright: false` is the US status). Siddhartha (Hesse, d. 1962) and Giles' Art of War
- *  (d. 1958) were left out for that reason. Gutenberg books are in English: translation is outside the plan for now (docs/PLANI.md). */
+/** The curated shelf. The rule: everyone whose words are in the file (author, translator, writer of an introduction or notes) died more
+ *  than 70 years ago, so the book is public domain in Albania and the EU too, not only in the USA (Gutendex's `copyright: false` is the US
+ *  status). `docs/RAFTI.md` names those people with their years, book by book, and what was left out and why; a test holds the two lists
+ *  together, so a book enters both or neither. On 22 Dec 2026 every Gutenberg file here was downloaded and its front matter read; the
+ *  Wikisource pages were read, not their exported EPUB. Every subdivision of the plan (plani.ts) has at least one book.
+ *  Gutenberg books are in English: translation is outside the plan for now (docs/PLANI.md). */
 export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
   {
     titulli: 'Në shqip',
     librat: [
       wikisource('Bagëti e Bujqësija', 'Naim Frashëri', 'Poema e fshatit dhe e dashurisë për vendin (1886).', 'bota/natyra'),
-      wikisource('Fjalët e Qiririt', 'Naim Frashëri', 'Qiriri që digjet për të ndriçuar të tjerët.', 'mendja/kuptimi'),
-      wikisource('Historia e Skënderbeut', 'Naim Frashëri', 'Epopeja e Naimit për Skënderbeun (1898).', 'bota/historia'),
+      wikisource('Parajsa', 'Naim Frashëri', 'Vargje për dijen, virtytin dhe mëmëdheun (1894).', 'mendja/kuptimi'),
+      wikisource('Fjalët e Qiririt', 'Naim Frashëri', 'Një vjershë e vetme: qiriri që digjet për të ndriçuar të tjerët.', 'mendja/kuptimi'),
+      wikisource('Historia e Skënderbeut', 'Naim Frashëri', 'Epopeja e Naimit (1898). Te burimi janë vetëm pesë këngët e para.', 'bota/historia'),
     ],
   },
   {
     titulli: 'Mendja e qetë',
     librat: [
       gutenberg(2680, 'Meditations', 'Marcus Aurelius', 'Shënimet e një perandori për veten: si të jesh i qetë dhe i drejtë.', 'mendja/qetesia'),
-      gutenberg(45109, 'The Enchiridion', 'Epiktet', 'Doracaku i stoikëve: dallo çfarë varet nga ti dhe çfarë jo.', 'mendja/qetesia'),
+      gutenberg(10661, 'Discourses (Selection) and Encheiridion', 'Epiktet', 'Doracaku i stoikëve dhe bisedat: dallo çfarë varet nga ti dhe çfarë jo.', 'mendja/qetesia'),
+      gutenberg(64576, 'Minor Dialogues', 'Seneka', 'Për jetën e shkurtër, zemërimin dhe qetësinë e shpirtit.', 'mendja/qetesia'),
+      gutenberg(216, 'The Tao Teh King', 'Lao Tzu', 'Libri i Rrugës: 81 pjesë të shkurtra për thjeshtësinë.', 'mendja/qetesia'),
+      gutenberg(2017, 'The Dhammapada', 'Buda (sipas traditës)', 'Vargje të lashta për mendjen, zemërimin dhe lumturinë.', 'mendja/qetesia'),
       gutenberg(4507, 'As a Man Thinketh', 'James Allen', 'Libër i shkurtër: mendimet tona i japin formë jetës.', 'mendja/psikologjia'),
+      gutenberg(75333, 'On Dreams', 'Sigmund Freud', 'Libër i shkurtër: çfarë mendonte Frojdi për ëndrrat.', 'mendja/psikologjia'),
+      gutenberg(58585, 'The Prophet', 'Kahlil Gibran', 'Fjalë poetike për dashurinë, punën, fëmijët dhe lirinë.', 'mendja/kuptimi'),
     ],
   },
   {
     titulli: 'Koha dhe puna',
     librat: [
       gutenberg(2274, 'How to Live on 24 Hours a Day', 'Arnold Bennett', 'Si ta përdorësh kohën pas punës për të rritur mendjen.', 'produktiviteti/zakonet'),
-      gutenberg(148, 'The Autobiography of Benjamin Franklin', 'Benjamin Franklin', 'Jeta e Franklinit dhe plani i tij me 13 virtyte.', 'produktiviteti/disiplina'),
+      gutenberg(36338, 'Memoirs of Benjamin Franklin, Volume 1', 'Benjamin Franklin', 'Jeta e Franklinit nga dora e tij dhe plani me 13 virtyte.', 'produktiviteti/disiplina'),
+      gutenberg(935, 'Self-Help', 'Samuel Smiles', 'Jetë njerëzish që ia dolën me punë dhe këmbëngulje.', 'produktiviteti/disiplina'),
+      gutenberg(37423, 'How We Think', 'John Dewey', 'Si mendojmë dhe si mësohet të menduarit i kujdesshëm.', 'produktiviteti/te-mesuarit'),
+      gutenberg(16287, 'Talks to Teachers on Psychology', 'William James', 'Vëmendja, zakoni dhe kujtesa, të shpjeguara për mësues.', 'produktiviteti/te-mesuarit'),
       gutenberg(2944, 'Essays — First Series', 'Ralph Waldo Emerson', 'Ese, mes tyre "Mbështetja te vetja" (Self-Reliance).', 'mendja/kuptimi'),
       gutenberg(205, 'Walden', 'Henry David Thoreau', 'Dy vjet pranë një liqeni: të jetosh thjesht dhe me vëmendje.', 'bota/natyra'),
+    ],
+  },
+  {
+    titulli: 'Trupi dhe pushimi',
+    librat: [
+      gutenberg(1022, 'Walking', 'Henry David Thoreau', 'Ese për ecjen e gjatë në natyrë.', 'trupi/levizja'),
+      gutenberg(4337, 'Power Through Repose', 'Annie Payson Call', 'Si të pushosh dhe të flesh pa tension. Libër i vjetër, jo këshillë mjekësore.', 'trupi/gjumi'),
+      gutenberg(30660, 'Discourses on a Sober and Temperate Life', 'Luigi Cornaro', 'Një venecian për të ngrënë pak dhe me masë. Libër i vjetër, jo këshillë mjekësore.', 'trupi/ushqimi'),
+    ],
+  },
+  {
+    titulli: 'Njerëzit afër',
+    librat: [
+      gutenberg(908, 'Parents and Children', 'George Bernard Shaw', 'Ese therëse: fëmija nuk është pronë e prindit.', 'njerezit/familja'),
+      gutenberg(2808, 'On Friendship and Old Age', 'Ciceroni', 'Çfarë është miqësia e vërtetë dhe si plaket njeriu mirë.', 'njerezit/miqesia'),
+      gutenberg(65638, 'The Principles of the Art of Conversation', 'J. P. Mahaffy', 'Çfarë e bën një bisedë të mirë, me dy veta dhe me shumë.', 'njerezit/komunikimi'),
+      gutenberg(10731, 'The Art of Controversy', 'Arthur Schopenhauer', 'Dredhitë e debatit, që t\'i njohësh kur t\'i bëjnë.', 'njerezit/komunikimi'),
+    ],
+  },
+  {
+    titulli: 'Paraja dhe tregtia',
+    librat: [
+      gutenberg(43855, 'The Way to Wealth', 'Benjamin Franklin', 'Pak faqe me fjalë të urta për punën dhe kursimin.', 'paraja/kursimi'),
+      gutenberg(636, 'Extraordinary Popular Delusions, Volume 1', 'Charles Mackay', 'Flluskat e mëdha të parasë, nga Misisipi te tulipanët.', 'paraja/investimi'),
+      gutenberg(60979, 'Reminiscences of a Stock Operator', 'Edwin Lefèvre', 'Jeta e një lojtari burse: si fitohet e si humbet.', 'paraja/investimi'),
+      gutenberg(34258, 'Acres of Diamonds', 'Russell H. Conwell', 'Fjalim i njohur: mundësia është shpesh aty ku je.', 'paraja/puna'),
+      gutenberg(8581, 'The Art of Money Getting', 'P. T. Barnum', 'Rregulla të shkurtra për punën, borxhin dhe tregtinë.', 'paraja/puna'),
+      gutenberg(29562, 'The Clock that Had no Hands', 'Herbert Kaufman', 'Njëzet ese të shkurtra për reklamën dhe shitjen.', 'biznesi/shitja'),
+      gutenberg(6435, 'The Principles of Scientific Management', 'Frederick Winslow Taylor', 'Libri që nisi drejtimin e punës me matje.', 'biznesi/drejtimi'),
     ],
   },
   {
     titulli: 'Pushteti dhe qyteti',
     librat: [
       gutenberg(1232, 'The Prince', 'Niccolò Machiavelli', 'Si fitohet dhe si mbahet pushteti.', 'biznesi/drejtimi'),
+      gutenberg(44024, 'The Book of War', 'Sun Tzu, Wu Tzu', 'Arti i luftës, në përkthimin e Calthrop-it.', 'biznesi/strategjia'),
       gutenberg(1497, 'The Republic', 'Platoni', 'Çfarë është drejtësia dhe si do të ishte qyteti i mirë.', 'mendja/kuptimi'),
+    ],
+  },
+  {
+    titulli: 'Shqipëria dhe bota',
+    librat: [
+      gutenberg(19669, 'Twenty Years of Balkan Tangle', 'Edith Durham', 'Ballkani dhe Shqipëria para Luftës së Parë, nga kush i pa vetë.', 'bota/historia'),
+      gutenberg(39684, 'Albania: A Narrative of Recent Travel', 'E. F. Knight', 'Udhëtim nëpër Shqipëri, botuar më 1880.', 'bota/udhetimet'),
+      gutenberg(3704, 'The Voyage of the Beagle', 'Charles Darwin', 'Pesë vjet rreth botës, me sytë e natyralistit të ri. Me vizatime.', 'bota/udhetimet'),
     ],
   },
 ];
