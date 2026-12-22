@@ -161,7 +161,7 @@ Rregulla shtesë të fazës 5:
 31. Rrjeti përdoret vetëm kur njeriu kërkon ose shkarkon. Asnjë thirrje në sfond, asnjë gjurmim.
 32. Çdo pritje në rrjet ka kufi kohe (`KOHA_MAKS_KERKIMIT_MS`, `KOHA_MAKS_SHKARKIMIT_MS`) dhe mund të ndërpritet kur njeriu largohet nga ekrani.
 33. Asgjë nuk hyn në depo pa kaluar kufirin e madhësisë dhe kontrollin `llojiNgaKoka`; një përgjigje që s'është EPUB nuk shkruhet askund.
-34. Burimi tregohet në çdo kartë te "Libra falas" ("Gutenberg", "Wikisource") dhe vetë skedari e mban (Gutenberg dhe WS Export e vendosin faqen e burimit brenda librit); teksti nuk paraqitet kurrë si i aplikacionit. Rafti i kuruar mban vetëm libra ku autori dhe përkthyesi kanë vdekur para më shumë se 70 vjetësh (MESIMET 44).
+34. Burimi tregohet në çdo kartë te "Libra falas" ("Gutenberg", "Wikisource") dhe vetë skedari e mban (Gutenberg dhe WS Export e vendosin faqen e burimit brenda librit); teksti nuk paraqitet kurrë si i aplikacionit. Rafti i kuruar mban vetëm libra ku autori, përkthyesi dhe kushdo tjetër me fjalë brenda skedarit (hyrje, shënime) kanë vdekur para më shumë se 70 vjetësh (MESIMET 44 dhe 107). Çdo libër hyn njëkohësisht te `rafti.ts` dhe te `docs/RAFTI.md`; `__tests__/rafti-lista.test.ts` i mban bashkë.
 35. Kërkesat nuk dërgojnë cookie (`credentials: 'omit'`); në telefon dërgojnë vetëm `User-Agent` të aplikacionit.
 
 ## Faza 6: Plani i zhvillimit dhe historia
@@ -355,7 +355,7 @@ Shkronja të mëdha, lexues ekrani, ekrane të vogla, gjendje bosh dhe gabime. A
 | ekranet (`src/bota/`) | `SkenaProps.fillimi`; `skriptiIFillimit` te `ura.ts` dhe `meSkriptNeKrye` te `parapergatitja.ts` |
 
 Rregullat:
-84. Çdo gjë që ndryshon pa u prekur vetë thuhet me `thuaj` nga `zeri.ts`, me të njëjtat fjalë që duken. Gabimet i thonë vetë `Gabimi` dhe `Njoftimi`; suksesin e thotë ekrani që e bëri. As `accessibilityLiveRegion` (vetëm Android), as roli "alert" (asnjëri) nuk mjaftojnë për të dy telefonat.
+84. Çdo gjë që ndryshon pa u prekur vetë thuhet me `thuaj` nga `zeri.ts`, me të njëjtat fjalë që duken. Gabimet i thonë vetë `Gabimi` dhe `Njoftimi`; suksesin e thotë ekrani që e bëri. Përjashtim është gabimi brenda një rreshti liste (`RreshtiILibrit`, `paZe`): e thotë ekrani një herë, kur ndodh, sepse rreshti lind përsëri sa herë kthehet në pamje. As `accessibilityLiveRegion` (vetëm Android), as roli "alert" (asnjëri) nuk mjaftojnë për të dy telefonat.
 85. Çdo gjë që hapet e merr lexuesin e ekranit te titulli i vet (`Koka`, `Fleta`, `Pyetja`, lexuesi), përveç kur njeriu po shkruan. Kur mbyllet një vend, lexuesi kthehet te rreshti që e hapi.
 86. Ajo që rri nën një fletë është e fshehur për lexuesin e ekranit, dhe gjesti i kthimit i VoiceOver-it (`onAccessibilityEscape`) mbyll atë që është përpara.
 87. Shkronjat e mëdha nuk presin fjalë. Një titull që s'e nxë fjalën e tij më të gjatë zvogëlohet aq sa duhet (`shkallaPerFjalen`); vlera e një rreshti zbret poshtë titullit nga shkalla 1,4; butonat e një ekrani mbeten brenda tij edhe te 320 pika me shkronja të dyfishta. `SHKALLA_MAKS` vetëm aty ku vendi është i ngurtë.

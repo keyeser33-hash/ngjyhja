@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Linking, Platform, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Linking, Platform, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { type Depo } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { RAFTI_I_KURUAR, emriIGjuhes, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
 import { ButonIkone, Butoni, Cipa, Gabimi, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { Koka } from './Koka';
 import { RreshtiILibrit } from './RreshtiILibrit';
 import {
@@ -12,11 +13,6 @@ import {
   ndertoHartenERaftit, njoftimIKerkimit, njoftimIShkarkimit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura, eVjeter,
   type GjendjaEKartes, type HartaERaftit, type KerkimiIRaftit, type ShkarkimiIKartes,
 } from './logjikaERaftit';
-
-/** iPhone has no live regions: results and failures are announced (Android reads the live regions as well). */
-function njofto(tekst: string | null): void {
-  if (tekst) AccessibilityInfo.announceForAccessibility(tekst);
-}
 
 const SEKSIONET = seksionetEShfaqura(RAFTI_I_KURUAR).map((x) => ({ title: x.titulli, data: x.librat }));
 
@@ -68,14 +64,12 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
       if (gjalle.current && !ac.signal.aborted && !eVjeter(nr, numriIKerkimit.current)) {
         const k = kerkimiMeRezultate(libra);
         setKerkimi(k);
-        njofto(njoftimIKerkimit(k));
+        thuaj(njoftimIKerkimit(k));
       }
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted || eVjeter(nr, numriIKerkimit.current)) return;
       console.warn('kërkimi dështoi', e);
-      const k: KerkimiIRaftit = { lloji: 'gabim', mesazhi: mesazhiIGabimit(e) };
-      setKerkimi(k);
-      njofto(njoftimIKerkimit(k));
+      setKerkimi({ lloji: 'gabim', mesazhi: mesazhiIGabimit(e) }); // `Gabimi` says it (rule 84)
     }
   }, [rafti]);
 
@@ -100,13 +94,13 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
       if (!gjalle.current) return;
       setHarta((h) => meLiberin(h, l.celesi, liber.id));
       setShkarkimet((r) => meShkarkim(r, l.celesi, null));
-      njofto(njoftimIShkarkimit(l.titulli, null));
+      thuaj(njoftimIShkarkimit(l.titulli, null));
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted) return;
       console.warn('shkarkimi dështoi', e);
       const mesazhi = mesazhiIGabimit(e, MESAZHET_E_RAFTIT.gabimShkarkimi);
       setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi }));
-      njofto(njoftimIShkarkimit(l.titulli, mesazhi));
+      thuaj(njoftimIShkarkimit(l.titulli, mesazhi));
     } finally {
       if (shkarkimetAbort.current.get(l.celesi) === ac) shkarkimetAbort.current.delete(l.celesi);
     }
@@ -182,7 +176,7 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
                   <Text style={s.asgje}>{MESAZHET_E_RAFTIT.poKerkohet}</Text>
                 </View>
               )}
-              {kerkimi.lloji === 'bosh' && <Text style={s.asgje} accessibilityLiveRegion="polite">{MESAZHET_E_RAFTIT.asgjeNukUGjet}</Text>}
+              {kerkimi.lloji === 'bosh' && <Text style={s.asgje}>{MESAZHET_E_RAFTIT.asgjeNukUGjet}</Text>}
               {kerkimi.lloji === 'gabim' && <Gabimi tekst={kerkimi.mesazhi} onProvo={() => void nisKerkimin(tekst, burimi)} />}
             </View>
           }

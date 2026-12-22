@@ -103,6 +103,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
     // The book's own row shows a failure. When that row is gone (the sheet was closed while it ran), the page says it.
     const deshtoi = (mesazhi: string) => {
       setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi }));
+      thuaj(mesazhi);
       const f = fletaRef.current;
       if (shtoNe !== null && !(f?.lloji === 'shto' && f.sesioni === sesioni && f.hapi === 'falas')) setMesazhi(mesazhi);
     };

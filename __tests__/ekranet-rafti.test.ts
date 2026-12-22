@@ -95,7 +95,7 @@ describe('kërkimi', () => {
   });
   it('rafti i kuruar ka seksione me libra', () => {
     const x = seksionetEShfaqura(RAFTI_I_KURUAR);
-    expect(x.map((s) => s.titulli)).toEqual(['Në shqip', 'Mendja e qetë', 'Koha dhe puna', 'Pushteti dhe qyteti']);
+    expect(x.map((s) => s.titulli)).toEqual(['Në shqip', 'Mendja e qetë', 'Koha dhe puna', 'Trupi dhe pushimi', 'Njerëzit afër', 'Paraja dhe tregtia', 'Pushteti dhe qyteti', 'Shqipëria dhe bota']);
     expect(seksionetEShfaqura([{ titulli: 'bosh', librat: [] }])).toEqual([]);
   });
   it('rafti i kuruar: çelësa të ndryshëm, burime të njohura, të gjithë me autor, gjuhë, përshkrim dhe faqe', () => {

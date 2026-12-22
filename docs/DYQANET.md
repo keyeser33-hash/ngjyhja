@@ -66,7 +66,7 @@ Ekranet janë të vërteta, nga versioni i shfletuesit, me të dhëna shembull: 
 
 ## Rreziku i hapur: librat nga Project Gutenberg
 Faqja e Project Gutenberg thotë se është për njerëz, jo për programe, dhe kërkon që lidhjet të shkojnë te faqja e librit, jo te skedari. Aplikacioni e shkarkon skedarin drejt. Apple kërkon që përdorimi i një shërbimi tjetër të lejohet nga kushtet e tij (rregulli 5.2.2), prandaj kjo mund të sjellë refuzim ose bllokim. Para dyqaneve duhet një nga këto:
-1. Librat e zgjedhur (9 nga Gutenberg) futen në aplikacion ose në një vend të pronarit; kërkimi i lirë hap faqen e librit në shfletues.
+1. Librat e zgjedhur (35 nga Gutenberg, 23 MB gjithsej) futen në aplikacion ose në një vend të pronarit; kërkimi i lirë hap faqen e librit në shfletues.
 2. U kërkohet leje.
 3. Mbeten vetëm Wikisource dhe librat që shton njeriu.
 Rekomandimi: e para. Shikohet edhe nëse Gutendex, shërbimi i kërkimit, e lejon përdorimin nga një aplikacion i publikuar. Nuk është bërë, sepse ndryshon mënyrën si punon rafti falas.
