@@ -2,7 +2,7 @@
 import { celesiIBojes, celesiIFigures, mesazhiIBojes, mesazhiIFigures, mesazhiINgjarjes } from '../src/bota/logjika';
 import type { NgjarjaEFigures, PamjaEFigures } from '../src/kontrata/figura';
 
-const pamja = (o: Partial<PamjaEFigures> = {}): PamjaEFigures => ({ pikat: ['koka', 'duart'], baza: 'qetesi', damare: 0, ...o });
+const pamja = (o: Partial<PamjaEFigures> = {}): PamjaEFigures => ({ pikat: ['koka', 'duart'], baza: 'qetesi', damare: 0, unaza: 0, ...o });
 
 describe('the figure sent to the scene', () => {
   test('the ink is the list of drops, and its key tells another list or another order', () => {
@@ -13,7 +13,7 @@ describe('the figure sent to the scene', () => {
   });
   test('the state, the gold and the sound go together; the key tells changes', () => {
     const f = { ...pamja({ baza: 'pritje', damare: 1 }), tingulli: true };
-    expect(mesazhiIFigures(f)).toEqual({ t: 'figura', baza: 'pritje', damare: 1, tingulli: true });
+    expect(mesazhiIFigures(f)).toEqual({ t: 'figura', baza: 'pritje', damare: 1, unaza: 0, tingulli: true });
     expect(celesiIFigures(f)).toBe(celesiIFigures({ ...f }));
     for (const n of [{ damare: 2 }, { baza: 'qetesi' as const }, { tingulli: false }]) expect(celesiIFigures(f)).not.toBe(celesiIFigures({ ...f, ...n }));
   });

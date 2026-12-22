@@ -21,7 +21,7 @@ import type { Preferencat } from '../kontrata/aplikacioni';
 import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit } from '../kontrata/kopja';
 import {
-  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, ndertoKopjen, parePreferencat, planifikoRikthimin,
+  GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, lexoTeHequrit, liberiIVazos, type VazoELexuar, meTeHequrin, ndertoKopjen, paTeHequrin, parePreferencat, planifikoRikthimin,
 } from './logjika';
 import * as SQL from './sql';
 
@@ -62,6 +62,9 @@ async function migro(db: SQLiteDatabase): Promise<void> {
     });
   }
 }
+
+const tekstiITeHequrve = async (db: Pick<SQLiteDatabase, 'getFirstAsync'>): Promise<string | undefined> =>
+  (await db.getFirstAsync<{ vlera: string }>(SQL.MERR_CILESIMET, [SQL.CELESI_TE_HEQURIT]))?.vlera;
 
 async function mbyll(db: SQLiteDatabase | null): Promise<void> {
   try { await db?.closeAsync(); } catch (e) { console.warn('Lidhja me bazën nuk u mbyll', e); }
@@ -226,7 +229,11 @@ export async function hapDepon(): Promise<Depo> {
       const pune = neRadhe(async () => {
         let shtegu: string | null = null;
         try {
-          shtegu = (await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]))?.skedari ?? null;
+          const r = await baza.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]);
+          shtegu = r?.skedari ?? null;
+          // Its ring stays (rule 114). Written before the row goes: should the delete fail, the mark of a book still on the shelf counts once.
+          const tehequrit = r ? meTeHequrin(await tekstiITeHequrve(baza), r) : null;
+          if (tehequrit !== null) await baza.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_TE_HEQURIT, tehequrit]);
           // One statement; the position row goes with it through ON DELETE CASCADE (foreign_keys is on).
           await baza.runAsync(SQL.FSHI_LIBRIN, [id]);
         } catch (e) {
@@ -478,8 +485,18 @@ export async function hapDepon(): Promise<Depo> {
     },
 
     async fshiVazo(id: Id): Promise<void> {
-      try { await baza.runAsync(SQL.FSHI_VAZON, [id]); }
-      catch (e) { throw gabim('Libri nuk u hoq nga fusha. Provo përsëri.', e); }
+      return neRadhe(async () => {
+        try {
+          await baza.withExclusiveTransactionAsync(async (t) => {
+            await t.execAsync(SQL.KOHA_PRITJES);
+            // A book that left the shelf before 1.7.0 is known as read only here: its ring stays (rule 114).
+            const v = await t.getFirstAsync<RreshtiVazo>(SQL.MERR_VAZON, [id]), libri = v && liberiIVazos(v);
+            const tehequrit = libri ? meTeHequrin(await tekstiITeHequrve(t), libri) : null;
+            if (tehequrit !== null) await t.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_TE_HEQURIT, tehequrit]);
+            await t.runAsync(SQL.FSHI_VAZON, [id]);
+          });
+        } catch (e) { throw gabim('Libri nuk u hoq nga fusha. Provo përsëri.', e); }
+      });
     },
 
     async shenoTeLexuar(liberId: Id, kur: Kur | null): Promise<void> {
@@ -493,6 +510,10 @@ export async function hapDepon(): Promise<Depo> {
             const ndryshime = (await t.runAsync(SQL.SHENO_TE_LEXUAR, [koha, liberId])).changes;
             if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
             await t.runAsync(SQL.SHENO_TE_LEXUAR_VAZON, [koha, liberId, liberId]);
+            // Back on the shelf (from a backup, or downloaded again): its mark from before is over, so an unread book has no ring (rule 114).
+            const r = await t.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [liberId]);
+            const tehequrit = r ? paTeHequrin(await tekstiITeHequrve(t), r) : null;
+            if (tehequrit !== null) await t.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_TE_HEQURIT, tehequrit]);
           });
         } catch (e) {
           if (e instanceof GabimDepoje) throw e;
@@ -506,7 +527,9 @@ export async function hapDepon(): Promise<Depo> {
         const s = await baza.getAllAsync<{ mbaroi: string }>(SQL.KOHET_E_SEANCAVE);
         const i = await baza.getAllAsync<{ kapur: string; vendi: string }>(SQL.KOHET_E_IDEVE);
         const v = await baza.getAllAsync<{ kryer: string }>(SQL.KOHET_E_VEPRIMEVE);
-        return gjurmetNgaKolonat(s.map((r) => r.mbaroi), i, v.map((r) => r.kryer));
+        const l = await baza.getAllAsync<{ id: string; burimi: string | null; mbaruar: string }>(SQL.LIBRAT_E_MBARUAR);
+        const vazot = await baza.getAllAsync<VazoELexuar>(SQL.VAZOT_E_LEXUARA);
+        return gjurmetNgaKolonat(s.map((r) => r.mbaroi), i, v.map((r) => r.kryer), l, lexoTeHequrit(await tekstiITeHequrve(baza)), vazot);
       } catch (e) { throw gabim('Gjurmët e leximit nuk u lexuan.', e); }
     },
 
@@ -541,6 +564,7 @@ export async function hapDepon(): Promise<Depo> {
               seancat: await t.getAllAsync<RreshtiSeance>(SQL.LISTO_SEANCAT_E_PLOTA),
               planet: await t.getAllAsync<RreshtiPlan>(SQL.LISTO_PLANET_E_PLOTA),
               vazot: await t.getAllAsync<RreshtiVazo>(SQL.LISTO_VAZOT_E_PLOTA),
+              tehequrit: lexoTeHequrit(await tekstiITeHequrve(t)),
             });
           });
           return kopja;
@@ -566,6 +590,7 @@ export async function hapDepon(): Promise<Depo> {
               seancatId: (await t.getAllAsync<{ id: string }>(SQL.LISTO_SEANCAT_ID)).map((r) => r.id),
               planetId: (await t.getAllAsync<{ id: string }>(SQL.LISTO_PLANET_ID)).map((r) => r.id),
               vazot: (await t.getAllAsync<{ id: string; liber_id: string | null; celesi_falas: string | null }>(SQL.LISTO_VAZOT_E_PLOTA)).map((r) => [r.id, r.liber_id ?? null, r.celesi_falas ?? null] as const),
+              tehequrit: lexoTeHequrit(await tekstiITeHequrve(t)),
             });
             /** One prepared statement per table, used for every row of it, finalized whatever happens. */
             const shto = async (sql: string, rreshtat: readonly (readonly (string | number | null)[])[]): Promise<void> => {
@@ -583,6 +608,7 @@ export async function hapDepon(): Promise<Depo> {
             await shto(SQL.SHTO_SEANCEN_NGA_KOPJA, plan.seancat.map((r) => [r.id, r.liber_id, r.filloi, r.mbaroi, r.sekonda, r.nga_perqind, r.deri_perqind, r.ide]));
             await shto(SQL.SHTO_PLANIN_NGA_KOPJA, plan.planet.map((r) => [r.id, r.ide_id, r.liber_id, r.veprimi, r.afati, r.kryer, r.si_shkoi, r.krijuar]));
             await shto(SQL.SHTO_VAZON_NGA_KOPJA, plan.vazot.map((r) => [r.id, r.fusha, r.nendarja, r.liber_id, r.titulli, r.autori, r.celesi_falas, r.shtuar, r.mbaruar]));
+            if (plan.tehequrit) await t.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_TE_HEQURIT, JSON.stringify(plan.tehequrit)]);
             permbledhja = plan.permbledhja;
           });
           return permbledhja;

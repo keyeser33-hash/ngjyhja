@@ -31,17 +31,17 @@ describe('figuraNgaLeximi', () => {
 
   test('the zone of the test is the one of the app', () => { expect(process.env.TZ).toBe('Europe/Tirane'); });
   test('no activity: calm, no seams, null days', () => {
-    expect(g([], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: null });
+    expect(g([], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: null, perqendrimMs: 0 });
   });
   test('last activity 2 days ago is calm, 3 days ago is away', () => {
     expect(DITE_PER_PRITJE).toBe(3);
-    expect(g([lok(2026, 12, 4)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 2 });
-    expect(g([lok(2026, 12, 3)], [])).toEqual({ baza: 'pritje', damare: 0, ditePaLexuar: 3 });
+    expect(g([lok(2026, 12, 4)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 2, perqendrimMs: 0 });
+    expect(g([lok(2026, 12, 3)], [])).toEqual({ baza: 'pritje', damare: 0, ditePaLexuar: 3, perqendrimMs: 0 });
     expect(g([], [lok(2026, 12, 3)]).baza).toBe('pritje');
-    expect(g([lok(2026, 12, 6)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 0 });
+    expect(g([lok(2026, 12, 6)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 0, perqendrimMs: 0 });
   });
   test('the last of sessions and ideas counts', () => {
-    expect(g([lok(2026, 11, 20)], [lok(2026, 12, 5)])).toMatchObject({ baza: 'qetesi', ditePaLexuar: 1 });
+    expect(g([lok(2026, 11, 20)], [lok(2026, 12, 5)])).toMatchObject({ baza: 'qetesi', ditePaLexuar: 1, perqendrimMs: 0 });
   });
   test('a return with an idea leaves a seam; a return with a session only does not', () => {
     expect(g([lok(2026, 11, 20)], [lok(2026, 12, 5)]).damare).toBe(1); // idea on the day of the return
@@ -61,7 +61,7 @@ describe('figuraNgaLeximi', () => {
     expect(DAMARET_MAKS).toBe(4);
   });
   test('ideas and sessions on the same day make one day', () => {
-    expect(g([lok(2026, 12, 5, 8)], [lok(2026, 12, 5, 9), lok(2026, 12, 5, 23)])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 1 });
+    expect(g([lok(2026, 12, 5, 8)], [lok(2026, 12, 5, 9), lok(2026, 12, 5, 23)])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 1, perqendrimMs: 0 });
   });
   test('the day is the local one: 23:30 local on the 5th is the 5th, not the UTC day', () => {
     expect(g([new Date(2026, 11, 5, 23, 30).toISOString()], []).ditePaLexuar).toBe(1);
@@ -73,12 +73,12 @@ describe('figuraNgaLeximi', () => {
     expect(figuraNgaLeximi({ seancat: [new Date(2026, 2, 28, 23, 30).toISOString()], idete: [] }, t).baza).toBe('pritje');
   });
   test('unreadable times are ignored', () => {
-    expect(g(['dje', '', 'nuk'], ['2026-13-45'])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: null });
-    expect(g(['dje', lok(2026, 12, 4)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 2 });
+    expect(g(['dje', '', 'nuk'], ['2026-13-45'])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: null, perqendrimMs: 0 });
+    expect(g(['dje', lok(2026, 12, 4)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 2, perqendrimMs: 0 });
   });
   test('activity dated after today counts as today (never a negative count, never away)', () => {
-    expect(g([lok(2026, 12, 20)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 0 });
-    expect(g([lok(2026, 11, 1)], [lok(2027, 1, 1)])).toEqual({ baza: 'qetesi', damare: 1, ditePaLexuar: 0 });
+    expect(g([lok(2026, 12, 20)], [])).toEqual({ baza: 'qetesi', damare: 0, ditePaLexuar: 0, perqendrimMs: 0 });
+    expect(g([lok(2026, 11, 1)], [lok(2027, 1, 1)])).toEqual({ baza: 'qetesi', damare: 1, ditePaLexuar: 0, perqendrimMs: 0 });
   });
   test('the order of the input does not matter', () => {
     const a = [lok(2026, 12, 5), lok(2026, 11, 20), lok(2026, 10, 1)];

@@ -90,12 +90,12 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
     afterEach(() => { jest.useRealTimers(); });
 
     test('an empty store has no traces', async () => {
-      expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [], veprimet: [] });
+      expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [], veprimet: [], mbaruar: [] });
     });
     test('every session end and every idea with its place, oldest first, with nothing else', async () => {
       const b = await mbushe(depo, n);
       const g = await depo.merrGjurmetELeximit();
-      expect(Object.keys(g).sort()).toEqual(['idete', 'seancat', 'veprimet']);
+      expect(Object.keys(g).sort()).toEqual(['idete', 'mbaruar', 'seancat', 'veprimet']);
       expect(g.seancat).toEqual(['2026-12-02T07:30:00.000Z']);
       expect(g.idete).toHaveLength(2);
       g.idete.forEach((i) => expect(Object.keys(i).sort()).toEqual(['kur', 'vendi']));
@@ -127,6 +127,77 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
       await depo.shenoKryer(c.id, '2026-12-04T10:00:00.000Z');
       await depo.shenoKryer(c.id, null);
       expect((await depo.merrGjurmetELeximit()).veprimet).toEqual(['2026-12-03T10:00:00.000Z', '2026-12-05T10:00:00.000Z']);
+    });
+    describe('the read mark of every finished book (rule 114)', () => {
+      const NJE = '2026-12-03T10:00:00.000Z', DY = '2026-12-05T10:00:00.000Z';
+      const libri = async (kur: string | null) => { const l = await depo.shtoLiber(n.skedar('epub')); if (kur) await depo.shenoTeLexuar(l.id, kur); return l.id; };
+      const mbaruar = async () => (await depo.merrGjurmetELeximit()).mbaruar;
+
+      test('the mark stays when the finished book leaves the shelf; an unread one, or one whose mark was taken back, leaves none', async () => {
+        const [a, b, c, d] = [await libri(DY), await libri(NJE), await libri(null), await libri(NJE)];
+        await depo.shenoTeLexuar(d, null);
+        expect(await mbaruar()).toEqual([NJE, DY]);
+        for (const id of [a, c, d]) await depo.fshiLiber(id);
+        expect(await mbaruar()).toEqual([NJE, DY]);
+        await Promise.all([depo.fshiLiber(b), depo.fshiLiber(b)]);
+        expect(await mbaruar()).toEqual([NJE, DY]);
+        expect((await depo.listoLibrat())).toEqual([]);
+      });
+      test('a backup carries it, without its title, and restoring twice or bringing the book back counts it once', async () => {
+        const a = await libri(NJE), para = await depo.eksporto(DY);
+        expect(para).not.toHaveProperty('tehequrit'); // nothing left the shelf: the file is as it was in 1.6.0
+        await depo.fshiLiber(a);
+        const k = JSON.parse(JSON.stringify(await depo.eksporto(DY)));
+        expect(k.tehequrit).toEqual([{ id: a, mbaruar: NJE }]);
+        const tjeter = await n.hap();
+        for (let i = 0; i < 2; i++) await tjeter.rikthe({ ...k, tehequrit: [...k.tehequrit, { id: 5 }, { id: 'x', mbaruar: 'dje' }, null] });
+        expect((await tjeter.merrGjurmetELeximit()).mbaruar).toEqual([NJE]);
+        await depo.rikthe(para); // the older file has the book itself
+        expect(await mbaruar()).toEqual([NJE]);
+        expect(await depo.listoLibrat()).toHaveLength(1);
+        await expect(depo.rikthe({ ...k, tehequrit: 'gabim' })).resolves.toBeTruthy();
+        expect(await mbaruar()).toEqual([NJE]);
+      });
+      test('back on the shelf the book speaks for itself: marked unread it has no ring, marked read again it has the new time', async () => {
+        const a = await libri(NJE), para = await depo.eksporto(DY);
+        await depo.fshiLiber(a);
+        const pas = await depo.eksporto(DY);
+        await depo.rikthe(para);
+        await depo.shenoTeLexuar(a, null);
+        expect(await mbaruar()).toEqual([]);
+        await depo.rikthe(pas); // a file that remembers it as removed does not mark the one on the shelf
+        expect(await mbaruar()).toEqual([]);
+        await depo.shenoTeLexuar(a, DY);
+        await depo.fshiLiber(a);
+        expect(await mbaruar()).toEqual([DY]);
+      });
+      test('a free book downloaded again is the same book: one ring, and one that can be taken back', async () => {
+        const falas = () => depo.shtoLiber(n.skedar('epub'), { titulli: 'Meditations', autori: null, burimi: 'gutenberg:2680' });
+        const a = await falas();
+        await depo.shenoTeLexuar(a.id, NJE);
+        await depo.fshiLiber(a.id);
+        const b = await falas();
+        expect([b.id === a.id, await mbaruar()]).toEqual([false, [NJE]]); // not read again yet: the first reading is still true
+        await depo.shenoTeLexuar(b.id, DY);
+        expect(await mbaruar()).toEqual([DY]);
+        const tjeter = await n.hap();
+        await tjeter.rikthe(JSON.parse(JSON.stringify(await depo.eksporto(DY))));
+        await depo.fshiLiber(b.id);
+        await tjeter.rikthe(JSON.parse(JSON.stringify(await depo.eksporto(DY)))); // removed here, still on the shelf there
+        expect((await tjeter.merrGjurmetELeximit()).mbaruar).toEqual([DY]);
+      });
+      test('a book taken off the shelf before 1.7.0 is read only in the plan: it has its ring, also once it leaves the plan', async () => {
+        const a = await libri(NJE), v = await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', titulli: 'T', autori: null, liberId: a });
+        const k = JSON.parse(JSON.stringify(await depo.eksporto(DY)));
+        const iVjeter = { ...k, libra: [], vazot: k.vazot.map((x: object) => ({ ...x, mbaruar: NJE })) }; // as 1.6.0 wrote it after the book was removed
+        const tjeter = await n.hap(), gj = async () => (await tjeter.merrGjurmetELeximit()).mbaruar;
+        await tjeter.rikthe(iVjeter);
+        expect(await tjeter.merrGjurmetELeximit()).toMatchObject({ mbaruar: [NJE], ngaPlani: [NJE] });
+        await tjeter.fshiVazo(v.id);
+        await tjeter.fshiVazo(v.id);
+        expect([await gj(), await tjeter.listoVazot()]).toEqual([[NJE], []]);
+        expect(await mbaruar()).toEqual([NJE]); // on the shelf and in the plan: once
+      });
     });
     test('a removed idea leaves no trace', async () => {
       const e = await depo.shtoLiber(n.skedar('epub'));

@@ -33,7 +33,7 @@ export const POLICY: Politika = {
     {
       titulli: 'How long data is kept, and how to delete it',
       tekstet: [
-        'Data stays on your phone until you delete it. You can remove a book, an idea or an action inside the app. Removing a book does not remove the ideas, actions and reading time that came from it. Reading time cannot be deleted separately; it goes when you remove the app.',
+        'Data stays on your phone until you delete it. You can remove a book, an idea or an action inside the app. Removing a book does not remove the ideas, actions and reading time that came from it. If you had finished the book, the time you finished it stays too, without its title, for its ring on the figure (for a free book, also its number on the free shelf). Reading time and that finishing time cannot be deleted separately; they go when you remove the app.',
         'Removing the app from your phone deletes everything it kept. Backups you saved elsewhere stay there until you delete them yourself. A copy the phone itself may have made is deleted in your iCloud or Google account settings.',
       ],
     },

@@ -34,11 +34,11 @@ export type MesazhPerSkenen =
   | { t: 'lenda'; lenda: string | null } // scene's own material key, null = automatic
   | { t: 'cilesia'; varianti: Exclude<Varianti, 'pa3d'> }
   | { t: 'diag'; aktiv: boolean }
-  /** Phase 8: the figure's lasting state, its gold seams (0..4) and the scene's sound (off unless the user turns it on). Sent whenever
-   *  one changes and again after every scene start. Seams and a new lasting state survive a scene restart. */
-  | { t: 'figura'; baza: GjendjaBaze; damare: number; tingulli: boolean }
+  /** Phase 8: the figure's lasting state, its gold seams (0..4), its rings of gold on the water (one for every finished book) and the scene's
+   *  sound (off unless the user turns it on). Sent whenever one changes and again after every scene start. All but the sound survive a restart. */
+  | { t: 'figura'; baza: GjendjaBaze; damare: number; unaza: number; tingulli: boolean }
   /** What is new, shown once before the reader's eyes (rule 105): the drops of `bien` fall one by one, in steam when ideas were caught
-   *  (`avull`). The first one melts the ice, the first one that stays lays the new gold (`ari`); then a Kremtim, when a book was finished. `pas` is
+   *  (`avull`). The first one melts the ice, the first one that stays lays the new gold (`ari`); then a Kremtim, when a book was finished, which lays its ring on the water. `pas` is
    *  the figure afterwards: the page keeps it for its next start, and starts again after the moment only when the drops that stayed do not already
    *  bring it there. Without drops only the moment plays. The page answers `luan`. */
   | { t: 'ngjarja'; bien: PikaQeBie[]; avull: boolean; ari: boolean; castja: Castja | null; pas: PamjaEFigures }

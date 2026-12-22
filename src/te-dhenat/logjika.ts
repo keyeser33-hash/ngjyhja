@@ -27,7 +27,7 @@ import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, ty
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
 import { DAMARET_MAKS, type FiguraEPare, type GjurmetELeximit } from '../kontrata/figura';
 import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
-import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje } from '../kontrata/kopja';
+import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberIHequr, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje } from '../kontrata/kopja';
 
 export const TITULLI_BOSH = 'Libër pa titull';
 export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
@@ -458,18 +458,19 @@ function pastroKujtesen(x: unknown): Preferencat['kujtesa'] {
 }
 
 /** Phase 8. What the figure last showed: valid only with a non-negative whole `ide` (and `veprime`, when it is there), a whole `damare` 0..4,
- *  `mbaruar` null or a time that can be read, and, when they are there, a `kur` that can be read and a known `baza`; anything else is null (the present is then taken as seen, nothing plays). */
+ *  `mbaruar` null or a time that can be read, and, when they are there, a `kur` that can be read and a known `baza` (of `parakohe` only the times that can be read stay); anything else is null (the present is then taken as seen, nothing plays). */
 export function pastroFiguren(x: unknown): FiguraEPare | null {
   if (!eshteObjekt(x)) return null;
   const { ide, damare, mbaruar, veprime, kur, baza } = x;
+  const parakohe = Array.isArray(x.parakohe) ? x.parakohe.filter((k): k is Kur => typeof k === 'string' && kohaValide(k) !== null) : null;
   if (!Number.isInteger(ide) || (ide as number) < 0) return null;
   if (veprime !== undefined && (!Number.isInteger(veprime) || (veprime as number) < 0)) return null;
   if (!Number.isInteger(damare) || (damare as number) < 0 || (damare as number) > DAMARET_MAKS) return null;
   if (mbaruar !== null && (typeof mbaruar !== 'string' || kohaValide(mbaruar) === null)) return null;
   if (kur !== undefined && (typeof kur !== 'string' || kohaValide(kur) === null)) return null;
-  if (baza !== undefined && baza !== 'qetesi' && baza !== 'pritje') return null;
+  if (baza !== undefined && baza !== 'qetesi' && baza !== 'perqendrim' && baza !== 'pritje') return null;
   return { ide: ide as number, damare: damare as number, mbaruar: mbaruar as Kur | null, ...(veprime === undefined ? {} : { veprime: veprime as number }),
-    ...(kur === undefined ? {} : { kur: kur as Kur }), ...(baza === undefined ? {} : { baza }) };
+    ...(kur === undefined ? {} : { kur: kur as Kur }), ...(baza === undefined ? {} : { baza }), ...(parakohe ? { parakohe } : {}) };
 }
 
 /** Reads the stored preferences text. Every part that is missing or not valid falls back to PREFERENCAT_BAZE on its own; a time through `oraEVlefshme`. */
@@ -527,7 +528,7 @@ export function gabimLlojiTjeter(lloji: 'pdf' | 'epub'): string {
 }
 
 const TABELAT_E_KOPJES = ['libra', 'pozicionet', 'idete', 'rikujtimet', 'seancat', 'planet', 'vazot'] as const;
-export type RreshtatEKopjes = Record<(typeof TABELAT_E_KOPJES)[number], unknown[]>;
+export type RreshtatEKopjes = Record<(typeof TABELAT_E_KOPJES)[number], unknown[]> & { tehequrit?: unknown };
 
 /** The envelope of a backup: an object of our kind with the seven lists. A newer version is refused first (it may keep its lists elsewhere). */
 export function kontrolloKopjen(k: unknown): RreshtatEKopjes {
@@ -538,6 +539,7 @@ export function kontrolloKopjen(k: unknown): RreshtatEKopjes {
 }
 
 export interface RreshtatPerEksport {
+  tehequrit: LiberIHequr[];
   libra: RreshtiLiber[]; pozicionet: RreshtiPozicion[]; idete: RreshtiIde[]; rikujtimet: RreshtiRikujtim[];
   seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
 }
@@ -557,6 +559,7 @@ export function ndertoKopjen(kur: Kur, r: RreshtatPerEksport): KopjaRezerve {
     seancat: r.seancat.map(rreshtNeSeance).sort(sipasId((s) => s.id)),
     planet: r.planet.map((x): PlanNeKopje => ({ plan: rreshtNePlan(x), liberId: x.liber_id, krijuar: x.krijuar })).sort(sipasId((p) => p.plan.id)),
     vazot: r.vazot.map(rreshtNeVazo).sort(sipasId((v) => v.id)),
+    ...(r.tehequrit.length ? { tehequrit: [...r.tehequrit].sort(sipasId((l) => l.id)) } : {}),
   };
 }
 
@@ -573,11 +576,14 @@ export interface GjendjaERikthimit {
   planetId: Iterable<string>;
   /** `[id, liberId, celesiFalas]` of every pot. */
   vazot: Iterable<readonly [string, string | null, string | null]>;
+  tehequrit: LiberIHequr[];
 }
 /** What to add, as rows ready for the INSERT statements, and what it adds up to. */
 export interface PlaniIRikthimit {
   libra: RreshtiLiber[]; pozicionet: RreshtiPozicion[]; idete: RreshtiIde[]; rikujtimet: RreshtiRikujtim[];
   seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
+  /** The whole list to keep from now on, or null when it stays as it is. */
+  tehequrit: LiberIHequr[] | null;
   permbledhja: PermbledhjaERikthimit;
 }
 
@@ -659,12 +665,13 @@ function leroVazo(x: unknown): RreshtiVazo | null {
  *  left out without a count (the parent was never on this phone). Pure: the caller writes the rows in one transaction. */
 export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit): PlaniIRikthimit {
   const plan: PlaniIRikthimit = {
-    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [],
+    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [], tehequrit: null,
     permbledhja: { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0 },
   };
   const p = plan.permbledhja;
   const libraId = new Set<string>(), sipasBurimit = new Map<string, string>();
-  for (const [id, burimi] of g.libra) { libraId.add(id); if (burimi) sipasBurimit.set(burimi, id); }
+  const neTelefon: LiberIShenuar[] = [];
+  for (const [id, burimi] of g.libra) { libraId.add(id); if (burimi) sipasBurimit.set(burimi, id); neTelefon.push({ id, burimi }); }
   const kaPozicion = new Set(g.pozicionet), ideteId = new Set(g.ideteId), kaRikujtim = new Set(g.rikujtimet);
   const seancatId = new Set(g.seancatId), planetId = new Set(g.planetId);
   const vazotId = new Set<string>(), vazotLiber = new Set<string>(), vazotCelesi = new Set<string>();
@@ -737,16 +744,65 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     plan.vazot.push({ ...r, liber_id: liberId });
     p.vazot++;
   }
+  // A book that stands on this phone's shelf says for itself whether it was read (rule 114).
+  const teRinj = pastroTeHequrit(kopja.tehequrit).filter((l) => !g.tehequrit.some((x) => iNjejtiLiber(x, l)) && !neTelefon.some((x) => iNjejtiLiber(x, l)));
+  if (teRinj.length) plan.tehequrit = [...g.tehequrit, ...teRinj];
   return plan;
 }
 
 // ---- Phase 8: reading traces
 
-/** The traces for the figure from the time columns, the ideas with their place: oldest first, nothing else. Unreadable times stay (the figure
- *  ignores them); an idea whose place cannot be read lives in Koka, as everywhere else (`rreshtNeIde`). */
-export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly { kapur: unknown; vendi: unknown }[], veprimet: readonly unknown[]): GjurmetELeximit {
+/** One book on the shelf and off it: the same id, or for a free book the same key (downloaded again it has a new id). */
+type LiberIShenuar = { id: string; burimi?: string | null };
+const iNjejtiLiber = (a: LiberIShenuar, b: LiberIShenuar): boolean => a.id === b.id || (!!a.burimi && a.burimi === b.burimi);
+
+/** The finished books that left the shelf, from a backup or from the stored text; a damaged one is passed over, and each book counts once. */
+export function pastroTeHequrit(x: unknown): LiberIHequr[] {
+  if (!Array.isArray(x)) return [];
+  const dalje: LiberIHequr[] = [], celesat = new Set<string>();
+  for (const l of x) {
+    if (!eshteObjekt(l) || !idEVlefshme(l.id) || kohaValide(l.mbaruar) === null) continue;
+    const burimi = typeof l.burimi === 'string' && l.burimi ? l.burimi : null, te = [`i:${l.id}`, ...(burimi ? [`b:${burimi}`] : [])];
+    if (te.some((c) => celesat.has(c))) continue;
+    te.forEach((c) => celesat.add(c));
+    dalje.push({ id: l.id, mbaruar: l.mbaruar as Kur, ...(burimi ? { burimi } : {}) });
+  }
+  return dalje;
+}
+export function lexoTeHequrit(tekst: string | null | undefined): LiberIHequr[] {
+  if (typeof tekst !== 'string') return [];
+  try { return pastroTeHequrit(JSON.parse(tekst)); } catch { return []; }
+}
+/** The list after a book left the shelf, as text to store; null when it stays as it is (the book was not finished). Its own mark is the newer word. */
+export function meTeHequrin(tekst: string | null | undefined, r: LiberIShenuar & { mbaruar: Kur | null }): string | null {
+  if (r.mbaruar === null || kohaValide(r.mbaruar) === null) return null;
+  return JSON.stringify([...lexoTeHequrit(tekst).filter((l) => !iNjejtiLiber(l, r)), { id: r.id, mbaruar: r.mbaruar, ...(r.burimi ? { burimi: r.burimi } : {}) }]);
+}
+/** The list once a book on the shelf was marked read or unread, or null when it was not in it: from then on the book itself says whether it has a ring. */
+export function paTeHequrin(tekst: string | null | undefined, r: LiberIShenuar): string | null {
+  const te = lexoTeHequrit(tekst), mbeten = te.filter((l) => !iNjejtiLiber(l, r));
+  return mbeten.length === te.length ? null : JSON.stringify(mbeten);
+}
+
+/** A pot of the plan whose book was read, as the book it stands for; null when it was not read or names no book. */
+export type VazoELexuar = Pick<RreshtiVazo, 'liber_id' | 'celesi_falas' | 'mbaruar'>;
+export function liberiIVazos(v: VazoELexuar): LiberIHequr | null {
+  const id = v.liber_id ?? v.celesi_falas;
+  return id && typeof v.mbaruar === 'string' ? { id, mbaruar: v.mbaruar, ...(v.celesi_falas ? { burimi: v.celesi_falas } : {}) } : null;
+}
+
+/** The traces for the figure from the time columns, the ideas with their place, the finished books on the shelf and those that left it: oldest
+ *  first, nothing else. Unreadable times stay (the figure ignores them); an idea whose place cannot be read lives in Koka, as everywhere else
+ *  (`rreshtNeIde`). A book that is on the shelf again (from a backup) speaks for itself. */
+export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly { kapur: unknown; vendi: unknown }[], veprimet: readonly unknown[], librat: readonly (LiberIShenuar & { mbaruar: unknown })[], tehequrit: readonly LiberIHequr[], vazot: readonly VazoELexuar[] = []): GjurmetELeximit {
   const krahaso = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   const rendit = (v: readonly unknown[]): Kur[] => v.filter((x): x is string => typeof x === 'string').sort(krahaso);
   const ide = idete.flatMap(({ kapur, vendi }) => (typeof kapur === 'string' ? [{ kur: kapur, vendi: vendiIVlefshem(vendi) ? vendi : 'koka' } as const] : []));
-  return { seancat: rendit(seancat), idete: ide.sort((a, b) => krahaso(a.kur, b.kur)), veprimet: rendit(veprimet) };
+  // Each book once: the shelf first, then the list of those that left it, then the plan (a book taken off the shelf before 1.7.0 is known only there).
+  const libratEMbaruar: (LiberIShenuar & { mbaruar: unknown })[] = [...librat];
+  const shto = (lista: readonly LiberIHequr[]) => lista.filter((l) => !libratEMbaruar.some((x) => iNjejtiLiber(x, l)) && !!libratEMbaruar.push(l));
+  shto(tehequrit);
+  const ngaPlani = shto(vazot.flatMap((v) => liberiIVazos(v) ?? [])).map((l) => l.mbaruar);
+  return { seancat: rendit(seancat), idete: ide.sort((a, b) => krahaso(a.kur, b.kur)), veprimet: rendit(veprimet),
+    mbaruar: rendit(libratEMbaruar.map((l) => l.mbaruar)), ...(ngaPlani.length ? { ngaPlani } : {}) };
 }

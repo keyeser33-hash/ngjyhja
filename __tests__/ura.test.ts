@@ -69,19 +69,19 @@ describe('urdhriPerSkenen', () => {
   });
 
   test('ngjarja carries the drops, the moment and the figure afterwards in the scene\'s own names', () => {
-    const pas = { pikat: ['koka', 'zemra'] as Vendi[], baza: 'qetesi' as const, damare: 2 };
-    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'zemra', mbetet: true }], avull: true, ari: true, castja: 'frymezim', pas })).toEqual({ k: 'ngjarja', bien: 'Z', avull: true, ari: true, v: 'idea', p: 'KZ', baza: 'today', damare: 2 });
+    const pas = { pikat: ['koka', 'zemra'] as Vendi[], baza: 'qetesi' as const, damare: 2, unaza: 0 };
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'zemra', mbetet: true }], avull: true, ari: true, castja: 'frymezim', pas })).toEqual({ k: 'ngjarja', bien: 'Z', avull: true, ari: true, v: 'idea', p: 'KZ', baza: 'today', damare: 2, unaza: 0 });
     expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'kremtim', pas: { ...pas, baza: 'pritje', damare: 9 } })).toMatchObject({ bien: '', v: 'done', baza: 'away', damare: 4 });
     expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'duart', mbetet: true }], avull: false, ari: false, castja: null, pas })).toMatchObject({ bien: 'D', v: '' });
   });
 
   test('ngjarja without the figure afterwards, or with an unknown moment, is rejected', () => {
     expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: null } as never)).toBeNull();
-    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'tjeter', pas: { pikat: [], baza: 'qetesi', damare: 0 } } as never)).toBeNull();
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'tjeter', pas: { pikat: [], baza: 'qetesi', damare: 0, unaza: 0 } } as never)).toBeNull();
   });
 
   test('ngjarja says with the letter whether a drop stays, and takes at most the four that fall', () => {
-    const pas = { pikat: ['koka'] as const, baza: 'qetesi' as const, damare: 0 };
+    const pas = { pikat: ['koka'] as const, baza: 'qetesi' as const, damare: 0, unaza: 0 };
     const bie = (bien: unknown) => (urdhriPerSkenen({ t: 'ngjarja', bien, avull: true, ari: false, castja: null, pas } as never) as { bien: string }).bien;
     expect(bie([{ vendi: 'koka', mbetet: false }, { vendi: 'duart', mbetet: true }])).toBe('kD');
     expect(bie([{ vendi: 'gjetiu', mbetet: true }, null, 'x'])).toBe('');

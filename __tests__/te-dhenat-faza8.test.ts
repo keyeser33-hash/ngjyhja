@@ -72,7 +72,8 @@ nese('depo e telefonit, faza 8', () => {
     expect((mockDb.prepare(SQL.LEXO_VERSIONIN).get() as { user_version: number }).user_version).toBe(6);
     expect(SQL.KOHET_E_SEANCAVE).toBe('SELECT mbaroi FROM seancat ORDER BY mbaroi ASC');
     expect(SQL.KOHET_E_IDEVE).toBe('SELECT kapur, vendi FROM idete ORDER BY kapur ASC');
+    expect(SQL.LIBRAT_E_MBARUAR).toBe('SELECT id, burimi, mbaruar FROM libra WHERE mbaruar IS NOT NULL');
     expect(SQL.KOHET_E_VEPRIMEVE).toBe('SELECT kryer FROM planet WHERE kryer IS NOT NULL ORDER BY kryer ASC');
-    expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [], veprimet: [] });
+    expect(await depo.merrGjurmetELeximit()).toEqual({ seancat: [], idete: [], veprimet: [], mbaruar: [] });
   });
 });

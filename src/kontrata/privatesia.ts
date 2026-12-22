@@ -48,7 +48,7 @@ export const POLITIKA: Politika = {
     {
       titulli: 'Sa kohë mbahen të dhënat dhe si fshihen',
       tekstet: [
-        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Koha e leximit nuk fshihet veçmas: ikën bashkë me aplikacionin.',
+        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Nëse e kishe mbaruar, mbetet edhe koha kur e mbarove, pa titullin, për unazën e tij te figura (te librat falas edhe numri i librit te rafti falas). Koha e leximit dhe koha e mbarimit nuk fshihen veçmas: ikin bashkë me aplikacionin.',
         'Kur heq aplikacionin nga telefoni, fshihet gjithçka që mbante. Kopjet që ke ruajtur diku tjetër mbeten aty derisa t’i fshish vetë. Kopjen që mund të ketë bërë vetë telefoni e fshin te cilësimet e iCloud ose të llogarisë Google.',
       ],
     },

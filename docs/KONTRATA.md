@@ -14,7 +14,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 | `src/rafti/` | `te-dhenat` | Që nga faza 5: kërkimi dhe shkarkimi i librave falas (Gutenberg, Wikisource). |
 | `src/kujtesa/` | `te-dhenat` | Që nga faza 7: kujtesa ditore me njoftime vendore. |
 | `__tests__/`, `jest.config.js`, skriptet e testimit | `testuesi` | Testet dhe komanda e vetme `npm run kontroll`. |
-| `assets/skena/ngjyhja-bota.html` | askush | Skena, versioni 9. Nuk ndryshohet pa po-në e pronarit. I vetmi ndryshim deri tani: damari i artë edhe te guri (20 dhj 2026, rregulli 3). |
+| `assets/skena/ngjyhja-bota.html` | askush | Skena, versioni 9. Nuk ndryshohet pa po-në e pronarit. Dy ndryshime me po-në e tij: damari i artë edhe te guri (20 dhj 2026) dhe figura e plotë, pjesa 2 (22 dhj 2026). Shih rregullin 3. |
 | `assets/logo/` | askush | Logoja përfundimtare. |
 
 ## Çfarë eksporton secila dosje
@@ -28,7 +28,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 
 1. Tekstet e ndërfaqes në shqip. Emrat në kod në shqip pa shkronja të veçanta.
 2. Aplikacioni duhet të punojë në Android, iPhone dhe në ueb (ueb-i përdoret për kontroll në hapësirën e punës).
-3. Skena futet siç është. Ura bëhet nga jashtë (skript i injektuar ose mbështjellës), jo duke ndryshuar skedarin e skenës. Përjashtim i vetëm, me zgjedhjen e pronarit më 20 dhj 2026 (koncepti 6, mundësia "C · Te të dyja"): çdo damar ari i figurës lë edhe një damar ari te guri ku ajo rri (`stoneGold` te `stoneFull`, me të njëjtat `uSeamC`/`uSeamG`, pa të dhëna të reja nga app-i). Burimet e skenës janë jashtë kësaj depoje (`docs/MESIMET-skena.md`): ndryshimi duhet bërë edhe atje para çdo ndërtimi të ri të skenës.
+3. Skena futet siç është. Ura bëhet nga jashtë (skript i injektuar ose mbështjellës), jo duke ndryshuar skedarin e skenës. Dy përjashtime, të dyja me zgjedhjen e pronarit. (a) 20 dhj 2026 (koncepti 6, mundësia "C · Te të dyja"): çdo damar ari i figurës lë edhe një damar ari te guri ku ajo rri (`stoneGold` te `stoneFull`, me të njëjtat `uSeamC`/`uSeamG`, pa të dhëna të reja nga app-i). (b) 22 dhj 2026 ("Të dyja: aplikacioni, pastaj skena"): qëndrimi i trupit, akulli me bojë të gjallë, unazat e arit mbi ujë, tri unazat e Kremtimit, idetë e para më të forta (`uInk1`) dhe pastrimi i trupit nga afër (rregullat 110–115). Burimet e skenës janë jashtë kësaj depoje (`docs/MESIMET-skena.md`): ndryshimi duhet bërë edhe atje para çdo ndërtimi të ri të skenës.
 4. Çdo vend ku të çon një gjest hapet edhe me një buton të dukshëm.
 5. Respektohet cilësimi i telefonit për lëvizje të reduktuar.
 6. Asnjë çelës, fjalëkalim ose e dhënë personale në kod.
@@ -238,7 +238,7 @@ Eksportet (ndryshimet):
 
 Rregulla shtesë të fazës 8:
 
-46. Skena nuk ndryshohet (përjashtimi i vetëm te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`, që nga 1.6.0 edhe forma e saj e fshehur `#own`, rregulli 105) dhe me çelësat e saj të ruajtjes (`ngjyhja3d.mine`, `ngjyhja3d.seams`); çelësi `ngjyhja.bota.mood` nuk shkruhet kurrë nga app-i (rregulli 94).
+46. Skena nuk ndryshohet (përjashtimet te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`, që nga 1.6.0 edhe forma e saj e fshehur `#own`, rregulli 105, që nga 1.7.0 edhe `#books`, rregulli 113) dhe me çelësat e saj të ruajtjes (`ngjyhja3d.mine`, `ngjyhja3d.seams`, `ngjyhja3d.books`); çelësi `ngjyhja.bota.mood` nuk shkruhet kurrë nga app-i (rregulli 94).
 47. Gjendja e figurës del nga leximi i ruajtur (`figuraNgaLeximi`), me ditët vendore; asnjë gjendje dhe asnjë fjalë nuk qorton.
 48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura` vetëm pasi figura e luan (`onNgjarja`). Pas rikthimit të një kopjeje `figura` bëhet null: asgjë e vjetër nuk luhet.
 49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.
@@ -395,3 +395,25 @@ Rregullat:
 107. **Damari shtrohet vetëm kur është fituar.** Skena shton një damar sa herë që një ide bie në akull. Kur kthimi nuk ka fituar damar të ri, ura e ngre akullin para se të bjerë pika. Damarin e shtron pika e parë që mbetet; pa një të tillë ai është aty që në hapje.
 108. **Drita mbi kokë mban ditën.** Bërthama rritet njëtrajtësisht me minutat e sotme, nga drita e vogël e mëngjesit te e plota; te qëllimi unaza e hollë rreth saj bëhet e artë dhe lëshon një valë. Ajo rritet nga vlera që tregoi herën e fundit të njëjtën ditë vendore. Kur shtëpia është lista, rreshti "Rruga" thotë minutat dhe qëllimi i arritur thuhet një herë me zë. Pa minuta është drita e vogël e çdo mëngjesi: kurrë qortim.
 109. **Rreshti i çastit rri gjashtë sekonda në qiell** (`KOHA_E_RRESHTIT_MS`): "U ktheve..." për damarin, fjalët e vetë njeriut për veprimin e kryer kur pika e tij bie. Kur mbaron një libër, në qiell rri fjalia e tij ("E mbarove «...».") dhe asnjë rresht tjetër nuk e zë, as ai i damarit.
+## Figura e plotë, pjesa 2 (22 dhjetor 2026, versioni 1.7.0)
+Zgjedhja e pronarit më 22 dhj 2026: "Të dyja: aplikacioni, pastaj skena". Kjo pjesë ndryshon skedarin e skenës (rregulli 3) dhe e lidh me leximin. Dizajni: `docs/DIZAJNI-figura.md`. Asnjë paketë e re dhe asnjë migrim: baza mbetet te versioni 6.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `assets/skena/ngjyhja-bota.html` (vetëm shtesat e rregullave 110–115), `figura.ts` (`GjendjaBaze` me `perqendrim`, `PERQENDRIM_MS`, `UNAZAT_MAKS`, `PamjaEFigures.unaza`, `GjurmetELeximit.mbaruar`), `mesazhet.ts`, `kopja.ts` (`LiberIHequr`), `App.tsx` |
+| te-dhenat | `merrGjurmetELeximit` jep edhe kohën kur u mbarua çdo libër; `fshiLiber` e mban mend; kopja rezervë e merr me vete |
+| ekranet (`src/bota/`) | `ura.ts`: `unaza` te `figura`, te `ngjarja` dhe te `fillimi`; gjendja `reading` |
+
+Mesazhet (ndryshimet): `figura` dhe `ngjarja.pas` mbajnë `unaza` (0 deri 40); `baza` merr edhe `perqendrim`.
+
+Rregullat:
+110. **Trupi flet me qëndrim.** Çdo gjendje e mban trupin ndryshe (`WNOD` te skena): Qetësi drejt, Përqendrim koka e ulur lehtë, Pritje i mbledhur, Frymëzim dhe Kremtim i hapur me kokën lart. Shader-i e përkul në dy vende (beli dhe qafa); duart mbeten te gjunjët. Çdo gjë që lidhet me një pikë të trupit ndjek të njëjtën përkulje: emrat, drita mbi kokë dhe pikat me `bowed` (e kundërta e `rest`), drejtimi i lëkurës me `nrmR`. Kush ndryshon një kënd e ndryshon te të treja; `skena-figura.test.ts` i krahason.
+111. **Përqendrim zgjat 20 minuta pas leximit** (`PERQENDRIM_MS`), pastaj figura kthehet vetë në Qetësi. Një pauzë prej tri ditësh fiton gjithmonë mbi të.
+112. **Akulli ngjyros ujin, jo bojën.** Në Pritje ftohen lëkura, guri dhe deti; ku ka bojë, akulli është i kthjellët. Boja nuk humbet, vetëm pret.
+113. **Një libër i mbaruar, një unazë ari mbi ujë.** Numrin e di app-i dhe e jep me `#books` (vlera, pastaj `change`) dhe me çelësin `ngjyhja3d.books`; skena ka vend për 40. Unaza e re shtrohet nga Kremtimi: skena e ndez pasi tri unazat e dritës kanë dalë nga trupi, ndërsa figura po mbaron rrotullimin. Nën borën e Pritjes unazat duken të zbehta, nuk zhduken. Deri atëherë `para.unaza` e mban numrin e vjetër. Kremtimi nuk ka avull; avulli është vetëm i idesë.
+114. **Unaza mbetet edhe kur libri hiqet nga rafti.** `fshiLiber` ruan vetëm id-në, kohën kur u mbarua dhe, te një libër falas, çelësin e tij (`cilesimet`, çelësi `librat_e_hequr`), pa titull. Një libër numërohet një herë: i njëjti id ose i njëjti çelës, edhe kur shkarkohet përsëri ose kthehet nga një kopje. Librat e hequr para 1.7.0 njihen nga vendi i tyre në plan (`vazot.mbaruar`); kur ai vend hiqet, `fshiVazo` e ruan shenjën. Kopja rezervë i merr me vete te `tehequrit`, fushë jo e detyrueshme: versioni i kopjes mbetet 1, dhe një app më i vjetër e kalon pa e lexuar. Libri që është në raft flet vetë: kush e shënon si të palexuar e heq edhe unazën. Një Kremtim për një libër që nuk është më te rafti luhet, por qielli nuk thotë fjali për një libër tjetër.
+115. **Ora e telefonit nuk heq dhe nuk përsërit asnjë unazë.** Një libër me kohë më të vonshme se ora e telefonit e ka unazën menjëherë dhe mbahet si i parë (`figura.parakohe`): kur i vjen koha, nuk kremtohet edhe një herë, dhe nuk e pengon Kremtimin e librit tjetër. Pas përditësimit nga një version para 1.7.0, një libër që e mban mend vetëm plani (`ngaPlani`) ka unazën, por nuk kremtohet përsëri.
+
+**Pa lëvizje.** Kur telefoni kërkon pak lëvizje, skena shkon te gjendja menjëherë: qëndrimi, akulli, avulli, uji dhe unazat janë aty në kuadrin tjetër.
+
+Kur një çast e rrotullon vetë figurën (Frymëzim, Kremtim), skena e kthen me fytyrë nga njeriu kur mbaron. Ajo që ka rrotulluar gishti mbetet, dhe pjesa që gishti e ktheu vetë nuk kthehet më (`turnBy`): çdo lëvizje me gisht kalon aty.

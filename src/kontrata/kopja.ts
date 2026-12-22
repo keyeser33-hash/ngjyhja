@@ -14,6 +14,10 @@ export type LiberNeKopje = Omit<Liber, 'skedari'>;
 /** An action with the book it came from (kept with the action since phase 4, so it survives removing the idea) and when it was made. */
 export interface PlanNeKopje { plan: Plan; liberId: Id; krijuar: Kur; }
 
+/** A finished book that was taken off the shelf: only which one it was and when it was marked read. A free book is known by its key (`burimi`)
+ *  too: downloaded again it gets a new id, and it is still the same book. Never a title. */
+export interface LiberIHequr { id: Id; mbaruar: Kur; burimi?: string; }
+
 export interface KopjaRezerve {
   lloji: typeof LLOJI_I_KOPJES;
   versioni: number;
@@ -27,6 +31,8 @@ export interface KopjaRezerve {
   seancat: Seanca[];
   planet: PlanNeKopje[];
   vazot: Vazo[];
+  /** Since 1.7.0: finished books that are no longer on the shelf, for their rings (rule 114). Missing in an older file; an older app passes over it. */
+  tehequrit?: LiberIHequr[];
 }
 
 /** What a restore added. Restoring only adds what is missing: it never changes or removes a row that is already on the phone.
