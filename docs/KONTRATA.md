@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–10, lustrimi dhe përgatitja për dyqanet)
+# Kontrata (fazat 1–10, lustrimi, përgatitja për dyqanet dhe aplikacioni pa menu)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -62,7 +62,7 @@ Rregulla shtesë të fazës 1:
 11. Guaska mban zonat e sigurta dhe butonin "mbrapa" të Android-it. Ekranet nuk shtojnë hapësirë për shiritat e telefonit.
 12. Fshirja e një libri kërkon konfirmimin e përdoruesit në ekran. Skedari origjinal i përdoruesit nuk preket kurrë.
 13. Tekstet shembull janë të shpikura; asnjë citim nga libra të vërtetë.
-14. Faqja hyrëse mbetet e montuar por e fshehur (`aktiv: false`) gjatë vizitës në një vend, që skena të mos ringarkohet; çmontohet vetëm gjatë leximit. Kur është e fshehur, ana e aplikacionit nuk mban kohëmatës dhe nuk kërkon diagnostikë. Skena dhe ura brenda saj kanë ciklin e tyre dhe nuk preken nga ky rregull.
+14. Faqja hyrëse mbetet e montuar gjatë vizitës në një vend, që skena të mos ringarkohet (që nga 1.5.0 duket mbi fletë dhe fshihet vetëm kur fleta zë gjithë ekranin); çmontohet vetëm gjatë leximit. Kur është e fshehur, ana e aplikacionit nuk mban kohëmatës dhe nuk kërkon diagnostikë. Skena dhe ura brenda saj kanë ciklin e tyre dhe nuk preken nga ky rregull.
 15. Kush ka një fletë ose panel të hapur, e mbyll vetë me butonin "mbrapa" të Android-it (dëgjues i vetë ekranit, vetëm sa kohë fleta është hapur). Guaska merr hapin tjetër.
 16. Ndihmësit e përbashkët jetojnë te `src/kontrata/ndihmese.ts` (kufizimi 0..1, përqindja, lloji i skedarit, fjalitë e përbashkëta të gabimit) dhe `src/kontrata/levizja.ts` (lëvizja e reduktuar). Asnjë dosje nuk mban kopjen e vet.
 17. Një skedar pranohet si EPUB vetëm kur është zip me hyrjen e parë `mimetype` = `application/epub+zip` (`llojiNgaKoka`). Një zip i zakonshëm nuk është libër.
@@ -104,7 +104,7 @@ Dizajni: `docs/DIZAJNI-faza-3.md`. Plani i të gjitha fazave: `docs/PLANI.md`. L
 | `src/te-dhenat/` | `te-dhenat` | Tabelat `rikujtimet` dhe `seancat` (migrimi 2 → 3; IndexedDB versioni 3), qëllimi ditor te `cilesimet` me çelësin `qellimi`. |
 | `src/lexuesi/` | `lexuesi` | Matja e seancës, ruajtja e saj, karta e mbylljes së seancës. |
 | `src/ekranet/` | `ekranet` | Ekrani Sot. `EkraniVendi` mbetet vetëm për `rruga`. |
-| `src/bota/` | `ekranet` | Pika te butoni "Sot" kur ka ide për sot. |
+| `src/bota/` | `ekranet` | Pika te butoni "Sot" kur ka ide për sot (që nga 1.5.0: fjalia në qiell). |
 | `App.tsx` | orkestruesi | Sot me depon; `sotPret` për figurën. |
 
 Eksportet (ndryshimet):
@@ -199,7 +199,7 @@ Dizajni: `docs/DIZAJNI-faza-7.md`. Llojet e reja: `src/kontrata/aplikacioni.ts` 
 | `src/kujtesa/` (e re) | `te-dhenat` | Njoftimet vendore: leja, kanali i Android-it, planifikimi i 14 ditëve, `sinkronizoKujtesen`. `index.web.ts` thotë vetëm `pa-mbeshtetje`. |
 | `src/rafti/` | `te-dhenat` | `shkarkoPerseri`; `shkarko` i jep skedarin një libri pa skedar. |
 | `src/ekranet/` | `ekranet` | Hapat e parë, Cilësimet, ruajtja dhe zgjedhja e skedarit të kopjes (`kopja.ts`, `kopja.web.ts`), libri pa skedar te Biblioteka. |
-| `src/bota/` | `ekranet` | Butoni "Cilësimet" mbi figurë. |
+| `src/bota/` | `ekranet` | Butoni "Cilësimet" mbi figurë (që nga 1.5.0 është një nga pesë mendimet). |
 | `App.tsx` | orkestruesi | Kur shfaqen hapat e parë; vendi `cilesimet`; sinkronizimi i kujtesës (hapja, kthimi përpara, pas leximit); "Vazhdo" anashkalon librat pa skedar. |
 
 Eksportet (ndryshimet):
@@ -259,7 +259,7 @@ Eksportet e reja:
 
 Rregullat:
 51. Çdo `Pressable` merr `SHTYPUR` nën gisht.
-52. Vendet vijnë nga ana e tyre (App); fletët ngjiten me `useHyrja('poshte')`; me lëvizje të reduktuar asgjë nuk lëviz.
+52. Vendet hapen si fletë mbi figurë (rregulli 75; deri te 1.4.0 vinin nga ana e tyre); fletët ngjiten me `useHyrja('poshte')`; me lëvizje të reduktuar asgjë nuk lëviz.
 53. Teksti ndjek shkallën e telefonit; vetëm hapësirat e fiksuara kufizohen me `SHKALLA_MAKS`; rreshtat thyhen, asgjë nuk pritet; lartësitë e rreshtave me tekst janë `minHeight`.
 54. Shkronjat serif vijnë vetëm nga `SHKRONJA` (pa `fontWeight`/`fontStyle` mbi to); faqet EPUB përdorin Literata të futur në faqe, pa rrjet.
 55. Një vend bosh tregon `Bosh`: figura (ose pamja e vet e vendit, `pamja`: Biblioteka tregon një shishe bosh mbi raft), një rresht i ngrohtë, një rrugë kryesore përpara; vetëm Biblioteka ka edhe një të dytë, të qetë (`tjetri`: librat falas). Kurrë faj.
@@ -297,7 +297,7 @@ Rregullat:
 61. Ikonat vijnë vetëm nga `Ikona`. Asnjë shenjë teksti si ikonë (‹ › × … ✓ + −), asnjë emoji.
 62. Vendi i një ideje tregohet me `PikaEBojes` dhe me emrin pranë; ngjyra vetëm nuk mjafton.
 63. Hapja e një vendi tregon `Pritja` (blloqe të qeta pas 160 ms), jo rrotë. Rrota mbetet vetëm për punë pa matje që nisi përdoruesi. Çdo gabim hapjeje është `Gabimi`: një fjali dhe "Provo përsëri" (lexuesi e tregon me ngjyrat e faqes). Kur dy pjesë të një ekrani dështojnë bashkë, thuhet një herë.
-64. Titujt e pjesëve janë serif (`Seksion`). Etiketat me shkronja të mëdha (`SHKRONJA.etikete`) janë vetëm mbi figurë.
+64. Titujt e pjesëve janë serif (`Seksion`). Asnjë etiketë me shkronja të mëdha.
 65. Matjet mbi figurë ndizen te Cilësimet → "Për provën" dhe janë të fikura në çdo nisje.
 66. Një mesazh dështimi rri aty ku syri është: nën kreun e vendit, jo në fillim të një liste që rrëshqet; në një fletë me shumë zgjedhje te `fundi` i `Fleta`-s, që nuk rrëshqet.
 67. Zgjedhja te `Cipa` tregohet me tonim dhe kufi, jo me krem: kremi është vetëm butoni i vetëm kryesor.
@@ -318,3 +318,27 @@ Rregullat:
 71. Tekstet e dyqaneve thonë vetëm çfarë bën aplikacioni sot. Kur një veçori hiqet ose ndryshon, ndryshon edhe `dyqanet/tekstet.js`.
 72. Emri dhe kontakti i pronarit rrinë vetëm te `src/kontrata/botuesi.json`, dhe vetëm pasi i jep ai: depoja është publike. Pa to, faqet publike nuk ndërtohen dhe `store.config.js` refuzon. Telefoni dhe emaili për rishikuesin nuk shkruhen në depo.
 73. Korniza e librit EPUB ka `allow-scripts` që dëgjuesit e faqes të punojnë te iPhone, prandaj `script-src` i faqes së lexuesit mban vetëm gjurmët (hash) e skripteve tona, kurrë `'unsafe-inline'`. Gjurmët i shkruan `npm run ndert-lexuesin`; `lexuesi.html` nuk ndryshohet me dorë.
+
+## Aplikacioni pa menu (22 dhjetor 2026, versioni 1.5.0)
+Dizajni: `docs/DIZAJNI-mendimet.md` (zgjedhja e pronarit: "Mendimet dalin nga koka"). Llojet e reja: te `mesazhet.ts` `MENDIMET`, `EmriIMendimit`, `FjaliaNeQiell`, `VendiITrupit`, `HapjaNgaFigura`, urdhrat `mendimet`, `qielli`, `trupi`, `perpara`, `pusho` drejt skenës dhe `hap`, `dalja`, `drita` nga skena; te `navigimi.ts` `sot.nga`, `thesari.vendi`, `historia.nga`, `njeHapMbrapa`, `thellesia` (`DREJTIMI_I_ANES` u hoq). Asnjë paketë e re, asnjë ndryshim te të dhënat.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/pamja/fletaEVendit.tsx` (i ri), `App.tsx`: figura në gjithë ekranin, vendet në fletë, `ngritja` e figurës; `minutatESotme` me ndihmësit e saj te `ndihmese.ts` |
+| ekranet | `src/bota/`: `uraMendimet.ts`, `logjikaEMendimeve.ts`, `VendetNeListe.tsx` (të reja), `EkraniBota.tsx` i rishkruar pa shirit, kartë dhe butona; `src/ekranet/`: `Koka.tsx` me ✕, rreshti "Sot" te Rruga, Thesari i hapur te një vend, hapi 2 i hapave të parë |
+
+Eksportet (ndryshimet):
+- `src/bota/index.ts`: `EkraniBota` me `PropsEkraniBota` të reja (`teDhenat`, `trupi`, `ideteGjithsej`, `aktiv`, `neSkene`, `mbuluar`, `ngritja`, `boja`, `figura`, `ngjarja`, `onNgjarja`, `dridhjet`, `diag`, `onGuri`, `onHap`, `onDrita`), `ngritjaEFigures`, `trupiIFigures` dhe llojet `TeDhenatEFigures`, `TrupiIFigures`, `VeprimiIFigures`, `PasKremtimit`.
+- `src/ekranet/index.ts`: `Koka`; `EkraniRruga` merr `sot`, `sotPret`, `onSot`; `EkraniSot` merr `mbrapaTe`; `EkraniThesari` merr `vendi`.
+
+Rregullat:
+74. Mbi figurë nuk rri asnjë menu: as shirit, as kartë, as buton i aplikacionit. Vendet dalin nga figura; drita mbi kokë është butoni i dukshëm i gjestit (rregulli 4) dhe nuk hiqet kurrë kur mendimet janë brenda, as kur sillen fjalitë.
+75. Çdo vend hapet te `FletaEVendit` me `Koka`: ✕ kthen gjithmonë te figura, shigjeta del vetëm në një vend brenda një vendi. Leximi është i vetmi ekran i plotë.
+76. Biblioteka shembull, lexuesi dhe fletët e vetë skenës nuk hapen nga asnjë rrugë. Klikimet te mendimet ndalen gjithmonë para se t'i marrë skena; te emrat ndalet prekja që hap vendin (e dyta, ose e para me lëvizje të reduktuar).
+77. Fjalitë, titujt dhe numrat e lexuesit hyjnë në faqen e skenës vetëm si tekst dhe vetëm në kujtesën e saj, kurrë në ruajtjen e faqes. Faqja i merr sërish pas çdo nisjeje. E vetmja gjë që ruan ura e mendimeve është "u panë një herë" (`ngjyhja.ura.mendimet`).
+78. Në qiell rri më së shumti një fjali. Një qiell bosh është gjendja e zakonshme: asnjë fjali nuk shpiket për ta mbushur, asnjë nuk qorton.
+79. Kur figura nuk i jep dot vendet (po ngarkohet, pa 3D, gabim, lexues ekrani), i jep lista e thjeshtë me të njëjtët emra. Askush nuk pret skenën që të lexojë.
+80. Butoni mbrapa i Android-it shkon një hap drejt figurës: fleta brenda vendit, vendi, mendimet ose fjalitë që janë jashtë, dhe vetëm pastaj aplikacioni mbyllet.
+81. Koha e një gjesti matet me orën e vetë ngjarjes (`e.timeStamp`), kurrë me orën e kuadrit (mësimi 98). Ajo që premtohet me fjalë gjatë gjestit dhe ajo që bën lëshimi vendosen nga i njëjti kusht.
+82. Një vlerë e animuar ka një pronar në një kohë. Kur dy pjesë lëvizin të njëjtën (`y` e fletës dhe ngritja e hapave të parë), e dyta nis vetëm pasi e para ka mbaruar (`onIku`).
+83. Faqja e skenës nuk vendos për telefonin: dridhjet e saj janë të heshtura (rregulli 49), kthimi nuk kalon nga historia e faqes, dhe rinisjen e bën gjithmonë app-i, edhe kur telefoni merr grafikën.

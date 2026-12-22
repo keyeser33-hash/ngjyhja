@@ -270,6 +270,10 @@ describe('lexoNgaUra', () => {
     expect(lexoNgaUra({ t: 'rinis' })).toEqual({ lloji: 'rinis' });
   });
 
+  test('reads the notice that a restart is on its way, sent before the restart itself', () => {
+    expect(lexoNgaUra('{"t":"rinis-pret"}')).toEqual({ lloji: 'rinis-pret' });
+  });
+
   test('reads a typed scene message as a mesazh', () => {
     expect(lexoNgaUra('{"t":"gati","varianti":"plote"}')).toEqual({ lloji: 'mesazh', m: { t: 'gati', varianti: 'plote' } });
   });

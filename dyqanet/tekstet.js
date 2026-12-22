@@ -6,6 +6,8 @@ const PERSHKRIMI_SQ = `Ngjyhja është për ata që duan t’u mbetet diçka nga
 
 Hap librin tënd dhe lexo. Kur një fjali të prek, zgjidhe dhe vendose te Koka, Zemra, Barku ose Duart. Çdo fjali lëshon një pikë bojë në figurën tënde, që rri ulur mbi ujë. Sa më shumë ide kap, aq më shumë ngjyrë merr figura.
 
+Nuk ka menu. Rrëshqit lart mbi figurë dhe vendet dalin nga koka e saj: rruga, biblioteka, libri që po lexon, thesari i ideve.
+
 KATËR VENDE PËR IDETË
 • Koka: qetësia
 • Zemra: bukuria
@@ -41,6 +43,8 @@ Kujtesa ditore dhe tingulli i figurës janë të fikur derisa t’i ndezësh ti.
 const PERSHKRIMI_EN = `Ngjyhja is a reading companion for people who want something to stay with them from the books they read. The app is in Albanian.
 
 Open your own book and read. When a sentence moves you, select it and place it in one of four places: Head, Heart, Gut or Hands. Each sentence releases a drop of ink into your figure, seated above the water. The more ideas you keep, the more colour it takes on.
+
+There is no menu. Swipe up on the figure and the places come out of its head: your path, the library, the book you are reading, your treasury of ideas.
 
 FOUR PLACES FOR IDEAS
 • Koka (Head): calm
@@ -82,10 +86,11 @@ const SHENIME_PER_RISHIKIMIN = `The app is in Albanian. No account or sign-in is
 
 A short tour:
 1. First launch shows four short steps. "Kapërce" skips them.
-2. "Biblioteka", in the bar at the bottom, is the library. The + at the top adds a PDF or EPUB from the phone; "Libra falas" lists public domain books, for example "Bagëti e Bujqësija" by Naim Frashëri. "Shkarko" downloads one.
-3. In a book, press and hold a word, then drag the handles to cover a sentence. A small bar appears with four colours: Koka (Head), Zemra (Heart), Barku (Gut), Duart (Hands). One tap keeps the sentence there.
-4. Go back: the figure on the first screen takes that colour. "Thesari" lists the kept ideas; the three dots beside one offer "Ktheje në veprim" (turn it into an action), and "Rruga" lists those actions by book. "Sot" is today: a kept idea comes back there from the next day.
-5. The gear opens "Cilësimet" (Settings): reading goal, daily reminder, backup, privacy policy.
+2. The first screen is the figure alone; it has no menu. Swipe up on it, or tap the small light above its head, and five names appear: "Rruga", "Biblioteka", the current book, "Thesari" and "Cilësimet". The book opens the reader; the others open as a sheet, closed with the X or a tap on the figure. On an empty shelf the middle name is "Shto librin e parë" (add the first book) and opens the library.
+3. "Biblioteka" is the library. The + at the top adds a PDF or EPUB from the phone; "Libra falas" lists public domain books, for example "Bagëti e Bujqësija" by Naim Frashëri. "Shkarko" downloads one.
+4. In a book, press and hold a word, then drag the handles to cover a sentence. A small bar appears with four colours: Koka (Head), Zemra (Heart), Barku (Gut), Duart (Hands). One tap keeps the sentence there.
+5. Go back: the figure takes that colour, and a tap on that part of its body shows the sentence. "Thesari" lists the kept ideas; the three dots beside one offer "Ktheje në veprim" (turn it into an action), and "Rruga" lists those actions by book. Its first row, "Sot", is today: a kept idea comes back there from the next day, and stands in the sky above the figure.
+6. "Cilësimet" is Settings: reading goal, daily reminder, backup, privacy policy.
 
 The 3D figure is drawn on the device from files inside the app and works offline. The app goes online only when the person searches for or downloads a public domain book (gutendex.com, www.gutenberg.org, wikisource.org, ws-export.wmcloud.org). Notifications are local; there are no push notifications, purchases, ads or analytics.`;
 
@@ -100,7 +105,7 @@ module.exports = {
     pershkrimi: `${PERSHKRIMI_SQ}\n\n${NE_ANGLISHT_SHKURT}`,
     kategorite: ['BOOKS', 'EDUCATION'],
     // What is new, one line per version sent to the store. Apple does not show it for the very first one.
-    risite: { '1.4.0': 'Versioni i parë i Ngjyhjes.' },
+    risite: { '1.5.0': 'Versioni i parë i Ngjyhjes.' },
     shenime: SHENIME_PER_RISHIKIMIN,
   },
   google: {

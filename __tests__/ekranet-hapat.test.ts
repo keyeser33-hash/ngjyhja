@@ -1,7 +1,7 @@
-import { EMRAT_E_ANEVE } from '../src/kontrata/navigimi';
+import { MENDIMET } from '../src/kontrata/mesazhet';
 import { NGJYRA } from '../src/kontrata/tema';
 import {
-  NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_NE_SHIRIT, etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, type Hapi,
+  NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_NGA_KOKA, etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, type Hapi,
 } from '../src/ekranet/logjikaEHapave';
 import { PA_SKEDAR, etiketaEPaSkedar, mundetTeShkarkohetPerseri, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit } from '../src/ekranet/logjikaEBibliotekes';
 import type { Liber } from '../src/kontrata/modeli';
@@ -26,19 +26,30 @@ describe('hapat e parë', () => {
     expect(mbrapaNeHapa(4)).toEqual({ lloji: 'kthe', hapi: 3 });
   });
   it('says each step aloud with its number', () => {
-    expect(njoftimIHapit(2)).toBe('Hapi 2 nga 4. Katër vende poshtë saj.');
+    expect(njoftimIHapit(2)).toBe('Hapi 2 nga 4. Vendet dalin nga koka.');
     expect(etiketaEPikave(1)).toBe('Hapi 1 nga 4');
   });
   it('shows the four places of ink with the colours of the figure', () => {
     expect(PIKAT_E_BOJES.map((b) => b.emri)).toEqual(['Koka', 'Zemra', 'Barku', 'Duart']);
     expect(PIKAT_E_BOJES.map((b) => b.ngjyra)).toEqual([NGJYRA.koka, NGJYRA.zemra, NGJYRA.barku, NGJYRA.duart]);
   });
-  it('names the four places in the order of the bar under the figure, as the bar names them', () => {
-    expect(VENDET_NE_SHIRIT.map((v) => v.ana)).toEqual(['sot', 'thesari', 'rruga', 'biblioteka']);
-    for (const v of VENDET_NE_SHIRIT) { expect(v.emri).toBe(EMRAT_E_ANEVE[v.ana]); expect(v.pershkrimi.length).toBeGreaterThan(0); }
+  it('the five thoughts over the head are the five places of the scene, in the scene\'s order (rruga, biblioteka, libri, thesari, cilesimet)', () => {
+    expect(VENDET_NGA_KOKA).toHaveLength(MENDIMET.length);
+    expect(VENDET_NGA_KOKA.map((v) => v.emri)).toEqual(['Rruga', 'Biblioteka', 'Libri yt', 'Thesari', 'Cilësimet']);
+    expect(VENDET_NGA_KOKA.map((v) => v.ikona)).toEqual(['rruga', 'biblioteka', 'libri', 'thesari', 'ingranazhi']);
   });
-  it('no step still speaks of places around the figure (they stand in the bar)', () => {
-    for (const t of [...Object.values(TITUJT_E_HAPAVE), ...Object.values(TEKSTET_E_HAPAVE)]) expect(t).not.toMatch(/rreth/);
+  it('each thought says in a few words what it holds', () => {
+    for (const v of VENDET_NGA_KOKA) expect(v.pershkrimi.length).toBeGreaterThan(0);
+  });
+  it('the step texts do not speak of places around the figure or of a bar under it (the bar is gone)', () => {
+    for (const t of [...Object.values(TITUJT_E_HAPAVE), ...Object.values(TEKSTET_E_HAPAVE)]) {
+      expect(t).not.toMatch(/rreth/);
+      expect(t).not.toMatch(/shirit/i);
+    }
+  });
+  it('step 2 says the places come out of the head, which is where the thoughts stand', () => {
+    expect(TITUJT_E_HAPAVE[2]).toMatch(/koka/i);
+    expect(TEKSTET_E_HAPAVE[2]).toMatch(/kokë/);
   });
 });
 

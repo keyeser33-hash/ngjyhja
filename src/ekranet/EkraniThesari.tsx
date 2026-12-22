@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar } from '../kontrata/depo';
+import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
@@ -33,16 +35,25 @@ const FILTRAT: readonly { f: FiltriThesarit; emri: string }[] = [
   ...VENDET.map((v) => ({ f: v.vendi as FiltriThesarit, emri: v.emri })),
 ];
 
-export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onBiblioteka: () => void }): JSX.Element {
-  const { depo, onHapTe, onMbrapa, onBiblioteka } = p;
+export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onBiblioteka: () => void; /** The place whose sentences show now, so a return from a book finds the same ones. */ onVendi?: (vendi: Vendi | null) => void; /** Opened from a place of the body: only the sentences that live there, until another filter is chosen. */ vendi?: Vendi }): JSX.Element {
+  const { depo, onHapTe, onMbrapa, onBiblioteka, onVendi } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
-  const [filtri, setFiltri] = useState<FiltriThesarit>('te-gjitha');
+  const [filtri, setFiltri] = useState<FiltriThesarit>(p.vendi ?? 'te-gjitha');
   const [fleta, setFleta] = useState<FletaThesarit | null>(null);
   const [shenimi, setShenimi] = useState('');
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   const [gabimiIFletes, setGabimiIFletes] = useState<string | null>(null);
   const [veprimIde, setVeprimIde] = useState<Ide | null>(null);
+  /** Opened at one place: the row of filters starts at the chosen one, which may stand beyond the edge of the screen. */
+  const filtratRef = useRef<ScrollViewInstance>(null);
+  const teFiltriNjeHere = useRef(false); // once: a chip changes its width when another is chosen, and the row must not jump back to it
+  const teFiltri = (e: LayoutChangeEvent) => {
+    if (teFiltriNjeHere.current) return;
+    teFiltriNjeHere.current = true;
+    filtratRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - HAPESIRA.xxl), animated: false });
+  };
+  useEffect(() => { onVendi?.(filtri === 'te-gjitha' ? null : filtri); }, [filtri, onVendi]);
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
   /** Set synchronously (lesson 18): a second tap before the next render does nothing. */
@@ -136,9 +147,11 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Thesari…" sa={5} /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_NGARKIMI} onProvo={() => void ngarko(true)} neQender />}
         {pjesaPas && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtratRrjedha} contentContainerStyle={s.filtrat} accessibilityRole="tablist">
+          <ScrollView ref={filtratRef} horizontal showsHorizontalScrollIndicator={false} style={s.filtratRrjedha} contentContainerStyle={s.filtrat} accessibilityRole="tablist">
             {FILTRAT.map(({ f, emri }) => (
-              <Cipa key={f} roli="tab" tekst={`${emri} · ${numrat[f]}`} etiketa={`Filtri ${emri}, ${numrat[f]}`} zgjedhur={f === filtri} onPress={() => setFiltri(f)} boja={f === 'te-gjitha' ? undefined : NGJYRA_E_VENDIT[f]} />
+              <View key={f} onLayout={f === p.vendi ? teFiltri : undefined}>
+                <Cipa roli="tab" tekst={`${emri} · ${numrat[f]}`} etiketa={`Filtri ${emri}, ${numrat[f]}`} zgjedhur={f === filtri} onPress={() => setFiltri(f)} boja={f === 'te-gjitha' ? undefined : NGJYRA_E_VENDIT[f]} />
+              </View>
             ))}
           </ScrollView>
         )}

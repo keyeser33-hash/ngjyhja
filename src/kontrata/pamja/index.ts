@@ -1,3 +1,5 @@
 export { Ikona, PikaEBojes } from './ikonat';
 export type { EmriIIkones } from './ikonat';
+export { FletaEVendit, LARTESIA_E_DOREZES, PJESA_E_GJYSMES, pasTerheqjes, useFletaEVendit, vendetEFletes } from './fletaEVendit';
+export type { GjendjaEFletes } from './fletaEVendit';
 export { Butoni, ButonIkone, Celesi, Cifti, Cipa, Fleta, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, VijaEEcurise, faqja } from './pjeset';

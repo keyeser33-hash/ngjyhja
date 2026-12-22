@@ -42,7 +42,7 @@ async function lexoSkenen(): Promise<string> {
 
 const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
-export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProps): ReactElement {
+export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
   const wv = useRef<WebViewMe>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [nr, setNr] = useState(0);
@@ -67,8 +67,8 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
   const kurMesazh = useCallback((e: WebViewMessageEvent) => {
     const r = lexoNgaUra(e.nativeEvent.data);
     if (!r) return;
-    if (r.lloji === 'rinis') { onRinis(); setNr((n) => n + 1); } else if (r.lloji === 'numri') onBoja(r.boja); else onMesazh(r.m);
-  }, [onMesazh, onBoja, onRinis]);
+    if (r.lloji === 'rinis') { onRinis(); setNr((n) => n + 1); } else if (r.lloji === 'rinis-pret') onRinisPret(); else if (r.lloji === 'numri') onBoja(r.boja); else onMesazh(r.m);
+  }, [onMesazh, onBoja, onRinis, onRinisPret]);
 
   const kurGabim = useCallback((hollesi: unknown) => {
     console.warn('Gabim në WebView:', hollesi);
@@ -98,6 +98,8 @@ export function SkenaBota({ ref, onMesazh, onBoja, onRinis, onGabim }: SkenaProp
       allowsInlineMediaPlayback
       // The figure's sound (off until the user turns it on) must start without a touch on the page.
       mediaPlaybackRequiresUserAction={false}
+      // The page takes the phone's text size from the app (`perpara.shkalla`), the same on both systems and with a limit; Android would add its own on top.
+      textZoom={100}
       scrollEnabled={false}
       bounces={false}
       overScrollMode="never"

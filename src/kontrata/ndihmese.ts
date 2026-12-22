@@ -1,5 +1,5 @@
 // Contract: small pure helpers every folder needs. Owner: orchestrator. Folders import these instead of keeping their own copies.
-import { HAPAT_E_RIKUJTIMIT, type Kur, type LlojiLibrit, type Rikujtim } from './modeli';
+import { HAPAT_E_RIKUJTIMIT, type Kur, type LlojiLibrit, type Rikujtim, type Seanca } from './modeli';
 import type { Boja, Vendi } from './mesazhet';
 
 /** Clamp to 0..1; anything that is not a finite number becomes 0. */
@@ -79,6 +79,31 @@ export function ditaVendore(kur: Date | Kur): string {
   const d = typeof kur === 'string' ? new Date(kur) : kur;
   const m = d.getMonth() + 1, dd = d.getDate();
   return `${d.getFullYear()}-${m < 10 ? '0' : ''}${m}-${dd < 10 ? '0' : ''}${dd}`;
+}
+
+// ---- Reading time from the stored sessions (Sot, Historia and the thought "Rruga" say the same number)
+
+/** Active seconds per local day ("YYYY-MM-DD"), by the day a session ended. Bad numbers and bad dates are skipped. */
+export function sekondatSipasDites(seancat: readonly Seanca[]): Record<string, number> {
+  const r: Record<string, number> = {};
+  for (const s of seancat) {
+    const t = new Date(s.mbaroi);
+    if (!Number.isFinite(t.getTime())) continue;
+    const sek = typeof s.sekonda === 'number' && Number.isFinite(s.sekonda) && s.sekonda > 0 ? s.sekonda : 0;
+    const d = ditaVendore(t);
+    r[d] = (r[d] ?? 0) + sek;
+  }
+  return r;
+}
+
+/** Whole minutes (rounded down) from seconds. */
+export function minutatNgaSekondat(sek: number): number {
+  return typeof sek === 'number' && Number.isFinite(sek) && sek > 0 ? Math.floor(sek / 60) : 0;
+}
+
+/** Minutes read on the local day of `tani`. */
+export function minutatESotme(seancat: readonly Seanca[], tani: Date): number {
+  return minutatNgaSekondat(sekondatSipasDites(seancat)[ditaVendore(tani)] ?? 0);
 }
 
 // ---- Phase 4: soft deadlines, always the end of a local day
