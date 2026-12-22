@@ -22,7 +22,8 @@ describe('the shelf', () => {
     expect(gjendjaNeRaft(lib('a', poz(0.38)))).toEqual({ tekst: '38%', lexuar: false });
     expect(gjendjaNeRaft(lib('a', poz(0.99), { mbaruar: FUNDI }))).toEqual({ tekst: 'I lexuar', lexuar: true });
     expect(gjendjaNeRaft(lib('a', poz(0.4), { skedari: null }))).toEqual({ tekst: 'Pa skedar', lexuar: false });
-    expect(etiketaNeRaft(lib('Hija', null))).toBe('Hap «Hija», pa nisur');
+    expect(etiketaNeRaft(lib('Hija', null, { autori: null }))).toBe('Hap «Hija», pa nisur');
+    expect(etiketaNeRaft(lib('Hija', poz(0.38), { autori: ' Musine Kokalari ' }))).toBe('Hap «Hija», Musine Kokalari, 38%');
   });
   test('how many books', () => {
     expect(sasiaELibrave(1)).toBe('1 libër');

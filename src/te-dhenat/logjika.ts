@@ -186,7 +186,7 @@ export function kufizoCilesimet(c: Partial<CilesimetLeximit> | null | undefined)
 
 /** Reads the stored settings text; anything missing or damaged gives the defaults. */
 export function pareCilesimet(tekst: string | null | undefined): CilesimetLeximit {
-  if (!tekst) return { ...CILESIMET_BAZE };
+  if (!tekst) return { ...CILESIMET_BAZE, paZgjedhur: true };
   try { return kufizoCilesimet(JSON.parse(tekst) as Partial<CilesimetLeximit>); } catch { return { ...CILESIMET_BAZE }; }
 }
 

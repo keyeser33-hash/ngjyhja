@@ -1,6 +1,6 @@
 // The thoughts part of the bridge (uraMendimet.ts) run in a page against a stand-in for the scene's DOM: the five thoughts, the sentence in the
 // sky, the reader's words under the body, the light, the long stroke, the first-time introduction, what the page keeps, and the script's syntax.
-import { BAZA_URL, CELESAT, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from '../src/bota/ura';
+import { BAZA_URL, CELESAT, HUMBJA_E_RE_MS, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from '../src/bota/ura';
 import { CELESI_I_NJOHJES, GJATESIA_E_RRESHQITJES_TE_LIBRI, PRITJA_E_NJOHJES_MS, QENDRIMI_TE_LIBRI_MS } from '../src/bota/uraMendimet';
 import { MENDIMET } from '../src/kontrata/mesazhet';
 import type { EmriIMendimit, Mendimi, MesazhPerSkenen, Vendi, VendiITrupit } from '../src/kontrata/mesazhet';
@@ -211,19 +211,22 @@ describe('the thoughts in a page', () => {
     expect(window.__xss).toBeUndefined();
   });
 
-  test('before the app has said anything the page writes nothing: the names, counts and sky stay as they are', () => {
+  test('before the app has said anything the page writes nothing: the names and the sky stay as they are, and no count stands beside a name', () => {
     nis();
     tick(100);
     expect(obj(0).querySelector('.nm')!.textContent).toBe('Rruga');
     expect(obj(0).getAttribute('aria-label')).toBeNull();
-    expect(Array.from(document.querySelectorAll('#tags .tag b em')).map((e) => e.textContent)).toEqual(['0', '0', '0', '0']);
+    expect(Array.from(document.querySelectorAll('#tags .tag b em')).map((e) => e.textContent)).toEqual(['', '', '', '']);
     expect(qiell().classList.contains('ngj-fsheh')).toBe(true);
   });
 
-  test('the counts on the names show the places\' sentences; a NaN count is none', () => {
+  test('the counts on the names show the places\' sentences, and nothing before they are known; a NaN count is none', async () => {
     pret();
     const numrat = () => Array.from(document.querySelectorAll('#tags .tag b em')).map((e) => e.textContent);
-    expect(numrat()).toEqual(['0', '0', '0', '0']);
+    expect(numrat()).toEqual(['', '', '', '']); // the scene's drops of ink are not the reader's count: nothing stands there until it is known
+    document.querySelector('#tags .tag b em')!.textContent = '8'; // the scene writes its own count again
+    await Promise.resolve();
+    expect(numrat()[0]).toBe('');
     trupi();
     expect(numrat()).toEqual(['2', '0', '1', '0']);
     dergoNgaApp({ t: 'trupi', vendet: { ...VENDET_E_PARA, koka: { ...VENDET_E_PARA.koka, numri: NaN } } });
@@ -461,6 +464,20 @@ describe('the long stroke up', () => {
     expect(obj(2).querySelector('.nm')!.textContent).toBe('Libri');
   });
 
+  test('what the words promise, letting go does: they come only once the pause is long enough', () => {
+    for (const pas of [0, 20, 60, QENDRIMI_TE_LIBRI_MS - 10, QENDRIMI_TE_LIBRI_MS, QENDRIMI_TE_LIBRI_MS + 30]) {
+      pret();
+      punter('pointerdown', 200, 700, 1000);
+      punter('pointermove', 200, 700 - (PRAGU() + 20), 1010);            // quick
+      punter('pointermove', 200, 700 - (PRAGU() + 22), 1100);            // slow from here on
+      punter('pointermove', 200, 700 - (PRAGU() + 23), 1100 + pas);
+      const premtuar = app().classList.contains('ngj-liber');
+      punter('pointerup', 200, 700 - (PRAGU() + 23), 1100 + pas + 2);
+      if (premtuar) expect(llojet('hap')).toEqual([{ t: 'hap', cka: 'libri' }]);
+      expect(premtuar).toBe(pas >= QENDRIMI_TE_LIBRI_MS);
+    }
+  });
+
   // A finger on the way up: `px` in `ms`, one event every 16 ms, as a phone sends them.
   const ngjit = (px: number, ms: number): number => {
     punter('pointerdown', 200, 700, 1000);
@@ -534,7 +551,7 @@ describe('the long stroke up', () => {
 
 describe('the figure going back and the first-time introduction', () => {
   test('when the figure is not in front, everything hides and what is out closes', () => {
-    pret();
+    pret(); trupi();
     klik(drita());
     klik(tagu(0));
     tick(100);
@@ -547,7 +564,7 @@ describe('the figure going back and the first-time introduction', () => {
   });
 
   test('the back button (pusho) puts the thoughts and the sentences away, and nothing is out afterwards', () => {
-    pret();
+    pret(); trupi();
     klik(drita());
     klik(tagu(0));
     tick(100);
@@ -689,14 +706,48 @@ describe('what the page may not do by itself', () => {
     expect(localStorage.getItem(CELESAT.lehte)).toBeNull();
   });
 
-  test('the second time in one day it comes back light; a page already light is left to the scene', () => {
+  test('the second time in one day it comes back light', () => {
     pret();
     localStorage.setItem(CELESAT.humbja, new Date().toDateString());
     humb();
     expect(localStorage.getItem(CELESAT.lehte)).toBe('1');
-    mesazhet = [];
-    expect(humb()).toHaveBeenCalledTimes(1);
-    expect(llojet('rinis-pret')).toEqual([]);
+    jest.advanceTimersByTime(250);
+    expect(llojet('rinis')).toHaveLength(1);
+  });
+
+  test('the light version comes back the same way; losing the graphics again within a minute it gives way to the list', () => {
+    pret();
+    localStorage.setItem(CELESAT.lehte, '1');
+    expect(humb()).not.toHaveBeenCalled(); // the scene would wait for the phone and draw one empty colour
+    jest.advanceTimersByTime(250);
+    expect(llojet('rinis')).toHaveLength(1);
+    expect(llojet('gabim')).toEqual([]);
+
+    // the next page, half a minute later
+    const u = localStorage.getItem(CELESAT.humbjaMs) as string;
+    pret();
+    localStorage.setItem(CELESAT.lehte, '1'); localStorage.setItem(CELESAT.humbjaMs, u);
+    jest.advanceTimersByTime(30_000);
+    humb();
+    jest.advanceTimersByTime(300);
+    expect(llojet('rinis')).toEqual([]);
+    expect(mesazhet.filter((m) => m.t === 'rinis-pret' || m.t === 'gabim').map((m) => m.t)).toEqual(['rinis-pret', 'gabim']); // covered first, so the app hears an error of a figure that is opening
+  });
+
+  test('losing it once more after a long while is a new start, not an error', () => {
+    pret();
+    localStorage.setItem(CELESAT.lehte, '1'); localStorage.setItem(CELESAT.humbjaMs, String(Date.now() - HUMBJA_E_RE_MS - 1));
+    humb();
+    jest.advanceTimersByTime(250);
+    expect(llojet('gabim')).toEqual([]);
+    expect(llojet('rinis')).toHaveLength(1);
+  });
+
+  test('without the reader\'s sentences no empty words circle: the touch goes to the app, which says what is wrong', () => {
+    pret();
+    klik(tagu(1));
+    expect(sceneTag).toEqual([]);
+    expect(llojet('hap')).toEqual([{ t: 'hap', cka: 'zemra' }]);
   });
 });
 

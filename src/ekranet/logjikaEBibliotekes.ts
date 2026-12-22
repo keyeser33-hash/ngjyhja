@@ -20,13 +20,10 @@ export function etiketaEPaSkedar(titulli: string): string {
   return `«${titulli}», pa skedar. Hap veprimet për ta shtuar.`;
 }
 
-/** Said aloud when a late result arrives (lesson 45). `mesazhi` null means it worked. */
-export function njoftimIShkarkimitPerseri(titulli: string, mesazhi: string | null): string {
-  return mesazhi === null ? `«${titulli}» u shkarkua dhe është gati.` : `«${titulli}» nuk u shkarkua. ${mesazhi}`;
-}
-export function njoftimIZgjedhjesSeSkedarit(titulli: string, mesazhi: string | null): string {
-  return mesazhi === null ? `Skedari u shtua te «${titulli}».` : mesazhi;
-}
+/** Said aloud when it worked (rule 84); a failure is said by the message that shows it. */
+export function njoftimIShkarkimitPerseri(titulli: string): string { return `«${titulli}» u shkarkua dhe është gati.`; }
+export function njoftimIZgjedhjesSeSkedarit(titulli: string): string { return `Skedari u shtua te «${titulli}».`; }
+export function njoftimIHeqjesNgaRafti(titulli: string): string { return `«${titulli}» u hoq nga rafti.`; }
 
 /** The book in hand: the first of the list (newest reading first) that has been started, is not finished and can be opened. Its index, or
  *  null when there is none. */
@@ -42,9 +39,10 @@ export function gjendjaNeRaft(x: LiberNeRaft): { tekst: string; lexuar: boolean 
   return { tekst: x.pozicioni === null ? 'Pa nisur' : perqindjaPerKarten(x.pozicioni), lexuar: false };
 }
 
-/** What the screen reader hears on a bottle. */
+/** What the screen reader hears on a bottle: also the author, which tells two books of the same name apart. */
 export function etiketaNeRaft(x: LiberNeRaft): string {
-  return eshtePaSkedar(x.liber) ? etiketaEPaSkedar(x.liber.titulli) : `Hap «${x.liber.titulli}», ${gjendjaNeRaft(x).tekst.toLowerCase()}`;
+  if (eshtePaSkedar(x.liber)) return etiketaEPaSkedar(x.liber.titulli);
+  return [`Hap «${x.liber.titulli}»`, x.liber.autori?.trim(), gjendjaNeRaft(x).tekst.toLowerCase()].filter(Boolean).join(', ');
 }
 
 export function sasiaELibrave(n: number): string { return n === 1 ? '1 libër' : `${n} libra`; }

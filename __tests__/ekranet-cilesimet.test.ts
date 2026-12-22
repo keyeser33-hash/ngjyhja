@@ -16,10 +16,10 @@ describe('numriMeEmrin', () => {
 
 describe('rreshtatERikthimit', () => {
   it('lists every count with the right form', () => {
-    expect(rreshtatERikthimit(p({ libra: 3, idete: 41, planet: 6, seancat: 28, vazot: 2 }))).toEqual(['U shtuan 3 libra, 41 ide, 6 veprime, 28 seanca, 2 vazo.']);
+    expect(rreshtatERikthimit(p({ libra: 3, idete: 41, planet: 6, seancat: 28, vazot: 2 }))).toEqual(['U shtuan 3 libra, 41 ide, 6 veprime, 28 seanca, 2 vende në plan.']);
   });
   it('uses the singular everywhere', () => {
-    expect(rreshtatERikthimit(p({ libra: 1, idete: 1, planet: 1, seancat: 1, vazot: 1 }))).toEqual(['U shtuan 1 libër, 1 ide, 1 veprim, 1 seancë, 1 vazo.']);
+    expect(rreshtatERikthimit(p({ libra: 1, idete: 1, planet: 1, seancat: 1, vazot: 1 }))).toEqual(['U shtuan 1 libër, 1 ide, 1 veprim, 1 seancë, 1 vend në plan.']);
   });
   it('leaves out zero counts', () => {
     expect(rreshtatERikthimit(p({ idete: 2, seancat: 5 }))).toEqual(['U shtuan 2 ide, 5 seanca.']);
@@ -34,7 +34,7 @@ describe('rreshtatERikthimit', () => {
     expect(rreshtatERikthimit(p({ libra: 3 }))).toHaveLength(1);
   });
   it('mentions skipped rows without alarm', () => {
-    expect(rreshtatERikthimit(p({ idete: 1, teAnashkaluara: 2 }))).toEqual(['U shtuan 1 ide.', '2 rreshta të dëmtuar u lanë jashtë.']);
+    expect(rreshtatERikthimit(p({ idete: 1, teAnashkaluara: 2 }))).toEqual(['U shtua 1 ide.', '2 rreshta të dëmtuar u lanë jashtë.']);
     expect(rreshtatERikthimit(p({ idete: 1, teAnashkaluara: 1 }))[1]).toBe('1 rresht i dëmtuar u la jashtë.');
   });
 });
@@ -58,12 +58,12 @@ describe('fjaliaEKujteses', () => {
 
 describe('vazot me vend', () => {
   it('thotë një rresht të vetën, jo si dëm', () => {
-    expect(rreshtatERikthimit(p({ vazot: 1, vazotMeVend: 1 }))).toEqual(['U shtuan 1 vazo.', '1 libër e kishte tashmë vendin në plan; u la ashtu.']);
+    expect(rreshtatERikthimit(p({ vazot: 1, vazotMeVend: 1 }))).toEqual(['U shtua 1 vend në plan.', '1 libër e kishte tashmë vendin në plan; u la ashtu.']);
     expect(rreshtatERikthimit(p({ vazotMeVend: 3 }))).toEqual([ASGJE_E_RE, '3 libra e kishin tashmë vendin në plan; u lanë ashtu.']);
   });
   it('vihet para rreshtave të dëmtuar dhe i mban të ndarë', () => {
     const r = rreshtatERikthimit(p({ idete: 1, vazotMeVend: 2, teAnashkaluara: 1 }));
-    expect(r).toEqual(['U shtuan 1 ide.', '2 libra e kishin tashmë vendin në plan; u lanë ashtu.', '1 rresht i dëmtuar u la jashtë.']);
+    expect(r).toEqual(['U shtua 1 ide.', '2 libra e kishin tashmë vendin në plan; u lanë ashtu.', '1 rresht i dëmtuar u la jashtë.']);
   });
   it('zero nuk shfaqet', () => {
     expect(rreshtatERikthimit(p({ idete: 1 }))).toHaveLength(1);

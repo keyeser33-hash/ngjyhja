@@ -13,8 +13,8 @@ Plani i përgjigjet pyetjes "çfarë dua të rris dhe me cilët libra". Çdo lib
 ## Plani (ekrani)
 - Koka "Plani i zhvillimit", mbrapa te Biblioteka.
 - **Për ty** (deri në 3 karta, vetëm kur ka diçka të vërtetë për të thënë; çdo kartë thotë pse):
-  1. Fusha me më shumë ide të kapura (ideja → libri → vazoja e tij): "Mendja ka 12 ide nga librat e tu." Pastaj: libri në lexim aty ("Vazhdo «X»"), ose libri i radhës ("Libri i radhës: «Y»"), ose një libër falas i rraftit të kuruar që i përket asaj fushe dhe s'është ende në plan ("Një libër falas për Mendjen: «Meditations»").
-  2. Ftesa e drerit: një fushë me libra ku s'ke lexuar prej 21 ditësh: "Trupi të pret. Ke lexuar aty për herë të fundit më 3 nën." Pa fjalë faji.
+  1. Fusha me më shumë ide të kapura (ideja → libri → vazoja e tij): "Te Mendja ke 12 ide nga librat e tu." Pastaj: libri në lexim aty ("Vazhdo «X»"), ose libri i radhës ("Libri i radhës: «Y»"), ose një libër falas i rraftit të kuruar që i përket asaj fushe dhe s'është ende në plan ("Një libër falas për Mendjen: «Meditations»").
+  2. Ftesa e drerit: një fushë me libra ku s'ke lexuar prej 21 ditësh: "Fusha Trupi të pret. Ke lexuar aty për herë të fundit më 3 nën." Pa fjalë faji.
   3. Kur plani është bosh: "Fillo me një fushë" dhe një libër falas për Mendjen.
 - **Fushat**, një rresht për secilën, nga poshtë lart si te kodra: emri (serif), "3 libra · 1 në lexim · 2 të lexuar", një shirit i hollë me pjesën e lexuar. Fushat në mjegull janë të zbehta me "Në mjegull · hapet me librin e parë"; hapen sapo kanë një vazo dhe nuk mbyllen më.
 

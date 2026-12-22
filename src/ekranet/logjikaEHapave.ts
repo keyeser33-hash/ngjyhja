@@ -12,7 +12,8 @@ export const TITUJT_E_HAPAVE: Record<Hapi, string> = {
   4: 'Libri i parë.',
 };
 
-/** Step 2 for someone who hears the screen: the figure is a list there. */
+/** Step 2 where the home is a list: for someone who hears the screen, and on a phone that does not show the figure. */
+export const TITULLI_I_LISTES = 'Vendet janë një listë.';
 export const VENDET_ME_ZE = 'Te ekrani i parë vendet janë një listë: libri, Rruga, Biblioteka, Thesari dhe Cilësimet. Fjalitë që kap i gjen te Thesari.';
 
 export const TEKSTET_E_HAPAVE: Record<1 | 2, string> = {
@@ -47,8 +48,9 @@ export function mbrapaNeHapa(h: Hapi): MbrapaNeHapa {
   return h > 1 ? { lloji: 'kthe', hapi: hapiMbrapa(h) } : { lloji: 'kapercen' };
 }
 
+export function titulliIHapit(h: Hapi, neListe = false): string { return h === 2 && neListe ? TITULLI_I_LISTES : TITUJT_E_HAPAVE[h]; }
 /** "Hapi 2 nga 4. Vendet dalin nga koka." Said when the step changes. */
-export function njoftimIHapit(h: Hapi): string {
-  return `Hapi ${h} nga ${NUMRI_I_HAPAVE}. ${TITUJT_E_HAPAVE[h]}`;
+export function njoftimIHapit(h: Hapi, neListe = false): string {
+  return `Hapi ${h} nga ${NUMRI_I_HAPAVE}. ${titulliIHapit(h, neListe)}`;
 }
 export function etiketaEPikave(h: Hapi): string { return `Hapi ${h} nga ${NUMRI_I_HAPAVE}`; }

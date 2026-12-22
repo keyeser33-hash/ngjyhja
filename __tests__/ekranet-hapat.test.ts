@@ -3,7 +3,7 @@ import { NGJYRA } from '../src/kontrata/tema';
 import {
   NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_NGA_KOKA, etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, type Hapi,
 } from '../src/ekranet/logjikaEHapave';
-import { PA_SKEDAR, etiketaEPaSkedar, mundetTeShkarkohetPerseri, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit } from '../src/ekranet/logjikaEBibliotekes';
+import { PA_SKEDAR, etiketaEPaSkedar, mundetTeShkarkohetPerseri, njoftimIHeqjesNgaRafti, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit } from '../src/ekranet/logjikaEBibliotekes';
 import type { Liber } from '../src/kontrata/modeli';
 
 const HAPAT: Hapi[] = [1, 2, 3, 4];
@@ -71,9 +71,8 @@ describe('libri pa skedar te Biblioteka', () => {
   it('words for the label and the late results', () => {
     expect(PA_SKEDAR).toBe('Pa skedar');
     expect(etiketaEPaSkedar('Meditations')).toContain('pa skedar');
-    expect(njoftimIShkarkimitPerseri('Meditations', null)).toContain('u shkarkua');
-    expect(njoftimIShkarkimitPerseri('Meditations', 'Lidhja dështoi.')).toBe('«Meditations» nuk u shkarkua. Lidhja dështoi.');
-    expect(njoftimIZgjedhjesSeSkedarit('Meditations', null)).toContain('Meditations');
-    expect(njoftimIZgjedhjesSeSkedarit('Meditations', 'Ky libër ishte PDF. Zgjidh skedarin PDF.')).toBe('Ky libër ishte PDF. Zgjidh skedarin PDF.');
+    expect(njoftimIShkarkimitPerseri('Meditations')).toBe('«Meditations» u shkarkua dhe është gati.');
+    expect(njoftimIZgjedhjesSeSkedarit('Meditations')).toBe('Skedari u shtua te «Meditations».');
+    expect(njoftimIHeqjesNgaRafti('Meditations')).toBe('«Meditations» u hoq nga rafti.');
   });
 });

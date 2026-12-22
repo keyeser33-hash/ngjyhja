@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { QELLIMI_BAZE, type Depo, type LiberNeRaft, type RikujtimetESotme } from '../kontrata/depo';
+import { useDitaERe } from '../kontrata/dita';
 import type { Id, Ide, Seanca } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { pasRikujtimit } from '../kontrata/ndihmese';
 import { Butoni, Cifti, Fleta, Gabimi, Grupi, Njoftimi, PikaEBojes, Pritja, Rresht, Seksion, VijaEEcurise, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, RREZE, SHKRONJA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Koka } from './Koka';
 import {
   FJALI_E_SHKURTER, GABIM_IDEJE, GABIM_LEXIMI, GABIM_QELLIMI, GABIM_RIKUJTIMI, GABIM_SOT, LIBER_I_HEQUR, diteRresht, etiketaEShtylles, ideaESotme,
-  lartesiaEShtylles, maksimumiIJaves, mbrapaNeQellim, minutatESotme, ngaPerSeancat, pasRikujtimitLista, perqindjaPerKarten, pjesaEQellimit, shtyllatEJaves,
+  lartesiaEShtylles, maksimumiIJaves, mbrapaNeQellim, minutatESotme, ngaPerSeancat, njoftimiPasRikujtimit, pasRikujtimitLista, perqindjaPerKarten, pjesaEQellimit, shtyllatEJaves,
   tekstiBoshIIdeve, tekstiDiteveRresht, tekstiQellimit, vendiPerRikujtim,
 } from './logjika';
 import { tekstiKohes } from './logjikaEHistorise';
@@ -59,20 +61,24 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
     }
   }, [depo]);
 
-  const ngarkoIdete = useCallback(async () => {
+  const ngarkoIdete = useCallback(async (): Promise<RikujtimetESotme | null> => {
     const nr = ++nrIdete.current;
     setIdete({ lloji: 'ngarkim' });
     try {
       const r = await depo.rikujtimet(new Date().toISOString());
-      if (gjalle.current && nr === nrIdete.current) setIdete({ lloji: 'gati', r });
+      if (!gjalle.current || nr !== nrIdete.current) return null;
+      setIdete({ lloji: 'gati', r });
+      return r;
     } catch (e) {
       console.warn('Idetë e sotme dështuan', e);
       if (gjalle.current && nr === nrIdete.current) setIdete({ lloji: 'gabim' });
+      return null;
     }
   }, [depo]);
 
   // The screen mounts on each visit, so this reloads every time it is shown.
   useEffect(() => { void ngarkoLeximin(); void ngarkoIdete(); }, [ngarkoLeximin, ngarkoIdete]);
+  useDitaERe(() => { void ngarkoLeximin(); void ngarkoIdete(); });
 
   const mbyllFleten = useCallback(() => {
     if (zeneRef.current) return;
@@ -123,7 +129,8 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       if (!gjalle.current) return;
       const mbetur = pasRikujtimitLista(idete.r, aktuale.ide.ide.id);
       if (mbetur.sot.length > 0) setIdete({ lloji: 'gati', r: mbetur });
-      else await ngarkoIdete(); // the next date may have changed
+      const tani = mbetur.sot.length > 0 ? mbetur : await ngarkoIdete(); // the next date may have changed
+      if (tani !== null) thuaj(njoftimiPasRikujtimit(tani)); // the button stays where it is while the sentence over it changes
     } catch (e) {
       console.warn('ruajRikujtimin dështoi', e);
       if (gjalle.current) setGabimiIRikujtimit(GABIM_RIKUJTIMI);

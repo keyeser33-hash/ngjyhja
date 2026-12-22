@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { type Depo, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo';
 import type { Id, Seanca } from '../kontrata/modeli';
 import { FUSHAT, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, type RaftiFalas } from '../kontrata/rafti';
 import { Butoni, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, VijaEEcurise, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, SHKRONJA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { Koka } from './Koka';
 import { meShkarkim, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
@@ -18,11 +19,6 @@ function etiketaEKartes(v: VeprimiIKartes, gabim: boolean): string {
   if (v.lloji === 'lexo') return `${v.etiketa} «${v.titulli}»`;
   if (v.lloji === 'vendos') return `${gabim ? 'Provo përsëri: vendose' : 'Vendose'} te ${etiketaEVendit(v.shtoNe.fusha, v.shtoNe.nendarja).split(' · ').join(', ')} dhe lexo «${v.titulli}»`;
   return gabim ? `Provo ta shkarkosh përsëri «${v.liber.titulli}»` : `Shkarko «${v.liber.titulli}»`;
-}
-
-/** iPhone has no live regions: every late result is announced (lesson 45). */
-function njofto(tekst: string | null): void {
-  if (tekst) AccessibilityInfo.announceForAccessibility(tekst);
 }
 
 interface TeDhenat { vazot: VazoNeFushe[]; libra: LiberNeRaft[]; idete: IdeNeThesar[]; seancat: Seanca[]; tani: Date; }
@@ -56,7 +52,6 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
     if (vazot.status === 'rejected' || libra.status === 'rejected') {
       console.warn('plani nuk u hap', vazot.status === 'rejected' ? vazot.reason : libra.status === 'rejected' ? libra.reason : null);
       setGjendja({ lloji: 'gabim' });
-      njofto(MESAZHET_E_PLANIT.gabimNgarkimi);
       return;
     }
     if (idete.status === 'rejected') console.warn('idetë nuk u lexuan', idete.reason);
@@ -89,7 +84,6 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
       if (!gjalle.current) return;
       const mesazhi = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes);
       setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
-      njofto(mesazhi);
     } finally {
       if (abortet.current.get(celesi) === ac) abortet.current.delete(celesi);
     }
@@ -112,21 +106,19 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: Kod
           console.warn('vazoja nuk u shtua', e);
           const mesazhi = `«${v.liber.titulli}» u shtua në raft, por nuk u vendos në fushë. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`;
           setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
-          njofto(mesazhi);
-          void ngarko(false);
+              void ngarko(false);
           return;
         }
       }
       if (!gjalle.current) return;
       setShkarkimet((r) => meShkarkim(r, celesi, null));
-      njofto(njoftimIShkarkimit(v.liber.titulli, null, v.shtoNe?.fusha ?? null));
+      thuaj(njoftimIShkarkimit(v.liber.titulli, null, v.shtoNe?.fusha ?? null));
       await ngarko(false);
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted) return;
       console.warn('shkarkimi dështoi', e);
       const mesazhi = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShkarkimi);
       setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
-      njofto(njoftimIShkarkimit(v.liber.titulli, mesazhi));
     } finally {
       if (abortet.current.get(celesi) === ac) abortet.current.delete(celesi);
     }

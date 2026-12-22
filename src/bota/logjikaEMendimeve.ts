@@ -152,7 +152,7 @@ export function hapjaNgaFigura(cka: HapjaNgaFigura, d: TeDhenatEFigures, damar: 
     case 'rruga': case 'biblioteka': case 'cilesimet': case 'thesari': return teVendi({ ku: cka });
     case 'libri': return libriIMendimit(d).veprimi;
     case 'qielli': return qielliIFigures(d, damar)?.veprimi ?? null;
-    case 'koka': case 'zemra': case 'barku': case 'duart': return trupi?.hapjet[cka] ?? null;
+    case 'koka': case 'zemra': case 'barku': case 'duart': return trupi ? trupi.hapjet[cka] : teVendi({ ku: 'thesari', vendi: cka }); // the store has not answered: Thesari says so, and tries again
     default: return null;
   }
 }

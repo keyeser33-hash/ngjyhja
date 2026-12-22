@@ -69,9 +69,10 @@ function ngrite(fontiVonohet: boolean) {
     currentLocation: () => vend(tani),
     getContents: () => (korniza ? [korniza] : []),
     resize() {},
+    manager: { on: (e: string, f: (x: unknown) => void) => { (ngjarjet['manager:' + e] ??= []).push(f); } },
   };
   const libri = { ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 2, hooks: { content: { register() {} } } }, locations: { generate: () => new Promise(() => undefined), length: () => 0 }, renderTo: () => rend };
-  w.ePub = () => libri;
+  w.ePub = Object.assign(() => libri, { CFI: class { compare(a: string, b: string) { return a === b ? 0 : a > b ? 1 : -1; } } });
   w.SHKRONJAT_CSS = "@font-face{font-family:'Literata'}";
   w.setTimeout = setTimeout; w.clearTimeout = clearTimeout;
   w.ReactNativeWebView = { postMessage: (s: string) => mesazhet.push(JSON.parse(s)) };
@@ -79,6 +80,8 @@ function ngrite(fontiVonohet: boolean) {
   return {
     w, mesazhet, shfaqjet, kornizat, rrjedhjet: () => rrjedhjet,
     tani: () => tani,
+    /** The book scrolled by someone else than the page (a screen reader that reads on). */
+    rreshqit(cfi: string) { tani = cfi; ngjarje('manager:scrolled', {}); ngjarje('relocated', vend(tani)); },
     hap(cfi: string | null) {
       w.__nga({ t: 'pjese', i: 0, d: Buffer.from('libri').toString('base64') });
       w.__nga({ t: 'hap', lloji: 'epub', nga: cfi ? { cfi, perqind: 0.5 } : null });
@@ -112,6 +115,17 @@ describe('vendi i leximit kur Literata arrin vonë (faza 9)', () => {
     expect(levizjet(f.mesazhet).map((m) => m.cfi)).toEqual(['K2-400+']);
     const doc = f.kornizat.get('K2').document as Document;
     expect(doc.querySelectorAll('#epubjs-inserted-css-shkronjat-literata')).toHaveLength(1);
+  });
+
+  test('a screen reader that reads past the opening place is reading; going back to the start of the chapter is not', async () => {
+    const f = ngrite(false);
+    f.hap('K2-400');
+    await prit(250);
+    f.rreshqit('K2-100'); // it enters the chapter at its first line
+    expect(levizjet(f.mesazhet)).toEqual([]);
+    f.rreshqit('K2-500');
+    f.rreshqit('K2-600');
+    expect(levizjet(f.mesazhet).map((m) => m.cfi)).toEqual(['K2-500', 'K2-600']);
   });
 
   test('a jump into a new chapter lands once, where the place settles after the font', async () => {

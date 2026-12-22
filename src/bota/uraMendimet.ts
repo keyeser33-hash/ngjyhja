@@ -12,7 +12,7 @@ import { NGJYRA, NGJYRA_E_VENDIT } from '../kontrata/tema';
 /** A stroke upward longer than this part of the screen opens the book when it is let go (a shorter or a quick one lets the thoughts out). */
 export const GJATESIA_E_RRESHQITJES_TE_LIBRI = 0.26;
 /** ... and only if the finger is slow or still beyond it this long, so a quick flick across the whole screen still brings the thoughts. The
- *  words "Lësho për ta lexuar" come at the same moment, so letting go always does what they say. */
+ *  words "Lësho për ta lexuar" come only after it, so letting go always does what they say. */
 export const QENDRIMI_TE_LIBRI_MS = 110;
 /** Slower than this (points per millisecond) a finger is no longer flicking. */
 export const SHPEJTESIA_E_NDALESES = 0.9;
@@ -34,8 +34,8 @@ const STILI = [
   '.ngj:focus{outline:none}.ngj:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:14px}.ngj:active{opacity:.72}.ngj:disabled{cursor:default}',
   '.ngj-fsheh{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .35s,visibility 0s .35s}',
   '.ngj-qiell{left:26px;right:26px;top:max(calc(var(--ngj-siper,0px) + 10px),calc(11vh - 40px));padding:10px 4px;text-align:center;text-shadow:0 0 14px var(--bg),0 0 4px var(--bg)}',
-  '.ngj-qiell b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font:500 calc(25px*var(--ngj-sh,1))/1.22 var(--f-quote);text-wrap:balance}.ngj-qiell[data-m="1"] b{font-size:calc(21px*var(--ngj-sh,1))}.ngj-qiell[data-m="2"] b{font-size:18px}.ngj-qiell[data-m="3"] b{font-size:18px;-webkit-line-clamp:3}',
-  '.ngj-qiell small{display:block;margin-top:8px;font-weight:600;font-size:calc(13px*var(--ngj-sh,1));line-height:1.35}.ngj-qiell small:empty{display:none}',
+  '.ngj-qiell b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font:500 calc(25px*var(--ngj-sh,1))/1.22 var(--f-quote);text-wrap:balance}.ngj-qiell[data-m="1"] b{font-size:calc(21px*var(--ngj-sh,1))}.ngj-qiell[data-m="2"] b{font-size:18px}.ngj-qiell[data-m="3"] b{font-size:18px;-webkit-line-clamp:3}.ngj-qiell[data-m="4"]{padding-top:2px}.ngj-qiell[data-m="4"] b{font-size:17px;-webkit-line-clamp:2}',
+  '.ngj-qiell small{display:block;margin-top:8px;font-weight:600;font-size:calc(13px*var(--ngj-sh,1));line-height:1.35}.ngj-qiell small:empty{display:none}.ngj-qiell[data-m="4"] small{margin-top:4px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.ngj-qiell i{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50% 50% 50% 0;transform:rotate(135deg);background:var(--c)}',
   '.ngj-drita{left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0}',
   '.ngj-drita i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:' + NGJYRA.drite + ';box-shadow:0 1px 10px 3px ' + NGJYRA.drite + 'bf;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--fg) 45%,transparent),0 1px 10px 3px ' + NGJYRA.drite + 'bf;animation:ngjfryme 4.2s ease-in-out infinite}',
@@ -119,9 +119,11 @@ const TRUPI_MENDIMEVE = String.raw`
     // A stroke that already turns the figure is not a stroke to the book.
     g.larg = !g.ishte && !!emrat && lart > window.innerHeight * __LARG__ && lart > dx * 1.25 && !ka($('.app'), 'turning');
     if (!g.larg || shpejt > __NDALESA__ * (g.kaluar < 0 ? 1 : 1.6)) { g.kaluar = -1; } else if (g.kaluar < 0) { g.kaluar = g.t; }
-    shenoLibrin(g.kaluar >= 0);
+    shenoLibrin(ketu(g, 0));
     if (g.l > 9) { rrah(); }
   }, true);
+  // The words that promise the book come once letting go really opens it, never a moment before; heshtja is how long the finger has sent nothing.
+  function ketu(g, heshtja) { return g.larg && g.kaluar >= 0 && g.t - g.kaluar + heshtja >= __QENDRIMI__; }
   function fund(e, anuluar) {
     var g = gisht;
     if (!g || e.pointerId !== g.id) { return; }
@@ -152,11 +154,12 @@ const TRUPI_MENDIMEVE = String.raw`
     }
     if (n && tani() >= hesht) {      // a name: the first touch lets its sentences circle, the second opens them in the app
       i = Array.prototype.indexOf.call(n.parentNode.children, n);
-      if (reduktuar() || (fjaliteJashte() && shtypur() === i)) { e.stopImmediatePropagation(); e.preventDefault(); hapVendin(i); }
+      if (!trupi || reduktuar() || (fjaliteJashte() && shtypur() === i)) { e.stopImmediatePropagation(); e.preventDefault(); hapVendin(i); }
     }
   }, true);
   function vendi(i) { return trupi && VENDET[i] ? trupi[VENDET[i]] : null; }
-  function hapVendin(i) { var v = vendi(i); if (v && v.veprimi) { hap(VENDET[i]); } else { pulso(i); } }
+  // Without the reader's sentences (the store does not answer) no empty words circle: the place opens and says what is wrong.
+  function hapVendin(i) { var v = vendi(i); if (!trupi || (v && v.veprimi)) { hap(VENDET[i]); } else { pulso(i); } }
   function pulso(i) { pulsVendi = i; pulsDeri = tani() + 4000; rrah(); }
 
   // ---- the app's own words on the scene's things
@@ -182,10 +185,9 @@ const TRUPI_MENDIMEVE = String.raw`
     var w = document.querySelectorAll('#words .word'), v = vendi(shtypur()), i, t;
     for (i = 0; i < w.length; i++) { t = v && v.fjalite[i] ? prit(v.fjalite[i]) : ''; if (w[i].textContent !== t) { w[i].textContent = t; } }
   }
-  function shkruajNumrat() {      // the scene counts drops of ink; the reader counts sentences
+  function shkruajNumrat() {      // the scene counts drops of ink; the reader counts sentences. Until the app has told them, no number stands there at all
     var b = document.querySelectorAll('#tags .tag b em');
-    if (!trupi) { return; }
-    for (var i = 0; i < b.length; i++) { var v = vendi(i), t = v ? String(v.numri) : ''; if (v && b[i].textContent !== t) { b[i].textContent = t; } }
+    for (var i = 0; i < b.length; i++) { var v = vendi(i), t = v ? String(v.numri) : ''; if (b[i].textContent !== t) { b[i].textContent = t; } }
   }
   function vezhgo(el, f, o) { if (el && typeof MutationObserver === 'function') { new MutationObserver(f).observe(el, o || { childList: true }); } }
 
@@ -219,14 +221,15 @@ const TRUPI_MENDIMEVE = String.raw`
     a.textContent = teksti; u.textContent = veprimi; fundi.appendChild(a); fundi.appendChild(u);
     fundi.disabled = !veprimi;
   }
-  // The sentence takes the size that keeps it clear of the light over the head: a long one on a small phone is set smaller, then cut.
+  // The sentence takes the size that keeps it clear of the light over the head, of its place for a finger too (28 round its middle; the
+  // sentence's own box ends 10 below its last line): a long one on a small phone is set smaller, then cut.
   function matQiellin() {
     var c = window.innerWidth + 'x' + window.innerHeight;
     if (!fjalia || dritaY < 0 || (masa === c && Math.abs(dritaY - masaY) < 10)) { return; }   // the light breathes a little: that is no reason to set it again
     masa = c; masaY = dritaY;
-    for (var m = fjalia.teksti.length > 64 ? 1 : 0; m < 4; m++) {
+    for (var m = fjalia.teksti.length > 64 ? 1 : 0; m < 5; m++) {
       qiell.setAttribute('data-m', String(m));
-      if (qiell.offsetTop + qiell.offsetHeight <= dritaY - 14) { return; }
+      if (qiell.offsetTop + qiell.offsetHeight <= dritaY - 18) { return; }
     }
   }
   function fshih(el, v) { if (el && ka(el, 'ngj-fsheh') !== v) { el.classList.toggle('ngj-fsheh', v); el.tabIndex = v ? -1 : 0; if (v) { el.setAttribute('aria-hidden', 'true'); } else { el.removeAttribute('aria-hidden'); } } }
@@ -250,7 +253,10 @@ const TRUPI_MENDIMEVE = String.raw`
     if (nd !== ndriturFundit) { ndriturFundit = nd; U.dergo({ t: 'drita', ndritur: nd }); }
     if (!perpara) { return; }
     // A finger that stopped sends nothing more: its silence is the pause.
-    if (gisht && gisht.larg && gisht.kaluar < 0 && t - gisht.koha >= 70) { gisht.kaluar = gisht.t; shenoLibrin(true); }
+    if (gisht && gisht.larg && t - gisht.koha >= 70) {
+      if (gisht.kaluar < 0) { gisht.kaluar = gisht.t; }
+      if (ketu(gisht, t - gisht.koha)) { shenoLibrin(true); }
+    }
     if (!f) {      // a touched place without ink only pulses in the scene: say in words that nothing lives there yet
       var p = $('#tags .tag.pulse');
       if (p) { pulsVendi = Array.prototype.indexOf.call(p.parentNode.children, p); pulsDeri = t + 4000; }

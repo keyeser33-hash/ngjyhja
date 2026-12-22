@@ -216,18 +216,27 @@ export async function hapDepon(): Promise<Depo> {
     },
 
     async lexoSkedarin(id: Id): Promise<string> {
+      let r: RreshtiLiber | undefined;
       let rr: { id: string; base64: string } | undefined;
-      let paSkedar = false;
       try {
         await transaksion(baza, [LIBRA, SKEDARET], 'readonly', async (t) => {
-          const r = await nga(t.objectStore(LIBRA).get(id) as IDBRequest<RreshtiLiber | undefined>);
-          if (r && !r.skedari) { paSkedar = true; return; }
-          rr = await nga(t.objectStore(SKEDARET).get(id) as IDBRequest<{ id: string; base64: string } | undefined>);
+          r = await nga(t.objectStore(LIBRA).get(id) as IDBRequest<RreshtiLiber | undefined>);
+          if (r?.skedari) rr = await nga(t.objectStore(SKEDARET).get(id) as IDBRequest<{ id: string; base64: string } | undefined>);
         });
-      } catch (e) { throw gabim('Skedari i librit nuk u gjet. Provo ta shtosh përsëri.', e); }
-      if (paSkedar) throw new GabimDepoje(GABIM_PA_SKEDAR, `id=${id}`);
-      if (!rr) throw new GabimDepoje('Skedari i librit nuk u gjet. Provo ta shtosh përsëri.', `id=${id}`);
-      return rr.base64;
+      } catch (e) { throw gabim('Libri nuk u hap. Provo përsëri.', e); }
+      if (!r) throw new GabimDepoje('Libri nuk u gjet.', `id=${id}`);
+      if (rr) return rr.base64;
+      if (r.skedari) {
+        // Same as on the phone (depo.ts): the row says that the file is gone, unless one was attached meanwhile.
+        try {
+          await transaksion(baza, [LIBRA, SKEDARET], 'readwrite', async (t) => {
+            const tani = await nga(t.objectStore(LIBRA).get(id) as IDBRequest<RreshtiLiber | undefined>);
+            const skedari = await nga(t.objectStore(SKEDARET).getKey(id) as IDBRequest<IDBValidKey | undefined>);
+            if (tani?.skedari && skedari === undefined) await nga(t.objectStore(LIBRA).put({ ...tani, skedari: null }));
+          });
+        } catch (e) { console.warn('skedari që mungon nuk u shënua:', e); }
+      }
+      throw new GabimDepoje(GABIM_PA_SKEDAR, `id=${id}`);
     },
 
     async merrPozicionin(liberId: Id): Promise<Pozicioni | null> {

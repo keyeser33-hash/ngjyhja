@@ -26,6 +26,7 @@ export const MESAZHET_E_PLANIT = {
   poRuhet: 'Po ruhet…',
   mbarove: 'Mbarove? Shëno si të lexuar',
   boshRafti: 'Të gjithë librat e raftit kanë tashmë një vend në plan.',
+  raftiPaLibra: 'Rafti është ende bosh. Shto një libër te Biblioteka.',
   boshFalas: 'Nuk ka libra falas të tjerë për këtë fushë.',
   boshFalasKurre: 'Nuk ka libra falas për këtë fushë.',
 } as const;
@@ -335,7 +336,7 @@ export function rekomandimet(h: HyrjaERekomandimeve): Rekomandim[] {
   if (ftesa !== null) {
     r.push({
       celesi: 'ftese', fusha: ftesa.fusha,
-      tekst: `${emriIFushes(ftesa.fusha)} të pret. Ke lexuar aty për herë të fundit më ${dataShkurter(ftesa.kur.toISOString())}.`,
+      tekst: `Fusha ${emriIFushes(ftesa.fusha)} të pret. Ke lexuar aty për herë të fundit më ${dataShkurter(ftesa.kur.toISOString())}.`,
       rreshti2: null, veprimi: null,
     });
   }
@@ -361,7 +362,7 @@ function veprimiPerFalas(libri: LiberFalas, burimet: ReadonlyMap<string, Id>, sh
 function kartaEIdeve(
   fusha: KodiFushes, numri: number, h: HyrjaERekomandimeve, harta: ReadonlyMap<Id, LiberNeRaft>, burimet: ReadonlyMap<string, Id>,
 ): Rekomandim {
-  const tekst = `${emriIFushes(fusha)} ka ${numri} ide nga librat e tu.`;
+  const tekst = `Te ${emriIFushes(fusha)} ke ${numri} ide nga librat e tu.`;
   const vazot = h.vazot.filter((v) => v.vazo.fusha === fusha);
   // The book in reading (the one read last), else the next one in line, else a free book of the field.
   let lexim: { vf: VazoNeFushe; ndryshuar: number } | null = null;

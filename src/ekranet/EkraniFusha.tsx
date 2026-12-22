@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from 'react';
-import { AccessibilityInfo, BackHandler, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GJATESIA_MAKS_TITULLIT, type Depo, type LiberNeRaft } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { fushaMeKod, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, emriIGjuhes, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Njoftimi, Pritja, Pyetja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
 import { RreshtiILibrit } from './RreshtiILibrit';
@@ -16,10 +17,6 @@ import {
   njoftimIShkarkimit, njoftimIShtimit, njoftimIVendosjes, sugjeroMbarimin, tekstiIGjendjes, titulliIPastruar, titulliIVazos, veprimiIVazos,
   vazotENendarjes,
 } from './logjikaEPlanit';
-
-function njofto(tekst: string | null): void {
-  if (tekst) AccessibilityInfo.announceForAccessibility(tekst);
-}
 
 interface TeDhenat { vazot: VazoNeFushe[]; libra: LiberNeRaft[]; }
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; t: TeDhenat };
@@ -63,7 +60,6 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
       console.warn('fusha nuk u hap', e);
       if (!gjalle.current || nr !== ngarkimi.current) return;
       setGjendja({ lloji: 'gabim' });
-      njofto(MESAZHET_E_PLANIT.gabimFushes);
     }
   }, [depo]);
 
@@ -83,14 +79,13 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
       await shkruaj();
       if (!gjalle.current) return;
       if (mbyllFleten) setFleta(null);
-      njofto(njoftimi);
+      thuaj(njoftimi);
       await ngarko(false);
     } catch (e) {
       console.warn('veprimi dështoi', e);
       if (!gjalle.current) return;
       const m = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes);
       if (mbyllFleten) setGabimiFletes(m); else setMesazhi(m);
-      njofto(m);
     } finally {
       zeneRef.current = false;
       if (gjalle.current) setZene(false);
@@ -114,8 +109,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
           console.warn('vazoja nuk u shtua', e);
           const m = `«${l.titulli}» u shtua në raft, por nuk u vendos në fushë. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`;
           setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi: m }));
-          njofto(m);
-          void ngarko(false);
+              void ngarko(false);
           return;
         }
         // Only the sheet this download came from: the user may have closed it and opened another one while it ran.
@@ -124,14 +118,13 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
       }
       if (!gjalle.current) return;
       setShkarkimet((r) => meShkarkim(r, l.celesi, null));
-      njofto(njoftimIShkarkimit(l.titulli, null, shtoNe !== null ? fusha : null));
+      thuaj(njoftimIShkarkimit(l.titulli, null, shtoNe !== null ? fusha : null));
       await ngarko(false);
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted) return;
       console.warn('shkarkimi dështoi', e);
       const m = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShkarkimi);
       setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi: m }));
-      njofto(njoftimIShkarkimit(l.titulli, m));
     } finally {
       if (abortet.current.get(l.celesi) === ac) abortet.current.delete(l.celesi);
     }
@@ -146,8 +139,9 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
     if (!fletaHapur || Platform.OS === 'web') return undefined;
     const ab = BackHandler.addEventListener('hardwareBackPress', () => {
       if (zeneRef.current) return true;
+      setGabimiFletes(null); // it belongs to the step it was tried in
       if (hapiShtimit !== null && hapiShtimit !== 'zgjedh') setFleta((x) => (x?.lloji === 'shto' ? { ...x, hapi: 'zgjedh' } : x));
-      else { setFleta(null); setGabimiFletes(null); }
+      else setFleta(null);
       return true;
     });
     return () => ab.remove();
@@ -159,11 +153,11 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
     <View style={faqja.ekrani}>
       <View style={faqja.pjesaKryesore} importantForAccessibility={fleta !== null ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta !== null}>
         <Koka titulli={f?.emri ?? 'Fusha'} mbrapaTe="Plani" onMbrapa={onMbrapa} />
+        {mesazhi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={mesazhi} /></View>}
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={MESAZHET_E_PLANIT.ngarkim} /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={MESAZHET_E_PLANIT.gabimFushes} onProvo={() => void ngarko(true)} neQender />}
         {t && harta && f && (
           <ScrollView contentContainerStyle={faqja.permbajtja}>
-            {mesazhi !== null && <Njoftimi tekst={mesazhi} />}
             {f.nendarjet.map((n) => {
               const vazot = vazotENendarjes(t.vazot, fusha, n.kodi);
               return (
@@ -220,7 +214,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
         const lexuar = gjendjaEVazos(v, harta).lloji === 'lexuar';
         const kaLiber = v.liberId !== null && harta.has(v.liberId);
         return (
-          <Fleta onMbyll={mbyllFleten} titulli={titulli} rreshtaMaks={2}>
+          <Fleta onMbyll={mbyllFleten} titulli={titulli} rreshtaMaks={5}>
             <View>
               {kaLiber && (
                 <Rresht
@@ -241,7 +235,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
 
       {t && harta && fleta?.lloji === 'hiq' && vazoEFletes && (
         <Fleta onMbyll={mbyllFleten}>
-          <Text style={faqja.teksti} accessibilityRole="alert">{konfirmimiIHeqjesSeVazos(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta))}</Text>
+          <Pyetja tekst={konfirmimiIHeqjesSeVazos(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta))} />
           {gabimiFletes !== null && <Njoftimi tekst={gabimiFletes} />}
           <Cifti>
             <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
@@ -280,7 +274,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
           zene={zene}
           gabimi={gabimiFletes}
           shkarkimet={shkarkimet}
-          onHapi={(hapi) => setFleta({ ...fleta, hapi })}
+          onHapi={(hapi) => { setGabimiFletes(null); setFleta({ ...fleta, hapi }); }}
           onMbyll={mbyllFleten}
           onRaft={(l) => void veprim(
             () => depo.shtoVazo({ fusha, nendarja: fleta.nendarja, liberId: l.liber.id }).then(() => undefined),
@@ -316,12 +310,17 @@ function FleteShtimi(p: {
   /** The one save path, for the button and for the keyboard: an empty title is said out loud both ways. */
   const ruaj = (): void => {
     const t0 = titulliIPastruar(titulli);
-    if (t0 === '') { setKerkohet(true); AccessibilityInfo.announceForAccessibility('Shkruaj titullin e librit.'); return; }
+    if (t0 === '') { setKerkohet(true); thuaj('Shkruaj titullin e librit.'); return; }
     p.onVone(t0, autori.trim() === '' ? null : autori.trim());
   };
 
   return (
-    <Fleta onMbyll={p.onMbyll} titulli={`Shto te ${emriINendarjes}`} tastiera>
+    <Fleta onMbyll={p.onMbyll} titulli={`Shto te ${emriINendarjes}`} tastiera fundi={(
+      <>
+        {p.gabimi !== null && <Njoftimi tekst={p.gabimi} />}
+        <Butoni tekst={mbrapa ? 'Mbrapa' : 'Anulo'} onPress={mbrapa ? () => p.onHapi('zgjedh') : p.onMbyll} caktivizuar={zene} />
+      </>
+    )}>
       {hapi === 'zgjedh' && (
         <View>
           <Rresht ikona="biblioteka" titulli="Nga rafti" shigjete onPress={() => p.onHapi('raft')} />
@@ -329,9 +328,9 @@ function FleteShtimi(p: {
           {kaKuruar && <Rresht ikona="shkarko" titulli="Libra falas për këtë fushë" shigjete onPress={() => p.onHapi('falas')} />}
         </View>
       )}
-      {hapi === 'raft' && (raft.length === 0 ? <Shpjegim>{MESAZHET_E_PLANIT.boshRafti}</Shpjegim> : (
+      {hapi === 'raft' && (raft.length === 0 ? <Shpjegim>{t.libra.length === 0 ? MESAZHET_E_PLANIT.raftiPaLibra : MESAZHET_E_PLANIT.boshRafti}</Shpjegim> : (
         <View>
-          {raft.map((l) => <Rresht key={l.liber.id} serif titulli={l.liber.titulli} nentitulli={l.liber.autori} etiketa={`Shto «${l.liber.titulli}»`} caktivizuar={zene} onPress={() => p.onRaft(l)} />)}
+          {raft.map((l) => <Rresht key={l.liber.id} serif titulli={l.liber.titulli} nentitulli={l.liber.autori} etiketa={[`Shto «${l.liber.titulli}»`, l.liber.autori?.trim()].filter(Boolean).join(', ')} caktivizuar={zene} onPress={() => p.onRaft(l)} />)}
         </View>
       ))}
       {hapi === 'vone' && (
@@ -385,8 +384,6 @@ function FleteShtimi(p: {
           })}
         </View>
       ))}
-      {p.gabimi !== null && <Njoftimi tekst={p.gabimi} />}
-      <Butoni tekst={mbrapa ? 'Mbrapa' : 'Anulo'} onPress={mbrapa ? () => p.onHapi('zgjedh') : p.onMbyll} caktivizuar={zene} />
     </Fleta>
   );
 }

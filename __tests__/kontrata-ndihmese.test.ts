@@ -158,3 +158,22 @@ describe('faza 4: afati i butë', () => {
     expect(afatiNga('javen', new Date(2026, 11, 29, 9))).toBe(fund(2027, 0, 3));
   });
 });
+
+describe('large text: a title grows only as far as its longest word fits', () => {
+  const { shkallaPerFjalen } = require('../src/kontrata/ndihmese') as typeof import('../src/kontrata/ndihmese');
+  test('the longest word decides, not the length of the title', () => {
+    expect(shkallaPerFjalen('Biblioteka', 26, 220)).toBeCloseTo(1.34, 2);
+    expect(shkallaPerFjalen('Një libër për të gjithë', 26, 220)).toBe(shkallaPerFjalen('gjithë', 26, 220));
+    expect(shkallaPerFjalen('kundër-lulëzim', 20, 200)).toBe(shkallaPerFjalen('lulëzim', 20, 200)); // a hyphen is a place to break
+  });
+  test('more room gives a larger scale; it never falls under the normal size', () => {
+    expect(shkallaPerFjalen('Biblioteka', 26, 440)).toBeGreaterThan(shkallaPerFjalen('Biblioteka', 26, 220));
+    expect(shkallaPerFjalen('Shumëngjyrshmëria', 26, 60)).toBe(1);
+    expect(shkallaPerFjalen('Biblioteka', 26, -10)).toBe(1);
+    expect(shkallaPerFjalen('Biblioteka', 26, Number.NaN)).toBe(1);
+  });
+  test('an empty title does not divide by nothing', () => {
+    expect(shkallaPerFjalen('', 26, 200)).toBeGreaterThanOrEqual(1);
+    expect(Number.isFinite(shkallaPerFjalen('', 0, 200))).toBe(true);
+  });
+});

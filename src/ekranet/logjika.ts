@@ -251,6 +251,12 @@ export function tekstiBoshIIdeve(r: RikujtimetESotme): string {
   return d ? `Asnjë ide për sot. E radhës vjen më ${d}.` : 'Asnjë ide për sot.';
 }
 
+/** Said aloud after an answer, when another sentence has taken the place of the one just heard (or none is left). */
+export function njoftimiPasRikujtimit(r: RikujtimetESotme): string {
+  const a = ideaESotme(r);
+  return a === null ? tekstiBoshIIdeve(r) : `Ideja tjetër${a.numri === null ? '' : `, ${a.numri}`}. ${a.ide.ide.teksti}`;
+}
+
 /** After one review is saved: the list without that idea. */
 export function pasRikujtimitLista(r: RikujtimetESotme, ideId: string): RikujtimetESotme {
   return { sot: r.sot.filter((x) => x.ide.id !== ideId), tjetra: r.tjetra, kaIde: r.kaIde };

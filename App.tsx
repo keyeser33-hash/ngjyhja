@@ -9,7 +9,7 @@ import type { Depo, IdePerRikujtim, LiberNeRaft, NumratEIdeve } from './src/kont
 import type { Id } from './src/kontrata/modeli';
 import { njeHapMbrapa, thellesia, type VendiNeLiber, type Vendndodhja } from './src/kontrata/navigimi';
 import type { KodiFushes } from './src/kontrata/plani';
-import type { Preferencat } from './src/kontrata/aplikacioni';
+import type { GjendjaEKujteses, Preferencat } from './src/kontrata/aplikacioni';
 import { figuraNgaLeximi, libriIRadhes, ngjarjetEFigures } from './src/kontrata/figura';
 import type { Vendi } from './src/kontrata/mesazhet';
 import type { Castja, FiguraTani, GjendjaBaze } from './src/kontrata/figura';
@@ -122,6 +122,8 @@ function Guaska() {
   const [guri, vendosGurin] = useState<{ emri: string; pershkrimi: string } | null>(null);
   // Bumped when the app comes back to the front: a day may have passed (the figure's ice, today's reviews).
   const [zgjimi, vendosZgjimin] = useState(0);
+  /** The figure cannot be shown on this phone, or did not open: the home is a plain list, and the first steps speak of that. */
+  const [paFigure, vendosPaFigure] = useState(false);
 
   const hap = useCallback(() => {
     vendosGjendjen({ faza: 'ngarkim' });
@@ -142,17 +144,15 @@ function Guaska() {
 
   // Plans the reminders again: on opening, on coming back to the front, after reading and after a change in the settings. Today's
   // reminder goes away once the day's goal is reached (rule 44). sinkronizoKujtesen never throws.
-  const riplanifiko = useCallback(() => {
-    if (depo) void sinkronizoKujtesen(depo, kujtesa, new Date());
-  }, [depo, kujtesa]);
+  const riplanifiko = useCallback((): Promise<GjendjaEKujteses> => (depo ? sinkronizoKujtesen(depo, kujtesa, new Date()) : kujtesa.gjendja()), [depo, kujtesa]);
   useEffect(() => {
     if (!depo) return;
-    riplanifiko();
+    void riplanifiko();
     // Going to the back counts too: someone who reads, then locks the phone, must not get today's reminder. The reader saves its
     // session in its own listener, registered after this one, so the plan waits one turn for that write to be on its way.
     const a = AppState.addEventListener('change', (st) => {
-      if (st === 'active') { riplanifiko(); vendosZgjimin((z) => z + 1); }
-      else setTimeout(riplanifiko, 0);
+      if (st === 'active') { void riplanifiko(); vendosZgjimin((z) => z + 1); }
+      else setTimeout(() => void riplanifiko(), 0);
     });
     return () => a.remove();
   }, [depo, riplanifiko]);
@@ -164,7 +164,7 @@ function Guaska() {
   }, [vendi, hapatShfaqur, depo]);
   useEffect(() => {
     if (vendi.ku === 'lexim') { ishteNeLexim.current = true; return; }
-    if (ishteNeLexim.current) { ishteNeLexim.current = false; riplanifiko(); }
+    if (ishteNeLexim.current) { ishteNeLexim.current = false; void riplanifiko(); }
   }, [vendi, riplanifiko]);
 
   // First steps: shown on an empty shelf when they were never seen. Someone who already has books (an older build) is not shown them:
@@ -364,7 +364,7 @@ function Guaska() {
   const neLexim = vendi.ku === 'lexim';
   const figuraEArritshme = neBoteTani && !meHapat; // while the first steps or a sheet show, only they speak to the screen reader
 
-  if (!shkronjatGati && !gabimShkronjash) return <View style={s.rrenja} />;
+  if (!shkronjatGati && !gabimShkronjash) return <View style={s.rrenja} onLayout={matEkranin} />;
 
   const kalimi = vendiTani && <Kalimi key={celesiIVendit} nga={drejtimiIVendit(vendi, ngaPara.current)}>{vendiTani}</Kalimi>;
   return (
@@ -377,15 +377,15 @@ function Guaska() {
             <EkraniBota
               teDhenat={teDhenat} trupi={trupi} ideteGjithsej={ideteGjithsej} boja={boja} aktiv={figuraEArritshme} neSkene={neBoteTani} mbuluar={mbuluar} ngritja={ngritja}
               figura={figuraPerSkenen} ngjarja={ngjarja} dridhjet={preferencat?.dridhjet ?? true} diag={diag} onGuri={vendosGurin} onNgjarja={ngjarjaULuajt}
-              onHap={hapNgaFigura} onDrita={vendosNdritur}
+              onHap={hapNgaFigura} onDrita={vendosNdritur} onPaFigure={vendosPaFigure}
             />
           </View>
           {meHapat && depo && (
             <View style={StyleSheet.absoluteFill}>
-              <EkraniHapatEPare depo={depo} kujtesa={kujtesa} onLibraFalas={hapatTeRaftiFalas} onBiblioteka={hapatTeBiblioteka} onMbaro={mbyllHapat} onKujtesa={riplanifiko} />
+              <EkraniHapatEPare depo={depo} kujtesa={kujtesa} onLibraFalas={hapatTeRaftiFalas} onBiblioteka={hapatTeBiblioteka} onMbaro={mbyllHapat} onKujtesa={riplanifiko} paFigure={paFigure} />
             </View>
           )}
-          <FletaEVendit lartesia={ekrani.h} siper={siper.top} poshte={siper.bottom} plote={plote} onPlote={vendosPlote} y={y} onMbyll={teFigura} onMbuluar={vendosMbuluar} onIku={fletaIku} onErrur={vendosErrur}>
+          <FletaEVendit celesi={celesiIVendit} lartesia={ekrani.h} siper={siper.top} poshte={siper.bottom} plote={plote} onPlote={vendosPlote} y={y} onMbyll={teFigura} onMbuluar={vendosMbuluar} onIku={fletaIku} onErrur={vendosErrur}>
             {kalimi}
           </FletaEVendit>
         </>

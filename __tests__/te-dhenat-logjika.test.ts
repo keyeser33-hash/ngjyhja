@@ -316,9 +316,8 @@ describe('kufizoCilesimet and pareCilesimet', () => {
   });
 
   test('pareCilesimet: missing, empty or damaged text gives the defaults', () => {
-    expect(pareCilesimet(null)).toEqual(CILESIMET_BAZE);
-    expect(pareCilesimet(undefined)).toEqual(CILESIMET_BAZE);
-    expect(pareCilesimet('')).toEqual(CILESIMET_BAZE);
+    // nothing stored: the base, marked as nobody's choice, so the book's letters may follow the phone's text size
+    for (const bosh of [null, undefined, '']) expect(pareCilesimet(bosh)).toEqual({ ...CILESIMET_BAZE, paZgjedhur: true });
     expect(pareCilesimet('{nuk-eshte-json')).toEqual(CILESIMET_BAZE);
     expect(pareCilesimet('null')).toEqual(CILESIMET_BAZE);
   });

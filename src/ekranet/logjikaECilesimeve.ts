@@ -16,7 +16,7 @@ export function pjeset(p: PermbledhjaERikthimit): string[] {
     [p.idete, 'ide', 'ide'],
     [p.planet, 'veprim', 'veprime'],
     [p.seancat, 'seancë', 'seanca'],
-    [p.vazot, 'vazo', 'vazo'],
+    [p.vazot, 'vend në plan', 'vende në plan'],
   ];
   return te.filter(([n]) => n > 0).map(([n, nj, sh]) => numriMeEmrin(n, nj, sh));
 }
@@ -27,7 +27,8 @@ export const ASGJE_E_RE = 'Asgjë e re: gjithçka ishte tashmë në telefon.';
  *  pots left out because the book already has a place (not damage), and damaged rows left out. */
 export function rreshtatERikthimit(p: PermbledhjaERikthimit): string[] {
   const lista = pjeset(p);
-  const rreshtat: string[] = [lista.length === 0 ? ASGJE_E_RE : `U shtuan ${lista.join(', ')}.`];
+  const sasia = p.libra + p.idete + p.planet + p.seancat + p.vazot;
+  const rreshtat: string[] = [lista.length === 0 ? ASGJE_E_RE : `${sasia === 1 ? 'U shtua' : 'U shtuan'} ${lista.join(', ')}.`];
   if (p.libraPaSkedar > 0) {
     rreshtat.push(p.libraPaSkedar === 1
       ? '1 libër është pa skedar: hapi te Biblioteka për ta shtuar.'
@@ -118,11 +119,17 @@ export function ndryshimiIFigures(fusha: FushaEFigures, v: boolean): Partial<Pre
   return fusha === 'tingulli' ? { tingulli: v } : { dridhjet: v };
 }
 
+/** The scene counts the drops it draws, not the reader's ideas (twenty ideas are eight drops): its two counted sentences keep their meaning
+ *  and lose the number, which would be wrong for the reader. */
+function pershkrimiIGurit(t: string): string {
+  return t.replace(/Kristal pas \d+ ideve \(edhe \d+\)\./g, 'Kristali vjen kur të kesh mbledhur më shumë ide.').replace(/kape \d+ idetë e para/g, 'kape idetë e para');
+}
+
 /** Phase 8, "Guri yt" on Sot: the scene's own words, shown as plain text; nothing when the scene has not shown a stone yet. */
 export function rreshtiIGurit(g: { emri: string; pershkrimi: string } | null): { emri: string; pershkrimi: string; etiketa: string } | null {
   if (!g || typeof g.emri !== 'string') return null;
   const emri = g.emri.replace(/\s+/g, ' ').trim();
   if (!emri) return null;
-  const pershkrimi = typeof g.pershkrimi === 'string' ? g.pershkrimi.replace(/\s+/g, ' ').trim() : '';
+  const pershkrimi = typeof g.pershkrimi === 'string' ? pershkrimiIGurit(g.pershkrimi.replace(/\s+/g, ' ').trim()) : '';
   return { emri, pershkrimi, etiketa: pershkrimi ? `Guri yt. ${emri} ${pershkrimi}` : `Guri yt. ${emri}` };
 }

@@ -23,5 +23,14 @@ export function pergatitSkenen(html: string, shkronjat: string | null): string {
   const pa = html.replace(LIDHJA_E_SHKRONJAVE, '');
   const shtesa = `${PAMJA_E_TELEFONIT}\n${shkronjat ?? ''}<style>${STILI_I_HOSTIT}</style>`;
   // Before the scene's own styles, where its link stood. A function, not a string: `$` in the text must stay as it is.
-  return /<\/title>/i.test(pa) ? pa.replace(/<\/title>/i, (t) => `${t}\n${shtesa}`) : shtesa + pa;
+  return pasTitullit(pa, shtesa);
+}
+
+function pasTitullit(html: string, shtesa: string): string {
+  return /<\/title>/i.test(html) ? html.replace(/<\/title>/i, (t) => `${t}\n${shtesa}`) : shtesa + html;
+}
+
+/** The page with one more script in its head, before every script of the scene: the only place both phones run it in time. */
+export function meSkriptNeKrye(html: string, skripti: string): string {
+  return pasTitullit(html, `<script>${skripti}</script>`);
 }

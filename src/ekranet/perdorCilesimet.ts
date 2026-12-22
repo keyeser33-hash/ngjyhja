@@ -1,9 +1,10 @@
 // The goal and the reminder, as one hook for the first steps and the settings: reading, the permission question, saving, and telling the shell.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState } from 'react-native';
-import { levizOren, type GjendjaEKujteses, type KujtesaDitore, type Preferencat } from '../kontrata/aplikacioni';
+import { AppState } from 'react-native';
+import { levizOren, oraSiTekst, type GjendjaEKujteses, type KujtesaDitore, type Preferencat } from '../kontrata/aplikacioni';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
-import { ndezurNeFakt, ndryshimiIFigures, pasKerkeses, type FushaEFigures, type VendiIKerkeses } from './logjikaECilesimeve';
+import { thuaj } from '../kontrata/zeri';
+import { KUJTESA_GABIM, ndezurNeFakt, ndryshimiIFigures, pasKerkeses, type FushaEFigures, type VendiIKerkeses } from './logjikaECilesimeve';
 
 export const GABIMI_I_RUAJTJES = 'Nuk u ruajt. Provo përsëri.';
 
@@ -12,6 +13,9 @@ export type GjendjaECilesimeve =
   | { lloji: 'gabim' }
   | { lloji: 'gati'; prefs: Preferencat; qellimi: number };
 
+/** Plans the reminders again (the shell's own); answers how that went. */
+export type PlanifikimiIKujteses = () => Promise<GjendjaEKujteses>;
+
 export interface Cilesimet {
   gjendja: GjendjaECilesimeve;
   /** What the phone says about notifications; null until it answered. */
@@ -19,7 +23,10 @@ export interface Cilesimet {
   /** The switch as shown: stored on and still allowed. */
   ndezur: boolean;
   zene: boolean;
+  /** About the reminder: what the phone answered, or that it could not be planned. */
   mesazhi: string | null;
+  /** A change that was not stored. */
+  gabimi: string | null;
   riprovo(): void;
   zgjidhQellimin(minuta: number): void;
   ndezKujtesen(v: boolean): void;
@@ -28,16 +35,16 @@ export interface Cilesimet {
   ndryshoFiguren(fusha: FushaEFigures, v: boolean): void;
 }
 
-function njofto(m: string): void { AccessibilityInfo.announceForAccessibility(m); }
-
-export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: () => void, ku: VendiIKerkeses = 'cilesimet'): Cilesimet {
+export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: PlanifikimiIKujteses, ku: VendiIKerkeses = 'cilesimet'): Cilesimet {
   const [gjendja, setGjendja] = useState<GjendjaECilesimeve>({ lloji: 'ngarkim' });
   const [leja, setLeja] = useState<GjendjaEKujteses | null>(null);
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
+  const [gabimi, setGabimi] = useState<string | null>(null);
   const gjalle = useRef(true);
   const zeneRef = useRef(false);
   const ngarkimi = useRef(0);
+  const planifikimi = useRef(0);
   const onKujtesaRef = useRef(onKujtesa);
   onKujtesaRef.current = onKujtesa;
 
@@ -73,21 +80,29 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
     return () => ab.remove();
   }, [kujtesa]);
 
+  /** After a change that moves the reminder. Planning is slow on some phones (up to 14 notices), so nothing waits for it and the switch and
+   *  the hour stay free; if it fails, the row must not go on promising a reminder that will not come. */
+  const planifiko = useCallback((ndezur: boolean) => {
+    const nr = ++planifikimi.current;
+    onKujtesaRef.current().then((l) => {
+      if (!gjalle.current || nr !== planifikimi.current || !ndezur || l !== 'gabim') return;
+      setMesazhi(KUJTESA_GABIM);
+      thuaj(KUJTESA_GABIM);
+    }, (e: unknown) => console.warn('kujtesa nuk u planifikua', e));
+  }, []);
+
   /** Runs one change at a time; a second tap before the first ends does nothing. */
   const punoj = useCallback(async (pune: () => Promise<void>) => {
     if (zeneRef.current) return;
     zeneRef.current = true;
     setZene(true);
     setMesazhi(null);
+    setGabimi(null);
     try {
       await pune();
     } catch (e) {
       console.warn('ruajtja dështoi', e);
-      if (gjalle.current) {
-        const m = e instanceof GabimDepoje ? e.mesazhi : GABIMI_I_RUAJTJES;
-        setMesazhi(m);
-        njofto(m);
-      }
+      if (gjalle.current) setGabimi(e instanceof GabimDepoje ? e.mesazhi : GABIMI_I_RUAJTJES);
     } finally {
       zeneRef.current = false;
       if (gjalle.current) setZene(false);
@@ -101,9 +116,9 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
       await depo.ruajQellimin(minuta);
       if (!gjalle.current) return;
       setGjendja({ ...g, qellimi: minuta });
-      onKujtesaRef.current();
+      planifiko(g.prefs.kujtesa.ndezur);
     });
-  }, [depo, gjendja, punoj]);
+  }, [depo, gjendja, punoj, planifiko]);
 
   const ndezKujtesen = useCallback((v: boolean) => {
     if (gjendja.lloji !== 'gati') return;
@@ -117,15 +132,15 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
         setLeja(pergjigjja);
         const r = pasKerkeses(pergjigjja, ku);
         ndezur = r.ndezur;
-        if (r.mesazhi !== null) { setMesazhi(r.mesazhi); njofto(r.mesazhi); }
+        if (r.mesazhi !== null) { setMesazhi(r.mesazhi); thuaj(r.mesazhi); }
       }
       if (v && !ndezur) return;
       const prefs = await depo.ndryshoPreferencat({ kujtesa: { ...g.prefs.kujtesa, ndezur } });
       if (!gjalle.current) return;
       setGjendja({ lloji: 'gati', prefs, qellimi: g.qellimi });
-      onKujtesaRef.current();
+      planifiko(prefs.kujtesa.ndezur);
     });
-  }, [depo, kujtesa, gjendja, punoj, ku]);
+  }, [depo, kujtesa, gjendja, punoj, planifiko, ku]);
 
   const levizOra = useCallback((hapa: number) => {
     if (gjendja.lloji !== 'gati') return;
@@ -134,10 +149,11 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
       const ora = levizOren(g.prefs.kujtesa.ora, hapa);
       const prefs = await depo.ndryshoPreferencat({ kujtesa: { ...g.prefs.kujtesa, ora } });
       if (!gjalle.current) return;
+      thuaj(`Ora e kujtesës ${oraSiTekst(ora)}`);
       setGjendja({ lloji: 'gati', prefs, qellimi: g.qellimi });
-      onKujtesaRef.current();
+      planifiko(prefs.kujtesa.ndezur);
     });
-  }, [depo, gjendja, punoj]);
+  }, [depo, gjendja, punoj, planifiko]);
 
   const ndryshoFiguren = useCallback((fusha: FushaEFigures, v: boolean) => {
     if (gjendja.lloji !== 'gati') return;
@@ -150,7 +166,7 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: (
   }, [depo, gjendja, punoj]);
 
   return {
-    gjendja, leja, zene, mesazhi,
+    gjendja, leja, zene, mesazhi, gabimi,
     ndezur: gjendja.lloji === 'gati' && ndezurNeFakt(gjendja.prefs.kujtesa.ndezur, leja),
     riprovo: () => { void ngarko(); },
     zgjidhQellimin, ndezKujtesen, levizOra, ndryshoFiguren,

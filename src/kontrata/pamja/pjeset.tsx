@@ -2,13 +2,14 @@
 // one sheet, one group of rows, one way to say "loading" and "it did not open": screens compose these and keep only their own layout.
 // Every text here wraps or scales; every control is at least PREKJA_MIN tall; every press answers with SHTYPUR.
 import { Children, useEffect, useRef, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, Ref } from 'react';
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { HostInstance, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar } from '../levizja';
-import { paProvoPerseri } from '../ndihmese';
+import { SHKALLA_E_RRESHTIT_TE_THYER, paProvoPerseri } from '../ndihmese';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../tema';
+import { useTheksi, useThene } from '../zeri';
 import { useFletaEVendit } from './fletaEVendit';
 import { Ikona, PikaEBojes } from './ikonat';
 import type { EmriIIkones } from './ikonat';
@@ -22,6 +23,7 @@ export type LlojiIButonit = 'kryesor' | 'dytesor' | 'qete' | 'rrezik';
 export function Butoni(p: {
   tekst: string; onPress: () => void; lloji?: LlojiIButonit; ikona?: EmriIIkones; zene?: boolean; caktivizuar?: boolean;
   /** For the screen reader, when it needs more than the text. */ etiketa?: string; ndihme?: string; testID?: string; stili?: StyleProp<ViewStyle>;
+  /** Only where the button's room is fixed (a header): the largest the text may grow there. */ shkallaMaks?: number;
 }): ReactElement {
   const lloji = p.lloji ?? 'dytesor';
   const ndalur = p.caktivizuar === true || p.zene === true;
@@ -38,7 +40,7 @@ export function Butoni(p: {
       style={({ pressed }) => [s.buton, STILI_I_BUTONIT[lloji], p.caktivizuar === true && s.zbehur, p.stili, pressed && SHTYPUR]}
     >
       {p.ikona && <Ikona emri={p.ikona} madhesia={18} ngjyra={ngjyra} />}
-      <Text style={[s.butonTekst, { color: ngjyra }, lloji === 'kryesor' && s.theks]}>{p.tekst}</Text>
+      <Text style={[s.butonTekst, { color: ngjyra }, lloji === 'kryesor' && s.theks]} maxFontSizeMultiplier={p.shkallaMaks}>{p.tekst}</Text>
     </Pressable>
   );
 }
@@ -124,24 +126,29 @@ export function Grupi(p: { children: ReactNode; stili?: StyleProp<ViewStyle> }):
   );
 }
 
-/** One row: an icon or anything small before it, a title with a line under it, a value or a control after it. With `onPress` the whole row
+/** One row: an icon or anything small before it, a title with a line under it, a value (under the title when the text is large, so neither is
+ *  crushed) or a control after it. With `onPress` the whole row
  *  is the button and shows where it goes; `rrezik` for removing. The screen reader hears everything the row shows, unless `etiketa` says it
  *  better; with `emriTeKontrolli` the control after it carries the title, so the title is not read twice. */
 export function Rresht(p: {
   titulli: string; nentitulli?: string | null; vlera?: string | null; ikona?: EmriIIkones; para?: ReactNode; pas?: ReactNode;
   /** A book's name reads in the serif. */ serif?: boolean; onPress?: () => void; /** The arrow is for rows that open a place, not for doing something. */ shigjete?: boolean;
   rrezik?: boolean; qete?: boolean; etiketa?: string; ndihme?: string; caktivizuar?: boolean; zene?: boolean; testID?: string; emriTeKontrolli?: boolean;
+  /** The button itself, for putting the screen reader back on it. */ ref?: Ref<HostInstance>;
 }): ReactElement {
   const ngjyra = p.rrezik ? NGJYRA.gabim : p.qete ? NGJYRA.vijeZbehte : NGJYRA.vije;
+  const thyer = useWindowDimensions().fontScale >= SHKALLA_E_RRESHTIT_TE_THYER;
   const brenda = (
     <>
       {p.ikona && <Ikona emri={p.ikona} madhesia={20} ngjyra={ngjyra} />}
       {p.para}
       <View style={s.rreshtTekst}>
-        <Text accessible={p.emriTeKontrolli ? false : undefined} style={[p.serif ? s.rreshtSerif : s.rreshtTitulli, { color: ngjyra }]}>{p.titulli}</Text>
+        {/* not read by itself when the control carries it: `accessible` says so on iPhone, `importantForAccessibility` on Android */}
+        <Text accessible={p.emriTeKontrolli ? false : undefined} importantForAccessibility={p.emriTeKontrolli ? 'no' : undefined} style={[p.serif ? s.rreshtSerif : s.rreshtTitulli, { color: ngjyra }]}>{p.titulli}</Text>
         {!!p.nentitulli && <Text style={s.vogel}>{p.nentitulli}</Text>}
+        {thyer && !!p.vlera && <Text style={s.vogel}>{p.vlera}</Text>}
       </View>
-      {!!p.vlera && <Text style={s.vlera}>{p.vlera}</Text>}
+      {!thyer && !!p.vlera && <Text style={s.vlera}>{p.vlera}</Text>}
       {p.pas}
       {p.shigjete && <Ikona emri="para" madhesia={16} ngjyra={NGJYRA.vijeZbehte} />}
     </>
@@ -154,6 +161,7 @@ export function Rresht(p: {
   const ndalur = p.caktivizuar === true || p.zene === true;
   return (
     <Pressable
+      ref={p.ref}
       onPress={p.onPress}
       disabled={ndalur}
       testID={p.testID}
@@ -183,7 +191,8 @@ export function VijaEEcurise(p: { pjesa: number; ngjyra?: string; trashesia?: nu
 
 /** A sheet from below over the place, with a dimmed backdrop that closes it. The screen keeps its own Android back (rule 15) and hides the
  *  page behind it from the screen reader. `tastiera`: it holds a text field, so it stays above the keyboard (lesson 48). It scrolls when
- *  the text is large, so nothing is ever cut; inside a place's sheet it says that it is open, so a touch on the figure closes it first; `fundi` stays below what scrolls (what a long list of choices is doing, and the way out). */
+ *  the text is large, so nothing is ever cut; inside a place's sheet it says that it is open, so a touch on the figure closes it first; `fundi` stays below what scrolls (what a long list of choices is doing, and the way out).
+ *  The screen reader lands on its title, and VoiceOver's own way back (two fingers, a quick Z) closes it. */
 export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet's own subject reads in the serif (a sentence, a book). */ children?: ReactNode; fundi?: ReactNode; tastiera?: boolean; rreshtaMaks?: number }): ReactElement {
   const hyrja = useHyrja('poshte');
   const { top } = useSafeAreaInsets();
@@ -192,12 +201,13 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
   mbyllRef.current = p.onMbyll;
   const regjistro = fletaEVendit?.regjistro;
   useEffect(() => regjistro?.(() => mbyllRef.current()), [regjistro]);
+  const titulliRef = useTheksi(p.titulli !== undefined);
   const brenda = (
     <>
       <Pressable style={({ pressed }) => [s.perdja, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <Animated.View style={[s.fleta, hyrja]} accessibilityViewIsModal>
+      <Animated.View style={[s.fleta, hyrja]} accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
         <ScrollView style={s.fletaRrjedha} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" bounces={false}>
-          {p.titulli !== undefined && <Text style={s.fletaTitulli} accessibilityRole="header" numberOfLines={p.rreshtaMaks ?? 3}>{p.titulli}</Text>}
+          {p.titulli !== undefined && <Text ref={titulliRef} style={s.fletaTitulli} accessibilityRole="header" numberOfLines={p.rreshtaMaks ?? 3}>{p.titulli}</Text>}
           {p.children}
         </ScrollView>
         {p.fundi !== undefined && <View style={s.fletaFundi}>{p.fundi}</View>}
@@ -207,6 +217,12 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
   return p.tastiera
     ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={fletaEVendit?.kreu ?? top} style={s.mbulesa}>{brenda}</KeyboardAvoidingView>
     : <View style={s.mbulesa}>{brenda}</View>;
+}
+
+/** What a sheet asks before something is removed or replaced. The screen reader goes to it, also when the sheet was already open. */
+export function Pyetja(p: { tekst: string }): ReactElement {
+  const ref = useTheksi();
+  return <Text ref={ref} style={faqja.teksti}>{p.tekst}</Text>;
 }
 
 /** A calm sentence inside a sheet or under a group. */
@@ -257,8 +273,9 @@ export function Pritja(p: { etiketa: string; forma?: 'rreshta' | 'karta' | 'raft
   );
 }
 
-/** Something did not open: one plain sentence and the way to try again. `neQender` fills the page, otherwise it sits in its part. */
+/** Something did not open: one plain sentence, said aloud too, and the way to try again. `neQender` fills the page, otherwise it sits in its part. */
 export function Gabimi(p: { tekst: string; onProvo: () => void; neQender?: boolean }): ReactElement {
+  useThene(p.tekst);
   return (
     <View style={p.neQender ? s.gabimQender : s.gabimPjese}>
       <Text style={[s.shpjegim, p.neQender && s.neMes]} accessibilityRole="alert">{paProvoPerseri(p.tekst)}</Text>
@@ -267,9 +284,11 @@ export function Gabimi(p: { tekst: string; onProvo: () => void; neQender?: boole
   );
 }
 
-/** A short message about something just tried (it could not be saved, it was not added). `lloji` "gabim" for a failure. */
+/** A short message about something just tried. A failure ("gabim", the usual one) says itself aloud; a quiet one may also stand there from the
+ *  start, so what makes it appear says it (`thuaj`). */
 export function Njoftimi(p: { tekst: string; lloji?: 'gabim' | 'qete' }): ReactElement {
-  return <Text style={[s.njoftimi, p.lloji !== 'qete' && s.njoftimiGabim]} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.tekst}</Text>;
+  useThene(p.lloji === 'qete' ? null : p.tekst);
+  return <Text style={[s.njoftimi, p.lloji !== 'qete' && s.njoftimiGabim]} accessibilityRole="alert">{p.tekst}</Text>;
 }
 
 /** Shared page styles: the background, the scrolling content with its measure, the small and the plain text. */
@@ -277,6 +296,8 @@ export const faqja = StyleSheet.create({
   ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
   pjesaKryesore: { flex: 1 },
   permbajtja: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.xxl * 2, gap: HAPESIRA.xxl - 4 },
+  /** What just happened, between the header and what scrolls: in sight wherever the page stands. */
+  nenKoke: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.m },
   teksti: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
   vogel: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
   /** A sentence from a book. */
@@ -286,7 +307,8 @@ export const faqja = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.xl - 4, paddingVertical: HAPESIRA.s, borderRadius: RREZE.rreth },
+  /** Never wider than what holds it: with large text the words wrap inside the button instead of running off the screen. */
+  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.xl - 4, paddingVertical: HAPESIRA.s, borderRadius: RREZE.rreth },
   butonTekst: { fontSize: SHKRONJA.madhesi.m, textAlign: 'center', flexShrink: 1 },
   theks: { fontWeight: '600' },
   zbehur: { opacity: 0.45 },

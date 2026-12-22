@@ -228,7 +228,7 @@ describe('rekomandimet', () => {
     const vazot = [vazo('mendja', 'qetesia', 'a'), vazo('trupi', 'gjumi', 'b')];
     const r = rekomandimet({ ...baza, vazot, libra, idete: [ide('1', 'a'), ide('2', 'a'), ide('3', 'b')] });
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ celesi: 'ide', fusha: 'mendja', tekst: 'Mendja ka 2 ide nga librat e tu.', rreshti2: 'Vazhdo «Zakonet»', veprimi: { lloji: 'lexo', liberId: 'a', titulli: 'Zakonet', etiketa: 'Vazhdo' } });
+    expect(r[0]).toMatchObject({ celesi: 'ide', fusha: 'mendja', tekst: 'Te Mendja ke 2 ide nga librat e tu.', rreshti2: 'Vazhdo «Zakonet»', veprimi: { lloji: 'lexo', liberId: 'a', titulli: 'Zakonet', etiketa: 'Vazhdo' } });
   });
   it('barazim ideje: fusha e parë në FUSHAT', () => {
     const libra = [liber('a'), liber('b')];
@@ -270,14 +270,14 @@ describe('rekomandimet', () => {
   it('fushë pa libër falas të mbetur: vetëm fjalia, pa veprim', () => {
     const a = liber('a', { mbaruar: '2026-12-01T10:00:00.000Z' });
     const r = rekomandimet({ ...baza, vazot: [vazo('paraja', 'kursimi', 'a')], libra: [a], idete: [ide('1', 'a')] });
-    expect(r[0]).toMatchObject({ fusha: 'paraja', tekst: 'Paraja ka 1 ide nga librat e tu.', rreshti2: null, veprimi: null });
+    expect(r[0]).toMatchObject({ fusha: 'paraja', tekst: 'Te Paraja ke 1 ide nga librat e tu.', rreshti2: null, veprimi: null });
   });
   it('ftesa vjen në 21 ditë e jo në 20, pa fjalë faji', () => {
     const vazot = [vazo('trupi', 'gjumi', 'a')];
     const libra = [liber('a')];
     const dite21 = rekomandimet({ ...baza, vazot, libra, seancat: [seanca('a', d(2026, 11, 15))] });
     expect(dite21).toHaveLength(1);
-    expect(dite21[0]).toMatchObject({ celesi: 'ftese', fusha: 'trupi', tekst: 'Trupi të pret. Ke lexuar aty për herë të fundit më 15 nën.', veprimi: null });
+    expect(dite21[0]).toMatchObject({ celesi: 'ftese', fusha: 'trupi', tekst: 'Fusha Trupi të pret. Ke lexuar aty për herë të fundit më 15 nën.', veprimi: null });
     expect(rekomandimet({ ...baza, vazot, libra, seancat: [seanca('a', d(2026, 11, 16))] })).toEqual([]);
   });
   it('ftesa zgjedh fushën e lënë më gjatë; fusha pa vazo ose pa seancë nuk ftohet', () => {
@@ -285,7 +285,7 @@ describe('rekomandimet', () => {
     const libra = [liber('a'), liber('b'), liber('c')];
     const r = rekomandimet({ ...baza, vazot, libra, seancat: [seanca('a', d(2026, 10, 20)), seanca('b', d(2026, 9, 1))] });
     expect(r.map((x) => x.fusha)).toEqual(['biznesi']);
-    expect(r[0].tekst).toBe('Biznesi të pret. Ke lexuar aty për herë të fundit më 1 sht.');
+    expect(r[0].tekst).toBe('Fusha Biznesi të pret. Ke lexuar aty për herë të fundit më 1 sht.');
   });
   it('një seancë e një libri pa vazo nuk bën ftesë', () => {
     expect(rekomandimet({ ...baza, vazot: [vazo('trupi', 'gjumi', 'a')], libra: [liber('a')], seancat: [seanca('zzz', d(2026, 1, 1))] })).toEqual([]);

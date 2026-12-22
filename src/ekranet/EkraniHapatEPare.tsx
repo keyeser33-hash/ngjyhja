@@ -1,25 +1,28 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KujtesaDitore } from '../kontrata/aplikacioni';
 import type { Depo } from '../kontrata/depo';
 import { useHyrja, useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
 import { ButonIkone, Butoni, Gabimi, Ikona, Njoftimi, PikaEBojes, Pritja, faqja } from '../kontrata/pamja';
-import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
+import { useThene } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
 import {
-  NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, TITUJT_E_HAPAVE, VENDET_ME_ZE, VENDET_NGA_KOKA,
-  etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, type Hapi,
+  NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, VENDET_ME_ZE, VENDET_NGA_KOKA,
+  etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, titulliIHapit, type Hapi,
 } from './logjikaEHapave';
 import { shfaqjaEKujteses } from './logjikaECilesimeve';
-import { perdorCilesimet } from './perdorCilesimet';
+import { perdorCilesimet, type PlanifikimiIKujteses } from './perdorCilesimet';
 
 type Mbarimi = 'mbaro' | 'libraFalas' | 'biblioteka';
 
 /** The first steps: an overlay drawn over the figure. The top stays clear so the figure shows; the panel below holds the steps. */
-export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibraFalas: () => void; onBiblioteka: () => void; onMbaro: () => void; onKujtesa: () => void }): JSX.Element {
+export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibraFalas: () => void; onBiblioteka: () => void; onMbaro: () => void; onKujtesa: PlanifikimiIKujteses;
+  /** The figure cannot be shown here: the home is the plain list. */ paFigure: boolean }): JSX.Element {
   const { depo, kujtesa, onLibraFalas, onBiblioteka, onMbaro, onKujtesa } = p;
+  const neListe = useLexuesiIEkranit() || p.paFigure;
   const siper = useSafeAreaInsets();
   const reduktuar = useLevizjaEReduktuar();
   const [hapi, setHapi] = useState<Hapi>(1);
@@ -33,8 +36,8 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
   // Every step is said aloud, and its content fades in unless the phone asks for less motion.
+  useThene(njoftimIHapit(hapi, neListe));
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(njoftimIHapit(hapi));
     if (reduktuar) { fade.setValue(1); return undefined; }
     fade.setValue(0);
     const an = Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: Platform.OS !== 'web' });
@@ -84,14 +87,15 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
           </View>
           <View style={[s.ana, s.anaDjathtas]}>
             {/* The last step has its own "Më vonë". */}
-            {hapi < NUMRI_I_HAPAVE && <Butoni lloji="qete" tekst="Kapërce" etiketa="Kapërce hapat e parë" onPress={() => void mbaro('mbaro')} caktivizuar={duke} />}
+            {hapi < NUMRI_I_HAPAVE && <Butoni lloji="qete" tekst="Kapërce" shkallaMaks={SHKALLA_MAKS} etiketa="Kapërce hapat e parë" onPress={() => void mbaro('mbaro')} caktivizuar={duke} />}
           </View>
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" style={s.permbajtja} contentContainerStyle={s.permbajtjaBrenda}>
+        {/* A new step starts at its top, also when the one before was scrolled to its end (a small phone, large text). */}
+        <ScrollView key={hapi} keyboardShouldPersistTaps="handled" style={s.permbajtja} contentContainerStyle={s.permbajtjaBrenda}>
           <Animated.View style={{ opacity: fade, gap: HAPESIRA.m }}>
-            <Text style={s.titulli} accessibilityRole="header">{TITUJT_E_HAPAVE[hapi]}</Text>
+            <Text style={s.titulli} accessibilityRole="header">{titulliIHapit(hapi, neListe)}</Text>
             {hapi === 1 && <Hapi1 />}
-            {hapi === 2 && <Hapi2 />}
+            {hapi === 2 && <Hapi2 neListe={neListe} />}
             {hapi === 3 && <Hapi3 c={c} />}
             {hapi === 4 && <Text style={s.teksti}>Zgjidh nga ku fillon. Mund ta ndryshosh kurdo.</Text>}
           </Animated.View>
@@ -111,12 +115,15 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
 }
 
 function Hapi1(): JSX.Element {
+  // Four in a row while the names are whole; with large text two and two.
+  const { width, fontScale } = useWindowDimensions();
+  const dyDheDy = 4 * 56 * fontScale + 3 * HAPESIRA.s > Math.min(width, PERMBAJTJA_MAKS) - 2 * HAPESIRA.xl;
   return (
     <>
       <Text style={s.teksti}>{TEKSTET_E_HAPAVE[1]}</Text>
       <View style={s.bojat}>
         {PIKAT_E_BOJES.map((b) => (
-          <View key={b.emri} style={s.boja} accessible accessibilityLabel={`${b.emri}, ${b.kuptimi}`}>
+          <View key={b.emri} style={[s.boja, dyDheDy && s.bojaGjysme]} accessible accessibilityLabel={`${b.emri}, ${b.kuptimi}`}>
             <PikaEBojes ngjyra={b.ngjyra} madhesia={22} />
             <Text style={s.emri}>{b.emri}</Text>
           </View>
@@ -126,10 +133,10 @@ function Hapi1(): JSX.Element {
   );
 }
 
-function Hapi2(): JSX.Element {
+function Hapi2({ neListe }: { neListe: boolean }): JSX.Element {
   return (
     <>
-      <Text style={s.teksti}>{useLexuesiIEkranit() ? VENDET_ME_ZE : TEKSTET_E_HAPAVE[2]}</Text>
+      <Text style={s.teksti}>{neListe ? VENDET_ME_ZE : TEKSTET_E_HAPAVE[2]}</Text>
       <View style={s.vendet}>
         {VENDET_NGA_KOKA.map((v) => (
           <View key={v.ikona} style={s.vendi} accessible accessibilityLabel={`${v.emri}, ${v.pershkrimi}`}>
@@ -153,8 +160,9 @@ function Hapi3({ c }: { c: ReturnType<typeof perdorCilesimet> }): JSX.Element {
       <Text style={s.teksti}>Sa minuta lexim në ditë të ndihmojnë? Zgjidh një qëllim të vogël.</Text>
       <ChipetEQellimit qellimi={g.qellimi} zene={c.zene} onZgjidh={c.zgjidhQellimin} />
       {shfaqja.rreshti && <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene} onNdez={c.ndezKujtesen} onOra={c.levizOra} />}
-      {shfaqja.mesazhi !== null && <Text style={faqja.vogel} accessibilityLiveRegion="polite">{shfaqja.mesazhi}</Text>}
+      {shfaqja.mesazhi !== null && <Text style={faqja.vogel}>{shfaqja.mesazhi}</Text>}
       {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
+      {c.gabimi !== null && <Njoftimi tekst={c.gabimi} />}
     </View>
   );
 }
@@ -176,6 +184,7 @@ const s = StyleSheet.create({
   teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
   bojat: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: HAPESIRA.s, paddingTop: HAPESIRA.xs },
   boja: { flex: 1, minWidth: 56, alignItems: 'center', gap: HAPESIRA.s },
+  bojaGjysme: { minWidth: '40%' },
   emri: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
   vendet: { gap: HAPESIRA.xs },
   vendi: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.l, minHeight: PREKJA_MIN - 4 },

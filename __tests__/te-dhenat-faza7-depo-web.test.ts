@@ -114,3 +114,23 @@ describe('uebi: veçoritë e IndexedDB-së', () => {
     expect((await rreshtat('libra')).find((r) => r.id === ids.epub)?.skedari).toBe(`skedaret/${ids.epub}`);
   });
 });
+
+test('a file record that is gone: the book stays, without a file, and takes one again', async () => {
+  const depo = await ndertuesi.hap();
+  const b = await mbushe(depo, ndertuesi);
+  await new Promise<void>((zgjidh, refuzo) => {
+    const k = indexedDB.open('ngjyhja');
+    k.onsuccess = () => {
+      const t = k.result.transaction('skedaret', 'readwrite');
+      t.objectStore('skedaret').delete(b.pdf);
+      t.oncomplete = () => { k.result.close(); zgjidh(); };
+      t.onerror = () => refuzo(t.error);
+    };
+  });
+  expect((await gabimi(depo.lexoSkedarin(b.pdf))).mesazhi).toBe('Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.');
+  const pas = (await depo.listoLibrat()).find((x) => x.liber.id === b.pdf)!;
+  expect(pas.liber.skedari).toBeNull();
+  expect(pas.pozicioni).toMatchObject({ faqja: 12 });
+  await depo.vendosSkedarin(b.pdf, ndertuesi.skedar('pdf'));
+  expect(await depo.lexoSkedarin(b.pdf)).toBe(PDF);
+});

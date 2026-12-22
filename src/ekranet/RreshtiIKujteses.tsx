@@ -14,7 +14,7 @@ export function RreshtiIKujteses(p: { ndezur: boolean; ora: OraEKujteses; zene: 
       {p.ndezur && (
         <View style={s.ora}>
           <ButonIkone ikona="minus" etiketa="Ora më herët, 15 minuta" onPress={() => p.onOra(-1)} caktivizuar={p.zene} stili={s.hap} />
-          <Text style={s.oraTekst} accessibilityLiveRegion="polite" accessibilityLabel={`Ora e kujtesës ${ora}`}>{ora}</Text>
+          <Text style={s.oraTekst} accessibilityLabel={`Ora e kujtesës ${ora}`}>{ora}</Text>
           <ButonIkone ikona="plus" etiketa="Ora më vonë, 15 minuta" onPress={() => p.onOra(1)} caktivizuar={p.zene} stili={s.hap} />
         </View>
       )}

@@ -2,6 +2,7 @@
 // The scene file is never edited. Everything here either drives the scene's own page controls (live) or
 // writes the keys the scene reads when it starts (then the host restarts the page).
 import { DAMARET_MAKS, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
+import type { GjendjaBaze } from '../kontrata/figura';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena, pastroBojen } from '../kontrata/mesazhet';
 import { IDE_NE_BOJE_PLOTE, VENDET } from '../kontrata/ndihmese';
 import { SHKALLA_MAKS } from '../kontrata/tema';
@@ -28,14 +29,23 @@ export const CELESAT = {
   lenda: 'ngjyhja3d.mat',
   lehte: 'ngjyhja.bota.lite',
   tema: 'ngjyhja.bota.theme',
-  /** Phase 8: the scene's lasting mood (JSON string, "away"; absent = today) and its gold seams ('0'..'4'); both read only at start. */
+  /** The scene's "mood chosen by hand", read only at start. A page that starts with "away" here keeps its land frozen until the next start,
+   *  also after the figure has melted (`#mood` does not clear it): the bridge never writes it and removes what an older version left (rule 94). */
   gjendja: 'ngjyhja.bota.mood',
+  /** Phase 8: the scene's gold seams ('0'..'4'), read only at start. */
   damare: 'ngjyhja3d.seams',
+  /** The bridge's own: the figure's lasting state for the next start ('away'; absent = today). */
+  baza: 'ngjyhja.ura.baza',
   /** The bridge's own: a moment waiting for the next start, `{l:'idea'|'done', ska:<ms>}`. Deleted once played or expired. */
   castja: 'ngjyhja.ura.castja',
   /** The bridge's own: the day on which the phone last took the graphics away from the figure. */
   humbja: 'ngjyhja.ura.humbja',
+  /** The bridge's own: the moment of that loss (ms). */
+  humbjaMs: 'ngjyhja.ura.humbjaMs',
 } as const;
+
+/** The light version losing the graphics again within this time: the phone cannot hold the figure now, so the plain list takes over. */
+export const HUMBJA_E_RE_MS = 60_000;
 
 /** How long a moment may wait for a restart before it is dropped (it would be stale). */
 export const SKADIMI_I_CASTIT_MS = 30000;
@@ -216,40 +226,11 @@ export function emriVariantit(v: Varianti): string {
   return v === 'plote' ? 'e plotë' : v === 'lehte' ? 'e lehtë' : 'pa 3D';
 }
 
-// The bridge that runs inside the page. Plain ES5 on purpose: it is a string, so no transpiler touches it.
-// The scene's whole script sits inside one IIFE: its functions and variables (setMood, mine, saveMine, rebuild...) are NOT reachable from
-// here, only its DOM and localStorage are (checked in a browser, phase 8). So the "live" ink path (`typeof mine`) never runs and every ink
-// change goes through storage + a restart request; `listaLive` stays as a harmless fallback.
-// Works from outside: the `#mood` select (value + a bubbling `change` runs the scene's own setMood), the `#sound` toggle button, the
-// `#p-gem`/`#p-gemd` plaque (read), and the keys the scene reads at start.
-// Restart needed: boja, tema, lenda, lite, damare. All requests are merged into ONE `{t:'rinis'}` (kerkoRinis).
-// No restart: baza (the `#mood` change), castja, tingulli.
-const TRUPI_URES = String.raw`
-(function () {
-  if (window.__ngjyhjaUra) { return; }
-  var K = __CELESAT__, VENDET = ['koka', 'zemra', 'barku', 'duart'], KODET = ['K', 'Z', 'B', 'D'];
-  var vAktual = null, pritjeBoja = null, diagOn = false, rafId = 0, kohe = [], gabime = 0;
-  var gati = false, rinisT = 0, rinisPritet = false, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null, gjuriFundit = null, gjuriT = 0, vezhguesi = null;
-  var KOHA_E_CASTIT = __KOHA__;
-  function dergo(m) {
-    var s = JSON.stringify(m);
-    try {
-      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) { window.ReactNativeWebView.postMessage(s); }
-      else if (window.parent && window.parent !== window) { var o = window.location.origin; window.parent.postMessage(s, o && o !== 'null' ? o : '*'); }
-    } catch (e) {}
-  }
+// What two scripts in the page share: storage, and the bridge's own ideas in the scene's list. ES5, like everything that runs there.
+const LISTA_ES5 = String.raw`
+  var K = __CELESAT__, KODET = ['K', 'Z', 'B', 'D'], MARKA = __MARKA__, MAKS = __MAKS__;
   function lexo(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function shkruaj(k, v) { try { if (v === null) { window.localStorage.removeItem(k); } else { window.localStorage.setItem(k, v); } } catch (e) {} }
-  function varianti() {
-    var a = document.querySelector('.app');
-    if (!a) { return null; }
-    if (a.classList.contains('nogl')) { return 'pa3d'; }
-    if (a.classList.contains('ready')) { return a.classList.contains('lite') ? 'lehte' : 'plote'; }
-    return null;
-  }
-  var MARKA = __MARKA__, MAKS = __MAKS__;
-  // The scene's own list mine is NOT reachable from here (it lives inside the scene's IIFE), so this returns null in practice.
-  function listaLive() { try { if (typeof mine === 'object' && Array.isArray(mine)) { return mine; } } catch (e) {} return null; }
   function listaRuajtur() { try { var a = JSON.parse(lexo(K.idete) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function eIme(m) { return !!m && typeof m === 'object' && m.ura === 1; }
   function numro(a) {
@@ -266,6 +247,107 @@ const TRUPI_URES = String.raw`
     }
     return c;
   }
+  // Takes out of the list what the bridge has too much of (only its own entries, never an idea the user wrote) and says which ones it lacks.
+  function pajto(a, n) {
+    var cur = numro(a), cel = kufizo(n, a.length - (cur.K + cur.Z + cur.B + cur.D)), hequr = false, radhe = [], i, j, k;
+    for (i = 0; i < 4; i++) {
+      k = KODET[i];
+      for (j = a.length - 1; j >= 0 && cur[k] > cel[k]; j--) {
+        if (eIme(a[j]) && a[j].r === k) { a.splice(j, 1); cur[k]--; hequr = true; }
+      }
+    }
+    for (i = 0; i < 4; i++) { k = KODET[i]; for (j = cur[k]; j < cel[k]; j++) { radhe.push(k); } }
+    return { hequr: hequr, radhe: radhe };
+  }
+  function shto(a, radhe) { for (var i = 0; i < radhe.length; i++) { a.push({ t: MARKA, r: radhe[i], ura: 1 }); } }
+  // An older version told the scene "away" in the scene's own key: the land would stay frozen after the figure has melted.
+  function kaloGjendjen() {
+    var v = lexo(K.gjendja);
+    if (v === null) { return; }
+    if (v === '"away"' && lexo(K.baza) === null) { shkruaj(K.baza, 'away'); }
+    shkruaj(K.gjendja, null);
+  }
+  function zgjedhesi() { return document.getElementById('mood'); }
+  function vendosGjendjen(v) {
+    var s = zgjedhesi();
+    if (!s) { return; }
+    s.value = v;
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  // The scene opens in the fourth month of its own sample year, with fifteen ideas that are nobody's: they never count for the reader.
+  function hiqShembujt() {
+    var muaji = document.getElementById('month');
+    if (muaji && String(muaji.value) !== '0') { muaji.value = '0'; muaji.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+  // Once, as soon as the scene's script has run (its controls answer from then on) and before it draws anything: the figure is already the
+  // reader's when it appears, also under a place, where no ink is sent. The state goes through the scene's control, never through its key.
+  // The scene picks its land at its first picture, which comes before the page counts as read: the watcher wakes right after the script, and
+  // the list of materials the script fills (#mats) says that it has run.
+  var filloi = false, roja = null;
+  function skriptiKaloi() { var m = document.getElementById('mats'); return document.readyState !== 'loading' || !!(m && m.firstChild); }
+  function fillo() {
+    if (filloi || !document.querySelector('.app') || !skriptiKaloi()) { return; }
+    filloi = true;
+    if (roja) { roja.disconnect(); roja = null; }
+    hiqShembujt();
+    var s = zgjedhesi();
+    if (s && lexo(K.baza) === 'away' && s.value !== 'away') { vendosGjendjen('away'); }
+  }
+  function priteFillimin() {
+    fillo();
+    if (!filloi && typeof MutationObserver === 'function') { roja = new MutationObserver(fillo); roja.observe(document, { childList: true, subtree: true }); }
+    document.addEventListener('DOMContentLoaded', fillo);
+  }
+`;
+
+// Runs before the scene's own script: what the app already knows goes into the storage the scene starts from, so a figure that comes back
+// after a book opens once, with the new ink, and not twice. If the scene has started already it does nothing: the bridge brings the rest.
+// On a phone it stands in the page's own head: Android gives a script "before content loads" no promise to come before the page's scripts.
+const TRUPI_I_FILLIMIT = String.raw`
+(function () {
+  if (document.querySelector('.app')) { return; }
+  __LISTA__
+  var F = __FILLIMI__;
+  kaloGjendjen();
+  if (F.n) { var a = listaRuajtur(), r = pajto(a, F.n); shto(a, r.radhe); if (r.hequr || r.radhe.length) { shkruaj(K.idete, JSON.stringify(a)); } }
+  if (F.baza) { shkruaj(K.baza, F.baza === 'away' ? 'away' : null); }
+  if (F.damare !== null) { shkruaj(K.damare, F.damare); }
+  if (F.roje) { priteFillimin(); }
+})();
+`;
+
+// The bridge that runs inside the page. Plain ES5 on purpose: it is a string, so no transpiler touches it.
+// The scene's whole script sits inside one IIFE: its functions and variables (setMood, mine, saveMine, rebuild...) are NOT reachable from
+// here, only its DOM and localStorage are (checked in a browser, phase 8). So the "live" ink path (`typeof mine`) never runs and every ink
+// change goes through storage + a restart request; `listaLive` stays as a harmless fallback.
+// Works from outside: the `#mood` select (value + a bubbling `change` runs the scene's own setMood), the `#sound` toggle button, the
+// `#p-gem`/`#p-gemd` plaque (read), and the keys the scene reads at start.
+// Restart needed (unless it was already known when the page started, `skriptiIFillimit`): boja, tema, lenda, lite, damare. All requests are merged into ONE `{t:'rinis'}` (kerkoRinis).
+// No restart: baza (the `#mood` change), castja, tingulli.
+const TRUPI_URES = String.raw`
+(function () {
+  if (window.__ngjyhjaUra) { return; }
+  __LISTA__
+  var VENDET = ['koka', 'zemra', 'barku', 'duart'];
+  var vAktual = null, pritjeBoja = null, diagOn = false, rafId = 0, kohe = [], gabime = 0;
+  var gati = false, rinisT = 0, rinisPritet = false, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null, gjuriFundit = null, gjuriT = 0, vezhguesi = null;
+  var KOHA_E_CASTIT = __KOHA__;
+  function dergo(m) {
+    var s = JSON.stringify(m);
+    try {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) { window.ReactNativeWebView.postMessage(s); }
+      else if (window.parent && window.parent !== window) { var o = window.location.origin; window.parent.postMessage(s, o && o !== 'null' ? o : '*'); }
+    } catch (e) {}
+  }
+  function varianti() {
+    var a = document.querySelector('.app');
+    if (!a) { return null; }
+    if (a.classList.contains('nogl')) { return 'pa3d'; }
+    if (a.classList.contains('ready')) { return a.classList.contains('lite') ? 'lehte' : 'plote'; }
+    return null;
+  }
+  // The scene's own list mine is NOT reachable from here (it lives inside the scene's IIFE), so this returns null in practice.
+  function listaLive() { try { if (typeof mine === 'object' && Array.isArray(mine)) { return mine; } } catch (e) {} return null; }
   // One restart for any number of requests made close together (ink + seams + material...). The page is replaced afterwards.
   function kerkoRinis() {
     rinisPritet = true;
@@ -278,11 +360,18 @@ const TRUPI_URES = String.raw`
   }
   // The phone took the graphics away (short of memory). The scene would reload its own page, which inside an app comes back empty (lesson 6):
   // the host opens it again instead, under its cover. The second time in one day it comes back in the light version, as the scene itself would.
+  // The light version comes back the same way (the scene would wait for the phone and draw one empty colour for ever); losing the graphics once
+  // more within a minute it stays away, and the app gives the plain list with a way to try again.
   window.addEventListener('webglcontextlost', function (e) {
-    if (lexo(K.lehte) === '1') { return; }   // already light: the scene does not reload, it waits for the phone
     e.stopImmediatePropagation(); e.preventDefault();
-    var sot = new Date().toDateString();
-    if (lexo(K.humbja) === sot) { shkruaj(K.lehte, '1'); }
+    var tani = new Date(), sot = tani.toDateString(), para = Number(lexo(K.humbjaMs)) || 0, eLehte = lexo(K.lehte) === '1';
+    shkruaj(K.humbjaMs, String(tani.getTime()));
+    if (eLehte && para && Math.abs(tani.getTime() - para) < __HUMBJA__) {
+      dergo({ t: 'rinis-pret' });
+      dergo({ t: 'gabim', mesazhi: 'Telefoni e merr grafikën vazhdimisht.' });
+      return;
+    }
+    if (!eLehte && lexo(K.humbja) === sot) { shkruaj(K.lehte, '1'); }
     shkruaj(K.humbja, sot);
     kerkoRinis();
   }, true);
@@ -293,27 +382,15 @@ const TRUPI_URES = String.raw`
     if (live) { rebuild(); update(); } else { kerkoRinis(); }
   }
   function zbatoBojen(n) {
-    var forma = document.getElementById('own'), muaji = document.getElementById('month');
-    if (!forma) { return false; }
+    if (!document.getElementById('own')) { return false; }
     for (var t = 0; t < kohe.length; t++) { clearTimeout(kohe[t]); }
     kohe = [];
-    if (muaji && String(muaji.value) !== '0') { muaji.value = '0'; muaji.dispatchEvent(new Event('input', { bubbles: true })); }
+    hiqShembujt();
     var live = false, a = listaLive();
     if (a) { live = true; } else { a = listaRuajtur(); }
-    var cur = numro(a), i, k, j;
-    var cel = kufizo(n, a.length - (cur.K + cur.Z + cur.B + cur.D));
-    // Remove only the bridge's own entries (never #b-clear, never an idea the user wrote).
-    var hequr = false;
-    for (i = 0; i < 4; i++) {
-      k = KODET[i];
-      for (j = a.length - 1; j >= 0 && cur[k] > cel[k]; j--) {
-        if (eIme(a[j]) && a[j].r === k) { a.splice(j, 1); cur[k]--; hequr = true; }
-      }
-    }
-    var radhe = [];
-    for (i = 0; i < 4; i++) { k = KODET[i]; for (j = cur[k]; j < cel[k]; j++) { radhe.push(k); } }
+    var r0 = pajto(a, n), hequr = r0.hequr, radhe = r0.radhe;
     if (!live) {
-      for (i = 0; i < radhe.length; i++) { a.push({ t: MARKA, r: radhe[i], ura: 1 }); }
+      shto(a, radhe);
       if (hequr || radhe.length) { ruaj(a, false); rifresko(false); }
       return true;
     }
@@ -332,14 +409,6 @@ const TRUPI_URES = String.raw`
   }
   function rinis(ndryshoi) { if (ndryshoi) { kerkoRinis(); } }
   // ---- Phase 8: the figure ----
-  function zgjedhesi() { return document.getElementById('mood'); }
-  function vendosGjendjen(v) {
-    var s = zgjedhesi();
-    if (!s) { return; }
-    s.value = v;
-    s.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-  function shkruajGjendjen(baza) { shkruaj(K.gjendja, baza === 'away' ? JSON.stringify('away') : null); }
   function aplikoBazen() {
     if (!gati || castjaVlera || !deshiru.baza) { return; }
     var s = zgjedhesi();
@@ -355,7 +424,6 @@ const TRUPI_URES = String.raw`
     // The scene's "done" returns by itself, but a slow render loop can leave it lingering: put the base back ourselves.
     var s = zgjedhesi();
     if (s && deshiru.baza) { vendosGjendjen(deshiru.baza); }
-    if (deshiru.baza) { shkruajGjendjen(deshiru.baza); }
   }
   function luajCastin(v) {
     var s = zgjedhesi();
@@ -364,8 +432,6 @@ const TRUPI_URES = String.raw`
     if (castjaT) { clearTimeout(castjaT); }
     castjaVlera = v;
     vendosGjendjen(v);
-    // The scene may save its mood on change: a restart in the middle of a moment must still start in the base.
-    if (deshiru.baza) { shkruajGjendjen(deshiru.baza); }
     castjaT = setTimeout(perfundoCastin, ((v === 'done' ? __KREMTIMI__ : __FRYMEZIMI__) + 1) * 1000);
     return true;
   }
@@ -393,7 +459,7 @@ const TRUPI_URES = String.raw`
     var vj = lexo(K.damare) || '0';
     deshiru.baza = u.baza;
     deshiru.tingulli = u.tingulli === true;
-    shkruajGjendjen(u.baza);
+    shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
     shkruaj(K.damare, dm);
     if (vj !== dm) { kerkoRinis(); }   // the scene reads its seams only at start
     aplikoBazen();
@@ -462,7 +528,10 @@ const TRUPI_URES = String.raw`
     var idx = Array.prototype.indexOf.call(b.parentNode.children, b);
     if (idx >= 0 && idx < 4) { dergo({ t: 'prekje', vendi: VENDET[idx] }); }
   }, true);
+  kaloGjendjen();
+  priteFillimin();
   setInterval(function () {
+    fillo();
     var v = varianti();
     if (v && v !== vAktual) {
       vAktual = v;
@@ -477,7 +546,20 @@ const TRUPI_URES = String.raw`
 })();
 `;
 
+const LISTA = LISTA_ES5.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(IDETE_MAKS_SKENA));
+
+/** What the app knows when a page of the scene is about to start: the ink, the figure's state and its seams. null: not known, the page keeps its own. */
+export interface FillimiISkenes { boja: Boja | null; figura: { baza: GjendjaBaze; damare: number } | null }
+
+/** The script that puts it into the scene's storage before the scene reads it. `neFaqe`: it stands in the scene's own page (phones) and also
+ *  waits for the scene's script; false: it runs in the app's page before the frame is made (web: the same storage), and touches nothing else. */
+export function skriptiIFillimit(f: FillimiISkenes, neFaqe: boolean): string {
+  const u = f.figura ? urdhriPerSkenen({ t: 'figura', baza: f.figura.baza, damare: f.figura.damare, tingulli: false }) : null;
+  const vlera = { n: f.boja ? bojaNeIdete(f.boja) : null, baza: u?.k === 'figura' ? u.baza : null, damare: u?.k === 'figura' ? String(u.damare) : null, roje: neFaqe };
+  return TRUPI_I_FILLIMIT.replace('__LISTA__', () => LISTA).replace('__FILLIMI__', () => jsonSigurt(vlera));
+}
+
 /** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
 export function ndertoSkriptinURes(): string {
-  return TRUPI_URES.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(IDETE_MAKS_SKENA)).replace('__KOHA__', String(SKADIMI_I_CASTIT_MS)).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace('__FRYMEZIMI__', String(SEKONDA_FRYMEZIMI)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
+  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KOHA__', String(SKADIMI_I_CASTIT_MS)).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace('__FRYMEZIMI__', String(SEKONDA_FRYMEZIMI)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
 }

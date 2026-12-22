@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
-import { AccessibilityInfo, Animated, BackHandler, Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, BackHandler, Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dridh } from '../kontrata/dridhja';
 import type { Castja, GjendjaBaze } from '../kontrata/figura';
 import type { Boja, HapjaNgaFigura, MesazhNgaSkena, MesazhPerSkenen, Varianti } from '../kontrata/mesazhet';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
@@ -23,7 +24,6 @@ const PRITJA_E_LISTES_MS = 700;
 
 type Faza = 'ngarkim' | 'gati' | 'gabim';
 
-const GABIMI = 'Skena nuk u hap. Provo përsëri.';
 
 export interface PropsEkraniBota {
   /** What the figure says: the thoughts, the sky (logjikaEMendimeve.ts). */
@@ -51,13 +51,15 @@ export interface PropsEkraniBota {
   onHap: (v: VeprimiIFigures) => void;
   /** The sky behind the phone's clock is bright now. */
   onDrita: (ndritur: boolean) => void;
+  /** There is no figure here now (no 3D, or it did not open): the home is the plain list, and the first steps speak of that. */
+  onPaFigure: (pa: boolean) => void;
 }
 
 /** The figure, alone on the screen (the owner's choice, 22 Dec 2026). Everything the app offers comes out of it: five thoughts over the head,
  *  one sentence in the sky, the reader's own sentences around the body. The page draws all of them (uraMendimet.ts); this screen tells it
  *  what they say and opens what is touched. Only when the figure cannot do it does a plain list stand here instead. */
 export function EkraniBota(p: PropsEkraniBota): ReactElement {
-  const { teDhenat, trupi, ideteGjithsej, aktiv, neSkene, onHap, onDrita } = p;
+  const { teDhenat, trupi, ideteGjithsej, aktiv, neSkene, onHap, onDrita, onPaFigure } = p;
   const siper = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const figuraRef = useRef(p.figura);
@@ -105,7 +107,6 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const fazaRef = useRef<Faza>('ngarkim');
   const setFaza = useCallback((f: Faza) => { fazaRef.current = f; setFazaState(f); if (f === 'gabim') nderpritSkenen(); }, []);
   useEffect(() => () => { if (fazaRef.current !== 'gati') nderpritSkenen(); }, []); // phase 10: left before it was ready, so its time is not a start
-  const [gabimi, setGabimi] = useState('');
   const [varianti, setVarianti] = useState<Varianti | null>(null);
   const [ms, setMs] = useState<number | null>(null);
   /** Counts the scene's starts: a new page knows nothing, so it is told everything again. */
@@ -134,7 +135,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     if (v.dridh) void dridh('kremtim');
     if (v.damar) {
       setDamar(true);
-      AccessibilityInfo.announceForAccessibility(TEKSTI_I_DAMARIT);
+      thuaj(TEKSTI_I_DAMARIT);
     }
     onNgjarjaRef.current(ngjarja.id);
   }, [ngjarja, aktiv, gati, dridhjet, dergoFiguren, setDamar]);
@@ -166,6 +167,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   // Without the figure (no 3D, not opened) and with a screen reader the plain list has the places; the scene behind it rests.
   const paFigure = faza === 'gabim' || (faza === 'gati' && varianti === 'pa3d');
   const neListe = paFigure || meLexues;
+  useEffect(() => { onPaFigure(paFigure); }, [paFigure, onPaFigure]);
   const derguar = useRef<{ nisja: number; te: Partial<Record<MesazhPerSkenen['t'], string>> }>({ nisja: -1, te: {} });
   const mesazhet = useMemo<MesazhPerSkenen[]>(() => [
     { t: 'mendimet', emrat, lesho: libriIMendimit(teDhenat).lesho, mesimi: MESIMI },
@@ -201,7 +203,6 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     if (faza !== 'ngarkim' || !neSkene) return undefined;
     const t = setTimeout(() => {
       if (fazaRef.current !== 'ngarkim' || !neSkeneRef.current) return;
-      setGabimi(GABIMI);
       setFaza('gabim');
     }, KOHA_MAKS_MS);
     return () => clearTimeout(t);
@@ -234,22 +235,24 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       setVarianti(m.varianti);
     } else if (m.t === 'gabim') {
       console.warn('Gabim nga skena:', m.mesazhi);
-      if (fazaRef.current === 'ngarkim') { setGabimi(GABIMI); setFaza('gabim'); }
+      if (fazaRef.current === 'ngarkim') setFaza('gabim');
     }
   }, [setFaza, dergoBojen, dergoFiguren, setDamar]);
 
   // The truth from the scene's storage (the bridge's own ideas) is not needed here: the ink always comes from the store.
   const kurBoja = useCallback(() => undefined, []);
 
+  // What a page of the scene starts from: the last the shelf has said, also when it starts under a place.
+  const fillimi = useCallback(() => ({ boja: bojaPareRef.current, figura: figuraRef.current }), []);
+
   // The page is about to start again (new ink, a new seam): the cover comes back at once, before the old figure is seen for a blink.
   const kurRinis = useCallback(() => {
     if (damarRef.current) { damarPasRinisjes.current = true; setDamar(false); }
     setFaza('ngarkim'); setMs(null); setDalja(false);
   }, [setFaza, setDamar]);
-  const kurGabim = useCallback((t: string) => { setGabimi(t); setFaza('gabim'); setDalja(false); }, [setFaza]);
+  const kurGabim = useCallback(() => { setFaza('gabim'); setDalja(false); }, [setFaza]);
 
   const riprovo = () => {
-    setGabimi('');
     setMs(null);
     setVarianti(null);
     setFaza('ngarkim');
@@ -265,8 +268,9 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   }, [faza, ky]);
   const mbuluar = faza === 'ngarkim' || neListe;
   // Under the first steps, and in the strip above a place while the scene opens, there is nothing to choose: a still figure stands there while
-  // the living one is not here, never a list of buttons. (With the list as home, a place leaves only the list's own figure in sight.)
-  const eQete = neSkene ? !aktiv : !neListe;
+  // the living one is not here, never a list of buttons. (With the list as home, a place leaves only the list's own figure in sight; after an
+  // error the list has none, so the still one stands there.)
+  const eQete = neSkene ? !aktiv : !neListe || faza === 'gabim';
   const meListe = mbuluar && neSkene && !eQete && (neListe || ngadale);
   useEffect(() => { if (meListe || gati) shenoVendet(); }, [meListe, gati]); // phase 10: from here on a place can be touched
   const [mbulesa, setMbulesa] = useState(true);
@@ -293,22 +297,24 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
         style={[s.zona, { transform: [{ translateY: p.ngritja }] }, p.mbuluar && s.fshehur]}
         importantForAccessibility={mbuluar ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={mbuluar}
       >
-        <SkenaBota key={ky} ref={skena} onMesazh={kurMesazh} onBoja={kurBoja} onRinis={kurRinis} onRinisPret={kurRinis} onGabim={kurGabim} />
+        <SkenaBota key={ky} ref={skena} fillimi={fillimi} onMesazh={kurMesazh} onBoja={kurBoja} onRinis={kurRinis} onRinisPret={kurRinis} onGabim={kurGabim} />
       </Animated.View>
 
       {(mbulesa || mbuluar) && (
         <Animated.View style={[s.mbulese, { opacity: dukja }]} pointerEvents={mbuluar ? 'auto' : 'none'}>
-          {eQete ? (
-            <Image source={require('../../assets/bosh/figura.png')} style={[s.figuraEQete, { marginTop: siper.top + HAPESIRA.xl }]} resizeMode="contain" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
-          ) : neListe || ngadale ? (
-            <VendetNeListe
-              emrat={emrat} qielli={qielli} onHap={hap} meFigure={neListe && faza !== 'gabim'} vetemFigura={!neSkene}
-              gabimi={faza === 'gabim' ? { titulli: 'Bota nuk u hap', teksti: gabimi || GABIMI, onProvo: riprovo } : null}
-              siper={siper.top} poshte={siper.bottom + (faza === 'ngarkim' ? HAPESIRA.xxl : 0)}
-            />
-          ) : <View style={s.qender} />}
+          <View style={s.qender}>
+            {eQete ? (
+              <Image source={require('../../assets/bosh/figura.png')} style={[s.figuraEQete, { marginTop: siper.top + HAPESIRA.xl }]} resizeMode="contain" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+            ) : neListe || ngadale ? (
+              <VendetNeListe
+                emrat={emrat} qielli={qielli} onHap={hap} meFigure={neListe && faza !== 'gabim'} vetemFigura={!neSkene}
+                onProvo={faza === 'gabim' ? riprovo : null}
+                siper={siper.top} poshte={faza === 'ngarkim' && !neListe ? 0 : siper.bottom}
+              />
+            ) : null}
+          </View>
           {faza === 'ngarkim' && !neListe && neSkene && (
-            <Text style={[s.poHapet, { bottom: siper.bottom + HAPESIRA.xl }]} accessibilityLiveRegion="polite">Po hapet bota…</Text>
+            <Text style={[s.poHapet, { paddingBottom: siper.bottom + HAPESIRA.xl }]} accessibilityLiveRegion="polite">Po hapet bota…</Text>
           )}
         </Animated.View>
       )}
@@ -334,7 +340,8 @@ const s = StyleSheet.create({
   mbulese: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.nateThelle },
   qender: { flex: 1 },
   figuraEQete: { width: 200, height: 200, alignSelf: 'center' },
-  poHapet: { position: 'absolute', left: HAPESIRA.xl, right: HAPESIRA.xl, color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, textAlign: 'center' },
+  /** Under the list, never over it: at a large text size the rows reach the bottom of the screen. */
+  poHapet: { paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.s, color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, textAlign: 'center' },
   diagRresht: { position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, alignItems: 'center' },
   diag: { ...shiriti, color: NGJYRA.vije },
   shenim: { ...shiriti, color: NGJYRA.horizont, marginTop: HAPESIRA.xs },

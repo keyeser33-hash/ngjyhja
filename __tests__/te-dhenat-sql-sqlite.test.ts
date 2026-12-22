@@ -263,6 +263,15 @@ nese('SQL-i i telefonit në SQLite të vërtetë', () => {
   });
 });
 nese('SQL-i i fazës 7 në SQLite të vërtetë', () => {
+  test('HIQ_SKEDARIN clears only the file it was told about', () => {
+    const d = new DatabaseSync!(':memory:');
+    d.exec('CREATE TABLE libra (id TEXT PRIMARY KEY, skedari TEXT)');
+    d.prepare('INSERT INTO libra VALUES (?, ?)').run('a', 'librat/a.pdf');
+    d.prepare(S.HIQ_SKEDARIN).run('a', 'librat/tjeter.pdf');
+    expect(d.prepare('SELECT skedari FROM libra').get().skedari).toBe('librat/a.pdf');
+    d.prepare(S.HIQ_SKEDARIN).run('a', 'librat/a.pdf');
+    expect(d.prepare('SELECT skedari FROM libra').get().skedari).toBeNull();
+  });
   let d: Db;
   beforeEach(() => {
     d = new DatabaseSync!(':memory:');

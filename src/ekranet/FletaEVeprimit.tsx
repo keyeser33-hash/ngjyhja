@@ -6,6 +6,7 @@ import type { Vendi } from '../kontrata/mesazhet';
 import type { ZgjedhjaEAfatit } from '../kontrata/ndihmese';
 import { Butoni, Cifti, Cipa, Fleta, Njoftimi, PikaEBojes, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, SHKRONJA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import {
   AFATET, GABIM_VEPRIMI, U_SHTUA_TE_RRUGA, afatiPerRuajtje, dataShkurter, mbrapaNeFleteVeprimi, zgjedhjaFillestare,
 } from './logjika';
@@ -63,6 +64,7 @@ export function FletaEVeprimit(p: {
       onRuajtur?.();
       if (plan) { onMbyll(); return; }
       setRuajtur(true);
+      thuaj(U_SHTUA_TE_RRUGA);
       kohez.current = setTimeout(() => { if (gjalle.current) onMbyll(); }, KOHA_E_KONFIRMIMIT_MS);
     } catch (e) {
       console.warn('Veprimi nuk u ruajt', e);
@@ -74,7 +76,7 @@ export function FletaEVeprimit(p: {
   }, [depo, ide.id, plan, teksti, zgjedhja, prekur, tani, onMbyll, onRuajtur]);
 
   if (ruajtur) {
-    return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim} accessibilityRole="alert" accessibilityLiveRegion="polite">{U_SHTUA_TE_RRUGA}</Text></Fleta>;
+    return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim}>{U_SHTUA_TE_RRUGA}</Text></Fleta>;
   }
   return (
     <Fleta onMbyll={mbyll} titulli={ide.teksti} rreshtaMaks={4} tastiera>

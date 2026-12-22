@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0 };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, cfiHapjes: null };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -218,16 +218,18 @@
   function ktheFaqen(drejt) {
     if (gjendja.lloji === 'pdf') {
       var n = gjendja.faqja + (drejt === 'para' ? 1 : -1);
-      if (n < 1 || n > gjendja.gjithsej) return;
+      if (n < 1 || n > gjendja.gjithsej) { dergo({ t: 'skaj', drejt: drejt }); return; }
       shkoPdf(n).catch(shenim);
     } else if (gjendja.rendition) {
       var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes;
+      var para = null; try { var lPara = rend.currentLocation(); para = lPara && lPara.start && lPara.start.cfi; } catch (e) { para = null; }
       gjendja.levizi = true;
       Promise.resolve(drejt === 'para' ? rend.next() : rend.prev()).then(function () {
         // going back into the chapter before lands on its last page, laid out before Literata arrived: hold that page through the reflow
         if (nr !== gjendja.nrLevizjes) return;
-        var l = rend.currentLocation();
-        return mbajVendin(l && l.start && l.start.cfi);
+        var l = rend.currentLocation(), cfi = l && l.start && l.start.cfi;
+        if (cfi && cfi === para) { dergo({ t: 'skaj', drejt: drejt }); return; }
+        return mbajVendin(cfi);
       }).catch(shenim);
     }
   }
@@ -337,6 +339,9 @@
     }
     return 0;
   }
+  function perteje(loc, cfi) {
+    try { return !!(cfi && loc && loc.start && loc.start.cfi && new ePub.CFI().compare(loc.start.cfi, cfi) > 0); } catch (e) { return false; }
+  }
   function raportoEpub(loc, fillestar) {
     var cfi = loc && loc.start && loc.start.cfi;
     var m = { t: 'pozicioni', lloji: 'epub', faqja: null, cfi: cfi || null, perqind: perqindja(loc), faqeGjithsej: null };
@@ -369,7 +374,16 @@
     var gati = false;
     // Only a page turn or a jump is a move. Until then every report is the opening place (fillestar), so a reflow (a font arriving,
     // a theme or size change) never overwrites the saved place or ends a jump to an idea.
-    rend.on('relocated', function (loc) { if (!gati) return; if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return; if (gjendja.levizi) gjendja.pritFillestar = false; raportoEpub(loc, !gjendja.levizi); });
+    // A screen reader reads on without a page turn: it scrolls the book itself, sentence by sentence. epub.js's own scrolls are silent, so
+    // `scrolled` is always someone else's. It counts as reading only past the place the book opened at: the reader enters a chapter at its
+    // first line, and going back there must not pull the saved place back.
+    rend.on('relocated', function (loc) {
+      if (!gati) return;
+      if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return;
+      if (!gjendja.levizi && gjendja.rreshqiti) { gjendja.rreshqiti = false; if (perteje(loc, gjendja.cfiHapjes)) gjendja.levizi = true; }
+      if (gjendja.levizi) gjendja.pritFillestar = false;
+      raportoEpub(loc, !gjendja.levizi);
+    });
     rend.on('selected', function (cfiRange, contents) {
       var s = String(contents.window.getSelection() || '').trim();
       if (s.length > 0) dergoZgjedhjen(s, null, cfiRange, contents.window);
@@ -385,6 +399,8 @@
     // the saved place, laid out again once Literata has loaded (the start of the book stays the start)
     if (!kthyeNeFillim && nga && nga.cfi) { try { await mbajVendin(nga.cfi); } catch (e) { shenim(e); } }
     gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim; gjendja.levizi = false;
+    var lHapjes = rend.currentLocation(); gjendja.cfiHapjes = (lHapjes && lHapjes.start && lHapjes.start.cfi) || null; gjendja.rreshqiti = false;
+    if (rend.manager) rend.manager.on('scrolled', function () { gjendja.rreshqiti = true; });
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
     if (gjendja.shenjatPritura) aplikoShenjat(gjendja.shenjatPritura);
     // Until the location map exists the percent is only an estimate from the chapter, and it can be far from the exact value saved last time

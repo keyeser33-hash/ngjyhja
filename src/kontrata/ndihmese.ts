@@ -120,3 +120,18 @@ export function afatiNga(z: ZgjedhjaEAfatit, tani: Date): Kur | null {
 export function paProvoPerseri(tekst: string): string {
   return tekst.replace(/ Provo përsëri\.$/, '');
 }
+
+// ---- Large text
+
+/** Room one letter of a title takes, as a part of its size: a little over the widest of our words (measured in Literata SemiBold: "Ekonomia" 0,63). */
+const GJERESIA_E_SHKRONJES = 0.63;
+/** From this text size on, what stands beside a text goes under it: side by side both would be crushed. */
+export const SHKALLA_E_RRESHTIT_TE_THYER = 1.4;
+
+/** The largest text scale at which the longest word of `teksti` still fits in `gjeresia` points (never under 1), for a title that has no more
+ *  room: over it, the phone would break the word in the middle ("Bibliotek-a"). Use as `maxFontSizeMultiplier`. */
+export function shkallaPerFjalen(teksti: string, madhesia: number, gjeresia: number): number {
+  const gjate = Math.max(1, ...teksti.split(/[\s-]+/).map((f) => f.length));
+  const k = gjeresia / (gjate * madhesia * GJERESIA_E_SHKRONJES);
+  return Number.isFinite(k) ? Math.max(1, Math.floor(k * 100) / 100) : 1;
+}
