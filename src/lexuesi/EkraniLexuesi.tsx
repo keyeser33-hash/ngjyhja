@@ -20,7 +20,7 @@ import {
   SEANCA_KARTA_MIN_SEKONDA, UDHETIMI_BOSH, aktivitet, krijoIdSeance, ndertoSeancen, nisSeancen, plan, sekondatAktive, sfond, tekstetESeances, udhetimiPasPozicionit,
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64, cilaMbyllet, mesazhiShko, ngjyraEVendit, shenjatNgaIdete, tekstiNumritTeIdeve, vendiIHapjes,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
-  duhetDridhur, cilesimetEHapjes, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
+  duhetDridhur, cilesimetEHapjes, cilesimetPasNdryshimit, nisTani, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
   type KutiaEZgjedhjes, type LlojiSkedarit, type MesazhNgaFaqja, type Akumulatori, type NgjyratTemes, type UdhetimiISeances, type VendiIHapjes,
 } from './logjika';
 import { ngarkoFaqen } from './skedaret';
@@ -139,7 +139,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     rrjeta.current = setTimeout(() => { rrjeta.current = null; ruaj(AFATI_RUAJTJES_MS, false); }, AFATI_RUAJTJES_MS);
   }, [ruaj]);
 
-  const shkruajSeancen = useCallback((rreshti: Seanca): Promise<boolean> => Promise.resolve().then(() => depoRef.current.ruajSeancen(rreshti)).then(() => true, (e: unknown) => {
+  const shkruajSeancen = useCallback((rreshti: Seanca): Promise<boolean> => nisTani(() => depoRef.current.ruajSeancen(rreshti)).then(() => true, (e: unknown) => {
     console.warn('lexuesi: seanca nuk u ruajt:', detajiGabimit(e));
     return false;
   }), []);
@@ -339,7 +339,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     } else if (m.t === 'zgjedhja_hiqet') {
       setZgj(null); setGabimiKapjes(null); // hides the pill, never the notice
     } else if (m.t === 'rrotulloi') {
-      setPilulaPas(null); // a PDF page scrolled: the pill after a capture no longer stands by its sentence
+      setPilulaPas(null); // the page scrolled: the pill after a capture no longer stands by its sentence
+      aktivitetiTani(); // and someone is there
     } else if (m.t === 'skaj') {
       ngaButoni.current = false; thuaj(tekstiISkajit(m.drejt)); // no page that way
     } else if (m.t === 'ecuria') {
@@ -500,7 +501,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     void ruajSeancen(true); onMbyll();
   };
   const ndrysho = (c: Partial<CilesimetLeximit>) => {
-    const re: CilesimetLeximit = { ...cilRef.current, ...c };
+    const re = cilesimetPasNdryshimit(cilRef.current, c);
     if (c.tema === undefined) thuaj(tekstiMadhesise(llojiRef.current ?? 'epub', re));
     cilRef.current = re; setCil(re);
     zinxhiriCil.current = zinxhiriCil.current.then(() => depoRef.current.ruajCilesimet(re)).catch((e: unknown) => console.warn('lexuesi: cilësimet nuk u ruajtën:', detajiGabimit(e)));

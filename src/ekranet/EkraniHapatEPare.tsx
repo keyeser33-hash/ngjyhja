@@ -13,7 +13,7 @@ import {
   NUMRI_I_HAPAVE, PIKAT_E_BOJES, TEKSTET_E_HAPAVE, VENDET_ME_ZE, VENDET_NGA_KOKA,
   etiketaEPikave, hapiMbrapa, hapiTjeter, mbrapaNeHapa, njoftimIHapit, titulliIHapit, type Hapi,
 } from './logjikaEHapave';
-import { shfaqjaEKujteses } from './logjikaECilesimeve';
+import { KUJTESA_GABIM, shfaqjaEKujteses } from './logjikaECilesimeve';
 import { perdorCilesimet, type PlanifikimiIKujteses } from './perdorCilesimet';
 
 type Mbarimi = 'mbaro' | 'libraFalas' | 'biblioteka';
@@ -162,6 +162,7 @@ function Hapi3({ c }: { c: ReturnType<typeof perdorCilesimet> }): JSX.Element {
       {shfaqja.rreshti && <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene} onNdez={c.ndezKujtesen} onOra={c.levizOra} />}
       {shfaqja.mesazhi !== null && <Text style={faqja.vogel}>{shfaqja.mesazhi}</Text>}
       {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
+      {c.paKujtese && c.ndezur && shfaqja.mesazhi !== KUJTESA_GABIM && <Njoftimi tekst={KUJTESA_GABIM} lloji="qete" />}
       {c.gabimi !== null && <Njoftimi tekst={c.gabimi} />}
     </View>
   );

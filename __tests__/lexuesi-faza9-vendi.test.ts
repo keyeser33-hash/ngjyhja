@@ -24,10 +24,13 @@ function ngrite(fontiVonohet: boolean) {
   const hooks: ((c: unknown) => void)[] = [];
   let tani = 'fillimi';
   let rrjedhjet = 0;
+  const radha: string[] = [];
+  let hartaGati: () => void = () => undefined;
   // one book frame per section; its fonts start loading when the frame is laid out and finish 40 ms later
   const kornizat = new Map<string, any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
   let korniza: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const vend = (cfi: string) => ({ start: { cfi, index: cfi.startsWith('K1') ? 0 : 1, displayed: { page: 1, total: 20 } } });
+  // a page with only a picture has the place of the next text: '#n' names the page, and is not part of the place
+  const vend = (cfi: string) => ({ start: { cfi: cfi.split('#')[0], index: cfi.startsWith('K1') ? 0 : 1, displayed: { page: Number(cfi.split('#')[1] ?? 1), total: 20 } } });
   const ngjarje = (e: string, x: unknown) => (ngjarjet[e] ?? []).forEach((f) => f(x));
   function kornizaE(seksioni: string) {
     if (kornizat.has(seksioni)) return kornizat.get(seksioni);
@@ -64,14 +67,14 @@ function ngrite(fontiVonohet: boolean) {
       ngjarje('relocated', vend(tani));
       return Promise.resolve();
     },
-    next() { tani = tani + '+'; ngjarje('relocated', vend(tani)); return Promise.resolve(); },
+    next() { if (radha.length) tani = radha.shift()!; else tani = tani + '+'; ngjarje('relocated', vend(tani)); return Promise.resolve(); },
     prev() { tani = tani + '-'; ngjarje('relocated', vend(tani)); return Promise.resolve(); },
     currentLocation: () => vend(tani),
     getContents: () => (korniza ? [korniza] : []),
     resize() {},
     manager: { on: (e: string, f: (x: unknown) => void) => { (ngjarjet['manager:' + e] ??= []).push(f); } },
   };
-  const libri = { ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 2, hooks: { content: { register() {} } } }, locations: { generate: () => new Promise(() => undefined), length: () => 0 }, renderTo: () => rend };
+  const libri = { ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 2, hooks: { content: { register() {} } } }, locations: { generate: () => new Promise<void>((r) => { hartaGati = r; }), length: () => 0 }, renderTo: () => rend };
   w.ePub = Object.assign(() => libri, { CFI: class { compare(a: string, b: string) { return a === b ? 0 : a > b ? 1 : -1; } } });
   w.SHKRONJAT_CSS = "@font-face{font-family:'Literata'}";
   w.setTimeout = setTimeout; w.clearTimeout = clearTimeout;
@@ -79,7 +82,9 @@ function ngrite(fontiVonohet: boolean) {
   w.eval(burimi);
   return {
     w, mesazhet, shfaqjet, kornizat, rrjedhjet: () => rrjedhjet,
-    tani: () => tani,
+    tani: () => tani, radha,
+    /** The map of places, built in the background, is ready. */
+    harta: () => { hartaGati(); return prit(0); },
     /** The book scrolled by someone else than the page (a screen reader that reads on). */
     rreshqit(cfi: string) { tani = cfi; ngjarje('manager:scrolled', {}); ngjarje('relocated', vend(tani)); },
     hap(cfi: string | null) {
@@ -126,6 +131,39 @@ describe('vendi i leximit kur Literata arrin vonë (faza 9)', () => {
     f.rreshqit('K2-500');
     f.rreshqit('K2-600');
     expect(levizjet(f.mesazhet).map((m) => m.cfi)).toEqual(['K2-500', 'K2-600']);
+  });
+
+  test('coming back into the text later does not pull the place back; past it again, or with a button, the place moves', async () => {
+    const f = ngrite(false);
+    f.hap('K2-400');
+    await prit(250);
+    f.rreshqit('K2-500');
+    const para = f.mesazhet.length;
+    f.rreshqit('K2-100'); // from "Aa" back into the text: the chapter's first line
+    f.rreshqit('K2-200');
+    expect(pozicionet(f.mesazhet.slice(para))).toEqual([]);
+    await f.harta(); // the exact percent waits for a place that counts
+    expect(f.mesazhet.slice(para).map((m) => m.t)).toEqual(['rrotulloi', 'rrotulloi']); // someone is there all the same
+    f.rreshqit('K2-600');
+    expect(levizjet(f.mesazhet).map((m) => m.cfi)).toEqual(['K2-500', 'K2-600']);
+    f.rreshqit('K2-100');
+    f.w.__nga({ t: 'faqja', drejt: 'para' });
+    await prit(250);
+    expect(levizjet(f.mesazhet).map((m) => m.cfi)[2]).toBe('K2-100+'); // turned by the reader's own hand: that is the place
+  });
+
+  test('the edge of the book is a page that did not change, not a place that repeats', async () => {
+    const f = ngrite(false);
+    f.hap('K2-400#3');
+    await prit(250);
+    f.radha.push('K2-400#4', 'K2-400#4'); // a page with only a picture, then the end
+    f.w.__nga({ t: 'faqja', drejt: 'para' });
+    await prit(250);
+    expect(f.mesazhet.filter((m) => m.t === 'skaj')).toEqual([]);
+    f.radha.push('K2-400#4');
+    f.w.__nga({ t: 'faqja', drejt: 'para' });
+    await prit(250);
+    expect(f.mesazhet.filter((m) => m.t === 'skaj')).toEqual([{ t: 'skaj', drejt: 'para' }]);
   });
 
   test('a jump into a new chapter lands once, where the place settles after the font', async () => {

@@ -63,9 +63,10 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const ngarko = useCallback(async (dukshem: boolean) => {
     const nr = ++ngarkimi.current;
     if (dukshem) setGjendja({ lloji: 'ngarkim' });
+    setEVjeter(false); // a new try: when it fails too, that is said again
     try {
       const lista = await depo.listoPlanet();
-      if (gjalle.current && nr === ngarkimi.current) { setGjendja({ lloji: 'gati', lista }); setTani(new Date()); setEVjeter(false); }
+      if (gjalle.current && nr === ngarkimi.current) { setGjendja({ lloji: 'gati', lista }); setTani(new Date()); }
     } catch (e) {
       console.warn('listoPlanet dështoi', e);
       if (gjalle.current && nr === ngarkimi.current) {

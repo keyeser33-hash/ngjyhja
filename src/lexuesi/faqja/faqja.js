@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, cfiHapjes: null };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -222,13 +222,13 @@
       shkoPdf(n).catch(shenim);
     } else if (gjendja.rendition) {
       var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes;
-      var para = null; try { var lPara = rend.currentLocation(); para = lPara && lPara.start && lPara.start.cfi; } catch (e) { para = null; }
-      gjendja.levizi = true;
+      var lPara = null; try { lPara = rend.currentLocation(); } catch (e) { lPara = null; }
+      gjendja.levizi = true; gjendja.prapa = false;
       Promise.resolve(drejt === 'para' ? rend.next() : rend.prev()).then(function () {
         // going back into the chapter before lands on its last page, laid out before Literata arrived: hold that page through the reflow
         if (nr !== gjendja.nrLevizjes) return;
         var l = rend.currentLocation(), cfi = l && l.start && l.start.cfi;
-        if (cfi && cfi === para) { dergo({ t: 'skaj', drejt: drejt }); return; }
+        if (njesojVendi(l, lPara)) { dergo({ t: 'skaj', drejt: drejt }); return; }
         return mbajVendin(cfi);
       }).catch(shenim);
     }
@@ -339,13 +339,18 @@
     }
     return 0;
   }
+  // The same page: a place alone does not tell, because epub.js reads it from the text, and a page with only a picture has the next page's.
+  function njesojVendi(a, b) {
+    var x = a && a.start, y = b && b.start;
+    return !!(x && y && x.cfi && x.cfi === y.cfi && x.index === y.index && (x.displayed && x.displayed.page) === (y.displayed && y.displayed.page));
+  }
   function perteje(loc, cfi) {
     try { return !!(cfi && loc && loc.start && loc.start.cfi && new ePub.CFI().compare(loc.start.cfi, cfi) > 0); } catch (e) { return false; }
   }
   function raportoEpub(loc, fillestar) {
     var cfi = loc && loc.start && loc.start.cfi;
     var m = { t: 'pozicioni', lloji: 'epub', faqja: null, cfi: cfi || null, perqind: perqindja(loc), faqeGjithsej: null };
-    if (fillestar) m.fillestar = true;
+    if (fillestar) m.fillestar = true; else gjendja.cfiLargu = m.cfi;
     dergo(m);
   }
   async function hapEpub(bytes, nga) {
@@ -375,12 +380,14 @@
     // Only a page turn or a jump is a move. Until then every report is the opening place (fillestar), so a reflow (a font arriving,
     // a theme or size change) never overwrites the saved place or ends a jump to an idea.
     // A screen reader reads on without a page turn: it scrolls the book itself, sentence by sentence. epub.js's own scrolls are silent, so
-    // `scrolled` is always someone else's. It counts as reading only past the place the book opened at: the reader enters a chapter at its
-    // first line, and going back there must not pull the saved place back.
+    // `scrolled` is always someone else's. It counts as reading only past the last place that counted: each time the reader comes back into
+    // the text it enters the chapter at its first line, and that must not pull the saved place back. Until it is past it again, or a button
+    // or a jump moves the book, the app hears only that someone is there.
     rend.on('relocated', function (loc) {
       if (!gati) return;
       if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return;
-      if (!gjendja.levizi && gjendja.rreshqiti) { gjendja.rreshqiti = false; if (perteje(loc, gjendja.cfiHapjes)) gjendja.levizi = true; }
+      if (gjendja.rreshqiti) { gjendja.rreshqiti = false; gjendja.prapa = !perteje(loc, gjendja.cfiLargu); if (!gjendja.prapa) gjendja.levizi = true; }
+      if (gjendja.prapa) { dergo({ t: 'rrotulloi' }); return; }
       if (gjendja.levizi) gjendja.pritFillestar = false;
       raportoEpub(loc, !gjendja.levizi);
     });
@@ -399,7 +406,7 @@
     // the saved place, laid out again once Literata has loaded (the start of the book stays the start)
     if (!kthyeNeFillim && nga && nga.cfi) { try { await mbajVendin(nga.cfi); } catch (e) { shenim(e); } }
     gati = true; gjendja.hapur = true; gjendja.pritFillestar = kthyeNeFillim; gjendja.levizi = false;
-    var lHapjes = rend.currentLocation(); gjendja.cfiHapjes = (lHapjes && lHapjes.start && lHapjes.start.cfi) || null; gjendja.rreshqiti = false;
+    var lHapjes = rend.currentLocation(); gjendja.cfiLargu = (lHapjes && lHapjes.start && lHapjes.start.cfi) || null; gjendja.rreshqiti = false; gjendja.prapa = false;
     if (rend.manager) rend.manager.on('scrolled', function () { gjendja.rreshqiti = true; });
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
     if (gjendja.shenjatPritura) aplikoShenjat(gjendja.shenjatPritura);
@@ -412,6 +419,7 @@
     // If it fails we keep the estimate. When we fell back to the start, the exact value is still not a reading step, so it stays marked as the opening place until the user moves.
     libri.locations.generate(1024).then(function () {
       gjendja.vendetGati = true;
+      if (gjendja.prapa) return; // what is on the screen now is not the place (above)
       raportoEpub(rend.currentLocation(), gjendja.pritFillestar);
     }).catch(shenim);
   }
@@ -440,7 +448,7 @@
         else if (gjendja.rendition && m.cfi) {
           // a jump lands once: the place laid out before Literata arrived is not reported, only where it settles (rule 21: a landing is never saved, a second report would read as a move)
           var rendShko = gjendja.rendition, nrShko = ++gjendja.nrLevizjes, cfiShko = m.cfi;
-          gjendja.levizi = true; gjendja.heshtNr = nrShko;
+          gjendja.levizi = true; gjendja.prapa = false; gjendja.heshtNr = nrShko;
           Promise.resolve(rendShko.display(cfiShko)).then(function () { if (nrShko === gjendja.nrLevizjes) return mbajVendin(cfiShko); }).catch(shenim).then(function () {
             if (gjendja.heshtNr !== nrShko) return;
             gjendja.heshtNr = 0;

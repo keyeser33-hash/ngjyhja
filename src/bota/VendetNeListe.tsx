@@ -6,7 +6,7 @@ import type { EmriIMendimit, HapjaNgaFigura, Mendimi } from '../kontrata/mesazhe
 import { Butoni, Grupi, PikaEBojes, Rresht } from '../kontrata/pamja';
 import type { EmriIIkones } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, SHKRONJA } from '../kontrata/tema';
-import { KOHA_E_MBERRITJES_MS, perqendro, useThene } from '../kontrata/zeri';
+import { KOHA_E_MBERRITJES_MS, perqendro, thuaj } from '../kontrata/zeri';
 import type { QielliIFigures } from './logjikaEMendimeve';
 
 /** The book first: it is what most openings of the app are for. */
@@ -20,6 +20,11 @@ const RENDI: readonly { cka: Mendimi; ikona: EmriIIkones }[] = [
 
 const NUK_U_HAP = 'Figura nuk u hap.';
 
+/** The row that opened the place now in front. Kept outside the list: while a book is read there is no list. */
+let rreshtiQeHapi: HapjaNgaFigura | null = null;
+/** The living figure is home again: no row is waited for. */
+export function harroRreshtin(): void { rreshtiQeHapi = null; }
+
 /** The five thoughts as a plain list, for whenever the figure cannot give them: while it opens slowly, on a phone without 3D, when it did not
  *  open, and for someone who uses a screen reader. Same names and same places, so nothing is learnt twice. */
 export function VendetNeListe(p: {
@@ -31,15 +36,20 @@ export function VendetNeListe(p: {
 }): ReactElement {
   const q = p.qielli;
   const fshehur = p.vetemFigura && s.fshehur;
-  useThene(p.onProvo && !p.vetemFigura ? NUK_U_HAP : null);
+  // Said once for each time it did not open, not at every return from a place.
+  const nukUHap = !!p.onProvo;
+  const uTha = useRef(false);
+  useEffect(() => {
+    if (!nukUHap) uTha.current = false;
+    else if (!p.vetemFigura && !uTha.current) { uTha.current = true; thuaj(NUK_U_HAP); }
+  }, [nukUHap, p.vetemFigura]);
   // Back from a place, the screen reader stands on the row that opened it, not at the top of the screen.
   const rreshti = useRef<Partial<Record<HapjaNgaFigura, HostInstance | null>>>({});
-  const hapur = useRef<HapjaNgaFigura | null>(null);
-  const hap = (cka: HapjaNgaFigura) => { hapur.current = cka; p.onHap(cka); };
+  const hap = (cka: HapjaNgaFigura) => { rreshtiQeHapi = cka; p.onHap(cka); };
   useEffect(() => {
-    const cka = hapur.current;
+    const cka = rreshtiQeHapi;
     if (p.vetemFigura || cka === null) return undefined;
-    hapur.current = null;
+    rreshtiQeHapi = null;
     const t = setTimeout(() => perqendro(rreshti.current[cka] ?? null), KOHA_E_MBERRITJES_MS);
     return () => clearTimeout(t);
   }, [p.vetemFigura]);

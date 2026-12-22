@@ -237,11 +237,23 @@ export function rregulloShkronjat(v: unknown): number {
   return kufizo(Math.round(v / k.hap) * k.hap, k.min, k.max);
 }
 
-/** The settings a book opens with. Until the reader has chosen something in "Aa", the book's letters follow the phone's text size (never
- *  smaller than the base), like every other text in the app; from the first choice on, theirs count. */
+/** Runs a write now, not a moment later: the screen that opens next reads what is stored, and must come after it. A throw becomes a refusal. */
+export function nisTani<T>(f: () => T | Promise<T>): Promise<T> {
+  return new Promise<T>((po) => { po(f()); });
+}
+
+/** The settings a book opens with. Until the reader has chosen a letter size in "Aa", the book's letters follow the phone's text size (never
+ *  smaller than the base), like every other text in the app; from that choice on, theirs count. */
 export function cilesimetEHapjes(c: CilesimetLeximit, shkalla: number): CilesimetLeximit {
   const r = rregulloCilesimet(c);
-  return c.paZgjedhur === true && Number.isFinite(shkalla) && shkalla > 1 ? { ...r, madhesiaShkronjave: rregulloShkronjat(100 * shkalla) } : r;
+  if (c.paZgjedhur !== true) return r;
+  return { ...r, madhesiaShkronjave: rregulloShkronjat(100 * (Number.isFinite(shkalla) ? Math.max(1, shkalla) : 1)), paZgjedhur: true };
+}
+
+/** The settings after a change in "Aa". A new theme or PDF zoom says nothing about the letters: those stay unchosen until their own buttons are used. */
+export function cilesimetPasNdryshimit(tani: CilesimetLeximit, c: Partial<CilesimetLeximit>): CilesimetLeximit {
+  const { paZgjedhur, ...re } = { ...tani, ...c };
+  return paZgjedhur === true && c.madhesiaShkronjave === undefined ? { ...re, paZgjedhur: true } : re;
 }
 
 /** Whatever was stored, as a valid PDF zoom percent: finite, a step of 25, within the contract's 100..250. Anything else gives the base (100). */

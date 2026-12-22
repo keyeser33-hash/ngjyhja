@@ -23,10 +23,14 @@ export interface Cilesimet {
   /** The switch as shown: stored on and still allowed. */
   ndezur: boolean;
   zene: boolean;
-  /** About the reminder: what the phone answered, or that it could not be planned. */
+  /** About the reminder: what the phone answered when it was asked. */
   mesazhi: string | null;
+  /** The last try to set the reminder failed: it stands until one works, or the reminder is off. */
+  paKujtese: boolean;
   /** A change that was not stored. */
   gabimi: string | null;
+  /** Something else on the page is being done: a save that failed before it is no longer the news. */
+  hiqGabimin(): void;
   riprovo(): void;
   zgjidhQellimin(minuta: number): void;
   ndezKujtesen(v: boolean): void;
@@ -40,6 +44,7 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: P
   const [leja, setLeja] = useState<GjendjaEKujteses | null>(null);
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
+  const [paKujtese, setPaKujtese] = useState(false);
   const [gabimi, setGabimi] = useState<string | null>(null);
   const gjalle = useRef(true);
   const zeneRef = useRef(false);
@@ -85,9 +90,10 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: P
   const planifiko = useCallback((ndezur: boolean) => {
     const nr = ++planifikimi.current;
     onKujtesaRef.current().then((l) => {
-      if (!gjalle.current || nr !== planifikimi.current || !ndezur || l !== 'gabim') return;
-      setMesazhi(KUJTESA_GABIM);
-      thuaj(KUJTESA_GABIM);
+      if (!gjalle.current || nr !== planifikimi.current) return;
+      const deshtoi = ndezur && l === 'gabim';
+      setPaKujtese(deshtoi);
+      if (deshtoi) thuaj(KUJTESA_GABIM);
     }, (e: unknown) => console.warn('kujtesa nuk u planifikua', e));
   }, []);
 
@@ -165,10 +171,12 @@ export function perdorCilesimet(depo: Depo, kujtesa: KujtesaDitore, onKujtesa: P
     });
   }, [depo, gjendja, punoj]);
 
+  const hiqGabimin = useCallback(() => setGabimi(null), []);
+
   return {
-    gjendja, leja, zene, mesazhi, gabimi,
+    gjendja, leja, zene, mesazhi, gabimi, paKujtese,
     ndezur: gjendja.lloji === 'gati' && ndezurNeFakt(gjendja.prefs.kujtesa.ndezur, leja),
     riprovo: () => { void ngarko(); },
-    zgjidhQellimin, ndezKujtesen, levizOra, ndryshoFiguren,
+    hiqGabimin, zgjidhQellimin, ndezKujtesen, levizOra, ndryshoFiguren,
   };
 }

@@ -6,8 +6,9 @@ import { TITULLI_I_LISTES, TITUJT_E_HAPAVE, njoftimIHapit, titulliIHapit } from 
 import type { IdePerRikujtim, RikujtimetESotme } from '../src/kontrata/depo';
 import {
   AFATI_NJOFTIMIT_ME_ZE_MS, AFATI_NJOFTIMIT_MS, GABIM_EPUB_I_PAVLEFSHEM, GABIM_LIBER_LETRE, GABIM_PA_SKEDAR, GABIM_PERGJITHSHEM, mundetProvohet, parsoMesazhin, tekstiISkajit,
-  cilesimetEHapjes,
+  cilesimetEHapjes, cilesimetPasNdryshimit, nisTani,
 } from '../src/lexuesi/logjika';
+import { kufizoCilesimet, pareCilesimet } from '../src/te-dhenat/logjika';
 
 const idePerSot = (id: string, teksti: string): IdePerRikujtim => ({
   ide: { id, liberId: 'l', vendi: 'koka', teksti, shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: 'Meditime',
@@ -73,7 +74,28 @@ describe('the letters of the book follow the phone until the reader chooses', ()
     expect(cilesimetEHapjes({ ...BAZE }, 2).madhesiaShkronjave).toBe(100);
     expect(cilesimetEHapjes({ ...BAZE, madhesiaShkronjave: 80 }, 1.5).madhesiaShkronjave).toBe(80);
   });
-  test('the mark is never carried on: what is saved after a first choice is an ordinary choice', () => {
-    expect(cilesimetEHapjes({ ...BAZE, paZgjedhur: true }, 1.5)).toEqual({ ...BAZE, madhesiaShkronjave: 150 });
+  test('a new theme or PDF zoom leaves the letters unchosen; their own buttons choose them', () => {
+    const hapur = cilesimetEHapjes({ ...BAZE, paZgjedhur: true }, 1.5);
+    expect(hapur).toEqual({ ...BAZE, madhesiaShkronjave: 150, paZgjedhur: true });
+    const erret = cilesimetPasNdryshimit(hapur, { tema: 'erret' });
+    expect(erret).toEqual({ ...hapur, tema: 'erret' });
+    // stored and read again on a phone that has gone back to its normal size: the 150 does not stay
+    const lexuar = pareCilesimet(JSON.stringify(kufizoCilesimet(erret)));
+    expect(cilesimetEHapjes(lexuar, 1)).toEqual({ ...BAZE, tema: 'erret', paZgjedhur: true });
+    expect(cilesimetEHapjes(lexuar, 1.3).madhesiaShkronjave).toBe(130);
+    const zgjedhur = cilesimetPasNdryshimit(hapur, { madhesiaShkronjave: 120 });
+    expect(zgjedhur).toEqual({ ...BAZE, madhesiaShkronjave: 120 });
+    expect(pareCilesimet(JSON.stringify(kufizoCilesimet(zgjedhur)))).toEqual(zgjedhur);
+  });
+});
+
+describe('the session reaches the store before the next screen reads', () => {
+  test('the write starts at once, and a store that throws is a refusal, not a crash', async () => {
+    const radha: string[] = [];
+    const p = nisTani(() => { radha.push('shkruan'); return Promise.resolve(1); });
+    radha.push('lexon');
+    expect(radha).toEqual(['shkruan', 'lexon']);
+    await expect(p).resolves.toBe(1);
+    await expect(nisTani(() => { throw new Error('mbyllur'); })).rejects.toThrow('mbyllur');
   });
 });

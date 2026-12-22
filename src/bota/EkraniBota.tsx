@@ -14,7 +14,7 @@ import { celesiIBojes, celesiIFigures, mesazhiIBojes, mesazhiIFigures, perNgjarj
 import type { NgjarjaEFigures } from './logjika';
 import { KOHA_E_DAMARIT_MS, MESIMI, TEKSTI_I_DAMARIT, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures } from './logjikaEMendimeve';
 import type { TeDhenatEFigures, TrupiIFigures, VeprimiIFigures } from './logjikaEMendimeve';
-import { VendetNeListe } from './VendetNeListe';
+import { VendetNeListe, harroRreshtin } from './VendetNeListe';
 import { useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
 import { nderpritSkenen, shenoSkenen, shenoVendet } from '../kontrata/matjet';
 
@@ -267,10 +267,11 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     return () => clearTimeout(t);
   }, [faza, ky]);
   const mbuluar = faza === 'ngarkim' || neListe;
+  useEffect(() => { if (!mbuluar) harroRreshtin(); }, [mbuluar]);
   // Under the first steps, and in the strip above a place while the scene opens, there is nothing to choose: a still figure stands there while
-  // the living one is not here, never a list of buttons. (With the list as home, a place leaves only the list's own figure in sight; after an
-  // error the list has none, so the still one stands there.)
-  const eQete = neSkene ? !aktiv : !neListe || faza === 'gabim';
+  // the living one is not here, never a list of buttons. (With the list as home, a place leaves only the list's own figure in sight: the list
+  // stays, so it still knows its row and what it has said.)
+  const eQete = neSkene ? !aktiv : !neListe;
   const meListe = mbuluar && neSkene && !eQete && (neListe || ngadale);
   useEffect(() => { if (meListe || gati) shenoVendet(); }, [meListe, gati]); // phase 10: from here on a place can be touched
   const [mbulesa, setMbulesa] = useState(true);
@@ -307,7 +308,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
               <Image source={require('../../assets/bosh/figura.png')} style={[s.figuraEQete, { marginTop: siper.top + HAPESIRA.xl }]} resizeMode="contain" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
             ) : neListe || ngadale ? (
               <VendetNeListe
-                emrat={emrat} qielli={qielli} onHap={hap} meFigure={neListe && faza !== 'gabim'} vetemFigura={!neSkene}
+                emrat={emrat} qielli={qielli} onHap={hap} meFigure={neListe && (faza !== 'gabim' || !neSkene)} vetemFigura={!neSkene}
                 onProvo={faza === 'gabim' ? riprovo : null}
                 siper={siper.top} poshte={faza === 'ngarkim' && !neListe ? 0 : siper.bottom}
               />

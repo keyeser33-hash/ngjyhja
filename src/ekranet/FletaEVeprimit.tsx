@@ -76,7 +76,7 @@ export function FletaEVeprimit(p: {
   }, [depo, ide.id, plan, teksti, zgjedhja, prekur, tani, onMbyll, onRuajtur]);
 
   if (ruajtur) {
-    return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim}>{U_SHTUA_TE_RRUGA}</Text></Fleta>;
+    return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim} accessibilityRole="alert">{U_SHTUA_TE_RRUGA}</Text></Fleta>;
   }
   return (
     <Fleta onMbyll={mbyll} titulli={ide.teksti} rreshtaMaks={4} tastiera>

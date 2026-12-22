@@ -81,9 +81,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   const regjistro = useFletaEVendit()?.regjistro;
   useEffect(() => (rikthen ? regjistro?.(() => undefined) : undefined), [rikthen, regjistro]);
 
+  const { hiqGabimin } = c;
   const ruaj = useCallback(async () => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
+    hiqGabimin();
     setKopja({ lloji: 'ruan' });
     try {
       const tani = new Date().toISOString();
@@ -107,11 +109,12 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo]);
+  }, [depo, hiqGabimin]);
 
   const konfirmoRuajtjen = useCallback(async (kur: Kur) => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
+    hiqGabimin();
     try {
       await depo.ndryshoPreferencat({ kopjaEFundit: kur });
       if (!gjalle.current) return;
@@ -124,11 +127,12 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo]);
+  }, [depo, hiqGabimin]);
 
   const rikthe = useCallback(async () => {
     if (kopjaRef.current) return;
     kopjaRef.current = true;
+    hiqGabimin();
     setKonfirmim(false);
     setKopja({ lloji: 'rikthen' });
     try {
@@ -148,7 +152,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     } finally {
       kopjaRef.current = false;
     }
-  }, [depo, onKujtesa]);
+  }, [depo, onKujtesa, hiqGabimin]);
 
   const g = c.gjendja;
   const shfaqja = shfaqjaEKujteses(c.leja);
@@ -172,7 +176,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                   <RreshtiIKujteses ndezur={c.ndezur} ora={g.prefs.kujtesa.ora} zene={c.zene || rikthen} onNdez={c.ndezKujtesen} onOra={c.levizOra} />
                 </Grupi>
               )}
-              {shfaqja.rreshti && c.ndezur && c.mesazhi !== KUJTESA_GABIM && <Shpjegim>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Shpjegim>}
+              {shfaqja.rreshti && c.ndezur && !c.paKujtese && <Shpjegim>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Shpjegim>}
               {shfaqja.mesazhi !== null && (shfaqja.rreshti ? <Njoftimi tekst={shfaqja.mesazhi} lloji="qete" /> : <Shpjegim>{shfaqja.mesazhi}</Shpjegim>)}
               {shfaqja.kutiaPaLeje && (
                 <>
@@ -181,6 +185,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                 </>
               )}
               {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
+              {c.paKujtese && c.ndezur && shfaqja.mesazhi !== KUJTESA_GABIM && <Njoftimi tekst={KUJTESA_GABIM} lloji="qete" />}
             </Seksion>
 
             <Seksion titulli={TITULLI_I_FIGURES}>

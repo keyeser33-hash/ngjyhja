@@ -34,8 +34,8 @@ export function mesazhiIFigures(gati: boolean, f: { baza: GjendjaBaze; damare: n
 /** The page of the figure again after this long is the phone taking memory back, not a page that cannot stand. */
 export const RINISJA_PAS_RENIES_MS = 60_000;
 /** The page died: start it again without a word? Only one that had opened, and not over and over. `fundit`: the last such start, null when none. */
-export function rinisetVete(eGatshme: boolean, fundit: number | null, tani: number): boolean {
-  return eGatshme && (fundit === null || tani - fundit > RINISJA_PAS_RENIES_MS);
+export function rinisetVete(uHap: boolean, fundit: number | null, tani: number): boolean {
+  return uHap && (fundit === null || tani - fundit > RINISJA_PAS_RENIES_MS);
 }
 
 export function celesiIFigures(f: { baza: GjendjaBaze; damare: number; tingulli: boolean }): string {

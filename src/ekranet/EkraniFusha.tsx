@@ -43,6 +43,8 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
   const zeneRef = useRef(false); // set at once, so a second tap before the next render does nothing (lesson 18)
   const abortet = useRef(new Map<string, AbortController>());
   const sesioniFletes = useRef(0);
+  const fletaRef = useRef<Fleta | null>(null); // what is open now, for a download that ends later
+  fletaRef.current = fleta;
 
   useEffect(() => {
     gjalle.current = true;
@@ -98,6 +100,12 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
     abortet.current.set(l.celesi, ac);
     setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'shkarkim' }));
     setMesazhi(null);
+    // The book's own row shows a failure. When that row is gone (the sheet was closed while it ran), the page says it.
+    const deshtoi = (mesazhi: string) => {
+      setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi }));
+      const f = fletaRef.current;
+      if (shtoNe !== null && !(f?.lloji === 'shto' && f.sesioni === sesioni && f.hapi === 'falas')) setMesazhi(mesazhi);
+    };
     try {
       const liber = await rafti.shkarko(l, ac.signal);
       if (!gjalle.current) return;
@@ -108,8 +116,8 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
           if (!gjalle.current) return;
           console.warn('vazoja nuk u shtua', e);
           const m = `«${l.titulli}» u shtua në raft, por nuk u vendos në fushë. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`;
-          setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi: m }));
-              void ngarko(false);
+          deshtoi(m);
+          void ngarko(false);
           return;
         }
         // Only the sheet this download came from: the user may have closed it and opened another one while it ran.
@@ -123,8 +131,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
     } catch (e) {
       if (!gjalle.current || ac.signal.aborted) return;
       console.warn('shkarkimi dështoi', e);
-      const m = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShkarkimi);
-      setShkarkimet((r) => meShkarkim(r, l.celesi, { lloji: 'gabim', mesazhi: m }));
+      deshtoi(mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShkarkimi));
     } finally {
       if (abortet.current.get(l.celesi) === ac) abortet.current.delete(l.celesi);
     }
@@ -225,7 +232,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
                 />
               )}
               <Rresht ikona="plani" titulli="Zhvendose" caktivizuar={zene} onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'zhvendos', id: v.vazo.id }); }} />
-              <Rresht ikona="hiq" titulli="Hiqe nga fusha" rrezik caktivizuar={zene} onPress={() => setFleta({ lloji: 'hiq', id: v.vazo.id })} />
+              <Rresht ikona="hiq" titulli="Hiqe nga fusha" rrezik caktivizuar={zene} onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'hiq', id: v.vazo.id }); }} />
             </View>
             {gabimiFletes !== null && <Njoftimi tekst={gabimiFletes} />}
             <Butoni tekst="Anulo" onPress={mbyllFleten} />

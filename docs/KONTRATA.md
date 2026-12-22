@@ -372,4 +372,6 @@ Rregullat:
 98. Kur varianti i lehtë humb grafikën, faqja rinis një herë; humbja e dytë brenda një minute ia lë vendin listës.
 99. Një vend i sapohapur nuk merr prekje për 350 ms (`PRITJA_E_PREKJES_MS`), që prekja e dytë e një dyshi të mos e mbyllë.
 100. Fjalia e qiellit nuk e prek dritën e mendimeve: zvogëlohet me hapa derisa të mbetet hapësirë, deri te një rresht i vetëm për burimin.
-101. Shkronjat e librit ndjekin madhësinë e telefonit derisa njeriu të zgjedhë vetë te "Aa"; nga ai çast vlen zgjedhja e tij.
+101. Shkronjat e librit ndjekin madhësinë e telefonit derisa njeriu të prekë vetë − ose + te një EPUB; nga ai çast vlen zgjedhja e tij. Tema dhe zmadhimi i PDF-së nuk janë zgjedhje e shkronjave (`paZgjedhur`).
+102. Lëvizja që bën lexuesi i ekranit quhet lexim vetëm përtej vendit të fundit që u numërua. Kur ai rikthehet te rreshti i parë i kapitullit, vendi i ruajtur nuk lëviz; app-i merr vesh vetëm se dikush është aty. Butoni i faqes dhe kërcimi te një ide e lëvizin gjithmonë.
+103. Seanca i jepet depos në çast (`nisTani`), jo pak më vonë: ekrani që hapet pas librit lexon minutat e sotme menjëherë.

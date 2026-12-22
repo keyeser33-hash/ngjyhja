@@ -45,7 +45,7 @@ export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret
   const wv = useRef<WebViewMe>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [nr, setNr] = useState(0);
-  const eGatshme = useRef(false); // the page that stands now has said `gati`
+  const uHap = useRef(false); // this scene has opened (`gati`) at least once; a start of the page does not take that back
 
   useEffect(() => {
     let gjalle = true;
@@ -67,10 +67,10 @@ export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret
   const kurMesazh = useCallback((e: WebViewMessageEvent) => {
     const r = lexoNgaUra(e.nativeEvent.data);
     if (!r) return;
-    if (r.lloji === 'rinis') { eGatshme.current = false; onRinis(); setNr((n) => n + 1); }
+    if (r.lloji === 'rinis') { onRinis(); setNr((n) => n + 1); }
     else if (r.lloji === 'rinis-pret') onRinisPret();
     else if (r.lloji === 'numri') onBoja(r.boja);
-    else { if (r.m.t === 'gati') eGatshme.current = true; onMesazh(r.m); }
+    else { if (r.m.t === 'gati') uHap.current = true; onMesazh(r.m); }
   }, [onMesazh, onBoja, onRinis, onRinisPret]);
 
   const kurGabim = useCallback((hollesi: unknown) => {
@@ -85,9 +85,9 @@ export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret
   useEffect(() => () => pret.current?.remove(), []);
   const kurVdes = useCallback((hollesi: unknown) => {
     if (pret.current !== null) return;
-    if (!rinisetVete(eGatshme.current, rinisjaEFundit.current, Date.now())) { kurGabim(hollesi); return; }
+    if (!rinisetVete(uHap.current, rinisjaEFundit.current, Date.now())) { kurGabim(hollesi); return; }
     console.warn('Procesi i skenës u mbyll nga telefoni; skena rinis:', hollesi);
-    const rinis = () => { rinisjaEFundit.current = Date.now(); eGatshme.current = false; onRinis(); setNr((n) => n + 1); };
+    const rinis = () => { rinisjaEFundit.current = Date.now(); onRinis(); setNr((n) => n + 1); };
     if (AppState.currentState === 'active') { rinis(); return; }
     pret.current = AppState.addEventListener('change', (g) => {
       if (g !== 'active') return;
