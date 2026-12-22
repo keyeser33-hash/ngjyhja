@@ -29,6 +29,7 @@ export function harroRreshtin(): void { rreshtiQeHapi = null; }
  *  open, and for someone who uses a screen reader. Same names and same places, so nothing is learnt twice. */
 export function VendetNeListe(p: {
   emrat: Record<Mendimi, EmriIMendimit>; qielli: QielliIFigures | null; onHap: (cka: HapjaNgaFigura) => void;
+  /** Today's reading in words: with the list as home the light that shows it is not here. */ dita: string | null;
   /** The still figure on top, when there is no living one to come. */ meFigure: boolean;
   /** A place stands over the list: only the figure stays in sight above it, where it is; the rows wait, unseen. */ vetemFigura: boolean;
   /** The figure did not open: this tries it again. */ onProvo?: (() => void) | null;
@@ -78,7 +79,7 @@ export function VendetNeListe(p: {
         <Grupi>
           {RENDI.map(({ cka, ikona }) => {
             const e = p.emrat[cka];
-            return <Rresht key={cka} ref={(x) => { rreshti.current[cka] = x; }} ikona={ikona} titulli={e.emri} serif={cka === 'libri'} vlera={e.poshte || null} shigjete onPress={() => hap(cka)} />;
+            return <Rresht key={cka} ref={(x) => { rreshti.current[cka] = x; }} ikona={ikona} titulli={e.emri} serif={cka === 'libri'} vlera={e.poshte || null} etiketa={cka === 'rruga' && p.dita !== null ? `${e.emri}. ${p.dita}` : undefined} shigjete onPress={() => hap(cka)} />;
           })}
         </Grupi>
       </View>

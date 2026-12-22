@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–10, lustrimi, përgatitja për dyqanet, aplikacioni pa menu dhe kontrolli i cilësisë)
+# Kontrata (fazat 1–10, lustrimi, përgatitja për dyqanet, aplikacioni pa menu, kontrolli i cilësisë dhe figura e plotë)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -238,11 +238,11 @@ Eksportet (ndryshimet):
 
 Rregulla shtesë të fazës 8:
 
-46. Skena nuk ndryshohet (përjashtimi i vetëm te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`) dhe me çelësat e saj të ruajtjes (`ngjyhja3d.mine`, `ngjyhja3d.seams`); çelësi `ngjyhja.bota.mood` nuk shkruhet kurrë nga app-i (rregulli 94).
+46. Skena nuk ndryshohet (përjashtimi i vetëm te rregulli 3). Gjendjet ndizen vetëm me kontrollet e saj (`#mood` me `change`, `#sound`, që nga 1.6.0 edhe forma e saj e fshehur `#own`, rregulli 105) dhe me çelësat e saj të ruajtjes (`ngjyhja3d.mine`, `ngjyhja3d.seams`); çelësi `ngjyhja.bota.mood` nuk shkruhet kurrë nga app-i (rregulli 94).
 47. Gjendja e figurës del nga leximi i ruajtur (`figuraNgaLeximi`), me ditët vendore; asnjë gjendje dhe asnjë fjalë nuk qorton.
 48. Një çast (Frymëzim, Kremtim) luhet një herë dhe vetëm kur figura duket; çfarë ka parë figura ruhet te `Preferencat.figura` vetëm pasi figura e luan (`onNgjarja`). Pas rikthimit të një kopjeje `figura` bëhet null: asgjë e vjetër nuk luhet.
 49. Tingulli është i fikur derisa njeriu ta ndezë. Dridhjet janë të lehta dhe fiken te Cilësimet.
-50. Teksti që vjen nga skena (`guri`) është vetëm tekst: pastrohet, shkurtohet dhe shfaqet si i tillë, kurrë si HTML ose urdhër.
+50. Teksti që vjen nga skena është vetëm tekst: pastrohet, shkurtohet dhe shfaqet si i tillë, kurrë si HTML ose urdhër. (Fjalët e gurit nuk vijnë më nga skena që nga 1.6.0: i thotë app-i, rregulli 104.)
 
 ## Faza 9: Lustrimi dhe ndjesia
 Dizajni: `docs/DIZAJNI-faza-9.md`.
@@ -335,7 +335,7 @@ Rregullat:
 74. Mbi figurë nuk rri asnjë menu: as shirit, as kartë, as buton i aplikacionit. Vendet dalin nga figura; drita mbi kokë është butoni i dukshëm i gjestit (rregulli 4) dhe nuk hiqet kurrë kur mendimet janë brenda, as kur sillen fjalitë.
 75. Çdo vend hapet te `FletaEVendit` me `Koka`: ✕ kthen gjithmonë te figura, shigjeta del vetëm në një vend brenda një vendi. Leximi është i vetmi ekran i plotë.
 76. Biblioteka shembull, lexuesi dhe fletët e vetë skenës nuk hapen nga asnjë rrugë. Klikimet te mendimet ndalen gjithmonë para se t'i marrë skena; te emrat ndalet prekja që hap vendin (e dyta, ose e para me lëvizje të reduktuar).
-77. Fjalitë, titujt dhe numrat e lexuesit hyjnë në faqen e skenës vetëm si tekst dhe vetëm në kujtesën e saj, kurrë në ruajtjen e faqes. Faqja i merr sërish pas çdo nisjeje. E vetmja gjë që ruan ura e mendimeve është "u panë një herë" (`ngjyhja.ura.mendimet`).
+77. Fjalitë, titujt dhe numrat e lexuesit hyjnë në faqen e skenës vetëm si tekst dhe vetëm në kujtesën e saj, kurrë në ruajtjen e faqes. Faqja i merr sërish pas çdo nisjeje. Ura e mendimeve ruan vetëm dy gjëra, pa asnjë fjalë: "u panë një herë" (`ngjyhja.ura.mendimet`) dhe dita me pjesën e mbushur të dritës (`ngjyhja.ura.dita`, p.sh. `2026-12-22|0.4`), që drita të vazhdojë aty ku ishte edhe pasi app-i u mbyll (1.6.0).
 78. Në qiell rri më së shumti një fjali. Një qiell bosh është gjendja e zakonshme: asnjë fjali nuk shpiket për ta mbushur, asnjë nuk qorton.
 79. Kur figura nuk i jep dot vendet (po ngarkohet, pa 3D, gabim, lexues ekrani), i jep lista e thjeshtë me të njëjtët emra. Askush nuk pret skenën që të lexojë.
 80. Butoni mbrapa i Android-it shkon një hap drejt figurës: fleta brenda vendit, vendi, mendimet ose fjalitë që janë jashtë, dhe vetëm pastaj aplikacioni mbyllet.
@@ -368,10 +368,30 @@ Rregullat:
 94. Gjendja e qëndrueshme e figurës ruhet te çelësi i urës (`ngjyhja.ura.baza`) dhe i jepet skenës vetëm me kontrollin e saj. Çelësi `ngjyhja.bota.mood` është zgjedhja me dorë e skenës: kur ai është i mbushur, peizazhi ngrin te ajo gjendje edhe pasi trupi shkrin. Vlera e vjetër kalohet një herë te çelësi i ri dhe hiqet.
 95. Një faqe e re e skenës niset nga ajo që app-i di tashmë (`fillimi`: boja, gjendja, damarët), që figura të hapet një herë dhe jo dy. Kjo shkruhet para skriptit të skenës: te telefoni në kreun e vetë faqes (`meSkriptNeKrye`), te uebi nga faqja e app-it para se të ngrihet korniza. `injectedJavaScriptBeforeContentLoaded` nuk mjafton: te Android-i mund të vijë pasi skena ka nisur.
 96. Muaji dhe pesëmbëdhjetë idetë shembull të skenës nuk numërohen kurrë: `#month` bëhet 0 sapo skripti i skenës mbaron, edhe kur një vend është hapur mbi figurë.
-97. Fjalitë e skenës që numërojnë ide ("Kristal pas 17 ideve") nuk tregohen me numra te app-i, sepse skena numëron bojën, jo idetë (`pershkrimiIGurit`).
+97. Fjalitë e skenës që numërojnë ide ("Kristal pas 17 ideve") nuk tregohen te app-i. Deri te 1.5.1 skena numëronte bojën, jo idetë; që nga 1.6.0 numrat i thotë vetë app-i, nga pikat e vërteta (rregulli 104, `rreshtiIGurit`).
 98. Kur varianti i lehtë humb grafikën, faqja rinis një herë; humbja e dytë brenda një minute ia lë vendin listës.
 99. Një vend i sapohapur nuk merr prekje për 350 ms (`PRITJA_E_PREKJES_MS`), që prekja e dytë e një dyshi të mos e mbyllë.
 100. Fjalia e qiellit nuk e prek dritën e mendimeve: zvogëlohet me hapa derisa të mbetet hapësirë, deri te një rresht i vetëm për burimin.
 101. Shkronjat e librit ndjekin madhësinë e telefonit derisa njeriu të prekë vetë − ose + te një EPUB; nga ai çast vlen zgjedhja e tij. Tema dhe zmadhimi i PDF-së nuk janë zgjedhje e shkronjave (`paZgjedhur`).
 102. Lëvizja që bën lexuesi i ekranit quhet lexim vetëm përtej vendit të fundit që u numërua. Kur ai rikthehet te rreshti i parë i kapitullit, vendi i ruajtur nuk lëviz; app-i merr vesh vetëm se dikush është aty. Butoni i faqes, kërcimi te një ide dhe një lidhje brenda librit e lëvizin gjithmonë. Disa hapa të madhësisë njëri pas tjetrit mbajnë të njëjtin vend.
 103. Seanca i jepet depos në çast (`nisTani`), jo pak më vonë: ekrani që hapet pas librit lexon minutat e sotme menjëherë.
+
+## Figura e plotë, pjesa 1 (22 dhjetor 2026, versioni 1.6.0)
+Zgjedhja e pronarit më 22 dhj 2026: "Të dyja: aplikacioni, pastaj skena". Kjo pjesë ndryshon vetëm app-in dhe urën; skedari i skenës mbetet i paprekur. Dizajni: `docs/DIZAJNI-figura.md`. Asnjë paketë e re. Te të dhënat vetëm një fushë e re brenda `Preferencat.figura` (`veprime`), pa ndryshim të bazës.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/boja.ts` (i ri: `Pike`, `pikatESkenes`, `guriNgaPikat`, hapat e gurit), `figura.ts` (`krahasoFiguren`, `PamjaEFigures`, `NgjarjaEFigures`, `KrahasimiIFigures`, `PIKA_QE_BIEN`), `mesazhet.ts`, `App.tsx`: një gjendje e vetme e figurës (`KrahasimiIFigures`) |
+| te-dhenat | `merrGjurmetELeximit` jep edhe vendin e çdo ideje dhe kohën e çdo veprimi të kryer |
+| ekranet (`src/bota/`) | `ura.ts`: urdhrat `boja` (listë pikash), `ngjarja`, `dita`; `uraMendimet.ts`: pika që bie nga drita, drita e ditës; `EkraniBota`: pamja e fundit e parë, pastaj ngjarja, rreshti i saj në qiell |
+| ekranet (`src/ekranet/`) | "Guri yt" te Sot me numrat e vërtetë (`rreshtiIGurit`) |
+
+Mesazhet (ndryshimet): `boja` mban `pikat` (jo më 0 deri 1); `ngjarja` zëvendëson `castja`; `dita` është i ri; `guri` nga skena u hoq. U hoqën edhe `numeroIdete`, `bojaNgaIdete`, `pastroBojen`, `pershkrimiIGurit`, `onBoja`, `onGuri`.
+
+Rregullat:
+104. **Një ide është një pikë, një veprim i kryer është një pikë te Duart.** Skena merr pikat e vërteta me radhën e tyre, deri te 44 një për një; pastaj ka vend edhe për 16, që mbushen gjithnjë më rrallë (`bojaESkenes`). Boja që është parë nuk hiqet, me një përjashtim: kur skena do të tregonte një gur tjetër nga ai që ka fituar lexuesi, trupi vizatohet nga e para me përpjesëtimet e tij të vërteta. Gurin e llogarit app-i me të njëjtin rregull si skena (`guriNgaPikat` është binjaku i `earned()`), gjithmonë nga pikat e vërteta; prova `kontrata-boja.test.ts` i krahason të dy mbi skedarin e vërtetë të skenës. Kur rregulli i skenës ndryshon, ndryshon edhe binjaku.
+105. **Çfarë është e re tregohet para syve, një herë, dhe ajo që bie është ajo që mbetet.** Figura hapet ashtu si e pa njeriu herën e fundit (`para`), pastaj bien pikat e reja (deri te 4, më të vjetrat janë tashmë brenda) dhe ajo bëhet si tani (`pas`). Një pikë që hyn në trup kalon nga forma e vetë skenës (`#own`), prandaj faqja nuk rinis. Kur trupi është plot, pika bie si dritë: shihet, ngre avullin dhe shkrin akullin, por nuk lë bojë që do të zhdukej herën tjetër (`mbetet: false`). E re është ajo që erdhi pas herës së fundit që u pa figura (`FiguraEPare.kur`); ajo kohë nuk kthehet kurrë pas, edhe kur kthehet ora e telefonit. Numrat përdoren kur koha nuk e di: ajo mungon, ora është prapa saj, ose ka më shumë ide se sa tregojnë kohët. Një gjë me datë në të ardhmen është në trup menjëherë dhe nuk quhet e fundit. Akulli i parë pret pikën; një figurë që u pa e shkrirë (`FiguraEPare.baza`) nuk ngrin përsëri. Kremtimi luhet pas pikave.
+106. **Një ngjarje quhet e parë vetëm kur faqja thotë se nisi** (`luan`), dhe Kremtimi vetëm kur nis ai vetë: një libër a një vend i hapur më parë nuk e humb. Ajo niset pasi figura duket, është gati dhe e qetë (`PRITJA_E_NGJARJES_MS`), pa mendime a fjali jashtë, dhe pret gishtin që po rrotullon figurën. Kur aplikacioni nuk duket, asnjë ngjarje nuk nis dhe një Kremtim që i erdhi radha shtyhet. Përgjigjja vlen për ngjarjen që faqja mori, edhe kur app-i e ka krahasuar figurën përsëri ndërkohë (`ngjarjaULuajt`). Ndërsa bien pikat, `boja` dhe `figura` e re presin fundin dhe prezantimi i parë i mendimeve pret radhën. Pa lëvizje figura shkon menjëherë te `pas`. Me listë (lexues ekrani, pa 3D, figura nuk u hap) fjalët thuhen dhe shfaqen te lista, dhe ngjarja quhet e parë.
+107. **Damari shtrohet vetëm kur është fituar.** Skena shton një damar sa herë që një ide bie në akull. Kur kthimi nuk ka fituar damar të ri, ura e ngre akullin para se të bjerë pika. Damarin e shtron pika e parë që mbetet; pa një të tillë ai është aty që në hapje.
+108. **Drita mbi kokë mban ditën.** Bërthama rritet njëtrajtësisht me minutat e sotme, nga drita e vogël e mëngjesit te e plota; te qëllimi unaza e hollë rreth saj bëhet e artë dhe lëshon një valë. Ajo rritet nga vlera që tregoi herën e fundit të njëjtën ditë vendore. Kur shtëpia është lista, rreshti "Rruga" thotë minutat dhe qëllimi i arritur thuhet një herë me zë. Pa minuta është drita e vogël e çdo mëngjesi: kurrë qortim.
+109. **Rreshti i çastit rri gjashtë sekonda në qiell** (`KOHA_E_RRESHTIT_MS`): "U ktheve..." për damarin, fjalët e vetë njeriut për veprimin e kryer kur pika e tij bie. Kur mbaron një libër, në qiell rri fjalia e tij ("E mbarove «...».") dhe asnjë rresht tjetër nuk e zë, as ai i damarit.

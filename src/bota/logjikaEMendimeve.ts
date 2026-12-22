@@ -1,16 +1,17 @@
 // Pure logic of the figure without a menu (the owner's choice, 22 Dec 2026): what stands under the five thoughts, which one sentence hangs
 // in the sky, what lives in each place of the body, and what a touch on any of them opens. No React, no scene: unit testable.
 import type { IdeNeThesar, PlanNeRruge } from '../kontrata/depo';
-import type { GjendjaBaze } from '../kontrata/figura';
+import type { GjendjaBaze, NgjarjaEFigures } from '../kontrata/figura';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL } from '../kontrata/mesazhet';
 import type { EmriIMendimit, FjaliaNeQiell, HapjaNgaFigura, Mendimi, Vendi, VendiITrupit } from '../kontrata/mesazhet';
 import type { Id, Pozicioni } from '../kontrata/modeli';
 import { EMRAT_E_ANEVE, type Vendndodhja } from '../kontrata/navigimi';
-import { VENDET, nePerqind } from '../kontrata/ndihmese';
+import { VENDET, kufizo01, nePerqind } from '../kontrata/ndihmese';
 
-/** The line in the sky when a new gold seam appears (also announced to screen readers), and how long it stays. */
+/** The line in the sky when a new gold seam appears (also announced to screen readers). */
 export const TEKSTI_I_DAMARIT = 'U ktheve. Pauza mbeti te ti si damar ari.';
-export const KOHA_E_DAMARIT_MS = 5000;
+/** How long a line about what has just happened stays in the sky. */
+export const KOHA_E_RRESHTIT_MS = 6000;
 export const TEKSTI_I_PRITJES = 'Boja nuk humbet, vetëm pret.';
 /** Under the feet, the first time the thoughts come out by themselves. */
 export const MESIMI = 'Rrëshqit lart kur do vendet. Drita mbi kokë bën të njëjtën gjë.';
@@ -82,15 +83,38 @@ const NGA: Record<Vendi, string> = { koka: 'nga koka', zemra: 'nga zemra', barku
 
 export interface QielliIFigures { fjalia: FjaliaNeQiell; veprimi: VeprimiIFigures | null }
 
+/** What the sky says for a few seconds about something that happens to the figure now. */
+export interface RreshtiICastit { teksti: string; poshte: string; vendi: Vendi | null }
+
+/** The line that goes with an event, or null: none when a book was finished (its own sentence stands in the sky); the new gold; otherwise what was
+ *  done, in the reader's own words, when its drop falls. `bere`: the actions done since the figure was last seen, newest first. */
+export function rreshtiICastit(n: NgjarjaEFigures, bere: readonly string[]): RreshtiICastit | null {
+  if (n.castja === 'kremtim') return null;
+  if (n.damarIRi) return { teksti: TEKSTI_I_DAMARIT, poshte: '', vendi: null };
+  if (!n.veprim || bere.length === 0) return null;
+  return bere.length === 1
+    ? { teksti: prit(bere[0], GJATESIA_MAKS_NE_QIELL), poshte: 'E bëre. Boja ra te Duart.', vendi: 'duart' }
+    : { teksti: `${bere.length} veprime të bëra.`, poshte: 'Boja ra te Duart.', vendi: 'duart' };
+}
+
+/** The same line for the ear: every part ends as a sentence. */
+export function rreshtiMeZe(r: RreshtiICastit): string { return [r.teksti, r.poshte].filter(Boolean).map((t) => (/[.!?…]$/.test(t) ? t : `${t}.`)).join(' '); }
+
+/** Today's reading as the light over the head holds it: how much of the goal, 0 to 1, and the same in words for the screen reader. */
+export function dritaEDites(sot: TeDhenatEFigures['sot']): { pjesa: number; etiketa: string } | null {
+  if (!sot || sot.qellimi <= 0) return null;
+  return { pjesa: kufizo01(sot.minuta / sot.qellimi), etiketa: `Sot ${sot.minuta} nga ${sot.qellimi} minuta${sot.minuta >= sot.qellimi ? ', qëllimi u arrit' : ''}.` };
+}
+
 /**
  * The one sentence in the sky, or null for an empty one. The most important wins:
- * the new gold seam (for a few seconds, not a button); a book just finished; the idea waiting today; after a long pause, the ink that waits;
+ * `casti`, what happens to the figure now (for a few seconds, not a button); a book just finished; the idea waiting today; after a long pause, the ink that waits;
  * an empty shelf; a shelf where nothing was started. Nothing here scolds, and a normal day without an idea has an empty sky.
  */
-export function qielliIFigures(d: TeDhenatEFigures, damar: boolean): QielliIFigures | null {
+export function qielliIFigures(d: TeDhenatEFigures, casti: RreshtiICastit | null): QielliIFigures | null {
   const bej = (teksti: string, poshte: string, veprimi: VeprimiIFigures | null, vendi: Vendi | null = null, etiketa = [teksti, poshte].filter(Boolean).join(' ')): QielliIFigures =>
     ({ fjalia: { teksti, poshte, vendi, hapet: veprimi !== null, etiketa }, veprimi });
-  if (damar) return bej(TEKSTI_I_DAMARIT, '', null);
+  if (casti) return bej(casti.teksti, casti.poshte, null, casti.vendi, rreshtiMeZe(casti));
   if (d.pasKremtimit) {
     const teksti = `E mbarove «${titull(d.pasKremtimit.titulli)}».`;
     const r = d.pasKremtimit.iRadhes;
@@ -147,11 +171,11 @@ export function trupiIFigures(idete: readonly IdeNeThesar[], planet: readonly Pl
 }
 
 /** What a touch on the figure opens, from the page's word for it; null when there is nothing behind it (any more). */
-export function hapjaNgaFigura(cka: HapjaNgaFigura, d: TeDhenatEFigures, damar: boolean, trupi: TrupiIFigures | null): VeprimiIFigures | null {
+export function hapjaNgaFigura(cka: HapjaNgaFigura, d: TeDhenatEFigures, casti: RreshtiICastit | null, trupi: TrupiIFigures | null): VeprimiIFigures | null {
   switch (cka) {
     case 'rruga': case 'biblioteka': case 'cilesimet': case 'thesari': return teVendi({ ku: cka });
     case 'libri': return libriIMendimit(d).veprimi;
-    case 'qielli': return qielliIFigures(d, damar)?.veprimi ?? null;
+    case 'qielli': return qielliIFigures(d, casti)?.veprimi ?? null;
     case 'koka': case 'zemra': case 'barku': case 'duart': return trupi ? trupi.hapjet[cka] : teVendi({ ku: 'thesari', vendi: cka }); // the store has not answered: Thesari says so, and tries again
     default: return null;
   }

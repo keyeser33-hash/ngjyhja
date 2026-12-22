@@ -1,26 +1,22 @@
 // Pure logic of the bridge between the app and the 3D scene. No React, no native modules: unit testable.
 // The scene file is never edited. Everything here either drives the scene's own page controls (live) or
 // writes the keys the scene reads when it starts (then the host restarts the page).
-import { DAMARET_MAKS, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
-import type { GjendjaBaze } from '../kontrata/figura';
-import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena, pastroBojen } from '../kontrata/mesazhet';
-import { IDE_NE_BOJE_PLOTE, VENDET } from '../kontrata/ndihmese';
+import { DAMARET_MAKS, PIKA_QE_BIEN, SEKONDA_FRYMEZIMI, SEKONDA_KREMTIMI } from '../kontrata/figura';
+import type { PamjaEFigures, PikaQeBie } from '../kontrata/figura';
+import { PIKAT_MAKS } from '../kontrata/boja';
+import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena } from '../kontrata/mesazhet';
+import { VENDET, kufizo01 } from '../kontrata/ndihmese';
 import { SHKALLA_MAKS } from '../kontrata/tema';
-import type { Boja, EmriIMendimit, FjaliaNeQiell, Mendimi, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi, VendiITrupit } from '../kontrata/mesazhet';
+import type { EmriIMendimit, FjaliaNeQiell, Mendimi, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi, VendiITrupit } from '../kontrata/mesazhet';
 import { skriptiIMendimeve } from './uraMendimet';
 
 /** Fake https origin given to the page so localStorage has a stable, persistent origin on Android and iOS. */
 export const BAZA_URL = 'https://bota.ngjyhja.invalid/';
 
-/** How many own ideas a full ink (1.0) stands for in one place. 4 places x 12 stays under the scene's cap of 60. */
-export const IDE_PER_VEND_MAKS = IDE_NE_BOJE_PLOTE;
-
 export const KODI_VENDIT: Record<Vendi, 'K' | 'Z' | 'B' | 'D'> = { koka: 'K', zemra: 'Z', barku: 'B', duart: 'D' };
 
-/** The scene keeps at most this many "own" ideas (it drops the oldest beyond it). User entries always win over the bridge's. */
-export const IDETE_MAKS_SKENA = 60;
-
-/** Text of every idea the bridge adds. The bridge also tags its entries with `ura: 1`; only tagged entries are ever removed. */
+/** Text of every idea the bridge adds, never the reader's own words (rule 77). An entry with this text or the tag `ura: 1` is the bridge's: a drop
+ *  that falls goes through the scene's own form, which keeps no tag. Only the bridge's entries are ever removed. */
 export const MARKA_URES = 'Bojë nga aplikacioni';
 
 /** Storage keys the scene itself uses (found in its build sources). */
@@ -36,8 +32,6 @@ export const CELESAT = {
   damare: 'ngjyhja3d.seams',
   /** The bridge's own: the figure's lasting state for the next start ('away'; absent = today). */
   baza: 'ngjyhja.ura.baza',
-  /** The bridge's own: a moment waiting for the next start, `{l:'idea'|'done', ska:<ms>}`. Deleted once played or expired. */
-  castja: 'ngjyhja.ura.castja',
   /** The bridge's own: the day on which the phone last took the graphics away from the figure. */
   humbja: 'ngjyhja.ura.humbja',
   /** The bridge's own: the moment of that loss (ms). */
@@ -47,64 +41,44 @@ export const CELESAT = {
 /** The light version losing the graphics again within this time: the phone cannot hold the figure now, so the plain list takes over. */
 export const HUMBJA_E_RE_MS = 60_000;
 
-/** How long a moment may wait for a restart before it is dropped (it would be stale). */
-export const SKADIMI_I_CASTIT_MS = 30000;
+/** From one falling drop to the next: the light over the head lets one go, it falls to the crown, and the next one gathers. */
+export const HAPI_I_PIKAVE_MS = 900;
+/** A Kremtim comes after the last drop has reached its place. */
+export const PAS_PIKAVE_MS = 1600;
 
 /** The scene's own material keys (MAT in its sources). */
 export const LENDET = 'qwkdrftslmhubnaoje';
 
 /** What the bridge in the page understands. Already mapped to the scene's own representation. */
 export type Urdhri =
-  | { k: 'boja'; n: { K: number; Z: number; B: number; D: number } }
+  /** `p`: the figure's drops, oldest first, one letter each (KODI_VENDIT). */
+  | { k: 'boja'; p: string }
   | { k: 'tema'; v: string }
   | { k: 'lenda'; v: string } // a material key or 'auto'
   | { k: 'lite'; v: boolean }
   | { k: 'diag'; v: boolean }
   /** `baza`: the scene's own mood name ('today' = Qetësi, 'away' = Pritje). */
   | { k: 'figura'; baza: 'today' | 'away'; damare: number; tingulli: boolean }
-  /** `v`: the scene's own mood name of the moment ('idea' = Frymëzim, 'done' = Kremtim). */
-  | { k: 'castja'; v: 'idea' | 'done' }
+  /** What is new, shown before the reader's eyes: the drops of `bien` one by one (a capital letter: it stays in the body; a small one: it falls as
+   *  light only), then the moment `v`, the scene's own mood name ('idea' = Frymëzim, 'done' = Kremtim, '' = none). `p`, `baza`, `damare`: the
+   *  figure afterwards. */
+  | { k: 'ngjarja'; bien: string; avull: boolean; ari: boolean; v: 'idea' | 'done' | ''; p: string; baza: 'today' | 'away'; damare: number }
   // The app without a menu (uraMendimet.ts): these go to the bridge's second part. Every text is plain, cleaned and cut here.
+  | { k: 'dita'; pjesa: number; sot: string; etiketa: string }
   | { k: 'mendimet'; emrat: Record<Mendimi, EmriIMendimit>; lesho: string; mesimi: string }
   | { k: 'qielli'; fjalia: FjaliaNeQiell | null }
   | { k: 'trupi'; vendet: Record<Vendi, VendiITrupit> }
   | { k: 'perpara'; aktiv: boolean; siper: number; poshte: number; shkalla: number }
   | { k: 'pusho' };
 
-/** Ink 0..1 per place -> number of own ideas per place (what the scene draws ink from). */
-export function bojaNeIdete(b: Partial<Record<Vendi, number>>): { K: number; Z: number; B: number; D: number } {
-  const p = pastroBojen(b);
-  const n = (v: number) => Math.round(v * IDE_PER_VEND_MAKS);
-  return { K: n(p.koka), Z: n(p.zemra), B: n(p.barku), D: n(p.duart) };
+/** Drops as the page takes them: one letter each, at most as many as the scene keeps. Anything that is not a place is left out. */
+export function pikatNeKode(pikat: readonly Vendi[]): string {
+  return (Array.isArray(pikat) ? pikat : []).map((v) => KODI_VENDIT[v as Vendi] ?? '').join('').slice(0, PIKAT_MAKS);
 }
 
-/** Own ideas per place -> ink 0..1 per place (inverse of bojaNeIdete; what the host starts from after a remount). */
-export function idetePerBoje(n: Partial<Record<'K' | 'Z' | 'B' | 'D', number>>): Boja {
-  const k = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v / IDE_PER_VEND_MAKS : 0);
-  return pastroBojen({ koka: k(n.K), zemra: k(n.Z), barku: k(n.B), duart: k(n.D) });
-}
-
-/**
- * How many bridge ideas may exist per place, given the wanted counts and how many entries the user's own ideas take.
- * Round-robin so no place starves; never more than the room left under the scene's cap (user entries win).
- * The bridge in the page carries an ES5 twin of this function (`kufizo`): change both together.
- */
-export function kufizoIdete(
-  deshiruar: { K: number; Z: number; B: number; D: number },
-  vendePerdoruesi: number,
-  maks: number = IDETE_MAKS_SKENA,
-): { K: number; Z: number; B: number; D: number } {
-  const c = { K: 0, Z: 0, B: 0, D: 0 };
-  const kodet = ['K', 'Z', 'B', 'D'] as const;
-  let mbetur = Math.max(0, Math.min(maks, maks - (Number.isFinite(vendePerdoruesi) ? vendePerdoruesi : maks)));
-  let ecen = true;
-  while (mbetur > 0 && ecen) {
-    ecen = false;
-    for (const k of kodet) {
-      if (mbetur > 0 && c[k] < (deshiruar[k] || 0)) { c[k]++; mbetur--; ecen = true; }
-    }
-  }
-  return c;
+/** The drops that fall, one letter each: capital when the drop stays in the body. */
+function bieNeKode(bien: readonly PikaQeBie[]): string {
+  return (Array.isArray(bien) ? bien : []).slice(0, PIKA_QE_BIEN).map((p: PikaQeBie) => { const k: string = KODI_VENDIT[p?.vendi] ?? ''; return p?.mbetet === true ? k : k.toLowerCase(); }).join('');
 }
 
 /** An hour 0-24 -> the scene's nearest fixed theme. null -> 'sun' (the scene follows the real clock). Approximate [S]. */
@@ -160,10 +134,20 @@ function urdhriITrupit(vendet: Record<Vendi, VendiITrupit>): Urdhri | null {
   return { k: 'trupi', vendet: o };
 }
 
+const gjendjaESkenes = (b: unknown): 'today' | 'away' | null => (b === 'qetesi' ? 'today' : b === 'pritje' ? 'away' : null);
+const damareSigurt = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.min(DAMARET_MAKS, Math.max(0, Math.floor(n))) : null);
+
+function urdhriINgjarjes(m: Extract<MesazhPerSkenen, { t: 'ngjarja' }>): Urdhri | null {
+  const baza = gjendjaESkenes(m.pas?.baza), damare = damareSigurt(m.pas?.damare);
+  const v = m.castja === 'frymezim' ? 'idea' : m.castja === 'kremtim' ? 'done' : m.castja === null ? '' : null;
+  if (baza === null || damare === null || v === null) return null;
+  return { k: 'ngjarja', bien: bieNeKode(m.bien), avull: m.avull === true, ari: m.ari === true, v, p: pikatNeKode(m.pas.pikat), baza, damare };
+}
+
 /** Typed app message -> bridge order, or null when the message is not valid. */
 export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
   switch (m.t) {
-    case 'boja': return m.boja && typeof m.boja === 'object' ? { k: 'boja', n: bojaNeIdete(m.boja) } : null;
+    case 'boja': return Array.isArray(m.pikat) ? { k: 'boja', p: pikatNeKode(m.pikat) } : null;
     case 'ora': return typeof m.ore === 'number' && !Number.isFinite(m.ore) ? null : { k: 'tema', v: oraNeTeme(m.ore) };
     case 'lenda':
       if (m.lenda === null) return { k: 'lenda', v: 'auto' };
@@ -171,12 +155,11 @@ export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
     case 'cilesia': return m.varianti === 'lehte' || m.varianti === 'plote' ? { k: 'lite', v: m.varianti === 'lehte' } : null;
     case 'diag': return { k: 'diag', v: m.aktiv === true };
     case 'figura': {
-      if ((m.baza !== 'qetesi' && m.baza !== 'pritje') || typeof m.tingulli !== 'boolean') return null;
-      if (typeof m.damare !== 'number' || !Number.isFinite(m.damare)) return null;
-      return { k: 'figura', baza: m.baza === 'pritje' ? 'away' : 'today', damare: Math.min(DAMARET_MAKS, Math.max(0, Math.floor(m.damare))), tingulli: m.tingulli };
+      const baza = gjendjaESkenes(m.baza), damare = damareSigurt(m.damare);
+      return baza === null || damare === null || typeof m.tingulli !== 'boolean' ? null : { k: 'figura', baza, damare, tingulli: m.tingulli };
     }
-    case 'castja':
-      return m.lloji === 'frymezim' ? { k: 'castja', v: 'idea' } : m.lloji === 'kremtim' ? { k: 'castja', v: 'done' } : null;
+    case 'ngjarja': return urdhriINgjarjes(m);
+    case 'dita': return { k: 'dita', pjesa: kufizo01(m.pjesa), sot: /^\d{4}-\d\d-\d\d$/.test(String(m.sot)) ? m.sot : '', etiketa: tekstPerFaqen(m.etiketa) };
     case 'mendimet': return urdhriIMendimeve(m);
     case 'qielli': return urdhriIQiellit(m.fjalia);
     case 'trupi': return urdhriITrupit(m.vendet);
@@ -201,9 +184,8 @@ export function zarfPerUeb(u: Urdhri): { ngjyhjaUra: Urdhri } {
   return { ngjyhjaUra: u };
 }
 
-/** `numri`: internal message (not in the contract): the bridge's own ideas per place at start, as ink, so the host starts from the truth. */
 /** `rinis-pret`: a restart is on its way (the page asks for it a moment later, `rinis`): the host covers the scene at once, so the old one is not seen for a blink. */
-export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'numri'; boja: Boja } | { lloji: 'mesazh'; m: MesazhNgaSkena };
+export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'mesazh'; m: MesazhNgaSkena };
 
 /** Read what the page posted: either the bridge's own restart request or a typed scene message. */
 export function lexoNgaUra(raw: unknown): NgaUra | null {
@@ -213,11 +195,6 @@ export function lexoNgaUra(raw: unknown): NgaUra | null {
   }
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis') return { lloji: 'rinis' };
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis-pret') return { lloji: 'rinis-pret' };
-  if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'numri') {
-    const n = (p as { n?: unknown }).n;
-    if (!n || typeof n !== 'object') return null;
-    return { lloji: 'numri', boja: idetePerBoje(n as Record<'K' | 'Z' | 'B' | 'D', number>) };
-  }
   const m = lexoNgaSkena(p);
   return m ? { lloji: 'mesazh', m } : null;
 }
@@ -228,38 +205,27 @@ export function emriVariantit(v: Varianti): string {
 
 // What two scripts in the page share: storage, and the bridge's own ideas in the scene's list. ES5, like everything that runs there.
 const LISTA_ES5 = String.raw`
-  var K = __CELESAT__, KODET = ['K', 'Z', 'B', 'D'], MARKA = __MARKA__, MAKS = __MAKS__;
+  var K = __CELESAT__, MARKA = __MARKA__, MAKS = __MAKS__;
   function lexo(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function shkruaj(k, v) { try { if (v === null) { window.localStorage.removeItem(k); } else { window.localStorage.setItem(k, v); } } catch (e) {} }
   function listaRuajtur() { try { var a = JSON.parse(lexo(K.idete) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function eIme(m) { return !!m && typeof m === 'object' && m.ura === 1; }
-  function numro(a) {
-    var c = { K: 0, Z: 0, B: 0, D: 0 };
-    for (var i = 0; i < a.length; i++) { if (eIme(a[i]) && Object.prototype.hasOwnProperty.call(c, a[i].r)) { c[a[i].r]++; } }
-    return c;
+  function eIme(m) { return !!m && typeof m === 'object' && (m.ura === 1 || m.t === MARKA); }
+  // The scene's list with the app's drops in it, in their order: the seed of a drop is its place in the list, so ink that stays keeps its shape.
+  // An idea the user once wrote in the scene itself stays, first.
+  function listaMe(a, p) {
+    var te = [], i;
+    for (i = 0; i < a.length; i++) { if (!eIme(a[i])) { te.push(a[i]); } }
+    for (i = 0; i < p.length && te.length < MAKS; i++) { te.push({ t: MARKA, r: p.charAt(i), ura: 1 }); }
+    return te;
   }
-  // ES5 twin of kufizoIdete in ura.ts
-  function kufizo(n, vendeP) {
-    var c = { K: 0, Z: 0, B: 0, D: 0 }, mbetur = Math.max(0, Math.min(MAKS, MAKS - vendeP)), ecen = true, i, k;
-    while (mbetur > 0 && ecen) {
-      ecen = false;
-      for (i = 0; i < 4; i++) { k = KODET[i]; if (mbetur > 0 && c[k] < (n[k] || 0)) { c[k]++; mbetur--; ecen = true; } }
+  function numrat(a) {      // how many drops lie in each place, and which one reached the most first (the stone takes its colour), as text to compare
+    var c = { K: 0, Z: 0, B: 0, D: 0 }, kreu = '', i, r;
+    for (i = 0; i < a.length; i++) {
+      r = a[i] && a[i].r;
+      if (Object.prototype.hasOwnProperty.call(c, r)) { c[r]++; if (!kreu || c[r] > c[kreu]) { kreu = r; } }
     }
-    return c;
+    return c.K + '|' + c.Z + '|' + c.B + '|' + c.D + '|' + kreu;
   }
-  // Takes out of the list what the bridge has too much of (only its own entries, never an idea the user wrote) and says which ones it lacks.
-  function pajto(a, n) {
-    var cur = numro(a), cel = kufizo(n, a.length - (cur.K + cur.Z + cur.B + cur.D)), hequr = false, radhe = [], i, j, k;
-    for (i = 0; i < 4; i++) {
-      k = KODET[i];
-      for (j = a.length - 1; j >= 0 && cur[k] > cel[k]; j--) {
-        if (eIme(a[j]) && a[j].r === k) { a.splice(j, 1); cur[k]--; hequr = true; }
-      }
-    }
-    for (i = 0; i < 4; i++) { k = KODET[i]; for (j = cur[k]; j < cel[k]; j++) { radhe.push(k); } }
-    return { hequr: hequr, radhe: radhe };
-  }
-  function shto(a, radhe) { for (var i = 0; i < radhe.length; i++) { a.push({ t: MARKA, r: radhe[i], ura: 1 }); } }
   // An older version told the scene "away" in the scene's own key: the land would stay frozen after the figure has melted.
   function kaloGjendjen() {
     var v = lexo(K.gjendja);
@@ -309,7 +275,7 @@ const TRUPI_I_FILLIMIT = String.raw`
   __LISTA__
   var F = __FILLIMI__;
   kaloGjendjen();
-  if (F.n) { var a = listaRuajtur(), r = pajto(a, F.n); shto(a, r.radhe); if (r.hequr || r.radhe.length) { shkruaj(K.idete, JSON.stringify(a)); } }
+  if (F.p !== null) { shkruaj(K.idete, JSON.stringify(listaMe(listaRuajtur(), F.p))); }
   if (F.baza) { shkruaj(K.baza, F.baza === 'away' ? 'away' : null); }
   if (F.damare !== null) { shkruaj(K.damare, F.damare); }
   if (F.roje) { priteFillimin(); }
@@ -318,20 +284,23 @@ const TRUPI_I_FILLIMIT = String.raw`
 
 // The bridge that runs inside the page. Plain ES5 on purpose: it is a string, so no transpiler touches it.
 // The scene's whole script sits inside one IIFE: its functions and variables (setMood, mine, saveMine, rebuild...) are NOT reachable from
-// here, only its DOM and localStorage are (checked in a browser, phase 8). So the "live" ink path (`typeof mine`) never runs and every ink
-// change goes through storage + a restart request; `listaLive` stays as a harmless fallback.
-// Works from outside: the `#mood` select (value + a bubbling `change` runs the scene's own setMood), the `#sound` toggle button, the
-// `#p-gem`/`#p-gemd` plaque (read), and the keys the scene reads at start.
+// here, only its DOM and localStorage are (checked in a browser, phase 8).
+// Works from outside: the `#mood` select (value + a bubbling `change` runs the scene's own setMood), the `#sound` toggle button, the scene's
+// form for an idea of one's own (`#own`: its submit lets a drop fall through the body, melts the ice and lays the gold of a return), and the
+// keys the scene reads at start.
 // Restart needed (unless it was already known when the page started, `skriptiIFillimit`): boja, tema, lenda, lite, damare. All requests are merged into ONE `{t:'rinis'}` (kerkoRinis).
-// No restart: baza (the `#mood` change), castja, tingulli.
+// No restart: baza (the `#mood` change), tingulli, and everything an `ngjarja` brings.
 const TRUPI_URES = String.raw`
 (function () {
   if (window.__ngjyhjaUra) { return; }
   __LISTA__
   var VENDET = ['koka', 'zemra', 'barku', 'duart'];
-  var vAktual = null, pritjeBoja = null, diagOn = false, rafId = 0, kohe = [], gabime = 0;
-  var gati = false, rinisT = 0, rinisPritet = false, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null, gjuriFundit = null, gjuriT = 0, vezhguesi = null;
-  var KOHA_E_CASTIT = __KOHA__;
+  var vAktual = null, diagOn = false, rafId = 0, gabime = 0;
+  var gati = false, rinisT = 0, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null;
+  // An event is being shown: what the app says about the figure meanwhile waits for its end. A Kremtim that has not begun when a place comes over the
+  // figure, or that finds the app out of sight, is called off (nobody would see it): the app then still holds it as new. So is an event that has not
+  // begun (nisT: it waits for the finger that turns the figure). rinisPas: the figure must be drawn again after the moment.
+  var luan = false, ngjarja = null, kremtimT = 0, nisT = 0, rinisPas = false, pritet = { boja: null, figura: null };
   function dergo(m) {
     var s = JSON.stringify(m);
     try {
@@ -346,13 +315,8 @@ const TRUPI_URES = String.raw`
     if (a.classList.contains('ready')) { return a.classList.contains('lite') ? 'lehte' : 'plote'; }
     return null;
   }
-  // The scene's own list mine is NOT reachable from here (it lives inside the scene's IIFE), so this returns null in practice.
-  function listaLive() { try { if (typeof mine === 'object' && Array.isArray(mine)) { return mine; } } catch (e) {} return null; }
   // One restart for any number of requests made close together (ink + seams + material...). The page is replaced afterwards.
   function kerkoRinis() {
-    rinisPritet = true;
-    // A moment playing now would be cut by the new page: keep it, so it plays again on the next page (luajTeRuajturin).
-    if (castjaVlera) { ruajCastin(castjaVlera); }
     if (rinisT) { return; }
     if (window.__ngjyhjaUra.paraRinisjes) { window.__ngjyhjaUra.paraRinisjes(); }
     dergo({ t: 'rinis-pret' });
@@ -375,37 +339,11 @@ const TRUPI_URES = String.raw`
     shkruaj(K.humbja, sot);
     kerkoRinis();
   }, true);
-  function ruaj(a, live) {
-    if (live) { mine = a; saveMine(); } else { shkruaj(K.idete, JSON.stringify(a)); }
-  }
-  function rifresko(live) {
-    if (live) { rebuild(); update(); } else { kerkoRinis(); }
-  }
-  function zbatoBojen(n) {
-    if (!document.getElementById('own')) { return false; }
-    for (var t = 0; t < kohe.length; t++) { clearTimeout(kohe[t]); }
-    kohe = [];
+  function zbatoBojen(p) {
     hiqShembujt();
-    var live = false, a = listaLive();
-    if (a) { live = true; } else { a = listaRuajtur(); }
-    var r0 = pajto(a, n), hequr = r0.hequr, radhe = r0.radhe;
-    if (!live) {
-      shto(a, radhe);
-      if (hequr || radhe.length) { ruaj(a, false); rifresko(false); }
-      return true;
-    }
-    if (hequr) { ruaj(a, true); rifresko(true); }
-    var p = 0;
-    var hap = function () {
-      var l = listaLive();
-      if (p >= radhe.length || !l) { return; }
-      if (l.length >= MAKS) { return; }   // the user filled the room meanwhile: user entries win
-      var r = radhe[p++];
-      l.push({ t: MARKA, r: r, ura: 1 }); saveMine(); liveDrop(r, 1000 + l.length - 1); update();
-      kohe.push(setTimeout(hap, 110));
-    };
-    hap();
-    return true;
+    var a = listaRuajtur(), b = listaMe(a, p);
+    shkruaj(K.idete, JSON.stringify(b));
+    if (numrat(a) !== numrat(b)) { kerkoRinis(); }
   }
   function rinis(ndryshoi) { if (ndryshoi) { kerkoRinis(); } }
   // ---- Phase 8: the figure ----
@@ -424,7 +362,9 @@ const TRUPI_URES = String.raw`
     // The scene's "done" returns by itself, but a slow render loop can leave it lingering: put the base back ourselves.
     var s = zgjedhesi();
     if (s && deshiru.baza) { vendosGjendjen(deshiru.baza); }
+    rinisPasCastit();
   }
+  function rinisPasCastit() { if (rinisPas && !luan && !castjaVlera) { rinisPas = false; kerkoRinis(); } }
   function luajCastin(v) {
     var s = zgjedhesi();
     if (!s || !gati) { return false; }
@@ -435,23 +375,87 @@ const TRUPI_URES = String.raw`
     castjaT = setTimeout(perfundoCastin, ((v === 'done' ? __KREMTIMI__ : __FRYMEZIMI__) + 1) * 1000);
     return true;
   }
-  // Keeps a moment for the next page, with an expiry. A Kremtim already waiting is never replaced by a Frymëzim.
-  function ruajCastin(v) {
-    var c = null;
-    try { c = JSON.parse(lexo(K.castja) || 'null'); } catch (e) { c = null; }
-    if (v === 'idea' && c && typeof c === 'object' && c.l === 'done' && typeof c.ska === 'number' && c.ska > new Date().getTime()) { return; }
-    shkruaj(K.castja, JSON.stringify({ l: v, ska: new Date().getTime() + KOHA_E_CASTIT }));
+  // One drop has reached the crown. A drop that stays enters the body by the scene's own form. The form also lifts the figure in steam, and when it
+  // stands in ice melts it and lays the gold of the return: ari puts it in ice first (nothing is drawn in between). Without new gold the ice is
+  // lifted before the drop, or the scene would lay a seam nobody earned; a done action (no avull) falls without steam, and the figure keeps its
+  // state. A drop that does not stay is only light: with an idea it melts the ice and lifts the steam, and leaves no ink.
+  function leshoPiken(r, mbetet, avull, ari) {
+    var f = document.getElementById('own'), t = document.getElementById('own-text'), c = document.getElementById('reg-' + r), s = zgjedhesi();
+    if (!f || !t || !c || !s) { return; }
+    if (!mbetet) { if (avull && s.value !== 'idea') { vendosGjendjen('idea'); } return; }
+    var para = s.value === 'away' ? 'away' : 'today';
+    if (ari !== (para === 'away')) { vendosGjendjen(ari ? 'away' : 'today'); }
+    // The form also chooses the place of the drop. While a place's sentences circle, the reader's own choice stays.
+    var st = document.querySelector('.stage'), tags = st && st.classList.contains('reading') ? document.querySelectorAll('#tags .tag') : [], shtypur = [], i;
+    for (i = 0; i < tags.length; i++) { shtypur.push(tags[i].getAttribute('aria-pressed')); }
+    c.checked = true; t.value = MARKA;
+    f.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    for (i = 0; i < tags.length; i++) { if (shtypur[i] !== null) { tags[i].setAttribute('aria-pressed', shtypur[i]); } }
+    if (!avull && !castjaVlera) { vendosGjendjen(para); }
   }
-  function merrCastin(v) {
-    if (v !== 'idea' && v !== 'done') { return; }
-    if (gati && !rinisPritet && luajCastin(v)) { return; }
-    ruajCastin(v);
+  // The event is over: the figure is what the app says it is. The scene has written the rest (its gold), the list goes back to the app's order. When
+  // the drops that stayed do not bring the scene there (a full body drawn again in new proportions), it is drawn again after the moment.
+  function perfundoNgjarjen(u) {
+    if (u.bien) {
+      var a = listaRuajtur(), b = listaMe(a, u.p);
+      shkruaj(K.idete, JSON.stringify(b));
+      if (numrat(a) !== numrat(b)) { rinisPas = true; }
+    }
+    lirohu();
   }
-  function luajTeRuajturin() {
-    var c = null;
-    try { c = JSON.parse(lexo(K.castja) || 'null'); } catch (e) { c = null; }
-    shkruaj(K.castja, null);
-    if (c && typeof c === 'object' && (c.l === 'idea' || c.l === 'done') && typeof c.ska === 'number' && c.ska > new Date().getTime()) { luajCastin(c.l); }
+  function lirohu() {
+    luan = false; ngjarja = null; window.__ngjyhjaUra.luan = false;
+    var p = pritet; pritet = { boja: null, figura: null };
+    if (p.figura) { merrFiguren(p.figura); }
+    if (p.boja) { zbatoBojen(p.boja.p); }
+    rinisPasCastit();
+  }
+  function luajNgjarjen(u) {
+    if (!gati || luan || rinisT || document.hidden) { return; }   // unanswered: the app shows it again when the page can
+    var i = 0, pritje = 0, ari = u.ari && (Number(lexo(K.damare)) || 0) < u.damare, bien = String(u.bien || ''), ra = false;
+    luan = true; ngjarja = u; window.__ngjyhjaUra.luan = true;
+    // While a finger turns the figure the light rests, and nothing could fall from it: the drops wait for it (but never for ever).
+    function neGisht() { return pritje < 100 && !!window.__ngjyhjaUra.zene && window.__ngjyhjaUra.zene(); }
+    function nis() {
+      nisT = 0;
+      if (neGisht()) { pritje++; nisT = setTimeout(nis, 200); return; }
+      deshiru.baza = u.baza;
+      shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
+      dergo({ t: 'luan', cka: 'ngjarja' });
+      if (!bien && u.v === 'idea') { luajCastin('idea'); }
+      tjetra();
+    }
+    function kremtimi() {
+      kremtimT = 0;
+      if (document.hidden) { u.v = ''; perfundoNgjarjen(u); return; }
+      luajCastin('done'); dergo({ t: 'luan', cka: 'kremtim' });
+      perfundoNgjarjen(u);
+    }
+    function tjetra() {
+      if (i >= bien.length) {
+        if (u.v !== 'done') { perfundoNgjarjen(u); }
+        else if (ra) { kremtimT = setTimeout(kremtimi, __PASPIKAVE__); }
+        else { kremtimi(); }
+        return;
+      }
+      if (neGisht()) { pritje++; setTimeout(tjetra, 200); return; }
+      var k = bien.charAt(i), r = k.toUpperCase(), mbetet = k === r, meAr = ari && mbetet, bjer = function () {
+        if (u.avull) { if (castjaT) { clearTimeout(castjaT); } castjaVlera = 'idea'; castjaT = setTimeout(perfundoCastin, (__FRYMEZIMI__ + 1) * 1000); }   // the scene times its own steam; the base must not cut it short
+        leshoPiken(r, mbetet, u.avull, meAr);
+      };
+      if (meAr) { ari = false; }
+      i++;
+      // A drop that is seen falling takes its time; one that nobody can see (no motion wanted, the light covered) is in the body at once.
+      if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, __HAPI__); }
+      else { bjer(); tjetra(); }
+    }
+    nis();
+  }
+  function ndalNgjarjen() {      // a place comes over the figure: what has not begun is called off
+    if (nisT) { clearTimeout(nisT); nisT = 0; lirohu(); return; }
+    if (!ngjarja || ngjarja.v !== 'done') { return; }
+    ngjarja.v = '';
+    if (kremtimT) { clearTimeout(kremtimT); kremtimT = 0; perfundoNgjarjen(ngjarja); }
   }
   function merrFiguren(u) {
     if (u.baza !== 'today' && u.baza !== 'away') { return; }
@@ -464,29 +468,6 @@ const TRUPI_URES = String.raw`
     if (vj !== dm) { kerkoRinis(); }   // the scene reads its seams only at start
     aplikoBazen();
     aplikoZerin();
-    // A moment kept for this page plays once the app has said what the figure is (base and sound), not before.
-    if (gati && !rinisPritet) { luajTeRuajturin(); }
-  }
-  // The stone the figure has earned: the scene's own plaque, sent as plain text after the start and whenever it changes.
-  function lexoGurin() {
-    var a = document.getElementById('p-gem'), b = document.getElementById('p-gemd');
-    if (!a) { return; }
-    var emri = (a.textContent || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, ''), pershkrimi = b ? (b.textContent || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') : '';
-    if (!emri) { return; }
-    var cel = emri + '\u0000' + pershkrimi;
-    if (cel === gjuriFundit) { return; }
-    gjuriFundit = cel;
-    dergo({ t: 'guri', emri: emri.slice(0, 300), pershkrimi: pershkrimi.slice(0, 300) });
-  }
-  function planifikoGurin() { if (!gjuriT) { gjuriT = setTimeout(function () { gjuriT = 0; lexoGurin(); }, 200); } }
-  function vezhgoGurin() {
-    if (vezhguesi || typeof MutationObserver !== 'function') { return; }
-    var a = document.getElementById('p-gem'), b = document.getElementById('p-gemd');
-    if (!a) { return; }
-    vezhguesi = new MutationObserver(planifikoGurin);
-    var o = { childList: true, characterData: true, subtree: true };
-    vezhguesi.observe(a, o);
-    if (b) { vezhguesi.observe(b, o); }
   }
   function diag(on) {
     diagOn = on;
@@ -503,13 +484,14 @@ const TRUPI_URES = String.raw`
   }
   function merr(u) {
     if (!u || typeof u !== 'object') { return; }
-    if (u.k === 'boja') { if (!zbatoBojen(u.n)) { pritjeBoja = u.n; } else { pritjeBoja = null; } }
+    if (u.k === 'boja') { if (gati && !luan) { zbatoBojen(u.p); } else { pritet.boja = u; } }
     else if (u.k === 'diag') { diag(u.v === true); }
     else if (u.k === 'tema') { var ri = JSON.stringify(u.v), vj = lexo(K.tema) || '"sun"'; shkruaj(K.tema, ri); rinis(vj !== ri); }
     else if (u.k === 'lenda') { var vl = lexo(K.lenda) || 'auto'; shkruaj(K.lenda, u.v); rinis(vl !== u.v); }
-    else if (u.k === 'figura') { merrFiguren(u); }
-    else if (u.k === 'castja') { merrCastin(u.v); }
+    else if (u.k === 'figura') { if (luan) { pritet.figura = u; } else { merrFiguren(u); } }
+    else if (u.k === 'ngjarja') { luajNgjarjen(u); }
     else if (u.k === 'lite') { var vi = lexo(K.lehte) === '1'; shkruaj(K.lehte, u.v ? '1' : null); rinis(vi !== (u.v === true)); }
+    else if (u.k === 'perpara' && u.aktiv !== true) { ndalNgjarjen(); if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); } }
     else if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); }   // the thoughts, the sky and the body (uraMendimet.ts)
   }
   window.__ngjyhjaUra = { merr: merr, dergo: dergo };
@@ -535,31 +517,33 @@ const TRUPI_URES = String.raw`
     var v = varianti();
     if (v && v !== vAktual) {
       vAktual = v;
-      dergo({ t: 'numri', n: numro(listaLive() || listaRuajtur()) });   // the truth from storage, before the host hears 'gati'
       if (window.__ngjyhjaUra.nis) { window.__ngjyhjaUra.nis(v); }   // the second part has its buttons in place before the app answers 'gati'
       dergo({ t: 'gati', varianti: v });
       gati = v !== 'pa3d' && !!zgjedhesi();
-      if (gati) { vezhgoGurin(); lexoGurin(); aplikoBazen(); aplikoZerin(); if (deshiru.baza) { luajTeRuajturin(); } }
-      if (pritjeBoja && v !== 'pa3d') { if (zbatoBojen(pritjeBoja)) { pritjeBoja = null; } }
+      if (gati && !luan) {
+        aplikoBazen(); aplikoZerin();
+        if (pritet.boja) { var pb = pritet.boja; pritet.boja = null; zbatoBojen(pb.p); }
+      }
     }
   }, 300);
 })();
 `;
 
-const LISTA = LISTA_ES5.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(IDETE_MAKS_SKENA));
+const LISTA = LISTA_ES5.replace('__CELESAT__', jsonSigurt(CELESAT)).replace('__MARKA__', jsonSigurt(MARKA_URES)).replace('__MAKS__', String(PIKAT_MAKS));
 
-/** What the app knows when a page of the scene is about to start: the ink, the figure's state and its seams. null: not known, the page keeps its own. */
-export interface FillimiISkenes { boja: Boja | null; figura: { baza: GjendjaBaze; damare: number } | null }
+/** What the app knows when a page of the scene is about to start: the figure's drops, its state and its seams, as the reader last saw it. null: not
+ *  known, the page keeps its own. */
+export type FillimiISkenes = PamjaEFigures | null;
 
 /** The script that puts it into the scene's storage before the scene reads it. `neFaqe`: it stands in the scene's own page (phones) and also
  *  waits for the scene's script; false: it runs in the app's page before the frame is made (web: the same storage), and touches nothing else. */
 export function skriptiIFillimit(f: FillimiISkenes, neFaqe: boolean): string {
-  const u = f.figura ? urdhriPerSkenen({ t: 'figura', baza: f.figura.baza, damare: f.figura.damare, tingulli: false }) : null;
-  const vlera = { n: f.boja ? bojaNeIdete(f.boja) : null, baza: u?.k === 'figura' ? u.baza : null, damare: u?.k === 'figura' ? String(u.damare) : null, roje: neFaqe };
+  const u = f ? urdhriPerSkenen({ t: 'figura', baza: f.baza, damare: f.damare, tingulli: false }) : null;
+  const vlera = { p: f ? pikatNeKode(f.pikat) : null, baza: u?.k === 'figura' ? u.baza : null, damare: u?.k === 'figura' ? String(u.damare) : null, roje: neFaqe };
   return TRUPI_I_FILLIMIT.replace('__LISTA__', () => LISTA).replace('__FILLIMI__', () => jsonSigurt(vlera));
 }
 
 /** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
 export function ndertoSkriptinURes(): string {
-  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KOHA__', String(SKADIMI_I_CASTIT_MS)).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace('__FRYMEZIMI__', String(SEKONDA_FRYMEZIMI)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
+  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
 }

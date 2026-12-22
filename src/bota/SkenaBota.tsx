@@ -41,7 +41,7 @@ async function lexoSkenen(): Promise<string> {
   return pergatitSkenen(html, shkronjat);
 }
 
-export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
+export function SkenaBota({ ref, fillimi, onMesazh, onRinis, onRinisPret, onGabim }: SkenaProps): ReactElement {
   const wv = useRef<WebViewMe>(null);
   const [html, setHtml] = useState<string | null>(null);
   const [nr, setNr] = useState(0);
@@ -69,9 +69,8 @@ export function SkenaBota({ ref, fillimi, onMesazh, onBoja, onRinis, onRinisPret
     if (!r) return;
     if (r.lloji === 'rinis') { onRinis(); setNr((n) => n + 1); }
     else if (r.lloji === 'rinis-pret') onRinisPret();
-    else if (r.lloji === 'numri') onBoja(r.boja);
     else { if (r.m.t === 'gati') uHap.current = true; onMesazh(r.m); }
-  }, [onMesazh, onBoja, onRinis, onRinisPret]);
+  }, [onMesazh, onRinis, onRinisPret]);
 
   const kurGabim = useCallback((hollesi: unknown) => {
     console.warn('Gabim në WebView:', hollesi);

@@ -1,126 +1,32 @@
 import {
   BAZA_URL,
   CELESAT,
-  IDETE_MAKS_SKENA,
-  IDE_PER_VEND_MAKS,
+  HAPI_I_PIKAVE_MS,
   LENDET,
   MARKA_URES,
-  bojaNeIdete,
+  PAS_PIKAVE_MS,
   emriVariantit,
-  idetePerBoje,
   jsonSigurt,
-  kufizoIdete,
   lexoNgaUra,
   ndertoSkriptinURes,
   oraNeTeme,
+  pikatNeKode,
   skriptPerNativ,
   urdhriPerSkenen,
   zarfPerUeb,
 } from '../src/bota/ura';
-import type { MesazhPerSkenen } from '../src/kontrata/mesazhet';
+import { PIKAT_MAKS } from '../src/kontrata/boja';
+import type { MesazhPerSkenen, Vendi } from '../src/kontrata/mesazhet';
 
-const TE_GJITHA = { koka: 1, zemra: 1, barku: 1, duart: 1 };
-
-describe('bojaNeIdete', () => {
-  test('zero ink gives zero ideas everywhere', () => {
-    expect(bojaNeIdete({ koka: 0, zemra: 0, barku: 0, duart: 0 })).toEqual({ K: 0, Z: 0, B: 0, D: 0 });
+describe('pikatNeKode', () => {
+  test('one letter for each drop, in order', () => {
+    expect(pikatNeKode(['koka', 'zemra', 'barku', 'duart', 'koka'])).toBe('KZBDK');
+    expect(pikatNeKode([])).toBe('');
   });
-
-  test('full ink (1) gives the per-place maximum', () => {
-    expect(bojaNeIdete(TE_GJITHA)).toEqual({ K: IDE_PER_VEND_MAKS, Z: IDE_PER_VEND_MAKS, B: IDE_PER_VEND_MAKS, D: IDE_PER_VEND_MAKS });
-  });
-
-  test('half ink (0.5) gives half the maximum', () => {
-    expect(bojaNeIdete({ koka: 0.5 })).toEqual({ K: 6, Z: 0, B: 0, D: 0 });
-  });
-
-  test('values above 1 are clamped to the maximum', () => {
-    expect(bojaNeIdete({ zemra: 2 }).Z).toBe(IDE_PER_VEND_MAKS);
-  });
-
-  test('values below 0 are clamped to zero', () => {
-    expect(bojaNeIdete({ barku: -1 }).B).toBe(0);
-  });
-
-  test('NaN and Infinity count as zero', () => {
-    expect(bojaNeIdete({ koka: NaN, zemra: Infinity })).toEqual({ K: 0, Z: 0, B: 0, D: 0 });
-  });
-
-  test('missing places count as zero', () => {
-    expect(bojaNeIdete({})).toEqual({ K: 0, Z: 0, B: 0, D: 0 });
-  });
-
-  test('rounds to the nearest whole idea', () => {
-    // 0.04 * 12 = 0.48 -> 0 ; 0.05 * 12 = 0.6 -> 1 ; 0.125 * 12 = 1.5 -> 2
-    expect(bojaNeIdete({ koka: 0.04 }).K).toBe(0);
-    expect(bojaNeIdete({ koka: 0.05 }).K).toBe(1);
-    expect(bojaNeIdete({ koka: 0.125 }).K).toBe(2);
-  });
-
-  test('four full places stay under the scene cap of 60', () => {
-    const n = bojaNeIdete(TE_GJITHA);
-    expect(n.K + n.Z + n.B + n.D).toBeLessThanOrEqual(60);
-  });
-});
-
-describe('idetePerBoje', () => {
-  test('own ideas per place become ink 0..1 per place', () => {
-    expect(idetePerBoje({ K: 12, Z: 0, B: 6, D: 0 })).toEqual({ koka: 1, zemra: 0, barku: 0.5, duart: 0 });
-  });
-
-  test('missing places, NaN and non-numbers count as zero ink', () => {
-    expect(idetePerBoje({})).toEqual({ koka: 0, zemra: 0, barku: 0, duart: 0 });
-    expect(idetePerBoje({ K: NaN, Z: Infinity, B: '6' as unknown as number })).toEqual({ koka: 0, zemra: 0, barku: 0, duart: 0 });
-  });
-
-  test('more than the maximum is clamped to full ink, negative to zero', () => {
-    expect(idetePerBoje({ K: 40, Z: -3 })).toEqual({ koka: 1, zemra: 0, barku: 0, duart: 0 });
-  });
-
-  test('is the inverse of bojaNeIdete for whole counts', () => {
-    const n = { K: 3, Z: 12, B: 0, D: 7 };
-    expect(bojaNeIdete(idetePerBoje(n))).toEqual(n);
-  });
-});
-
-describe('kufizoIdete', () => {
-  const ZERO = { K: 0, Z: 0, B: 0, D: 0 };
-  const PLOTE = { K: 12, Z: 12, B: 12, D: 12 };
-  const total = (c: { K: number; Z: number; B: number; D: number }) => c.K + c.Z + c.B + c.D;
-
-  test('the total never exceeds the cap minus the user\'s own entries', () => {
-    const MUND = { K: 30, Z: 30, B: 30, D: 30 }; // wants more than the cap, so the room is what limits it
-    expect(total(kufizoIdete(MUND, 10))).toBe(IDETE_MAKS_SKENA - 10);
-    expect(total(kufizoIdete(MUND, 0))).toBe(IDETE_MAKS_SKENA);
-    expect(total(kufizoIdete(PLOTE, 10))).toBe(total(PLOTE)); // wants 48, room 50: all wanted ideas fit
-  });
-
-  test('the total is under the cap even when the user has many entries', () => {
-    expect(total(kufizoIdete(PLOTE, 55))).toBe(5);
-  });
-
-  test('wanted counts below the room are kept as they are', () => {
-    expect(kufizoIdete({ K: 2, Z: 0, B: 1, D: 0 }, 0)).toEqual({ K: 2, Z: 0, B: 1, D: 0 });
-  });
-
-  test('round-robin: a small room is shared, so no place starves', () => {
-    expect(kufizoIdete(PLOTE, IDETE_MAKS_SKENA - 4)).toEqual({ K: 1, Z: 1, B: 1, D: 1 });
-    expect(kufizoIdete({ K: 12, Z: 1, B: 0, D: 0 }, IDETE_MAKS_SKENA - 4)).toEqual({ K: 3, Z: 1, B: 0, D: 0 });
-  });
-
-  test('zero room gives all zeros, and a user count at or over the cap also gives all zeros', () => {
-    expect(kufizoIdete(PLOTE, IDETE_MAKS_SKENA)).toEqual(ZERO);
-    expect(kufizoIdete(PLOTE, IDETE_MAKS_SKENA + 9)).toEqual(ZERO);
-  });
-
-  test('never negative, even when the wanted counts are negative', () => {
-    const c = kufizoIdete({ K: -3, Z: 5, B: -1, D: 0 }, 0);
-    expect(c).toEqual({ K: 0, Z: 5, B: 0, D: 0 });
-    for (const v of Object.values(c)) expect(v).toBeGreaterThanOrEqual(0);
-  });
-
-  test('a custom cap is respected', () => {
-    expect(total(kufizoIdete(PLOTE, 0, 3))).toBe(3);
+  test('what is not a place is left out, and there are never more than the scene keeps', () => {
+    expect(pikatNeKode(['koka', 'x' as never, null as never, 'duart'])).toBe('KD');
+    expect(pikatNeKode(null as never)).toBe('');
+    expect(pikatNeKode(Array(80).fill('zemra'))).toHaveLength(PIKAT_MAKS);
   });
 });
 
@@ -158,9 +64,34 @@ describe('oraNeTeme', () => {
 });
 
 describe('urdhriPerSkenen', () => {
-  test('boja becomes a boja order with mapped ideas', () => {
-    const u = urdhriPerSkenen({ t: 'boja', boja: { koka: 1, zemra: 0, barku: 0.5, duart: 0 } });
-    expect(u).toEqual({ k: 'boja', n: { K: 12, Z: 0, B: 6, D: 0 } });
+  test('boja becomes the drops in order', () => {
+    expect(urdhriPerSkenen({ t: 'boja', pikat: ['zemra', 'koka'] })).toEqual({ k: 'boja', p: 'ZK' });
+  });
+
+  test('ngjarja carries the drops, the moment and the figure afterwards in the scene\'s own names', () => {
+    const pas = { pikat: ['koka', 'zemra'] as Vendi[], baza: 'qetesi' as const, damare: 2 };
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'zemra', mbetet: true }], avull: true, ari: true, castja: 'frymezim', pas })).toEqual({ k: 'ngjarja', bien: 'Z', avull: true, ari: true, v: 'idea', p: 'KZ', baza: 'today', damare: 2 });
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'kremtim', pas: { ...pas, baza: 'pritje', damare: 9 } })).toMatchObject({ bien: '', v: 'done', baza: 'away', damare: 4 });
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [{ vendi: 'duart', mbetet: true }], avull: false, ari: false, castja: null, pas })).toMatchObject({ bien: 'D', v: '' });
+  });
+
+  test('ngjarja without the figure afterwards, or with an unknown moment, is rejected', () => {
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: null } as never)).toBeNull();
+    expect(urdhriPerSkenen({ t: 'ngjarja', bien: [], avull: false, ari: false, castja: 'tjeter', pas: { pikat: [], baza: 'qetesi', damare: 0 } } as never)).toBeNull();
+  });
+
+  test('ngjarja says with the letter whether a drop stays, and takes at most the four that fall', () => {
+    const pas = { pikat: ['koka'] as const, baza: 'qetesi' as const, damare: 0 };
+    const bie = (bien: unknown) => (urdhriPerSkenen({ t: 'ngjarja', bien, avull: true, ari: false, castja: null, pas } as never) as { bien: string }).bien;
+    expect(bie([{ vendi: 'koka', mbetet: false }, { vendi: 'duart', mbetet: true }])).toBe('kD');
+    expect(bie([{ vendi: 'gjetiu', mbetet: true }, null, 'x'])).toBe('');
+    expect(bie(Array(9).fill({ vendi: 'barku', mbetet: true }))).toBe('BBBB');
+    expect(bie('K')).toBe('');
+  });
+
+  test('dita keeps its part between 0 and 1, its day a day and its words plain', () => {
+    expect(urdhriPerSkenen({ t: 'dita', pjesa: 1.4, sot: '2026-12-22', etiketa: '  Sot 28\nnga 20 ' })).toEqual({ k: 'dita', pjesa: 1, sot: '2026-12-22', etiketa: 'Sot 28 nga 20' });
+    expect(urdhriPerSkenen({ t: 'dita', pjesa: NaN, sot: 'sot|1', etiketa: '' })).toEqual({ k: 'dita', pjesa: 0, sot: '', etiketa: '' });
   });
 
   test('ora null becomes the sun theme', () => {
@@ -208,7 +139,7 @@ describe('urdhriPerSkenen', () => {
     expect(urdhriPerSkenen({ t: 'panjohur' } as unknown as MesazhPerSkenen)).toBeNull();
   });
 
-  test('boja without its boja field returns null instead of throwing', () => {
+  test('boja without its drops returns null instead of throwing', () => {
     expect(urdhriPerSkenen({ t: 'boja' } as unknown as MesazhPerSkenen)).toBeNull();
   });
 });
@@ -287,39 +218,6 @@ describe('lexoNgaUra', () => {
   });
 });
 
-describe('lexoNgaUra, numri message', () => {
-  test('a valid numri becomes the bridge counts as ink', () => {
-    expect(lexoNgaUra({ t: 'numri', n: { K: 12, Z: 0, B: 6, D: 0 } })).toEqual({
-      lloji: 'numri',
-      boja: { koka: 1, zemra: 0, barku: 0.5, duart: 0 },
-    });
-  });
-
-  test('a numri sent as a JSON string is read the same way', () => {
-    expect(lexoNgaUra('{"t":"numri","n":{"K":3,"Z":3,"B":3,"D":3}}')).toEqual({
-      lloji: 'numri',
-      boja: { koka: 0.25, zemra: 0.25, barku: 0.25, duart: 0.25 },
-    });
-  });
-
-  test('a malformed numri JSON string is rejected', () => {
-    expect(lexoNgaUra('{"t":"numri","n":{"K":3')).toBeNull();
-  });
-
-  test('a numri without its counts is rejected', () => {
-    expect(lexoNgaUra({ t: 'numri' })).toBeNull();
-    expect(lexoNgaUra({ t: 'numri', n: null })).toBeNull();
-    expect(lexoNgaUra({ t: 'numri', n: 'dymbëdhjetë' })).toBeNull();
-  });
-
-  test('a numri with missing places counts them as zero', () => {
-    expect(lexoNgaUra({ t: 'numri', n: {} })).toEqual({
-      lloji: 'numri',
-      boja: { koka: 0, zemra: 0, barku: 0, duart: 0 },
-    });
-  });
-});
-
 describe('emriVariantit', () => {
   test('gives the Albanian name of each variant', () => {
     expect(emriVariantit('plote')).toBe('e plotë');
@@ -342,12 +240,12 @@ describe('ndertoSkriptinURes', () => {
     expect(script).not.toContain('undefined');
     expect(script).not.toContain('__CELESAT__');
     expect(script).not.toContain('__MARKA__');
-    expect(script).not.toContain('__MAKS__');
+    expect(script).not.toMatch(/__[A-Z]+__/);
   });
 
   test('fills the marker and the cap in as values', () => {
     expect(script).toContain(jsonSigurt(MARKA_URES));
-    expect(script).toContain(`MAKS = ${IDETE_MAKS_SKENA}`);
+    expect(script).toContain(`MAKS = ${PIKAT_MAKS}`);
   });
 
   test('the code never uses the #b-clear button (full-line comments are not code)', () => {

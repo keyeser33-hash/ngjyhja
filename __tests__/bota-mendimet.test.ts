@@ -19,6 +19,7 @@ import {
 import type { TeDhenatEFigures } from '../src/bota/logjikaEMendimeve';
 
 const VENDET: Vendi[] = ['koka', 'zemra', 'barku', 'duart'];
+const DAMARI = { teksti: TEKSTI_I_DAMARIT, poshte: '', vendi: null };
 
 const bosh = (over: Partial<TeDhenatEFigures> = {}): TeDhenatEFigures => ({
   vazhdo: null, libra: 3, sot: null, ideja: null, baza: 'qetesi', pasKremtimit: null, ...over,
@@ -174,13 +175,13 @@ describe('emratEMendimeve (the five names and the small line under each)', () =>
 
 describe('qielliIFigures (the one sentence in the sky, by importance)', () => {
   test('a new gold seam is the sky, with no touch and no action', () => {
-    const q = qielliIFigures(bosh({ pasKremtimit: { titulli: 'A', iRadhes: null }, ideja: { teksti: 'Tekst', vendi: 'koka' } }), true);
+    const q = qielliIFigures(bosh({ pasKremtimit: { titulli: 'A', iRadhes: null }, ideja: { teksti: 'Tekst', vendi: 'koka' } }), DAMARI);
     expect(q).toEqual({ fjalia: { teksti: TEKSTI_I_DAMARIT, poshte: '', vendi: null, hapet: false, etiketa: TEKSTI_I_DAMARIT }, veprimi: null });
   });
 
   test('a finished book is the next sentence (after a new seam, before an idea)', () => {
     const d = bosh({ pasKremtimit: { titulli: 'Libri A', iRadhes: { liberId: 'L2', titulli: 'Libri B' } }, ideja: { teksti: 'Frymë', vendi: 'zemra' } });
-    const q = qielliIFigures(d, false);
+    const q = qielliIFigures(d, null);
     expect(q?.fjalia.teksti).toBe('E mbarove «Libri A».');
     expect(q?.fjalia.poshte).toBe('Libri i radhës: «Libri B»');
     expect(q?.fjalia.hapet).toBe(true);
@@ -188,13 +189,13 @@ describe('qielliIFigures (the one sentence in the sky, by importance)', () => {
   });
 
   test('a finished book with nothing next: a place to choose the next book', () => {
-    const q = qielliIFigures(bosh({ pasKremtimit: { titulli: 'Libri A', iRadhes: null } }), false);
+    const q = qielliIFigures(bosh({ pasKremtimit: { titulli: 'Libri A', iRadhes: null } }), null);
     expect(q?.fjalia.poshte).toBe('Zgjidh librin e radhës');
     expect(q?.veprimi).toEqual(vend('biblioteka'));
   });
 
   test('the idea of the day is the sentence, with the place it lives in and a touch that opens Sot', () => {
-    const q = qielliIFigures(bosh({ ideja: { teksti: 'Të kujtohet ajo fjali?', vendi: 'barku' } }), false);
+    const q = qielliIFigures(bosh({ ideja: { teksti: 'Të kujtohet ajo fjali?', vendi: 'barku' } }), null);
     expect(q?.fjalia).toEqual({
       teksti: 'Të kujtohet ajo fjali?',
       poshte: 'Ideja e ditës, nga barku',
@@ -206,18 +207,18 @@ describe('qielliIFigures (the one sentence in the sky, by importance)', () => {
   });
 
   test('the idea of the day in a pause: the line says the ink waits, not where it lives', () => {
-    const q = qielliIFigures(bosh({ baza: 'pritje', ideja: { teksti: 'Frymë', vendi: 'koka' } }), false);
+    const q = qielliIFigures(bosh({ baza: 'pritje', ideja: { teksti: 'Frymë', vendi: 'koka' } }), null);
     expect(q?.fjalia.poshte).toBe(TEKSTI_I_PRITJES);
   });
 
   test('a very long idea is cut at a word for the sky', () => {
-    const q = qielliIFigures(bosh({ ideja: { teksti: 'fjalë '.repeat(100), vendi: 'koka' } }), false);
+    const q = qielliIFigures(bosh({ ideja: { teksti: 'fjalë '.repeat(100), vendi: 'koka' } }), null);
     expect(q!.fjalia.teksti.length).toBeLessThanOrEqual(GJATESIA_MAKS_NE_QIELL);
     expect(q!.fjalia.teksti.endsWith('…')).toBe(true);
   });
 
   test('a very long title of a finished book is cut in the sky too', () => {
-    const q = qielliIFigures(bosh({ pasKremtimit: { titulli: 'titull '.repeat(60), iRadhes: null } }), false);
+    const q = qielliIFigures(bosh({ pasKremtimit: { titulli: 'titull '.repeat(60), iRadhes: null } }), null);
     const teksti = q!.fjalia.teksti;
     expect(teksti.startsWith('E mbarove «')).toBe(true);
     expect(teksti.endsWith('».')).toBe(true);
@@ -227,28 +228,28 @@ describe('qielliIFigures (the one sentence in the sky, by importance)', () => {
   });
 
   test('nothing is said while the store has not answered (libra null) and there is nothing more important', () => {
-    expect(qielliIFigures(bosh({ libra: null }), false)).toBeNull();
+    expect(qielliIFigures(bosh({ libra: null }), null)).toBeNull();
   });
 
   test('a book in progress in a normal day: an empty sky, nothing scolds', () => {
-    expect(qielliIFigures(bosh({ vazhdo: { liber: { id: 'L9', titulli: 'Meditime' }, pozicioni: null } }), false)).toBeNull();
+    expect(qielliIFigures(bosh({ vazhdo: { liber: { id: 'L9', titulli: 'Meditime' }, pozicioni: null } }), null)).toBeNull();
   });
 
   test('a book in progress in a pause: the sky asks to go on with it', () => {
-    const q = qielliIFigures(bosh({ baza: 'pritje', vazhdo: { liber: { id: 'L9', titulli: 'Meditime' }, pozicioni: null } }), false);
+    const q = qielliIFigures(bosh({ baza: 'pritje', vazhdo: { liber: { id: 'L9', titulli: 'Meditime' }, pozicioni: null } }), null);
     expect(q?.fjalia.teksti).toBe(TEKSTI_I_PRITJES);
     expect(q?.fjalia.poshte).toBe('Vazhdo «Meditime»');
     expect(q?.veprimi).toEqual(lloji('L9'));
   });
 
   test('an empty shelf: the figure waits for the first book', () => {
-    const q = qielliIFigures(bosh({ libra: 0 }), false);
+    const q = qielliIFigures(bosh({ libra: 0 }), null);
     expect(q?.fjalia.teksti).toBe('Figura pret librin e parë.');
     expect(q?.veprimi).toEqual(vend('biblioteka'));
   });
 
   test('a shelf with books and nothing started: the shelf is opened', () => {
-    const q = qielliIFigures(bosh({ libra: 2 }), false);
+    const q = qielliIFigures(bosh({ libra: 2 }), null);
     expect(q?.fjalia.teksti).toBe('Rafti yt të pret.');
     expect(q?.fjalia.poshte).toBe('Hap një libër');
     expect(q?.veprimi).toEqual(vend('biblioteka'));
@@ -256,7 +257,7 @@ describe('qielliIFigures (the one sentence in the sky, by importance)', () => {
 
   test('a new seam beats every other sentence, even a finished book and an idea of the day together', () => {
     const d = bosh({ pasKremtimit: { titulli: 'A', iRadhes: null }, ideja: { teksti: 'T', vendi: 'koka' }, libra: 0 });
-    expect(qielliIFigures(d, true)?.fjalia.teksti).toBe(TEKSTI_I_DAMARIT);
+    expect(qielliIFigures(d, DAMARI)?.fjalia.teksti).toBe(TEKSTI_I_DAMARIT);
   });
 
   test('the order of importance, step by step: each removed reason shows the next one', () => {
@@ -267,14 +268,14 @@ describe('qielliIFigures (the one sentence in the sky, by importance)', () => {
       baza: 'pritje',
       libra: 1,
     });
-    expect(qielliIFigures(tot, true)?.fjalia.teksti).toBe(TEKSTI_I_DAMARIT);
-    expect(qielliIFigures(tot, false)?.fjalia.teksti).toBe('E mbarove «A».');
+    expect(qielliIFigures(tot, DAMARI)?.fjalia.teksti).toBe(TEKSTI_I_DAMARIT);
+    expect(qielliIFigures(tot, null)?.fjalia.teksti).toBe('E mbarove «A».');
     const paKremtim = { ...tot, pasKremtimit: null };
-    expect(qielliIFigures(paKremtim, false)?.fjalia.teksti).toBe('Idea');
+    expect(qielliIFigures(paKremtim, null)?.fjalia.teksti).toBe('Idea');
     const paIde = { ...paKremtim, ideja: null };
-    expect(qielliIFigures(paIde, false)?.fjalia.teksti).toBe(TEKSTI_I_PRITJES);
+    expect(qielliIFigures(paIde, null)?.fjalia.teksti).toBe(TEKSTI_I_PRITJES);
     const paVazhdo = { ...paIde, vazhdo: null, baza: 'qetesi' as const };
-    expect(qielliIFigures(paVazhdo, false)?.fjalia.teksti).toBe('Rafti yt të pret.');
+    expect(qielliIFigures(paVazhdo, null)?.fjalia.teksti).toBe('Rafti yt të pret.');
   });
 });
 
@@ -399,80 +400,80 @@ describe('hapjaNgaFigura (what a touch on the figure opens)', () => {
   const t = trupiIFigures(idete, planet);
 
   test('every touchable word is answered: the thoughts open their places as sheets', () => {
-    expect(hapjaNgaFigura('rruga', d, false, t)).toEqual(vend('rruga'));
-    expect(hapjaNgaFigura('biblioteka', d, false, t)).toEqual(vend('biblioteka'));
-    expect(hapjaNgaFigura('cilesimet', d, false, t)).toEqual(vend('cilesimet'));
-    expect(hapjaNgaFigura('thesari', d, false, t)).toEqual(vend('thesari'));
+    expect(hapjaNgaFigura('rruga', d, null, t)).toEqual(vend('rruga'));
+    expect(hapjaNgaFigura('biblioteka', d, null, t)).toEqual(vend('biblioteka'));
+    expect(hapjaNgaFigura('cilesimet', d, null, t)).toEqual(vend('cilesimet'));
+    expect(hapjaNgaFigura('thesari', d, null, t)).toEqual(vend('thesari'));
   });
 
   test('the book thought opens the book, the sky opens the idea of the day in Sot', () => {
-    expect(hapjaNgaFigura('libri', d, false, t)).toEqual(lloji('L9'));
-    expect(hapjaNgaFigura('qielli', d, false, t)).toEqual(vend('sot'));
+    expect(hapjaNgaFigura('libri', d, null, t)).toEqual(lloji('L9'));
+    expect(hapjaNgaFigura('qielli', d, null, t)).toEqual(vend('sot'));
   });
 
   test('a place of the body with ideas opens Thesari; an empty place opens nothing; Duart with done actions opens Rruga', () => {
-    expect(hapjaNgaFigura('koka', d, false, t)).toEqual(vend('thesari', 'koka'));
-    expect(hapjaNgaFigura('zemra', d, false, t)).toBeNull();
-    expect(hapjaNgaFigura('barku', d, false, t)).toBeNull();
-    expect(hapjaNgaFigura('duart', d, false, t)).toEqual(vend('rruga'));
+    expect(hapjaNgaFigura('koka', d, null, t)).toEqual(vend('thesari', 'koka'));
+    expect(hapjaNgaFigura('zemra', d, null, t)).toBeNull();
+    expect(hapjaNgaFigura('barku', d, null, t)).toBeNull();
+    expect(hapjaNgaFigura('duart', d, null, t)).toEqual(vend('rruga'));
   });
 
   test('without the reader\'s data (the store does not answer), a place of the body opens Thesari there, which says so; the thoughts still open', () => {
     const cka: HapjaNgaFigura[] = ['koka', 'zemra', 'barku', 'duart'];
-    for (const c of cka) expect(hapjaNgaFigura(c, d, false, null)).toEqual({ lloji: 'vend', vendi: { ku: 'thesari', vendi: c } });
-    expect(hapjaNgaFigura('rruga', d, false, null)).toEqual(vend('rruga'));
+    for (const c of cka) expect(hapjaNgaFigura(c, d, null, null)).toEqual({ lloji: 'vend', vendi: { ku: 'thesari', vendi: c } });
+    expect(hapjaNgaFigura('rruga', d, null, null)).toEqual(vend('rruga'));
   });
 
   test('without a book in progress the book thought opens the shelf, and the empty sky opens nothing', () => {
     const e = bosh({ libra: 0 });
-    expect(hapjaNgaFigura('libri', e, false, null)).toEqual(vend('biblioteka'));
-    expect(hapjaNgaFigura('qielli', e, false, null)).toEqual(vend('biblioteka'));
+    expect(hapjaNgaFigura('libri', e, null, null)).toEqual(vend('biblioteka'));
+    expect(hapjaNgaFigura('qielli', e, null, null)).toEqual(vend('biblioteka'));
   });
 
   test('the sky with a new gold seam has no touch', () => {
-    expect(hapjaNgaFigura('qielli', d, true, t)).toBeNull();
+    expect(hapjaNgaFigura('qielli', d, DAMARI, t)).toBeNull();
   });
 
   test('the sky with nothing in it opens nothing', () => {
-    expect(hapjaNgaFigura('qielli', bosh({ libra: null }), false, t)).toBeNull();
+    expect(hapjaNgaFigura('qielli', bosh({ libra: null }), null, t)).toBeNull();
   });
 
   test('a touch that finds nothing behind it any more opens nothing (a sky that has changed since it was drawn)', () => {
-    const hapjaFillestare = hapjaNgaFigura('qielli', d, false, t);
+    const hapjaFillestare = hapjaNgaFigura('qielli', d, null, t);
     expect(hapjaFillestare).toEqual(vend('sot'));
     const pasIdeSe = bosh({ vazhdo: d.vazhdo, sot: d.sot, ideja: null });
-    expect(hapjaNgaFigura('qielli', pasIdeSe, false, t)).toBeNull();
-    expect(hapjaNgaFigura('qielli', d, true, t)).toBeNull();
+    expect(hapjaNgaFigura('qielli', pasIdeSe, null, t)).toBeNull();
+    expect(hapjaNgaFigura('qielli', d, DAMARI, t)).toBeNull();
   });
 
   test('a body place that lost its last idea no longer opens Thesari', () => {
     const tPaIde = trupiIFigures([], planet);
-    expect(hapjaNgaFigura('koka', d, false, tPaIde)).toBeNull();
+    expect(hapjaNgaFigura('koka', d, null, tPaIde)).toBeNull();
   });
 
   test('when a book is finished since the sky was drawn, the same touch on the book opens the next one', () => {
     const ngaPare = bosh({ vazhdo: d.vazhdo });
-    expect(hapjaNgaFigura('libri', ngaPare, false, t)).toEqual(lloji('L9'));
+    expect(hapjaNgaFigura('libri', ngaPare, null, t)).toEqual(lloji('L9'));
     const mbaroi = bosh({ pasKremtimit: { titulli: 'Meditime', iRadhes: { liberId: 'L10', titulli: 'Tjetri' } } });
-    expect(hapjaNgaFigura('libri', mbaroi, false, t)).toEqual(lloji('L10'));
-    expect(hapjaNgaFigura('qielli', mbaroi, false, t)).toEqual(lloji('L10'));
+    expect(hapjaNgaFigura('libri', mbaroi, null, t)).toEqual(lloji('L10'));
+    expect(hapjaNgaFigura('qielli', mbaroi, null, t)).toEqual(lloji('L10'));
   });
 
   test('a finished book with nothing next: the book thought and the sky both open the shelf', () => {
     const mbaroi = bosh({ pasKremtimit: { titulli: 'Meditime', iRadhes: null } });
-    expect(hapjaNgaFigura('libri', mbaroi, false, null)).toEqual(vend('biblioteka'));
-    expect(hapjaNgaFigura('qielli', mbaroi, false, null)).toEqual(vend('biblioteka'));
+    expect(hapjaNgaFigura('libri', mbaroi, null, null)).toEqual(vend('biblioteka'));
+    expect(hapjaNgaFigura('qielli', mbaroi, null, null)).toEqual(vend('biblioteka'));
   });
 
   test('a word that is not a place of the figure opens nothing, even with the reader\'s data at hand', () => {
-    expect(hapjaNgaFigura('constructor' as HapjaNgaFigura, d, false, t)).toBeNull();
-    expect(hapjaNgaFigura('toString' as HapjaNgaFigura, d, false, t)).toBeNull();
+    expect(hapjaNgaFigura('constructor' as HapjaNgaFigura, d, null, t)).toBeNull();
+    expect(hapjaNgaFigura('toString' as HapjaNgaFigura, d, null, t)).toBeNull();
   });
 
   test('every touchable word gives an answer that is either null or a place or a book (none is left out)', () => {
     const cka: HapjaNgaFigura[] = ['qielli', 'koka', 'zemra', 'barku', 'duart', 'rruga', 'biblioteka', 'libri', 'thesari', 'cilesimet'];
     for (const c of cka) {
-      const v = hapjaNgaFigura(c, d, false, t);
+      const v = hapjaNgaFigura(c, d, null, t);
       expect(v === null || v.lloji === 'vend' || v.lloji === 'liber').toBe(true);
     }
   });

@@ -18,8 +18,13 @@ export const QENDRIMI_TE_LIBRI_MS = 110;
 export const SHPEJTESIA_E_NDALESES = 0.9;
 /** The bridge's own storage key: the thoughts have come out at least once, so they need no introduction. Holds "1", nothing about the reader. */
 export const CELESI_I_NJOHJES = 'ngjyhja.ura.mendimet';
+/** The day and how full the light over the head was then (`2026-12-22|0.4`): it grows from there, also after the app was closed (rule 77). */
+export const CELESI_I_DITES = 'ngjyhja.ura.dita';
 /** How long the figure stands alone before the thoughts come out by themselves, the first time only. */
 export const PRITJA_E_NJOHJES_MS = 1800;
+
+/** How long a drop takes from the light to the crown, where the scene's own drop goes on through the body. */
+export const BIE_MS = 720;
 
 const STILI = [
   // the letters carry a soft light of the sky's own colour: names and sentences pass over bright clouds and dark water in the same minute
@@ -38,15 +43,25 @@ const STILI = [
   '.ngj-qiell small{display:block;margin-top:8px;font-weight:600;font-size:calc(13px*var(--ngj-sh,1));line-height:1.35}.ngj-qiell small:empty{display:none}.ngj-qiell[data-m="4"] small{margin-top:4px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.ngj-qiell i{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50% 50% 50% 0;transform:rotate(135deg);background:var(--c)}',
   '.ngj-drita{left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0}',
-  '.ngj-drita i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:' + NGJYRA.drite + ';box-shadow:0 1px 10px 3px ' + NGJYRA.drite + 'bf;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--fg) 45%,transparent),0 1px 10px 3px ' + NGJYRA.drite + 'bf;animation:ngjfryme 4.2s ease-in-out infinite}',
-  '@keyframes ngjfryme{0%,100%{transform:translateY(3px) scale(.86);opacity:.74}50%{transform:translateY(-3px) scale(1.08);opacity:1}}',
+  // the light holds the day: `b` is the light itself (22 px when today's goal is read, 10 px at none of it), the ring around it is the goal
+  '.ngj-drita i{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px;animation:ngjfryme 4.2s ease-in-out infinite}',
+  '.ngj-drita i::before{content:"";position:absolute;inset:0;border-radius:50%;border:1.25px solid var(--fg);opacity:0;transition:opacity .6s}.ngj-drita[data-d] i::before{opacity:.34}.ngj-drita[data-d="1"] i::before{border-color:' + NGJYRA.drite + ';opacity:.9}',
+  '.ngj-drita b{position:absolute;inset:3px;border-radius:50%;background:' + NGJYRA.drite + ';box-shadow:0 2px 22px 6px ' + NGJYRA.drite + 'bf;box-shadow:0 0 0 3px color-mix(in srgb,var(--fg) 45%,transparent),0 2px 22px 6px ' + NGJYRA.drite + 'bf;transform:scale(var(--sa,.455));transition:transform 1.5s cubic-bezier(.3,.6,.2,1),background-color .35s}',
+  '.ngj-drita.ngj-tani b{transition:none}',
+  '.ngj-drita.ngj-lesho b{background-color:var(--c);transition-duration:1.5s,.2s}',
+  '@keyframes ngjfryme{0%,100%{transform:translateY(3px) scale(.94);opacity:.8}50%{transform:translateY(-3px) scale(1.04);opacity:1}}',
+  // the goal was reached a moment ago: one ring of light leaves the lamp
+  '.ngj-drita.ngj-mbush i::after{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid ' + NGJYRA.drite + ';animation:ngjvale 1.6s ease-out 1.1s both}@keyframes ngjvale{0%{transform:scale(.8);opacity:.9}100%{transform:scale(3.2);opacity:0}}',
+  // a new idea: one drop in the colour of its place gathers under the light, lets go and falls into the crown
+  '.ngj-pike{position:absolute;left:0;top:0;z-index:5;width:12px;height:12px;margin:-6px;pointer-events:none}.ngj-pike i{position:absolute;inset:0;border-radius:50%;background:var(--c);box-shadow:0 0 12px 2px var(--c);animation:ngjbie ' + BIE_MS + 'ms linear both}',
+  '@keyframes ngjbie{0%{transform:translateY(0) scale(.3);opacity:0;animation-timing-function:ease-out}48%{transform:translateY(7px) scale(1);opacity:1;animation-timing-function:cubic-bezier(.5,0,.95,.6)}100%{transform:translateY(var(--h)) scale(.7,1.35);opacity:1}}',
   '.ngj-fundi{left:24px;right:24px;bottom:calc(var(--ngj-poshte,0px) + 14px);min-height:48px;padding:12px 8px;font-weight:600;font-size:calc(14px*var(--ngj-sh,1));line-height:1.4;text-align:center;text-wrap:balance;color:' + NGJYRA.krem + ';text-shadow:0 0 12px ' + NGJYRA.nateThelle + ',0 0 4px ' + NGJYRA.nateThelle + ',0 0 2px ' + NGJYRA.nateThelle + '}', // the water under the feet is dark at every hour,
   '.ngj-fundi u{text-underline-offset:4px;text-decoration-thickness:1.5px}.ngj-fundi span:not(:empty)+u:not(:empty){margin-left:9px}',
   // the long stroke: the book stands forward and says what letting go will do
   '.app.ngj-liber .obj:not(.book) .nm{opacity:0!important}.app.ngj-liber .obj.book .nm{opacity:1!important;font-size:calc(18px*var(--ngj-sh,1));max-width:none;overflow:visible}',
   // something of the app stands over the figure: only the figure itself stays
   '.ngj-mbi .tag,.ngj-mbi .leads,.ngj-mbi .objs,.ngj-mbi .words,.ngj-mbi .ngj{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .25s,visibility 0s .25s}',
-  '@media (prefers-reduced-motion:reduce){.ngj,.ngj-fsheh{transition:none}.ngj-drita i{animation:none}}',
+  '@media (prefers-reduced-motion:reduce){.ngj,.ngj-fsheh{transition:none}.ngj-drita i,.ngj-drita.ngj-mbush i::after{animation:none}.ngj-drita.ngj-mbush i::after{opacity:0}.ngj-drita b{transition:none}}',
 ].join('');
 
 /** ES5 on purpose, like the rest of the bridge; no backticks inside (lesson 65). `U` is the main bridge's object in the page. */
@@ -60,8 +75,8 @@ const TRUPI_MENDIMEVE = String.raw`
   // The scene leaves its sample sheet through the page's history, which a page given to an iPhone as text does not have: it would stay behind
   // the sheet for ever. The address of the figure itself does the same everywhere.
   try { window.history.back = function () { window.location.replace('#sot'); }; } catch (e) {}
-  var MENDIMET = ['rruga', 'biblioteka', 'libri', 'thesari', 'cilesimet'], VENDET = ['koka', 'zemra', 'barku', 'duart'];
-  var BOJA = __BOJA__, KENJOHJES = __NJOHJA__, STILI = __STILI__;
+  var MENDIMET = ['rruga', 'biblioteka', 'libri', 'thesari', 'cilesimet'], VENDET = ['koka', 'zemra', 'barku', 'duart'], KODET = ['K', 'Z', 'B', 'D'];
+  var BOJA = __BOJA__, KENJOHJES = __NJOHJA__, KEDITA = __KEDITA__, STILI = __STILI__;
   var emrat = null, lesho = '', mesimi = '', trupi = null, perpara = false, gati = false, pa3d = false;
   var qiell = null, drita = null, fundi = null, gisht = null, hesht = 0, daljaFundit = 'asgje', ndriturFundit = null, dritaY = -1, dritaX = -1, masa = null, masaY = -1;
   var liberOn = false, pulsDeri = 0, pulsVendi = -1, njohjaT = 0, mesimiDeri = 0;
@@ -235,11 +250,13 @@ const TRUPI_MENDIMEVE = String.raw`
   function fshih(el, v) { if (el && ka(el, 'ngj-fsheh') !== v) { el.classList.toggle('ngj-fsheh', v); el.tabIndex = v ? -1 : 0; if (v) { el.setAttribute('aria-hidden', 'true'); } else { el.removeAttribute('aria-hidden'); } } }
 
   // ---- the pulse: about ten times a second it reads what is on screen and sets the bridge's own things beside it
+  // Above the middle of the head, in the scene's own measure (its figure stands in 320 by 400): the light, and the crown where every drop enters.
+  var LARTESIA_E_DRITES = 60, LARTESIA_E_KRYES = 25;
+  function shkalla() { return Math.min(window.innerWidth / 320, window.innerHeight * 0.66 / 400); }
   function vendosDriten() {
     var c = $('#leads circle');
     if (!c || pa3d) { return; }
-    var r = c.getBoundingClientRect(), k = Math.min(window.innerWidth / 320, window.innerHeight * 0.66 / 400);
-    var x = r.left + r.width / 2, y = r.top + r.height / 2 - 60 * k;
+    var r = c.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2 - LARTESIA_E_DRITES * shkalla();
     if (Math.abs(x - dritaX) < 0.6 && Math.abs(y - dritaY) < 0.6) { return; }
     dritaX = x; dritaY = y;
     drita.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
@@ -276,12 +293,49 @@ const TRUPI_MENDIMEVE = String.raw`
     if (njohjaT || !gati || pa3d || !perpara || lexo(KENJOHJES) === '1') { return; }
     njohjaT = setTimeout(function () {
       njohjaT = 0;
-      if (gisht || hapur() || fjaliteJashte()) { njohja(); return; }   // busy now: it waits again, it is not lost
+      if (gisht || hapur() || fjaliteJashte() || U.luan) { njohja(); return; }   // busy now, or drops are falling: it waits again, it is not lost
       if (!perpara || lexo(KENJOHJES) === '1') { return; }
       mesimiDeri = tani() + 9000;
       nxirr(false); rrah();
     }, __PRITJA__);
   }
+
+  // The light over the head holds the day. Its surface follows the minutes: none is the small light of every morning, the whole goal fills the ring.
+  var dita = null, ditaT = 0;
+  function sa(p) { return Math.sqrt(0.207 + 0.793 * p).toFixed(3); }
+  function mbushDriten(p, sapo) { drita.setAttribute('data-d', p >= 1 ? '1' : '0'); drita.style.setProperty('--sa', sa(p)); drita.classList.toggle('ngj-mbush', sapo); }
+  function vendosDiten() {
+    if (!drita) { return; }
+    drita.setAttribute('aria-label', 'Nxirr vendet' + (dita && dita.etiketa ? '. ' + dita.etiketa : ''));
+    if (!dita) { return; }
+    clearTimeout(ditaT);
+    // It stands at once where it stood when it was last seen today (at nothing on a new day), then grows in sight.
+    drita.classList.add('ngj-tani'); mbushDriten(dita.nga, false); drita.offsetWidth; drita.classList.remove('ngj-tani');
+    if (dita.nga !== dita.pjesa) { ditaT = setTimeout(function () { mbushDriten(dita.pjesa, dita.pjesa >= 1); shenoDiten(); }, 450); } else { shenoDiten(); }
+  }
+  function shenoDiten() { dita.nga = dita.pjesa; if (dita.sot) { shkruaj(KEDITA, dita.sot + '|' + dita.pjesa); } }
+  function merrDiten(u) {
+    var v = String(lexo(KEDITA) || '').split('|'), nga = u.sot && v[0] === u.sot ? Number(v[1]) : 0;
+    dita = { pjesa: u.pjesa, nga: nga >= 0 && nga <= 1 ? nga : 0, sot: u.sot, etiketa: u.etiketa };
+    vendosDiten();
+  }
+  // A finger is turning the figure, so the light is not there for the moment: a drop waits for it.
+  U.zene = function () { return perpara && !pa3d && !reduktuar() && ((!!gisht && gisht.l > 9) || (ka(drita, 'ngj-fsheh') && !hapur())); };
+  // One drop from the light into the crown; pasi is called when it gets there. false: nothing falls and pasi is not called, because the light does not
+  // stand there (a place over the figure, the thoughts out) or no motion is wanted.
+  U.pika = function (r, pasi) {
+    var ngjyra = BOJA[VENDET[KODET.indexOf(r)]];
+    if (!ngjyra || !drita || dritaY < 0 || !perpara || pa3d || ka(drita, 'ngj-fsheh') || reduktuar()) { return false; }
+    var p = document.createElement('div');
+    p.className = 'ngj-pike'; p.appendChild(document.createElement('i')); p.setAttribute('aria-hidden', 'true');
+    p.style.setProperty('--c', ngjyra); p.style.setProperty('--h', (LARTESIA_E_DRITES - LARTESIA_E_KRYES) * shkalla() + 'px');
+    p.style.transform = 'translate(' + dritaX.toFixed(1) + 'px,' + dritaY.toFixed(1) + 'px)';
+    drita.style.setProperty('--c', ngjyra); drita.classList.add('ngj-lesho');
+    drita.parentNode.appendChild(p);
+    setTimeout(function () { drita.classList.remove('ngj-lesho'); }, 420);
+    setTimeout(function () { if (p.parentNode) { p.parentNode.removeChild(p); } pasi(); }, __BIE__);
+    return true;
+  };
 
   // Called by the main bridge just before it tells the app that the scene is ready.
   U.nis = function (varianti) {
@@ -292,7 +346,7 @@ const TRUPI_MENDIMEVE = String.raw`
     var st = document.createElement('style'); st.textContent = STILI; (document.head || document.documentElement).appendChild(st);
     qiell = buton('ngj-qiell', function () { if (fjalia && fjalia.hapet) { hap('qielli'); } });
     drita = buton('ngj-drita', function (e) { nxirr(e.detail === 0); });
-    drita.appendChild(document.createElement('i')); drita.setAttribute('aria-label', 'Nxirr vendet');
+    drita.appendChild(document.createElement('i')).appendChild(document.createElement('b')); vendosDiten();
     fundi = buton('ngj-fundi', function () { hapVendin(fjaliteJashte() ? shtypur() : pulsVendi); });
     fundi.setAttribute('aria-live', 'polite');
     var nm = document.querySelectorAll('.obj .nm'), em = document.querySelectorAll('#tags .tag b em'), i;
@@ -313,7 +367,8 @@ const TRUPI_MENDIMEVE = String.raw`
     if (tani() < mesimiDeri - 5000) { try { window.localStorage.removeItem(KENJOHJES); } catch (e) {} }
   };
   U.tjera = function (u) {
-    if (u.k === 'mendimet') { emrat = u.emrat; lesho = u.lesho; mesimi = u.mesimi; shkruajEmrat(); }
+    if (u.k === 'dita') { merrDiten(u); }
+    else if (u.k === 'mendimet') { emrat = u.emrat; lesho = u.lesho; mesimi = u.mesimi; shkruajEmrat(); }
     else if (u.k === 'qielli') { fjalia = u.fjalia; vizatoQiellin(); rrah(); }
     else if (u.k === 'trupi') { trupi = u.vendet; shkruajNumrat(); shkruajFjalite(); rrah(); }
     else if (u.k === 'pusho') { pusho(); rrah(); }
@@ -331,8 +386,8 @@ const TRUPI_MENDIMEVE = String.raw`
 /** The script with its values in place. `sigurt` writes a value as JSON that is safe inside a script. */
 export function skriptiIMendimeve(sigurt: (v: unknown) => string): string {
   const vlerat: Record<string, string> = {
-    __BOJA__: sigurt(NGJYRA_E_VENDIT), __NJOHJA__: sigurt(CELESI_I_NJOHJES), __STILI__: sigurt(STILI), __LARG__: String(GJATESIA_E_RRESHQITJES_TE_LIBRI),
-    __QENDRIMI__: String(QENDRIMI_TE_LIBRI_MS), __NDALESA__: String(SHPEJTESIA_E_NDALESES), __PRITJA__: String(PRITJA_E_NJOHJES_MS),
+    __BOJA__: sigurt(NGJYRA_E_VENDIT), __NJOHJA__: sigurt(CELESI_I_NJOHJES), __KEDITA__: sigurt(CELESI_I_DITES), __STILI__: sigurt(STILI), __LARG__: String(GJATESIA_E_RRESHQITJES_TE_LIBRI),
+    __QENDRIMI__: String(QENDRIMI_TE_LIBRI_MS), __NDALESA__: String(SHPEJTESIA_E_NDALESES), __PRITJA__: String(PRITJA_E_NJOHJES_MS), __BIE__: String(BIE_MS),
   };
-  return TRUPI_MENDIMEVE.replace(/__(?:BOJA|NJOHJA|STILI|LARG|QENDRIMI|NDALESA|PRITJA)__/g, (k) => vlerat[k]);
+  return TRUPI_MENDIMEVE.replace(/__[A-Z]+__/g, (k) => vlerat[k]);
 }

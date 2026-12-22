@@ -1,6 +1,10 @@
-// The in-page bridge run for real in jsdom against a stand-in for the scene's DOM (the scene's controls: #mood, #sound, #p-gem, #p-gemd).
-import { CELESAT, ndertoSkriptinURes, skriptiIFillimit } from '../src/bota/ura';
+// The in-page bridge run for real in jsdom against a stand-in for the scene's DOM (the scene's controls: #mood, #sound, and #own, its form for an
+// idea of one's own, which lets a drop fall).
+import { CELESAT, HAPI_I_PIKAVE_MS, PAS_PIKAVE_MS, ndertoSkriptinURes, skriptiIFillimit } from '../src/bota/ura';
 import type { FillimiISkenes } from '../src/bota/ura';
+import { BIE_MS } from '../src/bota/uraMendimet';
+import { SEKONDA_FRYMEZIMI } from '../src/kontrata/figura';
+import type { Vendi } from '../src/kontrata/mesazhet';
 
 // jsdom is created by hand (not as the jest environment) so the suite also runs under the ios and android presets.
 // The web preset (already jsdom) lacks TextEncoder, which jsdom needs.
@@ -15,7 +19,7 @@ let window: any;
 let document: Document;
 let localStorage: Storage;
 function faqeRe(): void {
-  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: 'https://bota.ngjyhja.invalid/', runScripts: 'outside-only' });
+  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: 'https://bota.ngjyhja.invalid/', runScripts: 'outside-only', pretendToBeVisual: true });
   window = dom.window;
   document = window.document;
   localStorage = window.localStorage;
@@ -32,7 +36,20 @@ function ngrite(gati = true): void {
     <div class="app ${gati ? 'ready' : ''}"></div>
     <select id="mood"><option value="today">t</option><option value="away">a</option><option value="idea">i</option><option value="done">d</option></select>
     <button id="sound" aria-pressed="false"></button>
-    <div id="p-gem"></div><div id="p-gemd"></div>`;
+    <form id="own"><input id="own-text">${['K', 'Z', 'B', 'D'].map((r) => `<input type="radio" name="reg" value="${r}" id="reg-${r}">`).join('')}</form>`;
+  // As the scene does it: the idea goes to the end of its list and its storage, a figure in ice melts and gets a seam, and the steam rises.
+  let bazaESkenes = 'today';
+  document.getElementById('mood')!.addEventListener('change', (e) => { const v = (e.target as HTMLSelectElement).value; if (v !== 'done') bazaESkenes = v; });
+  document.getElementById('own')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const r = (document.querySelector('input[name=reg]:checked') as HTMLInputElement).value;
+    const a = JSON.parse(localStorage.getItem(CELESAT.idete) ?? '[]') as unknown[];
+    a.push({ t: (document.getElementById('own-text') as HTMLInputElement).value, r });
+    localStorage.setItem(CELESAT.idete, JSON.stringify(a));
+    if (bazaESkenes === 'away') { bazaESkenes = 'today'; localStorage.setItem(CELESAT.damare, String(Number(localStorage.getItem(CELESAT.damare) ?? 0) + 1)); }
+    (document.getElementById('mood') as HTMLSelectElement).value = 'idea';
+    window.__ndrysh.push(`pika ${r}`);
+  });
   document.getElementById('mood')!.addEventListener('change', (e) => { window.__ndrysh.push((e.target as HTMLSelectElement).value); });
   document.getElementById('sound')!.addEventListener('click', (e) => {
     kliket++;
@@ -61,20 +78,10 @@ const llojet = (t: string) => mesazhet.filter((m) => m.t === t);
 afterEach(() => { jest.useRealTimers(); });
 
 describe('the bridge in a page', () => {
-  test('reports ready, and the stone once from the plaque', async () => {
+  test('reports ready once', () => {
     nis();
-    expect(llojet('gati')).toHaveLength(1);
-    document.getElementById('p-gem')!.textContent = 'Ujë dhe safir.';
-    document.getElementById('p-gemd')!.textContent = 'Sepse Koka kryeson.';
-    await Promise.resolve(); // the MutationObserver callback is a microtask
-    jest.advanceTimersByTime(400);
-    expect(llojet('guri')).toEqual([{ t: 'guri', emri: 'Ujë dhe safir.', pershkrimi: 'Sepse Koka kryeson.' }]);
     jest.advanceTimersByTime(2000);
-    expect(llojet('guri')).toHaveLength(1);
-    document.getElementById('p-gemd')!.textContent = 'Tani Zemra.';
-    await Promise.resolve();
-    jest.advanceTimersByTime(400);
-    expect(llojet('guri')).toHaveLength(2);
+    expect(llojet('gati')).toHaveLength(1);
   });
 
   test('base mood: live #mood change and the bridge\'s own key, no restart; the scene\'s key for a mood chosen by hand stays empty', () => {
@@ -97,7 +104,7 @@ describe('the bridge in a page', () => {
     jest.advanceTimersByTime(1000);
     expect(llojet('rinis')).toHaveLength(0);
     merr({ k: 'figura', baza: 'today', damare: 3, tingulli: false });
-    merr({ k: 'boja', n: { K: 5, Z: 0, B: 0, D: 0 } });
+    merr({ k: 'boja', p: 'KKKKK' });
     merr({ k: 'tema', v: 'nate' });
     jest.advanceTimersByTime(1000);
     expect(localStorage.getItem(CELESAT.damare)).toBe('3');
@@ -116,92 +123,234 @@ describe('the bridge in a page', () => {
     expect(kliket).toBe(2);
   });
 
-  test('a moment plays once and the base comes back after its time plus a second', () => {
+  const NGJARJA = { k: 'ngjarja', bien: '', avull: false, ari: false, v: '', p: '', baza: 'today', damare: 0 };
+  const vendetTani = () => (JSON.parse(localStorage.getItem(CELESAT.idete) ?? '[]') as { r: string }[]).map((x) => x.r).join('');
+  const gjendja = () => (document.getElementById('mood') as HTMLSelectElement).value;
+  // The light over the head stands in this page: a drop takes its time to the crown (the real one falls in bota-ura-mendimet.test.ts).
+  let rane: string[] = [];
+  const meDrite = () => { rane = []; window.__ngjyhjaUra.pika = (r: string, pasi: () => void) => { rane.push(r); setTimeout(pasi, BIE_MS); return true; }; };
+  const luajtur = () => llojet('luan').map((m) => m.cka);
+
+  test('a moment without drops plays once and the base comes back after its time plus a second', () => {
     nis();
-    merr({ k: 'figura', baza: 'away', damare: 0, tingulli: false });
-    merr({ k: 'castja', v: 'done' });
-    expect(ndrysh()).toEqual(['away', 'done']);
-    // the base arriving mid-moment does not cut it short
     merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
-    expect(ndrysh()).toEqual(['away', 'done']);
+    merr({ ...NGJARJA, v: 'done' });
+    jest.advanceTimersByTime(1);
+    expect(ndrysh()).toEqual(['done']);
+    // the same figure arriving mid-moment does not cut it short
+    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
     jest.advanceTimersByTime(9900);
-    expect(ndrysh()).toEqual(['away', 'done']);
+    expect(ndrysh()).toEqual(['done']);
     jest.advanceTimersByTime(200);
-    expect(ndrysh()).toEqual(['away', 'done', 'today']);
-    expect(localStorage.getItem(CELESAT.castja)).toBeNull();
+    expect(ndrysh()).toEqual(['done', 'today']);
   });
 
-  test('a Kremtim wins over a running Frymëzim, never the other way', () => {
-    nis();
-    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
-    merr({ k: 'castja', v: 'idea' });
-    merr({ k: 'castja', v: 'done' });
-    merr({ k: 'castja', v: 'idea' });
-    expect(ndrysh()).toEqual(['idea', 'done']);
-  });
-
-  test('a moment during a pending restart waits in storage with an expiry, and is not played now', () => {
-    nis();
-    merr({ k: 'figura', baza: 'today', damare: 2, tingulli: false });
-    merr({ k: 'castja', v: 'idea' });
+  test('the ideas fall one after the other, the page is not started again, and the storage ends as the app\'s list', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'ZB', avull: true, v: 'idea', p: 'KZB' });
+    expect(luajtur()).toEqual(['ngjarja']); // the app hears of it as it begins
     expect(ndrysh()).toEqual([]);
-    const c = JSON.parse(localStorage.getItem(CELESAT.castja) as string);
-    expect(c.l).toBe('idea');
-    expect(c.ska - Date.now()).toBeGreaterThan(29000);
-    expect(c.ska - Date.now()).toBeLessThanOrEqual(30000);
+    // what the app says as soon as the event is on its way waits for its end
+    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: true });
+    merr({ k: 'boja', p: 'KZB' });
+    jest.advanceTimersByTime(BIE_MS);
+    expect(ndrysh()).toEqual(['pika Z']);
+    expect(kliket).toBe(0);
+    jest.advanceTimersByTime(HAPI_I_PIKAVE_MS);
+    expect(ndrysh()).toEqual(['pika Z', 'pika B']);
+    expect(rane).toEqual(['Z', 'B']);
+    jest.advanceTimersByTime(HAPI_I_PIKAVE_MS);
+    expect(kliket).toBe(1);
+    expect(vendetTani()).toBe('KZB');
+    expect((JSON.parse(localStorage.getItem(CELESAT.idete)!) as { ura?: number }[]).every((x) => x.ura === 1)).toBe(true);
+    expect(gjendja()).toBe('idea');
+    jest.advanceTimersByTime(11000);
+    expect(gjendja()).toBe('today');
+    expect(llojet('rinis')).toEqual([]);
   });
 
-  test('a moment already playing when a restart is requested is kept for the next page', () => {
-    nis();
-    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
-    merr({ k: 'castja', v: 'idea' });
-    expect(ndrysh()).toEqual(['idea']);
-    expect(localStorage.getItem(CELESAT.castja)).toBeNull();
-    // the seams change right after (same visit): the page will be replaced, so the moment must survive it
-    merr({ k: 'figura', baza: 'today', damare: 1, tingulli: false });
-    const c = JSON.parse(localStorage.getItem(CELESAT.castja) as string);
-    expect(c.l).toBe('idea');
-    expect(c.ska - Date.now()).toBeGreaterThan(29000);
+  test('back after a pause: the figure stands in ice, the first drop melts it and lays one seam, and nothing starts again', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'pritje', damare: 1 });
+    merr({ ...NGJARJA, bien: 'BK', avull: true, ari: true, v: 'idea', p: 'KBK', damare: 2 });
+    merr({ k: 'figura', baza: 'today', damare: 2, tingulli: false });
+    jest.advanceTimersByTime(30000);
+    expect(ndrysh()).toEqual(['away', 'pika B', 'pika K', 'today']);
+    expect(localStorage.getItem(CELESAT.damare)).toBe('2');
+    expect(localStorage.getItem(CELESAT.baza)).toBeNull();
+    expect(llojet('rinis')).toEqual([]);
+  });
+
+  test('the gold of the event is there already (the page started with it): no second seam', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 2 });
+    merr({ ...NGJARJA, bien: 'B', avull: true, ari: true, v: 'idea', p: 'KB', damare: 2 });
+    jest.advanceTimersByTime(30000);
+    expect(localStorage.getItem(CELESAT.damare)).toBe('2');
+    expect(ndrysh()).toEqual(['pika B', 'today']);
+  });
+
+  test('ice without new gold: the drop falls into water, no seam is laid, and the figure waits again afterwards', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'pritje', damare: 0 });
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ', baza: 'away' });
+    merr({ k: 'figura', baza: 'away', damare: 0, tingulli: false });
+    jest.advanceTimersByTime(30000);
+    expect(ndrysh()).toEqual(['away', 'today', 'pika Z', 'away']);
+    expect(localStorage.getItem(CELESAT.damare)).toBe('0');
+    expect(localStorage.getItem(CELESAT.baza)).toBe('away');
+    expect(llojet('rinis')).toEqual([]);
+  });
+
+  test('a done action falls without steam, and the figure keeps its state, also in ice', () => {
+    for (const baza of ['qetesi', 'pritje'] as const) {
+      nisMe({}, true, { pikat: ['koka'], baza, damare: 0 });
+      const para = gjendja();
+      merr({ ...NGJARJA, bien: 'D', p: 'KD', baza: para });
+      expect(gjendja()).toBe(para);
+      jest.advanceTimersByTime(30000);
+      expect(gjendja()).toBe(para);
+      expect(vendetTani()).toBe('KD');
+      expect(localStorage.getItem(CELESAT.damare)).toBe('0');
+    }
+  });
+
+  test('a finished book: the Kremtim starts only when the last drop has reached its place, and wins over the steam', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+    jest.advanceTimersByTime(HAPI_I_PIKAVE_MS + PAS_PIKAVE_MS - 1);
+    expect(ndrysh()).toEqual(['pika Z']);
+    expect(luajtur()).toEqual(['ngjarja']); // not seen yet
+    jest.advanceTimersByTime(1);
+    expect(ndrysh()).toEqual(['pika Z', 'done']);
+    expect(luajtur()).toEqual(['ngjarja', 'kremtim']);
+    jest.advanceTimersByTime(9900);
+    expect(gjendja()).toBe('done');
+    jest.advanceTimersByTime(200);
+    expect(gjendja()).toBe('today');
+  });
+
+  test('a second event while one is being shown, or while the page is about to start again, is not played over it', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ' });
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ' });
+    jest.advanceTimersByTime(5000);
+    expect(ndrysh()).toEqual(['pika Z']);
+    merr({ k: 'tema', v: 'nate' });
+    merr({ ...NGJARJA, bien: 'B', avull: true, v: 'idea', p: 'KZB' });
+    expect(ndrysh()).toEqual(['pika Z']);
+    expect(luajtur()).toEqual(['ngjarja']); // the app is told of one: it still holds the last as new, for the next page
+  });
+
+  test('a drop takes less time to the crown than there is until the next: the end never comes before the last one has landed', () => {
+    expect(BIE_MS).toBeLessThan(HAPI_I_PIKAVE_MS);
+  });
+
+  test('where no drop can be seen falling (no motion wanted) the figure is what it is now at once, and the Kremtim does not wait', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    merr({ ...NGJARJA, bien: 'ZBD', avull: true, v: 'done', p: 'KZBD' });
+    expect(ndrysh()).toEqual(['pika Z', 'pika B', 'pika D', 'done']);
+    expect(vendetTani()).toBe('KZBD');
+    expect(luajtur()).toEqual(['ngjarja', 'kremtim']);
+  });
+
+  test('a drop the full body has no room for falls as light: no ink, but the ice melts and the steam rises', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'pritje', damare: 1 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'zb', avull: true, v: 'idea', p: 'K', damare: 1 });
+    jest.advanceTimersByTime(30000);
+    expect(rane).toEqual(['Z', 'B']); // seen all the same
+    expect(ndrysh()).toEqual(['away', 'idea', 'today']);
+    expect(vendetTani()).toBe('K');
+    expect(localStorage.getItem(CELESAT.damare)).toBe('1');
+    expect(llojet('rinis')).toEqual([]);
+  });
+
+  test('the gold comes with the first drop that stays', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'pritje', damare: 0 });
+    merr({ ...NGJARJA, bien: 'zB', avull: true, ari: true, v: 'idea', p: 'KB', damare: 1 });
+    expect(ndrysh()).toEqual(['away', 'idea', 'away', 'pika B']);
+    expect(localStorage.getItem(CELESAT.damare)).toBe('1');
+  });
+
+  test('a body drawn again in new proportions: the page starts again only after the steam', () => {
+    nisMe({}, true, { pikat: ['koka', 'koka', 'zemra'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'z', avull: true, v: 'idea', p: 'KZZ' });
+    merr({ k: 'boja', p: 'KZZ' });
+    jest.advanceTimersByTime(BIE_MS + (SEKONDA_FRYMEZIMI + 1) * 1000 - 1);
+    expect(vendetTani()).toBe('KZZ'); // kept at once, should the app be closed now
+    expect(llojet('rinis-pret')).toEqual([]);
     jest.advanceTimersByTime(300);
     expect(llojet('rinis')).toHaveLength(1);
   });
 
-  test('a waiting Kremtim is never replaced by a Frymëzim', () => {
-    nis();
-    merr({ k: 'figura', baza: 'today', damare: 3, tingulli: false });   // restart pending
-    merr({ k: 'castja', v: 'done' });
-    merr({ k: 'castja', v: 'idea' });
-    expect(JSON.parse(localStorage.getItem(CELESAT.castja) as string).l).toBe('done');
+  test('a place comes over the figure before the Kremtim has begun: it is called off, and the app does not hear that it was seen', () => {
+    for (const ne of [100, HAPI_I_PIKAVE_MS + 100]) { // while the drop falls, and in the pause after it
+      nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+      meDrite();
+      merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+      jest.advanceTimersByTime(ne);
+      merr({ k: 'perpara', aktiv: false, siper: 0, poshte: 0, shkalla: 1 });
+      merr({ k: 'boja', p: 'KZ' });
+      jest.advanceTimersByTime(30000);
+      expect(ndrysh()).toEqual(['pika Z', 'today']);
+      expect(vendetTani()).toBe('KZ');
+      expect(luajtur()).toEqual(['ngjarja']);
+      expect(llojet('rinis')).toEqual([]);
+      merr({ ...NGJARJA, v: 'done', p: 'KZ' }); // back at the figure
+      expect(luajtur()).toEqual(['ngjarja', 'ngjarja', 'kremtim']);
+    }
   });
 
-  test('a stored moment plays after the next ready, then is deleted; an expired one is dropped', () => {
-    jest.useFakeTimers();
-    faqeRe();
-    mesazhet = []; kliket = 0;
-    (window as unknown as { __ndrysh: string[] }).__ndrysh = [];
-    delete (window as unknown as { __ngjyhjaUra?: unknown }).__ngjyhjaUra;
-    (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: (s: string) => mesazhet.push(JSON.parse(s)) };
-    localStorage.setItem(CELESAT.castja, JSON.stringify({ l: 'done', ska: Date.now() + 10000 }));
-    ngrite(true);
-    window.eval(ndertoSkriptinURes());
-    jest.advanceTimersByTime(350);
-    // it waits for the app to say what the figure is (base and sound), then plays
-    expect(ndrysh()).toEqual([]);
-    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
-    expect(ndrysh()).toEqual(['done']);
-    expect(localStorage.getItem(CELESAT.castja)).toBeNull();
+  test('the app is out of sight: no event begins there, and a Kremtim whose turn has come is called off and stays new', () => {
+    const fshihet = (v: boolean) => Object.defineProperty(document, 'hidden', { value: v, configurable: true });
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    fshihet(true);
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+    jest.advanceTimersByTime(5000);
+    expect([ndrysh(), luajtur()]).toEqual([[], []]);
+    fshihet(false);
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+    jest.advanceTimersByTime(HAPI_I_PIKAVE_MS + 100);
+    fshihet(true);
+    jest.advanceTimersByTime(30000);
+    expect(luajtur()).toEqual(['ngjarja']);
+    expect(ndrysh()).toEqual(['pika Z', 'today']);
+    fshihet(false);
+    merr({ ...NGJARJA, v: 'done', p: 'KZ' });
+    expect(luajtur()).toEqual(['ngjarja', 'ngjarja', 'kremtim']);
+  });
 
-    const vjeter = JSON.stringify({ l: 'done', ska: Date.now() - 1 });
-    faqeRe();
-    (window as unknown as { __ndrysh: string[] }).__ndrysh = [];
-    (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: (s: string) => mesazhet.push(JSON.parse(s)) };
-    localStorage.setItem(CELESAT.castja, vjeter);
-    ngrite(true);
-    window.eval(ndertoSkriptinURes());
-    jest.advanceTimersByTime(350);
-    merr({ k: 'figura', baza: 'today', damare: 0, tingulli: false });
-    expect(ndrysh()).toEqual([]);
-    expect(localStorage.getItem(CELESAT.castja)).toBeNull();
+  test('two places with the same number of drops: when the other one takes the lead the body is drawn again, though the numbers are the same', () => {
+    nisMe({}, true, { pikat: ['koka', 'koka', 'zemra', 'zemra'], baza: 'qetesi', damare: 0 });
+    merr({ ...NGJARJA, bien: 'z', avull: true, v: 'idea', p: 'ZZKK' });
+    jest.advanceTimersByTime(BIE_MS + (SEKONDA_FRYMEZIMI + 2) * 1000);
+    expect(llojet('rinis')).toHaveLength(1);
+    expect(vendetTani()).toBe('ZZKK');
+  });
+
+  test('the drop of a done action does not end a Kremtim that is still on', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    merr({ ...NGJARJA, v: 'done', p: 'K' });
+    jest.advanceTimersByTime(4000);
+    merr({ ...NGJARJA, bien: 'D', p: 'KD' });
+    expect(ndrysh()).toEqual(['done', 'pika D']);
+    jest.advanceTimersByTime(7000);
+    expect(gjendja()).toBe('today');
+  });
+
+  test('sentences that circle keep their place: the drop does not choose another one for the reader', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    document.body.insertAdjacentHTML('beforeend', '<div class="stage reading"><div id="tags"><i class="tag" aria-pressed="true"></i><i class="tag" aria-pressed="false"></i></div></div>');
+    const te = () => Array.from(document.querySelectorAll('#tags .tag')).map((x) => x.getAttribute('aria-pressed'));
+    document.getElementById('own')!.addEventListener('submit', () => { document.querySelectorAll('#tags .tag').forEach((x, i) => x.setAttribute('aria-pressed', String(i === 1))); });
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZ' });
+    expect(te()).toEqual(['true', 'false']);
+    document.querySelector('.stage')!.classList.remove('reading');
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'KZZ' });
+    expect(te()).toEqual(['false', 'true']);
   });
 
   // A page whose storage already holds something when the bridge comes, as after a restart.
@@ -213,11 +362,10 @@ describe('the bridge in a page', () => {
     (window as unknown as { __ndrysh: string[] }).__ndrysh = [];
     (window as unknown as { ReactNativeWebView: unknown }).ReactNativeWebView = { postMessage: (s: string) => mesazhet.push(JSON.parse(s)) };
     for (const [k, v] of Object.entries(ruajtur)) localStorage.setItem(k, v);
-    if (fillimi) window.eval(skriptiIFillimit(fillimi, false));
+    if (fillimi !== undefined) window.eval(skriptiIFillimit(fillimi, false));
     ngrite(gati);
     const m = document.createElement('input'); m.id = 'month'; m.value = '4'; document.body.appendChild(m);
     m.addEventListener('input', () => { muajt.push(m.value); });
-    document.body.appendChild(document.createElement('form')).id = 'own';
     muajt = [];
     window.eval(ndertoSkriptinURes());
     jest.advanceTimersByTime(350);
@@ -271,15 +419,14 @@ describe('the bridge in a page', () => {
     expect(ndrysh()).toEqual(['away']);
   });
 
-  const BOJA = { koka: 3 / 12, zemra: 0, barku: 1 / 12, duart: 0 };
-  const vendet = () => (JSON.parse(localStorage.getItem(CELESAT.idete) ?? '[]') as { r: string }[]).map((x) => x.r).join('');
+  const PIKAT: Vendi[] = ['koka', 'barku', 'koka', 'koka'];
 
   test('what the app knows is in place before the scene reads it: the same ink afterwards asks for no restart', () => {
-    nisMe({ [CELESAT.idete]: JSON.stringify([{ t: 'x', r: 'K', ura: 1 }, { t: 'e imja', r: 'Z' }, { t: 'x', r: 'D', ura: 1 }]) }, true, { boja: BOJA, figura: { baza: 'pritje', damare: 2 } });
-    expect(vendet()).toBe('KZKKB'); // the reader's own entry stays, the bridge's follow the counts
+    nisMe({ [CELESAT.idete]: JSON.stringify([{ t: 'x', r: 'K', ura: 1 }, { t: 'e imja', r: 'Z' }, { t: 'x', r: 'D', ura: 1 }]) }, true, { pikat: PIKAT, baza: 'pritje', damare: 2 });
+    expect(vendetTani()).toBe('ZKBKK'); // what the reader once wrote in the scene stays, first; then the app's drops, in their order
     expect(localStorage.getItem(CELESAT.damare)).toBe('2');
     expect(ndrysh()).toEqual(['away']);
-    merr({ k: 'boja', n: { K: 3, Z: 0, B: 1, D: 0 } });
+    merr({ k: 'boja', p: 'KBKK' });
     merr({ k: 'figura', baza: 'away', damare: 2, tingulli: false });
     jest.advanceTimersByTime(1000);
     expect(llojet('rinis')).toEqual([]);
@@ -292,7 +439,7 @@ describe('the bridge in a page', () => {
       faqeRe();
       Object.defineProperty(document, 'readyState', { get: () => 'loading', configurable: true });
       (window as unknown as { __ndrysh: string[] }).__ndrysh = [];
-      window.eval(skriptiIFillimit({ boja: null, figura: { baza: 'pritje', damare: 0 } }, neFaqe));
+      window.eval(skriptiIFillimit({ pikat: [], baza: 'pritje', damare: 0 }, neFaqe));
       ngrite(false);
       const m = document.createElement('div'); m.id = 'mats'; m.innerHTML = '<button></button>'; document.body.appendChild(m);
       await Promise.resolve();
@@ -302,18 +449,18 @@ describe('the bridge in a page', () => {
   });
 
   test('what the app does not know yet stays as the page had it', () => {
-    nisMe({ [CELESAT.idete]: JSON.stringify([{ t: 'x', r: 'K', ura: 1 }]), [CELESAT.damare]: '1', [CELESAT.baza]: 'away' }, true, { boja: null, figura: null });
-    expect(vendet()).toBe('K');
+    nisMe({ [CELESAT.idete]: JSON.stringify([{ t: 'x', r: 'K', ura: 1 }]), [CELESAT.damare]: '1', [CELESAT.baza]: 'away' }, true, null);
+    expect(vendetTani()).toBe('K');
     expect(localStorage.getItem(CELESAT.damare)).toBe('1');
     expect(localStorage.getItem(CELESAT.baza)).toBe('away');
   });
 
   test('a scene that has already started is left alone: storage changed under it would hide the difference from the bridge', () => {
     nisMe({}, true);
-    window.eval(skriptiIFillimit({ boja: BOJA, figura: { baza: 'pritje', damare: 3 } }, true));
+    window.eval(skriptiIFillimit({ pikat: PIKAT, baza: 'pritje', damare: 3 }, true));
     expect(localStorage.getItem(CELESAT.idete)).toBeNull();
     expect(localStorage.getItem(CELESAT.damare)).toBeNull();
-    merr({ k: 'boja', n: { K: 3, Z: 0, B: 1, D: 0 } });
+    merr({ k: 'boja', p: 'KBKK' });
     jest.advanceTimersByTime(300);
     expect(llojet('rinis')).toHaveLength(1);
   });

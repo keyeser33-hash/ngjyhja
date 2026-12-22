@@ -125,7 +125,6 @@ export const SHTO_IDENE = `INSERT INTO idete (id, liber_id, vendi, teksti, sheni
 export const MERR_IDENE = `SELECT * FROM idete WHERE id = ?`;
 export const NDRYSHO_SHENIMIN = `UPDATE idete SET shenimi = ? WHERE id = ?`;
 export const FSHI_IDENE = `DELETE FROM idete WHERE id = ?`;
-export const NUMERO_IDETE = `SELECT vendi, COUNT(*) AS n FROM idete GROUP BY vendi`;
 /** Ideas with the book title (NULL when the book is gone), newest first, ties by id. Filters are bound parameters. */
 export function listoIdeteSql(f: { liberId?: string; vendi?: string }): { sql: string; parametrat: string[] } {
   const kushtet: string[] = [];
@@ -222,6 +221,7 @@ export const VENDOS_SKEDARIN = `UPDATE libra SET skedari = ? WHERE id = ? AND sk
 /** The file is gone from the phone: the row says so, unless another file was attached meanwhile. */
 export const HIQ_SKEDARIN = `UPDATE libra SET skedari = NULL WHERE id = ? AND skedari = ?`;
 
-// Phase 8: only the time columns, no texts.
+// Phase 8: only the times and the places, no texts.
 export const KOHET_E_SEANCAVE = `SELECT mbaroi FROM seancat ORDER BY mbaroi ASC`;
-export const KOHET_E_IDEVE = `SELECT kapur FROM idete ORDER BY kapur ASC`;
+export const KOHET_E_IDEVE = `SELECT kapur, vendi FROM idete ORDER BY kapur ASC`;
+export const KOHET_E_VEPRIMEVE = `SELECT kryer FROM planet WHERE kryer IS NOT NULL ORDER BY kryer ASC`;

@@ -1,5 +1,5 @@
 // Store for a browser (used only for checks): IndexedDB, book files kept as base64. Does not import expo-sqlite.
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type NumratEIdeve, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
@@ -7,7 +7,7 @@ import {
   liberNeRresht, librinERi, librinERiMePrejardhje, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
   rreshtNePozicion, titullUnik, type RreshtiLiber, type RreshtiPozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
-  ideNeRresht, numroIdetSipasVendit, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
+  ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
   type RreshtiIde, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet, seancatNga,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
@@ -317,13 +317,6 @@ export async function hapDepon(): Promise<Depo> {
       catch (e) { throw gabim('Ideja nuk u fshi. Provo përsëri.', e); }
     },
 
-    async numeroIdete(): Promise<NumratEIdeve> {
-      try {
-        const rr = await transaksion(baza, [IDETE], 'readonly', (t) => nga(t.objectStore(IDETE).getAll() as IDBRequest<RreshtiIde[]>));
-        return numroIdetSipasVendit(rr);
-      } catch (e) { throw gabim('Numrat e ideve nuk u lexuan.', e); }
-    },
-
     async rikujtimet(tani: Kur): Promise<RikujtimetESotme> {
       try {
         return await transaksion(baza, [LIBRA, IDETE, RIKUJTIMET], 'readonly', async (t) => {
@@ -519,16 +512,17 @@ export async function hapDepon(): Promise<Depo> {
 
     async merrGjurmetELeximit(): Promise<GjurmetELeximit> {
       try {
-        return await transaksion(baza, [SEANCAT, IDETE], 'readonly', async (t) => {
+        return await transaksion(baza, [SEANCAT, IDETE, PLANET], 'readonly', async (t) => {
           // Keys only where an index holds the column; the idea store has no index on `kapur`, so a cursor reads one row at a time.
           const seancat = await kohetNgaIndeksi(t.objectStore(SEANCAT).index('mbaroi'));
-          const idete: string[] = [];
+          const idete: { kapur: string; vendi: string }[] = [];
           await new Promise<void>((zgjidh, refuzo) => {
             const k = t.objectStore(IDETE).openCursor();
-            k.onsuccess = () => { const c = k.result; if (c) { idete.push((c.value as RreshtiIde).kapur); c.continue(); } else zgjidh(); };
+            k.onsuccess = () => { const c = k.result; if (c) { const { kapur, vendi } = c.value as RreshtiIde; idete.push({ kapur, vendi }); c.continue(); } else zgjidh(); };
             k.onerror = () => refuzo(k.error);
           });
-          return gjurmetNgaKolonat(seancat, idete);
+          const planet = await nga(t.objectStore(PLANET).getAll() as IDBRequest<RreshtiPlan[]>);
+          return gjurmetNgaKolonat(seancat, idete, planet.map((r) => r.kryer));
         });
       } catch (e) { throw gabim('Gjurmët e leximit nuk u lexuan.', e); }
     },

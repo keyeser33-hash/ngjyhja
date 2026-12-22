@@ -1,7 +1,7 @@
 // The thoughts part of the bridge (uraMendimet.ts) run in a page against a stand-in for the scene's DOM: the five thoughts, the sentence in the
 // sky, the reader's words under the body, the light, the long stroke, the first-time introduction, what the page keeps, and the script's syntax.
 import { BAZA_URL, CELESAT, HUMBJA_E_RE_MS, ndertoSkriptinURes, skriptPerNativ, urdhriPerSkenen } from '../src/bota/ura';
-import { CELESI_I_NJOHJES, GJATESIA_E_RRESHQITJES_TE_LIBRI, PRITJA_E_NJOHJES_MS, QENDRIMI_TE_LIBRI_MS } from '../src/bota/uraMendimet';
+import { BIE_MS, CELESI_I_DITES, CELESI_I_NJOHJES, GJATESIA_E_RRESHQITJES_TE_LIBRI, PRITJA_E_NJOHJES_MS, QENDRIMI_TE_LIBRI_MS } from '../src/bota/uraMendimet';
 import { MENDIMET } from '../src/kontrata/mesazhet';
 import type { EmriIMendimit, Mendimi, MesazhPerSkenen, Vendi, VendiITrupit } from '../src/kontrata/mesazhet';
 
@@ -26,7 +26,7 @@ let sceneTag: number[] = [];
 let escCount = 0;
 
 function faqeRe(): void {
-  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: BAZA_URL, runScripts: 'outside-only' });
+  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: BAZA_URL, runScripts: 'outside-only', pretendToBeVisual: true });
   window = dom.window;
   document = window.document;
   localStorage = window.localStorage;
@@ -640,6 +640,19 @@ describe('the figure going back and the first-time introduction', () => {
     expect(localStorage.getItem(CELESI_I_NJOHJES)).toBeNull();
   });
 
+  test('while drops fall into the body the introduction waits, and comes when they are done', () => {
+    nis();
+    localStorage.removeItem(CELESI_I_NJOHJES);
+    mendimet();
+    dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
+    window.__ngjyhjaUra.luan = true;
+    tick(PRITJA_E_NJOHJES_MS + 100);
+    expect(objs().classList.contains('open')).toBe(false);
+    window.__ngjyhjaUra.luan = false;
+    tick(PRITJA_E_NJOHJES_MS);
+    expect(objs().classList.contains('open')).toBe(true);
+  });
+
   test('no introduction begins on a page that is about to be replaced', () => {
     nis();
     localStorage.removeItem(CELESI_I_NJOHJES);
@@ -796,6 +809,172 @@ function kodiBosh(s: string): string {
   }
   return out;
 }
+
+// jsdom lays nothing out: the scene's circle gets a place by hand, so the light has somewhere to stand.
+function vendosRrethin(): void {
+  (document.querySelector('#leads circle') as unknown as { getBoundingClientRect: () => object }).getBoundingClientRect = () => ({ left: 192, top: 292, width: 16, height: 16 });
+}
+
+describe('the light over the head holds the day', () => {
+  const SOT = '2026-12-22';
+  const madhesia = () => Number(drita().style.getPropertyValue('--sa'));
+  const madhesiaBosh = () => { dergoNgaApp({ t: 'dita', pjesa: 0, sot: '', etiketa: '' }); return madhesia(); };
+
+  test('it shows what it last showed, then grows to the minutes of today, and its words say them', () => {
+    pret();
+    localStorage.setItem(CELESI_I_DITES, `${SOT}|0.25`);
+    dergoNgaApp({ t: 'dita', pjesa: 0.25, sot: SOT, etiketa: '' });
+    const para = madhesia();
+    dergoNgaApp({ t: 'dita', pjesa: 0.5, sot: SOT, etiketa: 'Sot 15 nga 30 minuta' });
+    expect(madhesia()).toBe(para);
+    expect(drita().getAttribute('data-d')).toBe('0');
+    expect(drita().getAttribute('aria-label')).toBe('Nxirr vendet. Sot 15 nga 30 minuta');
+    tick(450);
+    expect(madhesia()).toBeGreaterThan(para);
+    expect(drita().classList.contains('ngj-mbush')).toBe(false);
+    expect(localStorage.getItem(CELESI_I_DITES)).toBe(`${SOT}|0.5`); // the page remembers it: the app may be closed before the next time
+  });
+
+  test('on a new day, or when the page kept something else, it starts from the small light', () => {
+    for (const v of ['2026-12-21|0.9', `${SOT}|shume`, `${SOT}|7`, 'x']) {
+      pret();
+      const bosh = madhesiaBosh();
+      localStorage.setItem(CELESI_I_DITES, v);
+      dergoNgaApp({ t: 'dita', pjesa: 0.5, sot: SOT, etiketa: '' });
+      expect(madhesia()).toBe(bosh);
+    }
+  });
+
+  test('the surface, not the width, follows the minutes: half a day adds half of the surface', () => {
+    pret();
+    const siperfaqja = (pjesa: number) => { dergoNgaApp({ t: 'dita', pjesa, sot: SOT, etiketa: '' }); tick(450); return madhesia() ** 2; };
+    const bosh = siperfaqja(0), gjysma = siperfaqja(0.5), plot = siperfaqja(1);
+    expect(plot).toBeCloseTo(1, 2);
+    expect(bosh).toBeGreaterThan(0.15);
+    expect(gjysma - bosh).toBeCloseTo(plot - gjysma, 2);
+  });
+
+  test('at the goal the ring turns gold and lets one wave out, only at the moment it is reached', () => {
+    pret();
+    localStorage.setItem(CELESI_I_DITES, `${SOT}|0.8`);
+    dergoNgaApp({ t: 'dita', pjesa: 1, sot: SOT, etiketa: '' });
+    expect(drita().getAttribute('data-d')).toBe('0');
+    tick(450);
+    expect(drita().getAttribute('data-d')).toBe('1');
+    expect(drita().classList.contains('ngj-mbush')).toBe(true);
+    // the same day later, also in a new page: full from the start, no second wave
+    const kujtesa = localStorage.getItem(CELESI_I_DITES)!;
+    pret();
+    localStorage.setItem(CELESI_I_DITES, kujtesa);
+    dergoNgaApp({ t: 'dita', pjesa: 1, sot: SOT, etiketa: '' });
+    tick(1000);
+    expect(drita().getAttribute('data-d')).toBe('1');
+    expect(drita().classList.contains('ngj-mbush')).toBe(false);
+  });
+
+  test('a new message while the last one is still waiting replaces it', () => {
+    pret();
+    dergoNgaApp({ t: 'dita', pjesa: 1, sot: SOT, etiketa: '' });
+    dergoNgaApp({ t: 'dita', pjesa: 0.2, sot: SOT, etiketa: '' });
+    tick(1000);
+    expect(drita().getAttribute('data-d')).toBe('0');
+    expect(drita().classList.contains('ngj-mbush')).toBe(false);
+  });
+
+  test('a page without a number for the day keeps the small light of every morning', () => {
+    pret();
+    expect(drita().hasAttribute('data-d')).toBe(false);
+    expect(drita().getAttribute('aria-label')).toBe('Nxirr vendet');
+  });
+});
+
+describe('a drop falls from the light into the crown', () => {
+  const pikat = () => document.querySelectorAll('.ngj-pike');
+  const lesho = (r: string) => { const ra = jest.fn(); window.__ngjyhjaUra.pika(r, ra); return ra; };
+
+  // From the app's message to the scene's form, with the real light: the whole way of one idea.
+  test('an idea told by the app falls first, then enters the scene by its own form, and the page keeps the app\'s list', () => {
+    pret();
+    document.body.insertAdjacentHTML('beforeend', `<form id="own"><input id="own-text">${['K', 'Z', 'B', 'D'].map((r) => `<input type="radio" name="reg" value="${r}" id="reg-${r}">`).join('')}</form>`);
+    const hyne: string[] = [];
+    document.getElementById('own')!.addEventListener('submit', (e) => { e.preventDefault(); hyne.push((document.querySelector('input[name=reg]:checked') as HTMLInputElement).value); });
+    vendosRrethin();
+    tick(100);
+    dergoNgaApp({ t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: true }], avull: true, ari: false, castja: 'frymezim', pas: { pikat: ['koka', 'barku'], baza: 'qetesi', damare: 0 } });
+    expect(llojet('luan')).toEqual([{ t: 'luan', cka: 'ngjarja' }]);
+    expect(pikat()).toHaveLength(1);
+    tick(BIE_MS - 1);
+    expect(hyne).toEqual([]);
+    tick(1);
+    expect(hyne).toEqual(['B']);
+    expect(pikat()).toHaveLength(0);
+    tick(1000);
+    expect((JSON.parse(localStorage.getItem(CELESAT.idete)!) as { r: string }[]).map((x) => x.r)).toEqual(['K', 'B']);
+  });
+
+  test('while a finger turns the figure the drops wait, and fall one after the other when it has left; a place that opens meanwhile keeps the event new', () => {
+    pret();
+    vendosRrethin();
+    tick(100);
+    const NGJ: MesazhPerSkenen = { t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: false }, { vendi: 'koka', mbetet: false }], avull: false, ari: false, castja: null, pas: { pikat: ['koka'], baza: 'qetesi', damare: 0 } };
+    punter('pointerdown', 200, 400, 1000); punter('pointermove', 260, 405, 1010);
+    dergoNgaApp(NGJ);
+    tick(3000);
+    expect([llojet('luan'), pikat().length]).toEqual([[], 0]);
+    dergoNgaApp({ t: 'perpara', aktiv: false, siper: 0, poshte: 0, shkalla: 1 });
+    punter('pointerup', 260, 405, 4000);
+    tick(3000);
+    expect(llojet('luan')).toEqual([]);
+    dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
+    tick(400);
+    dergoNgaApp(NGJ);
+    expect([llojet('luan').length, pikat().length]).toEqual([1, 1]);
+    punter('pointerdown', 200, 400, 9000); punter('pointermove', 260, 405, 9010);
+    tick(4000);
+    expect(pikat()).toHaveLength(0); // the second one waits
+    punter('pointerup', 260, 405, 13000);
+    tick(400);
+    expect(pikat()).toHaveLength(1);
+  });
+
+  test('it wears the colour of its place, falls, goes away and only then the scene hears of it', () => {
+    pret();
+    vendosRrethin();
+    tick(100);
+    const ra = lesho('D');
+    expect(pikat()).toHaveLength(1);
+    expect((pikat()[0] as HTMLElement).style.getPropertyValue('--c')).toBe(drita().style.getPropertyValue('--c'));
+    expect(pikat()[0].getAttribute('aria-hidden')).toBe('true');
+    expect(drita().classList.contains('ngj-lesho')).toBe(true);
+    tick(BIE_MS - 1);
+    expect(ra).not.toHaveBeenCalled();
+    tick(1);
+    expect(ra).toHaveBeenCalledTimes(1);
+    expect(pikat()).toHaveLength(0);
+    expect(drita().classList.contains('ngj-lesho')).toBe(false);
+  });
+
+  test('where nothing can be seen falling it says so and draws nothing: no motion wanted, thoughts out, a place that is not one', () => {
+    pret();
+    vendosRrethin();
+    tick(100);
+    const jo = (r: string) => { const ra = jest.fn(); expect(window.__ngjyhjaUra.pika(r, ra)).toBe(false); tick(BIE_MS); expect(ra).not.toHaveBeenCalled(); expect(pikat()).toHaveLength(0); };
+    jo('X');
+    klik(drita());
+    tick(100);
+    jo('K');
+    dergoNgaApp({ t: 'pusho' });
+    tick(100);
+    window.matchMedia = () => ({ matches: true });
+    jo('K');
+  });
+
+  test('before the light has a place nothing is drawn in the corner of the page', () => {
+    nis();
+    expect(window.__ngjyhjaUra.pika('K', jest.fn())).toBe(false);
+    expect(pikat()).toHaveLength(0);
+  });
+});
 
 describe('the generated script is ES5', () => {
   const s = ndertoSkriptinURes();

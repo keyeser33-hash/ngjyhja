@@ -27,7 +27,7 @@ A mban një prekje dhe e lë bojën të ndodhë menjëherë; B dhe C mbeten të 
 - Gjendjet: bosh ("Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton."), ngarkim, gabim me "Provo përsëri". Një filtër bosh: "Asnjë ide te Zemra ende."
 
 ## Figura
-- Boja e çdo vendi vjen nga numri i ideve aty (`bojaNgaIdete`): rritet shpejt në fillim dhe ngadalë më pas, që figura të ndryshojë për muaj. Ideja e parë duket gjithmonë. Skena nuk ndryshohet: boja dërgohet me mesazhin `boja` që ekziston që nga faza 0.
+- Boja e çdo vendi vjen nga numri i ideve aty (`bojaNgaIdete`): rritet shpejt në fillim dhe ngadalë më pas, që figura të ndryshojë për muaj. Ideja e parë duket gjithmonë. Skena nuk ndryshohet: boja dërgohet me mesazhin `boja` që ekziston që nga faza 0. (Që nga 1.6.0 një ide është një pikë: `pikatESkenes`, `docs/DIZAJNI-figura.md`.)
 
 ## Biblioteka
 - Konfirmimi i heqjes shton: "Fjalitë që ke kapur nga ky libër mbeten në Thesar."
