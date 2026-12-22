@@ -4,10 +4,7 @@ import type { Vendi } from '../kontrata/mesazhet';
 import type { IdeNeThesar } from '../kontrata/depo';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { kufizo01, minutatESotme, minutatNgaSekondat, nePerqind, sekondatSipasDites } from '../kontrata/ndihmese';
-import { NGJYRA } from '../kontrata/tema';
-
-/** The four place colours, in the order the bottles cycle through them. */
-export const NGJYRAT_E_SHISHEVE = [NGJYRA.koka, NGJYRA.zemra, NGJYRA.barku, NGJYRA.duart] as const;
+import { NGJYRA, NGJYRA_E_VENDIT } from '../kontrata/tema';
 
 /** Reading progress as a fraction 0..1; anything odd (NaN, out of range) becomes a safe value. */
 export function pjesaELexuar(p: Pozicioni | null): number {
@@ -56,11 +53,9 @@ export function gjeresiaECelules(gjeresia: number, kolonat: number, anesore: num
   return Math.floor((gjeresia - 2 * anesore - hendeku * (kolonat - 1)) / kolonat);
 }
 
-/** Colour of the ink for the book at `indeksi`, cycling through the four place colours. */
-export function ngjyraEShishes(indeksi: number): string {
-  const n = NGJYRAT_E_SHISHEVE.length;
-  const i = Number.isFinite(indeksi) ? Math.trunc(indeksi) : 0;
-  return NGJYRAT_E_SHISHEVE[((i % n) + n) % n];
+/** Colour of a book's ink: of the place where it gave the most ideas, grey while it has none (rule 116). */
+export function ngjyraEShishes(vendi: Vendi | null | undefined): string {
+  return vendi ? NGJYRA_E_VENDIT[vendi] : NGJYRA.bojePaVend;
 }
 
 export const MESAZHET = {

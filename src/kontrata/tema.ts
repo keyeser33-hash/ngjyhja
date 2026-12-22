@@ -7,6 +7,8 @@ export const NGJYRA = {
   sepia: '#e9dcc3',
   /** The small light over the figure's head. */
   drite: '#fff3d9',
+  /** The ink of a book with no idea caught yet: it has a level, but no place's colour (rule 116). 3.6:1 against the glass. */
+  bojePaVend: 'rgba(232,236,255,0.42)',
   koka: '#8ea2ff', zemra: '#ff8fa6', barku: '#ffc061', duart: '#6fd08c',
   gabim: '#ff9a8a',
   /** The polish pass: the hairline between rows of one group (never around a card and inside it at once). */

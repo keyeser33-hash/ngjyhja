@@ -1,7 +1,7 @@
 import { GJATESIA_MAKS_IDES, GJATESIA_MAKS_SHENIMIT, type IdeNeThesar } from '../src/kontrata/depo';
 import type { Ide } from '../src/kontrata/modeli';
 import {
-  gjurmetNgaKolonat, ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, vendiIVlefshem, type RreshtiIde,
+  gjurmetNgaKolonat, ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, vendetNgaNumrat, vendiIVlefshem, type RreshtiIde,
 } from '../src/te-dhenat/logjika';
 import * as SQL from '../src/te-dhenat/sql';
 
@@ -44,6 +44,19 @@ describe('te-dhenat idete: pure logic', () => {
     ];
     expect(renditIdete(l).map((x) => x.ide.id)).toEqual(['c', 'a', 'b']);
     expect(l.map((x) => x.ide.id)).toEqual(['b', 'c', 'a']);
+  });
+  test('vendetNgaNumrat: most ideas, then the newest idea, then the order of the body', () => {
+    const r = (liber_id: string, vendi: string, n: number, e_fundit: string) => ({ liber_id, vendi, n, e_fundit });
+    expect(vendetNgaNumrat([])).toEqual(new Map());
+    // most ideas wins, also over a newer one; every book on its own
+    expect([...vendetNgaNumrat([r('a', 'koka', 3, '2026-01-01'), r('a', 'duart', 2, '2026-05-01'), r('b', 'duart', 1, '2026-01-01')])]).toEqual([['a', 'koka'], ['b', 'duart']]);
+    // a tie: the newest idea, whichever way the rows come
+    const barazim = [r('a', 'koka', 2, '2026-01-01'), r('a', 'barku', 2, '2026-03-01'), r('a', 'zemra', 1, '2026-09-01')];
+    expect(vendetNgaNumrat(barazim).get('a')).toBe('barku');
+    expect(vendetNgaNumrat([...barazim].reverse()).get('a')).toBe('barku');
+    expect(vendetNgaNumrat([r('a', 'duart', 1, '2026-01-01'), r('a', 'zemra', 1, '2026-01-01')]).get('a')).toBe('zemra');
+    // one row per idea adds up; a damaged place counts for Koka, as when the idea itself is read
+    expect(vendetNgaNumrat([r('a', 'zemra', 1, '2026-06-01'), r('a', 'koka', 1, '2026-02-01'), r('a', 'gabim', 1, '2026-01-01')]).get('a')).toBe('koka');
   });
   test('the traces: oldest first, unreadable times left out, a damaged place falls back like in rreshtNeIde', () => {
     expect(gjurmetNgaKolonat(['2026-02-01', null, '2026-01-01'], [{ kapur: '2026-03-01', vendi: 'duart' }, { kapur: 5, vendi: 'koka' }, { kapur: '2026-01-05', vendi: 'gabim' }], ['2026-02-02', '2026-01-02', undefined],

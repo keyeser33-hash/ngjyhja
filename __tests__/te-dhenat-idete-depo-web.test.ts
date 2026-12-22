@@ -69,6 +69,23 @@ describe('depo web: ideas', () => {
     expect(await depo.listoIdete({ liberId: dyte.id, vendi: 'koka' })).toEqual([]);
   });
 
+  test('the place that colours each book: most ideas, the newest on a tie, none for a book without ideas', async () => {
+    const dyte = await shtoLiber('dytë.pdf');
+    expect((await depo.vendetELibrave()).size).toBe(0);
+    const shto = async (liberId: string, vendi: 'koka' | 'zemra' | 'barku' | 'duart') => { await pauze(); return depo.shtoIde({ liberId, vendi, teksti: 'fjali', faqja: 1, cfi: null }); };
+    await shto(liber.id, 'koka');
+    const zemra = await shto(liber.id, 'zemra');
+    expect([...(await depo.vendetELibrave())]).toEqual([[liber.id, 'zemra']]);
+    await shto(dyte.id, 'duart');
+    await shto(liber.id, 'koka');
+    const v = await depo.vendetELibrave();
+    expect([v.get(liber.id), v.get(dyte.id)]).toEqual(['koka', 'duart']);
+    for (const x of await depo.listoIdete({ liberId: liber.id })) if (x.ide.id !== zemra.id) await depo.fshiIde(x.ide.id);
+    expect((await depo.vendetELibrave()).get(liber.id)).toBe('zemra');
+    await depo.fshiIde(zemra.id);
+    expect((await depo.vendetELibrave()).has(liber.id)).toBe(false);
+  });
+
   test('removing the book keeps its ideas, with a null title', async () => {
     const i = await depo.shtoIde({ liberId: liber.id, vendi: 'barku', teksti: 'mbetet', faqja: null, cfi: null });
     await depo.fshiLiber(liber.id);

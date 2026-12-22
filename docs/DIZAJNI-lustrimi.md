@@ -19,6 +19,7 @@ Gjithë vendet rreth figurës u sollën në nivelin e ekranit të parë (koncept
 | `Fleta` | Çdo fletë nga poshtë; `tastiera` kur ka fushë teksti; `fundi` për atë që duhet të mbetet në pamje |
 | `Pritja`, `Gabimi`, `Njoftimi`, `Bosh` | Hapja (blloqe të qeta, pa rrotë), gabimi me "Provo përsëri", lajmi i shkurtër, vendi bosh |
 | `PikaEBojes` | Vendi i një ideje, gjithmonë me emrin pranë |
+| `Shishja` (te `src/ekranet`) | Një libër: lartësia e bojës është leximi, ngjyra është vendi me më shumë ide prej tij, gri kur nuk ka ende (rregulli 116) |
 | Shtyllat (Sot, Historia) | E njëjta rrumbullakosje dhe ngjyrë; `horizont` vetëm java ose dita e tanishme, dhe vetëm ajo ka numër. Muajt poshtë, një herë secili |
 | Gurët e Rrugës | Tre forma guralecash, asnjë rreth; mbushen nga poshtë. Pa ar: ari do të thotë pauzë dhe kthim |
 | `RreshtiILibrit` (te `src/ekranet`) | Një libër në listë me një veprim djathtas |

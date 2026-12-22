@@ -58,6 +58,17 @@ nese('depo e telefonit, faza 6: vazot', () => {
   });
   afterEach(() => { mockDb.close(); });
 
+  test('the place that colours each book (rule 116): counted by the database, the newest idea on a tie', async () => {
+    const a = await liber('gutenberg:1'), b = await liber('gutenberg:2'), c = await liber('gutenberg:3');
+    expect((await depo.vendetELibrave()).size).toBe(0);
+    let k = 0;
+    const ide = (l: string, vendi: string) => mockDb.prepare('INSERT INTO idete VALUES (?, ?, ?, ?, NULL, NULL, NULL, ?)').run(`i${++k}`, l, vendi, 'fjali', `2026-12-01T00:00:${String(k).padStart(2, '0')}.000Z`);
+    for (const v of ['koka', 'koka', 'zemra']) ide(a.id, v);
+    for (const v of ['barku', 'duart', 'duart', 'barku']) ide(b.id, v);
+    const v = await depo.vendetELibrave();
+    expect([v.get(a.id), v.get(b.id), v.has(c.id)]).toEqual(['koka', 'barku', false]);
+  });
+
   test('a fresh database is at version 6 and has the vazot table', () => {
     expect((mockDb.prepare(SQL.LEXO_VERSIONIN).get() as { user_version: number }).user_version).toBe(6);
     expect(rreshtat('vazot')).toEqual([]);

@@ -9,8 +9,8 @@ import {
   gabim, krijoId, kontrolloMadhesine, kufizoCilesimet,
   liberNeRresht, librinERi, librinERiMePrejardhje, pareCilesimet, titullUnik, pozicionNeRresht, renditLibrat, rreshtNeLiber, rreshtNePozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
-  ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
-  type RreshtiIde, type RreshtiLiber, type RreshtiPozicion, type RreshtiRikujtim, type RreshtiSeance,
+  ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendetNgaNumrat, vendiIVlefshem,
+  type RreshtiIde, type RreshtiINumrave, type RreshtiLiber, type RreshtiPozicion, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
   GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, renditPlanet, type RreshtiPlan,
@@ -312,6 +312,11 @@ export async function hapDepon(): Promise<Depo> {
         const rreshtat = await baza.getAllAsync<RreshtiIde & { titulli_librit: string | null }>(sql, parametrat);
         return renditIdete(rreshtat.map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: r.titulli_librit ?? null })));
       } catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async vendetELibrave(): Promise<ReadonlyMap<Id, Vendi>> {
+      try { return vendetNgaNumrat(await baza.getAllAsync<RreshtiINumrave>(SQL.NUMERO_IDETE_E_LIBRAVE)); }
+      catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
     },
 
     async ndryshoShenimin(id: Id, shenimi: string | null): Promise<void> {

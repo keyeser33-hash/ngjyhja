@@ -91,6 +91,9 @@ export interface Depo {
   shtoIde(i: IdeERe): Promise<Ide>;
   /** Newest caught first. Optional filters: one book, one place. */
   listoIdete(f?: { liberId?: Id; vendi?: Vendi }): Promise<IdeNeThesar[]>;
+  /** For every book with ideas, the place that holds most of them: the colour of its ink on the shelf (rule 116). On a tie, the place of the
+   *  newest idea among the tied ones. A book without ideas is not in the map. Counted by the store, without any text. */
+  vendetELibrave(): Promise<ReadonlyMap<Id, Vendi>>;
   /** Trimmed, cut to GJATESIA_MAKS_SHENIMIT; empty becomes null. An unknown id is refused. */
   ndryshoShenimin(id: Id, shenimi: string | null): Promise<void>;
   /** The screen asks the user to confirm first (except "Zhbëj" right after catching). An unknown id is not an error. */

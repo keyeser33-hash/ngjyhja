@@ -21,6 +21,7 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | Cilësia pa menu | Shkronja të mëdha, lexues ekrani, ekrane të vogla, gjendje bosh dhe gabime, versioni 1.5.1 (22 dhj 2026, `docs/KONTRATA.md` 84–93) | e bërë; lexuesi i ekranit pret provën në telefon |
 | Figura e plotë, pjesa 1 | Ideja dhe veprimi bien në trup para syve, guri numëron idetë e vërteta, drita mbi kokë mban minutat, versioni 1.6.0 (22 dhj 2026, `docs/DIZAJNI-figura.md`) | e bërë; pret provën në telefon |
 | Figura e plotë, pjesa 2 | Skena: qëndrimi sipas gjendjes, akulli me bojë të gjallë, unaza e arit për çdo libër, Kremtimi pa avull, trupi i pastër nga afër, versioni 1.7.0 (22 dhj 2026, `docs/DIZAJNI-figura.md`) | e bërë; pret provën në telefon |
+| Ngjyra e shishes | Boja e një libri merr ngjyrën e vendit me më shumë ide; gri kur libri nuk ka ende (1.7.1, rregulli 116) | e bërë (22 dhj 2026) |
 | 11 | **iPhone**: cilësimet, ikonat, leja e vetme, politika brenda aplikacionit, skena në gjerësinë e telefonit (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; ndërtimi pret llogarinë e pronarit te Apple |
 | 12 | **Dyqanet**: tekstet shqip e anglisht, pamjet, politika, përgjigjet e formularëve (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; pret pagesat, emrin, kontaktin dhe vendimet e pronarit |
 
