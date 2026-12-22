@@ -123,6 +123,7 @@ export const CELESI_LEXIMI = 'leximi';
 export const SHTO_IDENE = `INSERT INTO idete (id, liber_id, vendi, teksti, shenimi, faqja, cfi, kapur)
   SELECT ?, ?, ?, ?, NULL, ?, ?, ? WHERE EXISTS (SELECT 1 FROM libra WHERE id = ?)`;
 export const MERR_IDENE = `SELECT * FROM idete WHERE id = ?`;
+export const NUMERO_IDETE_E_LIBRAVE = `SELECT liber_id, vendi, COUNT(*) AS n, MAX(kapur) AS e_fundit FROM idete GROUP BY liber_id, vendi`;
 export const NDRYSHO_SHENIMIN = `UPDATE idete SET shenimi = ? WHERE id = ?`;
 export const FSHI_IDENE = `DELETE FROM idete WHERE id = ?`;
 /** Ideas with the book title (NULL when the book is gone), newest first, ties by id. Filters are bound parameters. */

@@ -2,7 +2,7 @@
 import type { LiberNeRaft } from '../src/kontrata/depo';
 import type { Pozicioni } from '../src/kontrata/modeli';
 import { VENDET, paProvoPerseri } from '../src/kontrata/ndihmese';
-import { etiketaNeRaft, gjendjaNeRaft, libriNeDore, sasiaELibrave } from '../src/ekranet/logjikaEBibliotekes';
+import { etiketaNeRaft, fjaliaEBojes, gjendjaNeRaft, libriNeDore, sasiaELibrave } from '../src/ekranet/logjikaEBibliotekes';
 import { rreshtiILibrit, vleraELibrit } from '../src/ekranet/logjikaEHistorise';
 import { emriIVendit } from '../src/ekranet/logjikaEVendeve';
 
@@ -24,6 +24,18 @@ describe('the shelf', () => {
     expect(gjendjaNeRaft(lib('a', poz(0.4), { skedari: null }))).toEqual({ tekst: 'Pa skedar', lexuar: false });
     expect(etiketaNeRaft(lib('Hija', null, { autori: null }))).toBe('Hap «Hija», pa nisur');
     expect(etiketaNeRaft(lib('Hija', poz(0.38), { autori: ' Musine Kokalari ' }))).toBe('Hap «Hija», Musine Kokalari, 38%');
+  });
+  test('the ink is said in words: its place, that there is none yet, or nothing when the ideas could not be read', () => {
+    const l = lib('Hija', poz(0.38), { autori: 'Musine Kokalari' });
+    expect(etiketaNeRaft(l, 'zemra')).toBe('Hap «Hija», Musine Kokalari, 38%, ngjyra: Zemra');
+    expect(etiketaNeRaft(l, null)).toBe('Hap «Hija», Musine Kokalari, 38%, ende pa ide');
+    expect(etiketaNeRaft(l, undefined)).toBe('Hap «Hija», Musine Kokalari, 38%');
+    const pa = lib('Hija', poz(0.38), { skedari: null });
+    expect(etiketaNeRaft(pa, 'duart')).toBe('«Hija», pa skedar, ngjyra: Duart. Hap veprimet për të shtuar skedarin.');
+    expect(etiketaNeRaft(pa)).toBe('«Hija», pa skedar. Hap veprimet për të shtuar skedarin.');
+    expect(fjaliaEBojes('barku')).toBe('Ngjyra: Barku, nga idetë e këtij libri.');
+    expect(fjaliaEBojes(null)).toBe('Ende pa ide nga ky libër.');
+    expect(fjaliaEBojes(undefined)).toBeNull();
   });
   test('how many books', () => {
     expect(sasiaELibrave(1)).toBe('1 libër');

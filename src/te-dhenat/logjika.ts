@@ -244,6 +244,32 @@ export function rreshtNeIde(r: RreshtiIde): Ide {
   };
 }
 
+/** How many ideas of a book live in a place, and when the newest of them was caught. */
+export interface RreshtiINumrave { liber_id: string; vendi: string; n: number; e_fundit: string; }
+
+/** The place with the most ideas of each book; on a tie the one with the newest idea, then the order of the body. Rows of the same book and
+ *  place are added up, so a store that cannot group may give one row per idea. A damaged place counts for Koka, as in `rreshtNeIde`. */
+export function vendetNgaNumrat(rreshtat: readonly RreshtiINumrave[]): Map<Id, Vendi> {
+  const librat = new Map<Id, Partial<Record<Vendi, { n: number; eFundit: string }>>>();
+  for (const r of rreshtat) {
+    const vendi = vendiIVlefshem(r.vendi) ? r.vendi : 'koka';
+    const libri = librat.get(r.liber_id) ?? {};
+    const deriTani = libri[vendi];
+    libri[vendi] = { n: (deriTani?.n ?? 0) + r.n, eFundit: deriTani && deriTani.eFundit > r.e_fundit ? deriTani.eFundit : r.e_fundit };
+    librat.set(r.liber_id, libri);
+  }
+  const fituesit = new Map<Id, Vendi>();
+  for (const [id, libri] of librat) {
+    let kryeson: Vendi | null = null;
+    for (const v of VENDET_E_IDEVE) {
+      const ky = libri[v], ai = kryeson && libri[kryeson];
+      if (ky && (!ai || ky.n > ai.n || (ky.n === ai.n && ky.eFundit > ai.eFundit))) kryeson = v;
+    }
+    if (kryeson) fituesit.set(id, kryeson);
+  }
+  return fituesit;
+}
+
 /** Newest caught first; ties by id ascending. Does not mutate. */
 export function renditIdete(lista: readonly IdeNeThesar[]): IdeNeThesar[] {
   return [...lista].sort((a, b) => {

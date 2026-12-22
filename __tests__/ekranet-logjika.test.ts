@@ -1,6 +1,5 @@
 import {
   MESAZHET,
-  NGJYRAT_E_SHISHEVE,
   konfirmimiIHeqjes,
   gjeresiaECelules,
   kolonatERafit,
@@ -75,29 +74,11 @@ describe('gjeresiaECelules', () => {
   });
 });
 
-describe('ngjyraEShishes (colour cycle)', () => {
-  test('the four place colours are the ones in the theme', () => {
-    expect(NGJYRAT_E_SHISHEVE).toEqual([NGJYRA.koka, NGJYRA.zemra, NGJYRA.barku, NGJYRA.duart]);
-  });
-
-  test('the first four books get the four colours in order', () => {
-    expect([0, 1, 2, 3].map(ngjyraEShishes)).toEqual([NGJYRA.koka, NGJYRA.zemra, NGJYRA.barku, NGJYRA.duart]);
-  });
-
-  test('the cycle repeats after four', () => {
-    expect(ngjyraEShishes(4)).toBe(NGJYRA.koka);
-    expect(ngjyraEShishes(7)).toBe(NGJYRA.duart);
-  });
-
-  test('negative indexes cycle backwards: -1 is the last colour, -4 is the first', () => {
-    expect(ngjyraEShishes(-1)).toBe(NGJYRA.duart);
-    expect(ngjyraEShishes(-4)).toBe(NGJYRA.koka);
-    expect(ngjyraEShishes(-5)).toBe(NGJYRA.duart);
-  });
-
-  test('NaN gives the first colour; a fraction is cut down first', () => {
-    expect(ngjyraEShishes(Number.NaN)).toBe(NGJYRA.koka);
-    expect(ngjyraEShishes(2.9)).toBe(NGJYRA.barku);
+describe('ngjyraEShishes', () => {
+  test('the colour of the place with the most ideas; grey without one', () => {
+    expect((['koka', 'zemra', 'barku', 'duart'] as const).map(ngjyraEShishes)).toEqual([NGJYRA.koka, NGJYRA.zemra, NGJYRA.barku, NGJYRA.duart]);
+    expect(ngjyraEShishes(null)).toBe(NGJYRA.bojePaVend);
+    expect(ngjyraEShishes(undefined)).toBe(NGJYRA.bojePaVend);
   });
 });
 

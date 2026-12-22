@@ -417,3 +417,15 @@ Rregullat:
 **Pa lëvizje.** Kur telefoni kërkon pak lëvizje, skena shkon te gjendja menjëherë: qëndrimi, akulli, avulli, uji dhe unazat janë aty në kuadrin tjetër.
 
 Kur një çast e rrotullon vetë figurën (Frymëzim, Kremtim), skena e kthen me fytyrë nga njeriu kur mbaron. Ajo që ka rrotulluar gishti mbetet, dhe pjesa që gishti e ktheu vetë nuk kthehet më (`turnBy`): çdo lëvizje me gisht kalon aty.
+
+## Ngjyra e shishes (22 dhjetor 2026, versioni 1.7.1)
+
+Zgjedhja e Andit me kartë: ngjyra e bojës te shishja e një libri tregon vendin ku libri ka dhënë më shumë ide. Më parë vinte nga radha në raft dhe nuk thoshte asgjë.
+
+| Dosja | Çfarë jep |
+|---|---|
+| kontrata | `Depo.vendetELibrave()`: për çdo libër me ide, vendi me më shumë; `NGJYRA.bojePaVend` |
+| ekranet (`src/ekranet/`) | `ngjyraEShishes(vendi)`, `fjaliaEBojes(vendi)`, `etiketaNeRaft(libri, vendi)` |
+
+Rregullat:
+116. **Boja e një libri ka ngjyrën e vendit ku ai ka dhënë më shumë ide.** Kur dy vende janë baras, fiton ai me idenë më të re. Libri pa ide ka bojë gri; lartësia e bojës mbetet leximi. Numërohen vetëm idetë e kapura, jo veprimet. Ngjyra vetëm nuk mjafton (rregulli 62): vendi thuhet me emër te fleta e librit dhe nga lexuesi i ekranit, si ngjyrë dhe jo si numër, sepse dy vende mund të jenë baras. Kur idetë nuk lexohen dot, boja është gri dhe nuk thuhet asgjë për to.

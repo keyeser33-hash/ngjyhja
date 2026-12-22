@@ -7,7 +7,7 @@ import {
   liberNeRresht, librinERi, librinERiMePrejardhje, madhesiaBase64, pareCilesimet, pozicionNeRresht, renditLibrat, rreshtNeLiber,
   rreshtNePozicion, titullUnik, type RreshtiLiber, type RreshtiPozicion,
   GABIM_IDE_BOSHE, GABIM_IDEJA_MUNGON, GABIM_LIBRI_MUNGON, GABIM_VENDI,
-  ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendiIVlefshem,
+  ideNeRresht, pastroIdene, pastroShenimin, renditIdete, rreshtNeIde, tani, vendetNgaNumrat, vendiIVlefshem,
   type RreshtiIde, type RreshtiRikujtim, type RreshtiSeance,
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet, seancatNga,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
@@ -302,6 +302,13 @@ export async function hapDepon(): Promise<Depo> {
             .filter((r) => (f?.liberId === undefined || r.liber_id === f.liberId) && (f?.vendi === undefined || r.vendi === f.vendi))
             .map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: titujt.get(r.liber_id) ?? null })));
         });
+      } catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
+    },
+
+    async vendetELibrave(): Promise<ReadonlyMap<Id, Vendi>> {
+      try {
+        const rr = await transaksion(baza, [IDETE], 'readonly', (t) => nga(t.objectStore(IDETE).getAll() as IDBRequest<RreshtiIde[]>));
+        return vendetNgaNumrat(rr.map((r) => ({ liber_id: r.liber_id, vendi: r.vendi, n: 1, e_fundit: r.kapur })));
       } catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
     },
 
