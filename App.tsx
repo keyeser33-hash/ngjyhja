@@ -29,6 +29,8 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 // The shell: the figure is the screen, and every place comes out of it as a sheet (the owner's choice, 22 Dec 2026: no menu). It owns the
 // current place, the safe areas, the Android back button and the on-device store.
+/** An event with the comparison it came from: what counts as seen once the page has shown it. */
+type NgjarjaMeFiguren = NgjarjaPerSkenen & { k: KrahasimiIFigures };
 type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza: 'gabim'; mesazhi: string };
 
 const BOTA: Vendndodhja = { ku: 'bota' };
@@ -106,7 +108,7 @@ function Guaska() {
   const depoRef = useRef<Depo | null>(null);
   const [figura, vendosFiguren] = useState<KrahasimiIFigures | null>(null);
   const [preferencat, vendosPreferencat] = useState<Pick<Preferencat, 'tingulli' | 'dridhjet'> | null>(null);
-  const [ngjarja, vendosNgjarjen] = useState<(NgjarjaPerSkenen & { k: KrahasimiIFigures }) | null>(null);
+  const [ngjarja, vendosNgjarjen] = useState<NgjarjaMeFiguren | null>(null);
   const ngjarjaId = useRef(0);
   // What the reader has seen of the figure, known at once: a comparison that began before the preferences were written must not show it again.
   const ePara = useRef<FiguraEPare | null>(null);
@@ -234,12 +236,14 @@ function Guaska() {
     const lexo = async () => {
       const [g, p, librat, vazot, planet] = await Promise.all([depo.merrGjurmetELeximit(), depo.merrPreferencat(), depo.listoLibrat(), neBote ? depo.listoVazot() : [], neBote ? depo.listoPlanet() : []]);
       if (!gjalle) return;
-      // The book marked read most recently: its time is what a Kremtim compares.
+      const koha = new Date(), deriTani = koha.toISOString();
+      // The book marked read most recently: its time is what a Kremtim compares. A mark dated later than now (the clock was once ahead) is not it.
       let iFundit: LiberNeRaft | null = null;
-      for (const r of librat) if (r.liber.mbaruar && (!iFundit || r.liber.mbaruar > (iFundit.liber.mbaruar as string))) iFundit = r;
+      for (const r of librat) if (r.liber.mbaruar && r.liber.mbaruar <= deriTani && (!iFundit || r.liber.mbaruar > (iFundit.liber.mbaruar as string))) iFundit = r;
       if (p.figura === null) ePara.current = null; // never seen, or a copy was restored: the present is taken as seen
       const pare = ePara.current ?? p.figura;
-      const k = krahasoFiguren(pare, g, iFundit?.liber.mbaruar ?? null, new Date());
+      ePara.current = pare; // the part of an event that has not been shown yet keeps what was seen before it
+      const k = krahasoFiguren(pare, g, iFundit?.liber.mbaruar ?? null, koha);
       const n = k.ngjarja;
       vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
       vendosFiguren(k);
@@ -255,7 +259,7 @@ function Guaska() {
         ditaEKremtimit.current = ditaVendore(new Date());
         vendosPasKremtimit({ titulli: iFundit.liber.titulli, iRadhes: libriIRadhes(iFundit.liber.id, librat, vazot) });
       }
-      const bere = planet.flatMap((x) => (x.plan.kryer ? [{ kur: x.plan.kryer, teksti: x.plan.veprimi }] : [])).sort((a, b) => (a.kur < b.kur ? 1 : a.kur > b.kur ? -1 : 0));
+      const bere = planet.flatMap((x) => (x.plan.kryer && x.plan.kryer <= deriTani ? [{ kur: x.plan.kryer, teksti: x.plan.veprimi }] : [])).sort((a, b) => (a.kur < b.kur ? 1 : a.kur > b.kur ? -1 : 0));
       ngjarjaId.current += 1;
       vendosNgjarjen({ id: ngjarjaId.current, cfare: n, pas: k.pas, k, rreshti: rreshtiICastit(n, bere.slice(0, k.veprimeTeReja).map((x) => x.teksti)) });
     };
@@ -298,19 +302,16 @@ function Guaska() {
   const neBoteTani = vendi.ku === 'bota';
   const figuraPerSkenen = useMemo(() => (figura ? { ...figura.para, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
   // The figure shows the event: from now on it counts as seen, and the shell forgets it (a remounted figure must not show it again). A Kremtim that has
-  // not begun yet stays new, so a book opened in between does not lose it.
+  // not begun yet stays new, so a book opened in between does not lose it. The answer speaks of the event it was given (`n`), also when the figure
+  // was compared again before the page answered: that one is seen, and what is still new is asked once more.
   const ngjarjaRef = useRef(ngjarja);
   ngjarjaRef.current = ngjarja;
-  const eDhene = useRef<{ id: number; k: KrahasimiIFigures } | null>(null);
-  const ngjarjaULuajt = useCallback(({ id }: NgjarjaPerSkenen, gjithcka: boolean) => {
-    const tani = ngjarjaRef.current;
-    if (tani?.id === id) eDhene.current = { id, k: tani.k };
-    const k = eDhene.current?.id === id ? eDhene.current.k : null;
-    if (!k) return;
+  const ngjarjaULuajt = useCallback((n: NgjarjaPerSkenen, gjithcka: boolean) => {
+    const { id, k } = n as NgjarjaMeFiguren;
     shenoTePare(gjithcka ? k.tani : { ...k.tani, mbaruar: ePara.current?.mbaruar ?? null });
-    if (tani && tani.id !== id) { vendosZgjimin((z) => z + 1); return; } // compared again meanwhile, before this one was seen: compare once more
-    vendosNgjarjen(null);
     vendosFiguren({ ...k, para: k.pas, ngjarja: null });
+    if (ngjarjaRef.current && ngjarjaRef.current.id !== id) vendosZgjimin((z) => z + 1);
+    else vendosNgjarjen(null);
   }, [shenoTePare]);
 
   // While the first steps speak about it, the figure stands higher, whole above their panel; then it comes back down.

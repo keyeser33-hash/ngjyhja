@@ -19,7 +19,7 @@ let window: any;
 let document: Document;
 let localStorage: Storage;
 function faqeRe(): void {
-  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: 'https://bota.ngjyhja.invalid/', runScripts: 'outside-only' });
+  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: 'https://bota.ngjyhja.invalid/', runScripts: 'outside-only', pretendToBeVisual: true });
   window = dom.window;
   document = window.document;
   localStorage = window.localStorage;
@@ -301,6 +301,34 @@ describe('the bridge in a page', () => {
       merr({ ...NGJARJA, v: 'done', p: 'KZ' }); // back at the figure
       expect(luajtur()).toEqual(['ngjarja', 'ngjarja', 'kremtim']);
     }
+  });
+
+  test('the app is out of sight: no event begins there, and a Kremtim whose turn has come is called off and stays new', () => {
+    const fshihet = (v: boolean) => Object.defineProperty(document, 'hidden', { value: v, configurable: true });
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0 });
+    meDrite();
+    fshihet(true);
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+    jest.advanceTimersByTime(5000);
+    expect([ndrysh(), luajtur()]).toEqual([[], []]);
+    fshihet(false);
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'done', p: 'KZ' });
+    jest.advanceTimersByTime(HAPI_I_PIKAVE_MS + 100);
+    fshihet(true);
+    jest.advanceTimersByTime(30000);
+    expect(luajtur()).toEqual(['ngjarja']);
+    expect(ndrysh()).toEqual(['pika Z', 'today']);
+    fshihet(false);
+    merr({ ...NGJARJA, v: 'done', p: 'KZ' });
+    expect(luajtur()).toEqual(['ngjarja', 'ngjarja', 'kremtim']);
+  });
+
+  test('two places with the same number of drops: when the other one takes the lead the body is drawn again, though the numbers are the same', () => {
+    nisMe({}, true, { pikat: ['koka', 'koka', 'zemra', 'zemra'], baza: 'qetesi', damare: 0 });
+    merr({ ...NGJARJA, bien: 'z', avull: true, v: 'idea', p: 'ZZKK' });
+    jest.advanceTimersByTime(BIE_MS + (SEKONDA_FRYMEZIMI + 2) * 1000);
+    expect(llojet('rinis')).toHaveLength(1);
+    expect(vendetTani()).toBe('ZZKK');
   });
 
   test('the drop of a done action does not end a Kremtim that is still on', () => {

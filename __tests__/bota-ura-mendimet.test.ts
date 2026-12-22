@@ -26,7 +26,7 @@ let sceneTag: number[] = [];
 let escCount = 0;
 
 function faqeRe(): void {
-  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: BAZA_URL, runScripts: 'outside-only' });
+  const dom = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { url: BAZA_URL, runScripts: 'outside-only', pretendToBeVisual: true });
   window = dom.window;
   document = window.document;
   localStorage = window.localStorage;
@@ -910,6 +910,31 @@ describe('a drop falls from the light into the crown', () => {
     expect(pikat()).toHaveLength(0);
     tick(1000);
     expect((JSON.parse(localStorage.getItem(CELESAT.idete)!) as { r: string }[]).map((x) => x.r)).toEqual(['K', 'B']);
+  });
+
+  test('while a finger turns the figure the drops wait, and fall one after the other when it has left; a place that opens meanwhile keeps the event new', () => {
+    pret();
+    vendosRrethin();
+    tick(100);
+    const NGJ: MesazhPerSkenen = { t: 'ngjarja', bien: [{ vendi: 'barku', mbetet: false }, { vendi: 'koka', mbetet: false }], avull: false, ari: false, castja: null, pas: { pikat: ['koka'], baza: 'qetesi', damare: 0 } };
+    punter('pointerdown', 200, 400, 1000); punter('pointermove', 260, 405, 1010);
+    dergoNgaApp(NGJ);
+    tick(3000);
+    expect([llojet('luan'), pikat().length]).toEqual([[], 0]);
+    dergoNgaApp({ t: 'perpara', aktiv: false, siper: 0, poshte: 0, shkalla: 1 });
+    punter('pointerup', 260, 405, 4000);
+    tick(3000);
+    expect(llojet('luan')).toEqual([]);
+    dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
+    tick(400);
+    dergoNgaApp(NGJ);
+    expect([llojet('luan').length, pikat().length]).toEqual([1, 1]);
+    punter('pointerdown', 200, 400, 9000); punter('pointermove', 260, 405, 9010);
+    tick(4000);
+    expect(pikat()).toHaveLength(0); // the second one waits
+    punter('pointerup', 260, 405, 13000);
+    tick(400);
+    expect(pikat()).toHaveLength(1);
   });
 
   test('it wears the colour of its place, falls, goes away and only then the scene hears of it', () => {

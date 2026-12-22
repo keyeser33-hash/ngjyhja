@@ -218,10 +218,13 @@ const LISTA_ES5 = String.raw`
     for (i = 0; i < p.length && te.length < MAKS; i++) { te.push({ t: MARKA, r: p.charAt(i), ura: 1 }); }
     return te;
   }
-  function numrat(a) {      // how many drops lie in each place, as text to compare
-    var c = { K: 0, Z: 0, B: 0, D: 0 }, i;
-    for (i = 0; i < a.length; i++) { if (a[i] && Object.prototype.hasOwnProperty.call(c, a[i].r)) { c[a[i].r]++; } }
-    return c.K + '|' + c.Z + '|' + c.B + '|' + c.D;
+  function numrat(a) {      // how many drops lie in each place, and which one reached the most first (the stone takes its colour), as text to compare
+    var c = { K: 0, Z: 0, B: 0, D: 0 }, kreu = '', i, r;
+    for (i = 0; i < a.length; i++) {
+      r = a[i] && a[i].r;
+      if (Object.prototype.hasOwnProperty.call(c, r)) { c[r]++; if (!kreu || c[r] > c[kreu]) { kreu = r; } }
+    }
+    return c.K + '|' + c.Z + '|' + c.B + '|' + c.D + '|' + kreu;
   }
   // An older version told the scene "away" in the scene's own key: the land would stay frozen after the figure has melted.
   function kaloGjendjen() {
@@ -295,8 +298,9 @@ const TRUPI_URES = String.raw`
   var vAktual = null, diagOn = false, rafId = 0, gabime = 0;
   var gati = false, rinisT = 0, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null;
   // An event is being shown: what the app says about the figure meanwhile waits for its end. A Kremtim that has not begun when a place comes over the
-  // figure is called off (nobody would see it): the app then still holds it as new. rinisPas: the figure must be drawn again after the moment.
-  var luan = false, ngjarja = null, kremtimT = 0, rinisPas = false, pritet = { boja: null, figura: null };
+  // figure, or that finds the app out of sight, is called off (nobody would see it): the app then still holds it as new. So is an event that has not
+  // begun (nisT: it waits for the finger that turns the figure). rinisPas: the figure must be drawn again after the moment.
+  var luan = false, ngjarja = null, kremtimT = 0, nisT = 0, rinisPas = false, pritet = { boja: null, figura: null };
   function dergo(m) {
     var s = JSON.stringify(m);
     try {
@@ -392,26 +396,38 @@ const TRUPI_URES = String.raw`
   // The event is over: the figure is what the app says it is. The scene has written the rest (its gold), the list goes back to the app's order. When
   // the drops that stayed do not bring the scene there (a full body drawn again in new proportions), it is drawn again after the moment.
   function perfundoNgjarjen(u) {
-    luan = false; ngjarja = null; window.__ngjyhjaUra.luan = false;
     if (u.bien) {
       var a = listaRuajtur(), b = listaMe(a, u.p);
       shkruaj(K.idete, JSON.stringify(b));
       if (numrat(a) !== numrat(b)) { rinisPas = true; }
     }
+    lirohu();
+  }
+  function lirohu() {
+    luan = false; ngjarja = null; window.__ngjyhjaUra.luan = false;
     var p = pritet; pritet = { boja: null, figura: null };
     if (p.figura) { merrFiguren(p.figura); }
     if (p.boja) { zbatoBojen(p.boja.p); }
     rinisPasCastit();
   }
   function luajNgjarjen(u) {
-    if (!gati || luan || rinisT) { return; }   // unanswered: the app shows it again when the page can
-    var i = 0, ari = u.ari && (Number(lexo(K.damare)) || 0) < u.damare, bien = String(u.bien || ''), ra = false;
+    if (!gati || luan || rinisT || document.hidden) { return; }   // unanswered: the app shows it again when the page can
+    var i = 0, pritje = 0, ari = u.ari && (Number(lexo(K.damare)) || 0) < u.damare, bien = String(u.bien || ''), ra = false;
     luan = true; ngjarja = u; window.__ngjyhjaUra.luan = true;
-    deshiru.baza = u.baza;
-    shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
-    dergo({ t: 'luan', cka: 'ngjarja' });
+    // While a finger turns the figure the light rests, and nothing could fall from it: the drops wait for it (but never for ever).
+    function neGisht() { return pritje < 100 && !!window.__ngjyhjaUra.zene && window.__ngjyhjaUra.zene(); }
+    function nis() {
+      nisT = 0;
+      if (neGisht()) { pritje++; nisT = setTimeout(nis, 200); return; }
+      deshiru.baza = u.baza;
+      shkruaj(K.baza, u.baza === 'away' ? 'away' : null);
+      dergo({ t: 'luan', cka: 'ngjarja' });
+      if (!bien && u.v === 'idea') { luajCastin('idea'); }
+      tjetra();
+    }
     function kremtimi() {
       kremtimT = 0;
+      if (document.hidden) { u.v = ''; perfundoNgjarjen(u); return; }
       luajCastin('done'); dergo({ t: 'luan', cka: 'kremtim' });
       perfundoNgjarjen(u);
     }
@@ -422,6 +438,7 @@ const TRUPI_URES = String.raw`
         else { kremtimi(); }
         return;
       }
+      if (neGisht()) { pritje++; setTimeout(tjetra, 200); return; }
       var k = bien.charAt(i), r = k.toUpperCase(), mbetet = k === r, meAr = ari && mbetet, bjer = function () {
         if (u.avull) { if (castjaT) { clearTimeout(castjaT); } castjaVlera = 'idea'; castjaT = setTimeout(perfundoCastin, (__FRYMEZIMI__ + 1) * 1000); }   // the scene times its own steam; the base must not cut it short
         leshoPiken(r, mbetet, u.avull, meAr);
@@ -432,10 +449,10 @@ const TRUPI_URES = String.raw`
       if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, __HAPI__); }
       else { bjer(); tjetra(); }
     }
-    if (!bien && u.v === 'idea') { luajCastin('idea'); }
-    tjetra();
+    nis();
   }
-  function ndalKremtimin() {
+  function ndalNgjarjen() {      // a place comes over the figure: what has not begun is called off
+    if (nisT) { clearTimeout(nisT); nisT = 0; lirohu(); return; }
     if (!ngjarja || ngjarja.v !== 'done') { return; }
     ngjarja.v = '';
     if (kremtimT) { clearTimeout(kremtimT); kremtimT = 0; perfundoNgjarjen(ngjarja); }
@@ -474,7 +491,7 @@ const TRUPI_URES = String.raw`
     else if (u.k === 'figura') { if (luan) { pritet.figura = u; } else { merrFiguren(u); } }
     else if (u.k === 'ngjarja') { luajNgjarjen(u); }
     else if (u.k === 'lite') { var vi = lexo(K.lehte) === '1'; shkruaj(K.lehte, u.v ? '1' : null); rinis(vi !== (u.v === true)); }
-    else if (u.k === 'perpara' && u.aktiv !== true) { ndalKremtimin(); if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); } }
+    else if (u.k === 'perpara' && u.aktiv !== true) { ndalNgjarjen(); if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); } }
     else if (window.__ngjyhjaUra.tjera) { window.__ngjyhjaUra.tjera(u); }   // the thoughts, the sky and the body (uraMendimet.ts)
   }
   window.__ngjyhjaUra = { merr: merr, dergo: dergo };

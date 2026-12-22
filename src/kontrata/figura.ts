@@ -72,8 +72,8 @@ export function figuraNgaLeximi(g: Pick<GjurmetELeximit, 'seancat' | 'idete'>, t
 }
 
 /** What the figure last showed, kept in the preferences (`Preferencat.figura`) so a moment plays once, also across app restarts.
- *  `veprime`, `kur` and `baza` came with 1.6.0. `kur`: when the figure was last in sight; `baza`: how it stood then. Missing (an older version
- *  wrote it), the counts say what is new, and the actions done so far count as seen. */
+ *  `veprime`, `kur` and `baza` came with 1.6.0. `kur`: when the figure was last in sight, never set back when the phone's clock is; `baza`: how it
+ *  stood then. Missing (an older version wrote it), the counts say what is new, and the actions done so far count as seen. */
 export interface FiguraEPare { ide: number; mbaruar: Kur | null; damare: number; veprime?: number; kur?: Kur; baza?: GjendjaBaze; }
 
 /** What is true now, to compare with FiguraEPare: all ideas caught, the latest "read" mark on the shelf, the seams, all actions done. */
@@ -120,18 +120,20 @@ const saPerVend = (p: readonly Vendi[]) => VENDET.map(({ vendi }) => p.filter((v
 /**
  * The figure now, the figure the reader last saw, and what happened in between (rules 48 and 104 to 107).
  * With nothing seen before (first run, or after an update) nothing plays: the present is simply taken as seen. Ideas or actions removed since are
- * no event either. What is new came after the figure was last in sight; when the phone's clock went back since, or an older version wrote what
- * was seen, the counts say how many are new. Something dated in the future is in the body at once and never falls again and again.
+ * no event either. What is new came after the figure was last in sight. The counts say how many are new when the time cannot: the phone's clock is
+ * behind that moment, an older version wrote what was seen, or there are more now than the times account for (the clock was some hours ahead).
+ * Something dated in the future is in the body at once and never falls again and again.
  */
 export function krahasoFiguren(pare: FiguraEPare | null, g: GjurmetELeximit, mbaruar: Kur | null, koha: Date): KrahasimiIFigures {
   const f = figuraNgaLeximi(g, koha), kur = koha.toISOString();
-  const tani: FiguraTani = { ide: g.idete.length, mbaruar, damare: f.damare, veprime: g.veprimet.length, kur, baza: f.baza };
+  const tani: FiguraTani = { ide: g.idete.length, mbaruar, damare: f.damare, veprime: g.veprimet.length, kur: pare?.kur && pare.kur > kur ? pare.kur : kur, baza: f.baza };
   const teReja = (kohet: readonly Kur[], sa: number | undefined): Set<number> => {
     if (!pare || sa === undefined) return new Set();
     const deriTani = kohet.map((k, i) => ({ k, i })).filter((x) => x.k <= kur); // oldest first
-    const nga = pare.kur;
-    if (nga !== undefined && nga <= kur) return new Set(deriTani.filter((x) => x.k > nga).map((x) => x.i));
-    return new Set(kohet.length > sa ? deriTani.slice(-(kohet.length - sa)).map((x) => x.i) : []);
+    const nga = pare.kur, sipasOres = nga !== undefined && nga <= kur ? deriTani.filter((x) => x.k > nga) : null;
+    const shtuar = (sipasOres ? deriTani.length : kohet.length) - sa; // by the clock, one dated in the future is not known to be new
+    if (sipasOres && sipasOres.length >= shtuar) return new Set(sipasOres.map((x) => x.i));
+    return new Set(shtuar > 0 ? deriTani.slice(-shtuar).map((x) => x.i) : []);
   };
   const ideReja = teReja(g.idete.map((i) => i.kur), pare?.ide), veprimeReja = teReja(g.veprimet, pare?.veprime);
   const te: (Pike & { eRe: boolean })[] = [

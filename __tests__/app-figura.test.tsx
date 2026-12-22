@@ -105,15 +105,17 @@ ueb('the shell and the figure together', () => {
   });
 
   test('back from the phone\'s home screen at the very moment of the event: it is shown once', async () => {
-    for (const ne of [1080, 1100, 1120, 1140]) {
+    for (const [ne, vonesa] of [[1080, 0], [1100, 0], [1120, 0], [1140, 0], [1092, 24], [1100, 60], [1100, 100], [1140, 24]]) { // `vonesa`: the page answers this much later
       const d = depo(ME_IDE);
       await ndiz(d); await gati();
-      let dhene = 0;
+      let dhene = 0, pergjigje = -1;
       for (let t = 0; t < 4000; t += 4) {
         await kalo(4);
         if (t === ne) await kthehu();
-        if (lloji('ngjarja').length > dhene) { dhene++; await thote({ t: 'luan', cka: 'ngjarja' }); }
+        if (lloji('ngjarja').length > dhene) { dhene++; pergjigje = t + vonesa; }
+        if (t === pergjigje) await thote({ t: 'luan', cka: 'ngjarja' });
       }
+      expect(d.gj.pref.figura.ide).toBe(2);
       expect([ne, dhene, lloji('boja').map((m) => m.pikat.length)]).toEqual([ne, 1, [1, 2]]); // and the old ink never comes back
       await act(async () => { rrenja.unmount(); });
     }
@@ -147,6 +149,37 @@ ueb('the shell and the figure together', () => {
     expect(mockDridhjet).toEqual(['kremtim']);
     expect(d.gj.pref.figura).toMatchObject({ ide: 2, mbaruar: LIBRI.liber.mbaruar });
     expect(lloji('ngjarja')).toHaveLength(2);
+  });
+
+  test('a place opened between the event and the page\'s answer: what the page has begun counts as seen', async () => {
+    const d = depo(ME_IDE);
+    await ndiz(d); await gati(); await kalo(1200);
+    await thote({ t: 'hap', cka: 'rruga' });
+    await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(200);
+    expect(d.gj.pref.figura.ide).toBe(2);
+    await act(async () => { mockVendet.rruga.onMbrapa(); }); await kalo(3000);
+    expect(lloji('ngjarja')).toHaveLength(1);
+  });
+
+  test('a read mark taken back before its Kremtim: the book celebrated weeks ago is not celebrated again', async () => {
+    const vjeter = { liber: { ...LIBRI.liber, id: 'L0', titulli: 'Libri i vjetër', mbaruar: '2026-12-01T08:00:00.000Z' }, pozicioni: null };
+    const d = depo({ ...ME_IDE, librat: [LIBRI, vjeter], pare: { ...PARE, mbaruar: vjeter.liber.mbaruar } });
+    await ndiz(d); await gati(); await kalo(1200);
+    expect(lloji('ngjarja')[0]).toMatchObject({ castja: 'kremtim' });
+    await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(100);
+    expect(d.gj.pref.figura).toMatchObject({ ide: 2, mbaruar: vjeter.liber.mbaruar });
+    d.gj.librat = [vjeter];
+    await thote({ t: 'hap', cka: 'rruga' }); await kalo(100);
+    await act(async () => { mockVendet.rruga.onMbrapa(); }); await kalo(3000);
+    expect(lloji('ngjarja')).toHaveLength(1);
+  });
+
+  test('an action once marked done with the clock ahead: the sky speaks of the one done now', async () => {
+    const gabim = '2027-03-01T08:00:00.000Z';
+    const d = depo({ ...ME_VEPRIM, veprimet: [...ME_VEPRIM.veprimet, gabim], planet: [{ plan: { kryer: gabim, veprimi: 'I vjetër' } }, ...ME_VEPRIM.planet], pare: { ...PARE, veprime: 1 } });
+    await ndiz(d); await gati(); await kalo(1200);
+    await thote({ t: 'luan', cka: 'ngjarja' });
+    expect(lloji('qielli').at(-1)?.fjalia).toMatchObject({ teksti: 'Ec 20 minuta' });
   });
 
   test('no 3D, or a figure that did not open: the words are said and shown in the list, and all of it counts as seen', async () => {

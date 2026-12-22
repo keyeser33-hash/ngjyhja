@@ -94,6 +94,16 @@ describe('krahasoFiguren', () => {
     const k = krahasoFiguren(paKur(new Date(2027, 5, 1).toISOString(), { ide: 1 }), g({ idete: [ide(21, 'koka'), ide(22, 'zemra')] }), null, TANI);
     expect(k.ngjarja?.bien).toEqual(mbet('zemra'));
   });
+  test('looked at while the clock was behind, then the clock is right again: nothing that was seen falls a second time', () => {
+    const mbajtur = paKur(dite(22, 11), { ide: 2 }), gj = g({ idete: [ide(21, 'koka'), ide(22, 'zemra')] });
+    const prapa = krahasoFiguren(mbajtur, gj, null, new Date(2026, 0, 1, 1, 0));
+    expect([prapa.ngjarja, prapa.tani.kur]).toEqual([null, dite(22, 11)]);
+    expect(krahasoFiguren(shenimiIPare(mbajtur, prapa.tani, true) ?? mbajtur, gj, null, TANI).ngjarja).toBeNull();
+  });
+  test('looked at while the clock was an hour ahead: an idea caught before that hour still falls after it', () => {
+    const k = krahasoFiguren(paKur(dite(22, 11), { ide: 1 }), g({ idete: [ide(21, 'koka'), ide(22, 'barku', 10)] }), null, TANI);
+    expect(k.ngjarja?.bien).toEqual(mbet('barku'));
+  });
 
   describe('ice before the drop', () => {
     const kthim = (o: Partial<GjurmetELeximit> = {}): GjurmetELeximit => ({ seancat: [dite(10), dite(22, 8)], idete: [ide(10, 'koka'), ide(22, 'barku', 11)], veprimet: [], ...o });

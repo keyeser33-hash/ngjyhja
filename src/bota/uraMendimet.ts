@@ -319,6 +319,8 @@ const TRUPI_MENDIMEVE = String.raw`
     dita = { pjesa: u.pjesa, nga: nga >= 0 && nga <= 1 ? nga : 0, sot: u.sot, etiketa: u.etiketa };
     vendosDiten();
   }
+  // A finger is turning the figure, so the light is not there for the moment: a drop waits for it.
+  U.zene = function () { return perpara && !pa3d && !reduktuar() && ((!!gisht && gisht.l > 9) || (ka(drita, 'ngj-fsheh') && !hapur())); };
   // One drop from the light into the crown; pasi is called when it gets there. false: nothing falls and pasi is not called, because the light does not
   // stand there (a place over the figure, the thoughts out) or no motion is wanted.
   U.pika = function (r, pasi) {
