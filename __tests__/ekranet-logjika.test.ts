@@ -1,7 +1,6 @@
 import {
   MESAZHET,
   NGJYRAT_E_SHISHEVE,
-  TEKSTET_E_VENDEVE,
   konfirmimiIHeqjes,
   gjeresiaECelules,
   kolonatERafit,
@@ -10,7 +9,6 @@ import {
   ngjyraEShishes,
   permasatEShishes,
   perqindjaPerKarten,
-  perqindjaTekst,
   pjesaELexuar,
 } from '../src/ekranet/logjika';
 import { NGJYRA } from '../src/kontrata/tema';
@@ -21,22 +19,6 @@ function poz(perqind: number): Pozicioni {
 }
 
 describe('percent text', () => {
-  test('"38%" for a book that was opened at 38%', () => {
-    expect(perqindjaTekst(poz(0.38))).toBe('38%');
-  });
-
-  test('"pa nisur" for a book never opened', () => {
-    expect(perqindjaTekst(null)).toBe('pa nisur');
-  });
-
-  test('NaN counts as 0 and reads "0%"', () => {
-    expect(perqindjaTekst(poz(Number.NaN))).toBe('0%');
-  });
-
-  test('above 1 reads "100%"', () => {
-    expect(perqindjaTekst(poz(1.4))).toBe('100%');
-  });
-
   test('the card text is a whole percent, and 0 when there is no position', () => {
     expect(perqindjaPerKarten(poz(0.38))).toBe('38%');
     expect(perqindjaPerKarten(null)).toBe('0%');
@@ -120,11 +102,6 @@ describe('ngjyraEShishes (colour cycle)', () => {
 });
 
 describe('texts of the places and the messages', () => {
-  test('every place has its own sentence', () => {
-    expect(Object.keys(TEKSTET_E_VENDEVE).sort()).toEqual(['rruga', 'sot', 'thesari']);
-    for (const t of Object.values(TEKSTET_E_VENDEVE)) expect(t.length).toBeGreaterThan(0);
-  });
-
   test('the removal confirmation names the book and says the original file is kept and the caught sentences stay', () => {
     expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.');
     expect(konfirmimiIHeqjes('Libri im', true)).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar. Vendi i tij në plan mbetet.');
@@ -136,15 +113,19 @@ describe('texts of the places and the messages', () => {
 });
 
 describe('kolonatERafit (shelf columns)', () => {
-  test('two columns up to and including 480 px', () => {
-    expect(kolonatERafit(320)).toBe(2);
-    expect(kolonatERafit(360)).toBe(2);
-    expect(kolonatERafit(480)).toBe(2);
+  test('three columns on a phone', () => {
+    for (const w of [350, 360, 393, 430, 560]) expect(kolonatERafit(w)).toBe(3);
   });
-
-  test('three columns above 480 px', () => {
-    expect(kolonatERafit(481)).toBe(3);
-    expect(kolonatERafit(768)).toBe(3);
+  test('two on a very narrow phone, four on a tablet', () => {
+    expect(kolonatERafit(320)).toBe(2);
+    expect(kolonatERafit(349)).toBe(2);
+    expect(kolonatERafit(561)).toBe(4);
+    expect(kolonatERafit(768)).toBe(4);
+  });
+  test('large text takes two columns, so titles keep their room', () => {
+    expect(kolonatERafit(393, 1.3)).toBe(3);
+    expect(kolonatERafit(393, 1.31)).toBe(2);
+    expect(kolonatERafit(768, 2)).toBe(2);
   });
 });
 

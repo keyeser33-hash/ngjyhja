@@ -6,7 +6,7 @@ import {
   type CilesimetLeximit, type TemaLeximit,
 } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, VENDET, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
-import { HAPESIRA, NGJYRA, RREZE } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, RREZE } from '../kontrata/tema';
 
 // The shared sentences live in src/kontrata/ndihmese.ts; they stay importable from here under the same names.
 export { GABIM_JO_LIBER, GABIM_SHUME_I_MADH };
@@ -424,7 +424,7 @@ export function vendiIPilules(p: { kuti: KutiaEZgjedhjes | null | undefined; gje
 
 /** Colour of a place for the highlight and the edge of a card. */
 export function ngjyraEVendit(v: Vendi): string {
-  return NGJYRA[v] ?? NGJYRA.boje;
+  return NGJYRA_E_VENDIT[v] ?? NGJYRA.boje;
 }
 
 /** The highlights the page should show: one per idea that has a CFI (EPUB ideas), in the colour of its place. Anything else is left out. */
@@ -544,12 +544,16 @@ export function ndertoSeancen(p: { id: string; liberId: string; filloi: number; 
   };
 }
 
-/** Texts of the closing card. "18 min" (never under a minute here), "34% → 41%" (PDF with known pages: "f. 12 → f. 20"), "2 ide" or null. */
+/** Texts of the closing card. "18 min" (never under a minute here), "nga 34% në 41%" (PDF with known pages: "nga f. 12 në f. 20";
+ *  the place alone when it did not move), "2 ide" or null. */
 export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | null; udhetimi: UdhetimiISeances; ide: number }): { koha: string; rruga: string; ide: string | null } {
   const u = p.udhetimi;
   const nga = u.nga ?? 0, deri = u.deri ?? nga;
   const meFaqe = p.lloji === 'pdf' && u.ngaFaqja !== null && (u.deriFaqja ?? u.ngaFaqja) !== null;
-  const rruga = meFaqe ? `f. ${u.ngaFaqja} → f. ${u.deriFaqja ?? u.ngaFaqja}` : `${Math.round(kufizo01(nga) * 100)}% → ${Math.round(kufizo01(deri) * 100)}%`;
+  const [prej, tek] = meFaqe
+    ? [`f. ${u.ngaFaqja}`, `f. ${u.deriFaqja ?? u.ngaFaqja}`]
+    : [`${Math.round(kufizo01(nga) * 100)}%`, `${Math.round(kufizo01(deri) * 100)}%`];
+  const rruga = prej === tek ? tek : `nga ${prej} në ${tek}`;
   return { koha: `${Math.max(1, Math.floor(p.sekonda / 60))} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };
 }
 

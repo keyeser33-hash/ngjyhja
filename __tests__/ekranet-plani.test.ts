@@ -31,16 +31,16 @@ describe('gjendja dhe etiketat e vazos', () => {
   it('radhë, lexim, lexuar nga libri dhe pozicioni', () => {
     const h = hartaELibrave([liber('a', { perqind: 0.38 }), liber('b', { mbaruar: '2026-12-04T09:00:00.000Z', perqind: 1 }), liber('c')]);
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'a'), h))).toBe('Në lexim · 38%');
-    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'b'), h))).toBe(`E lexuar · ${d(2026, 12, 4, 9).getDate()} dhj`);
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'b'), h))).toBe(`I lexuar · ${d(2026, 12, 4, 9).getDate()} dhj`);
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'c'), h))).toBe('Në radhë');
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', null), h))).toBe('Në radhë');
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'zzz'), h))).toBe('Në radhë');
   });
-  it('libri i hequr nga rafti mbetet "E lexuar" nga kopja në vazo; libri në raft vendos vetë', () => {
+  it('libri i hequr nga rafti mbetet "I lexuar" nga kopja në vazo; libri në raft vendos vetë', () => {
     const h = hartaELibrave([liber('a', { perqind: 0.4 })]);
     const e = d(2026, 12, 4).toISOString();
-    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', null, { mbaruar: e }), h))).toBe('E lexuar · 4 dhj');
-    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'zzz', { mbaruar: e }), h))).toBe('E lexuar · 4 dhj');
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', null, { mbaruar: e }), h))).toBe('I lexuar · 4 dhj');
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'zzz', { mbaruar: e }), h))).toBe('I lexuar · 4 dhj');
     // The book is on the shelf: its own mark rules, the pot's copy is ignored.
     expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'a', { mbaruar: e }), h))).toBe('Në lexim · 40%');
   });
@@ -50,9 +50,9 @@ describe('gjendja dhe etiketat e vazos', () => {
     expect(tekstiIGjendjes({ lloji: 'lexim', perqind: 1 })).toBe('Në lexim · 100%');
     expect(tekstiIGjendjes({ lloji: 'lexim', perqind: 0 })).toBe('Në lexim · 0%');
   });
-  it('"E lexuar" ka datën vendore në shqip', () => {
+  it('"I lexuar" ka datën vendore në shqip', () => {
     const h = hartaELibrave([liber('b', { mbaruar: d(2026, 12, 4).toISOString() })]);
-    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'b'), h))).toBe('E lexuar · 4 dhj');
+    expect(tekstiIGjendjes(gjendjaEVazos(vazo('mendja', 'qetesia', 'b'), h))).toBe('I lexuar · 4 dhj');
   });
   it('sugjeron mbarimin vetëm nga 95% dhe jo për të lexuarin', () => {
     expect(sugjeroMbarimin({ lloji: 'lexim', perqind: 0.94 })).toBe(false);

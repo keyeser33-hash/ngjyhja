@@ -1,4 +1,4 @@
-# Kontrata (fazat 1–10)
+# Kontrata (fazat 1–10 dhe lustrimi)
 
 Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vetëm nga orkestruesi.
 
@@ -7,7 +7,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 | Dosja | Pronari | Çfarë mban |
 |---|---|---|
 | `App.tsx`, `index.ts`, `app.json`, `metro.config.js`, `package.json` | orkestruesi | Hyrja, rregullimet, varësitë. Agjentët nuk instalojnë paketa; i kërkojnë te orkestruesi. |
-| `src/kontrata/` | orkestruesi | Llojet e përbashkëta: mesazhet me skenën, modeli i të dhënave. |
+| `src/kontrata/` | orkestruesi | Llojet e përbashkëta: mesazhet me skenën, modeli i të dhënave. Që nga lustrimi edhe `pamja/`: pjesët nga të cilat ndërtohet çdo ekran. |
 | `src/bota/` | `ekranet` | Skena 3D brenda aplikacionit, ura e mesazheve, rreshti i diagnostikës. |
 | `src/lexuesi/` | `lexuesi` | Hapja e PDF dhe EPUB, kalimi i faqeve, zgjedhja e një fjalie. |
 | `src/te-dhenat/` | `te-dhenat` | Bosh në fazën 0. |
@@ -185,7 +185,7 @@ Rregulla shtesë të fazës 6:
 
 36. Një libër zë një vend të vetëm në plan. Vendosja e tij diku tjetër e zhvendos, nuk e dyfishon.
 37. Heqja e një libri nga rafti nuk heq vazon; heqja e një vazoje nuk heq librin. Vazoja mban edhe kopjen e "e lexuar" (`Vazo.mbaruar`), që rregullimi i raftit të mos fshijë historinë.
-38. "E lexuar" e thotë vetëm lexuesi (`shenoTeLexuar`); app-i vetëm e sugjeron mbi 95%.
+38. "I lexuar" e thotë vetëm lexuesi (`shenoTeLexuar`); app-i vetëm e sugjeron mbi 95%.
 39. Rekomandimet thonë gjithmonë pse ("12 ide nga Mendja"); ftesat për një fushë të lënë nuk qortojnë.
 40. Numrat e historisë dalin nga seancat e ruajtura dhe ditët vendore (rregulli 24); asnjë numër nuk shpiket ose rrumbullakoset lart.
 
@@ -262,7 +262,7 @@ Rregullat:
 52. Vendet vijnë nga ana e tyre (App); fletët ngjiten me `useHyrja('poshte')`; me lëvizje të reduktuar asgjë nuk lëviz.
 53. Teksti ndjek shkallën e telefonit; vetëm hapësirat e fiksuara kufizohen me `SHKALLA_MAKS`; rreshtat thyhen, asgjë nuk pritet; lartësitë e rreshtave me tekst janë `minHeight`.
 54. Shkronjat serif vijnë vetëm nga `SHKRONJA` (pa `fontWeight`/`fontStyle` mbi to); faqet EPUB përdorin Literata të futur në faqe, pa rrjet.
-55. Një vend bosh tregon `Bosh`: figura, një rresht i ngrohtë, të shumtën një rrugë përpara; kurrë faj.
+55. Një vend bosh tregon `Bosh`: figura (ose pamja e vet e vendit, `pamja`: Biblioteka tregon një shishe bosh mbi raft), një rresht i ngrohtë, një rrugë kryesore përpara; vetëm Biblioteka ka edhe një të dytë, të qetë (`tjetri`: librat falas). Kurrë faj.
 56. Faqja e leximit dërgon `gati` për një EPUB vetëm pasi shkronjat e kornizës kanë ardhur dhe vendi i ruajtur është treguar sërish (mësimi 71). Vetëm kthimi i faqes dhe kërcimi (`shko`) janë lëvizje; para tyre çdo `pozicioni` është `fillestar`.
 
 ## Faza 10: Shpejtësia dhe qëndrueshmëria
@@ -277,3 +277,28 @@ Burimi: plani "Ngjyhja: plani deri te aplikacioni i përsosur", faza 10 (matje n
 Rregullat:
 57. Matjet mbahen vetëm në kujtesë, për nisjen e tanishme; asgjë nuk ruhet dhe asgjë nuk dërgohet jashtë telefonit.
 58. Koha e figurës është vetëm e skenës së parë; nëse ajo ndërpritet para `gati`, nuk tregohet (një skenë e mëvonshme do numëronte kohën e kaluar gjetiu).
+
+## Lustrimi i ekraneve (22 dhjetor 2026, versioni 1.4.0)
+Dizajni: `docs/DIZAJNI-lustrimi.md` (drejtimi B, "Rafti në qendër"). Vetëm pamja dhe fjalët; të dhënat, ura me skenën dhe rrjedha e leximit nuk ndryshuan.
+
+| Pronari | Çfarë |
+|---|---|
+| orkestruesi | `src/kontrata/pamja/` (i ri: `ikonat.tsx`, `pjeset.tsx`, `index.ts`), `src/kontrata/tema.ts` (`ndarese`, `shteg`, `madhesi.p`, `PERMBAJTJA_MAKS`, `NGJYRA_E_VENDIT`), `App.tsx` (`diag`, pritja e raftit) |
+| ekranet | çdo ekran te `src/ekranet`; `RreshtiILibrit.tsx` dhe `logjikaEVendeve.ts` të reja; `EkraniVendi.tsx` dhe `FletaHyrese.tsx` u hoqën (s'përdoreshin më); `src/bota/EkraniBota.tsx` merr ikonat nga kompleti |
+| lexuesi | kontrollet, paneli "Aa", lista e ideve, shënimi dhe mbyllja e seancës |
+
+Ndryshime te eksportet:
+- `EkraniBota` merr `diag: boolean`; `EkraniCilesimet` merr `diag: boolean` dhe `onDiag: (v: boolean) => void`. Butoni "Diagnostika" nuk është më mbi figurë.
+- `src/ekranet/index.ts` nuk eksporton më `EkraniVendi`.
+
+Rregullat:
+59. Ekranet ndërtohen nga `src/kontrata/pamja/`. Një ekran mban vetëm renditjen e vet: asnjë buton, cipë, fletë apo rresht cilësimi me stil të vetin. Një pjesë e re hyn te kompleti kur e duan dy dosje; brenda një dosjeje rri si skedar i saj. Lexuesi ka të vetat për shiritat mbi faqe dhe për gjendjet e hapjes (marrin ngjyrat e temës së leximit), dhe fletët e tij (`HyrjaPoshte`), ku kreu i listës së ideve rri i ngulur.
+60. Një buton `kryesor` (krem) për pamje. `horizont` është vetëm për "sot", afatet dhe ecurinë; `rrezik` vetëm për heqje, gjithmonë me një hap konfirmimi.
+61. Ikonat vijnë vetëm nga `Ikona`. Asnjë shenjë teksti si ikonë (‹ › × … ✓ + −), asnjë emoji.
+62. Vendi i një ideje tregohet me `PikaEBojes` dhe me emrin pranë; ngjyra vetëm nuk mjafton.
+63. Hapja e një vendi tregon `Pritja` (blloqe të qeta pas 160 ms), jo rrotë. Rrota mbetet vetëm për punë pa matje që nisi përdoruesi. Çdo gabim hapjeje është `Gabimi`: një fjali dhe "Provo përsëri" (lexuesi e tregon me ngjyrat e faqes). Kur dy pjesë të një ekrani dështojnë bashkë, thuhet një herë.
+64. Titujt e pjesëve janë serif (`Seksion`). Etiketat me shkronja të mëdha (`SHKRONJA.etikete`) janë vetëm mbi figurë.
+65. Matjet mbi figurë ndizen te Cilësimet → "Për provën" dhe janë të fikura në çdo nisje.
+66. Një mesazh dështimi rri aty ku syri është: nën kreun e vendit, jo në fillim të një liste që rrëshqet; në një fletë me shumë zgjedhje te `fundi` i `Fleta`-s, që nuk rrëshqet.
+67. Zgjedhja te `Cipa` tregohet me tonim dhe kufi, jo me krem: kremi është vetëm butoni i vetëm kryesor.
+68. Një rresht që shtypet i thotë lexuesit të ekranit gjithçka që tregon (`titulli`, `nentitulli`, `vlera`), përveç kur `etiketa` e thotë më mirë. Kur pas tij është një çelës me të njëjtin emër, merr `emriTeKontrolli`.

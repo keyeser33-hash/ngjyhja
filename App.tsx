@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, AppState, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { shenoButonat } from './src/kontrata/matjet';
@@ -14,7 +14,8 @@ import { figuraNgaLeximi, libriIRadhes, ngjarjetEFigures } from './src/kontrata/
 import type { Castja, FiguraTani, GjendjaBaze } from './src/kontrata/figura';
 import { eshtePaSkedar } from './src/kontrata/kopja';
 import { bojaNgaIdete } from './src/kontrata/ndihmese';
-import { HAPESIRA, KALIMI, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from './src/kontrata/tema';
+import { ButonIkone, Gabimi, Pritja, faqja } from './src/kontrata/pamja';
+import { HAPESIRA, KALIMI, NGJYRA } from './src/kontrata/tema';
 import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
 import { SHKRONJAT } from './src/kontrata/shkronjat';
 import { EkraniBota } from './src/bota';
@@ -106,6 +107,8 @@ export default function App() {
   // The present for the event waiting to play: stored as seen only once the figure has played it (rule 48).
   const ngjarjaPritese = useRef<{ id: number; tani: FiguraTani } | null>(null);
   const [pasKremtimit, vendosPasKremtimit] = useState<{ titulli: string; iRadhes: { liberId: Id; titulli: string } | null } | null>(null);
+  // The frame line for a phone test, switched on in the settings; off at every start.
+  const [diag, vendosDiag] = useState(false);
   // The stone as the scene names it ("Guri yt" in Sot); the scene tells it after every start.
   const [guri, vendosGurin] = useState<{ emri: string; pershkrimi: string } | null>(null);
   // Bumped when the app comes back to the front: a day may have passed (the figure's ice, today's reviews).
@@ -306,7 +309,7 @@ export default function App() {
   else if (vendi.ku === 'plani' && rafti) ekrani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'fusha' && rafti) ekrani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'historia') ekrani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'cilesimet') ekrani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} onHapatEPare={rihapHapat} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'cilesimet') ekrani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} onHapatEPare={rihapHapat} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'lexim') ekrani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
   const neBote = vendi.ku === 'bota';
   const celesiIVendit = vendi.ku === 'fusha' ? `fusha|${vendi.fusha}` : vendi.ku === 'lexim' ? `lexim|${vendi.liberId}` : vendi.ku;
@@ -323,7 +326,7 @@ export default function App() {
           <Animated.View style={[neBote ? s.plot : s.fshehur, { opacity: dukjaEFigures }]} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
             <EkraniBota
               vazhdo={vazhdo} kaLibra={kaLibra} boja={boja} sotPret={sotPret} aktiv={neBote}
-              figura={figuraPerSkenen} ngjarja={ngjarja} pasKremtimit={pasKremtimit} dridhjet={preferencat?.dridhjet ?? true} onGuri={vendosGurin} onNgjarja={ngjarjaULuajt}
+              figura={figuraPerSkenen} ngjarja={ngjarja} pasKremtimit={pasKremtimit} dridhjet={preferencat?.dridhjet ?? true} diag={diag} onGuri={vendosGurin} onNgjarja={ngjarjaULuajt}
               onShko={shko} onVazhdo={vazhdoLibrin} onCilesimet={hapCilesimet}
             />
           </Animated.View>
@@ -339,22 +342,15 @@ export default function App() {
   );
 }
 
-/** Shown instead of a place that needs the store while the store is opening or has failed. The figure never waits for it. */
+/** Shown instead of a place that needs the store while the store is opening or has failed: the way back stays where every place has it.
+ *  The figure never waits for it. */
 function PritjaERaftit({ gjendja, onProvo, onMbrapa }: { gjendja: GjendjaDepos; onProvo: () => void; onMbrapa: () => void }) {
   return (
-    <View style={s.pritja}>
-      {gjendja.faza === 'gabim' ? (
-        <>
-          <Text style={s.tekst} accessibilityRole="alert">{gjendja.mesazhi}</Text>
-          <Pressable style={({ pressed }) => [s.buton, pressed && SHTYPUR]} onPress={onProvo} accessibilityRole="button"><Text style={s.butonTekst}>Provo përsëri</Text></Pressable>
-        </>
-      ) : (
-        <>
-          <ActivityIndicator color={NGJYRA.vije} />
-          <Text style={s.tekst}>Po hapet rafti…</Text>
-        </>
-      )}
-      <Pressable style={({ pressed }) => [s.butonIDyte, pressed && SHTYPUR]} onPress={onMbrapa} accessibilityRole="button"><Text style={s.tekst}>Kthehu</Text></Pressable>
+    <View style={faqja.ekrani}>
+      <View style={s.kreu}><ButonIkone ikona="mbrapa" etiketa="Kthehu te figura" onPress={onMbrapa} /></View>
+      {gjendja.faza === 'gabim'
+        ? <Gabimi tekst={gjendja.mesazhi} onProvo={onProvo} neQender />
+        : <View style={faqja.permbajtja}><Pritja etiketa="Po hapet rafti…" /></View>}
     </View>
   );
 }
@@ -363,9 +359,5 @@ const s = StyleSheet.create({
   rrenja: { flex: 1, backgroundColor: NGJYRA.nate },
   plot: { flex: 1 },
   fshehur: { display: 'none' },
-  pritja: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
-  tekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, textAlign: 'center' },
-  buton: { minHeight: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.m, backgroundColor: NGJYRA.vije, alignItems: 'center', justifyContent: 'center' },
-  butonTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
-  butonIDyte: { minHeight: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, alignItems: 'center', justifyContent: 'center' },
+  kreu: { paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s },
 });

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
-import { ActivityIndicator, Animated, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { Id, Pozicioni } from '../kontrata/modeli';
 import { CILESIMET_BAZE, GJATESIA_MAKS_SHENIMIT, GabimDepoje, type CilesimetLeximit, type Depo, type IdeNeThesar, type TemaLeximit } from '../kontrata/depo';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import type { Vendi } from '../kontrata/mesazhet';
-import { GABIM_JO_LIBER, ditaVendore } from '../kontrata/ndihmese';
+import { GABIM_JO_LIBER, VENDET, ditaVendore } from '../kontrata/ndihmese';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar } from '../kontrata/levizja';
 import { shenoLibrin } from '../kontrata/matjet';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { ButonIkone, Butoni, Cifti, Ikona, Njoftimi as Lajmerimi, PikaEBojes, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { dridh } from '../kontrata/dridhja';
 import { Host } from './Host';
 import { NjoftimiIKapjes, PilulaEKapjes } from './Kapja';
@@ -453,7 +454,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     const sekonda = se ? sekondatAktive(se.ak, tani) : 0;
     if (se && sekonda >= SEANCA_KARTA_MIN_SEKONDA) {
       se.ak = sfond(se.ak, tani); // time stops while the card is open
-      ruajSeancen(true); // saved once, when the card appears; "Kthehu" does not save again
+      ruajSeancen(true); // saved once, when the card appears; "Mbyll librin" does not save again
       setPaneliHapur(false); setIdeteHapur(false); setShenimiId(null);
       setKarta(tekstetESeances({ sekonda, lloji: llojiRef.current, udhetimi: udhetimi.current, ide: ideNeSeance.current }));
       return;
@@ -469,7 +470,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
 
   // ---- look of the chrome
   const n = ngjyratETemes(cil.tema);
-  const st = useMemo(() => stilet(n), [n]);
+  const st = useMemo(() => stilet(n, cil.tema), [n, cil.tema]);
   const gati = faza === 'gati';
   const vendi = vendiPerShirit(poz);
   const llojiAktual: LlojiSkedarit = lloji ?? 'epub';
@@ -488,11 +489,11 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         </View>
         {idete.length > 0 && (
           <Pressable accessibilityRole="button" accessibilityLabel={`Idetë e këtij libri: ${tekstiNumritTeIdeve(idete.length)}`} testID="btn-idete"
-            onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
+            onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={({ pressed }) => [st.butoniQete, pressed && SHTYPUR]}>
             <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>{tekstiNumritTeIdeve(idete.length)}</Text>
           </Pressable>
         )}
-        <Pressable accessibilityRole="button" accessibilityLabel="Mbaro leximin" testID="btn-mbaro" onPress={mbaro} style={({ pressed }) => [st.butoni, pressed && SHTYPUR]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Mbaro leximin" testID="btn-mbaro" onPress={mbaro} style={({ pressed }) => [st.butoniDytesor, pressed && SHTYPUR]}>
           <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Mbaro</Text>
         </Pressable>
       </View>
@@ -503,7 +504,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         )}
         {faza === 'ngarkim' && (
           <View style={st.mbulese} testID="gjendje-ngarkim">
-            <ActivityIndicator size="large" color={n.teksti} accessibilityElementsHidden importantForAccessibility="no" />
+            {/* a still page while the book opens: lines of text to come, no spinner */}
+            <View style={st.flete} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {RRESHTAT_E_PRITJES.map((w, i) => <View key={i} style={[st.vijaEPritjes, { width: w }]} />)}
+            </View>
             <Text style={st.mesazhi} accessibilityLiveRegion="polite">Po hapet libri…</Text>
           </View>
         )}
@@ -524,7 +528,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
                   <Text style={st.tekstKryesor}>Provo përsëri</Text>
                 </Pressable>
               )}
-              <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={({ pressed }) => [mundetProvohet(gabimi ?? '') ? st.butoni : st.butoniKryesor, pressed && SHTYPUR]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu" onPress={onMbyll} style={({ pressed }) => [mundetProvohet(gabimi ?? '') ? st.butoniDytesor : st.butoniKryesor, pressed && SHTYPUR]}>
                 <Text style={mundetProvohet(gabimi ?? '') ? st.tekstButoni : st.tekstKryesor}>Kthehu</Text>
               </Pressable>
             </View>
@@ -543,20 +547,23 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
 
         {gati && paneliHapur && (
           <HyrjaPoshte style={st.paneli} testID="paneli-pamjes">
-            <View style={st.rreshtiPanelit}>
-              <Pressable accessibilityRole="button" accessibilityLabel={llojiAktual === 'pdf' ? 'Zvogëlo faqen' : 'Zvogëlo shkronjat'} testID="btn-zvogelo"
-                accessibilityState={{ disabled: madh <= kuf.min }} disabled={madh <= kuf.min} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, -1))}
-                style={({ pressed }) => [st.butoniKatror, madh <= kuf.min && st.joAktiv, pressed && SHTYPUR]}><Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>A−</Text></Pressable>
-              <Text style={st.vlera} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLiveRegion="polite" testID="vlera-madhesise">{tekstiMadhesise(llojiAktual, cil)}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel={llojiAktual === 'pdf' ? 'Zmadho faqen' : 'Zmadho shkronjat'} testID="btn-zmadho"
-                accessibilityState={{ disabled: madh >= kuf.max }} disabled={madh >= kuf.max} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, 1))}
-                style={({ pressed }) => [st.butoniKatror, madh >= kuf.max && st.joAktiv, pressed && SHTYPUR]}><Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>A+</Text></Pressable>
-            </View>
-            <View style={st.rreshtiPanelit}>
-              {TEMAT.map((t) => (
-                <TemaButon key={t.tema} tema={t.tema} emri={t.emri} aktive={cil.tema === t.tema} onZgjidh={() => ndrysho({ tema: t.tema })} stilet={st} />
-              ))}
-            </View>
+            <ScrollView style={st.lista} contentContainerStyle={st.paneliPerbrenda} bounces={false}>
+              <View style={st.temat}>
+                {TEMAT.map((t) => (
+                  <TemaButon key={t.tema} tema={t.tema} emri={t.emri} aktive={cil.tema === t.tema} onZgjidh={() => ndrysho({ tema: t.tema })} />
+                ))}
+              </View>
+              <View style={st.rreshtiMadhesise}>
+                <Text style={st.emriRreshtit}>{llojiAktual === 'pdf' ? 'Zmadhimi' : 'Madhësia'}</Text>
+                <View style={st.hapat}>
+                  <ButonIkone ikona="minus" etiketa={llojiAktual === 'pdf' ? 'Zvogëlo faqen' : 'Zvogëlo shkronjat'} testID="btn-zvogelo" stili={st.disku}
+                    caktivizuar={madh <= kuf.min} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, -1))} />
+                  <Text style={st.vlera} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLiveRegion="polite" testID="vlera-madhesise">{tekstiMadhesise(llojiAktual, cil)}</Text>
+                  <ButonIkone ikona="plus" etiketa={llojiAktual === 'pdf' ? 'Zmadho faqen' : 'Zmadho shkronjat'} testID="btn-zmadho" stili={st.disku}
+                    caktivizuar={madh >= kuf.max} onPress={() => ndrysho(ndryshimiMadhesise(llojiAktual, cil, 1))} />
+                </View>
+              </View>
+            </ScrollView>
           </HyrjaPoshte>
         )}
       </View>
@@ -564,15 +571,17 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       <View style={st.fundi}>
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja e mëparshme" testID="btn-mbrapa" disabled={!gati} accessibilityState={{ disabled: !gati }}
           onPress={() => kthe('mbrapa')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>‹ Mbrapa</Text>
+          <Ikona emri="mbrapa" madhesia={18} ngjyra={n.teksti} />
+          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Mbrapa</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Pamja e faqes" accessibilityState={{ expanded: paneliHapur, disabled: !gati }} testID="btn-aa"
           disabled={!gati} onPress={() => { if (!paneliHapur && shiritiHapur) mbyllPjesen('shiriti'); setPaneliHapur((v) => !v); }} style={({ pressed }) => [st.butoniAa, paneliHapur && st.aktive, !gati && st.joAktiv, pressed && SHTYPUR]}>
-          <Text style={[st.tekstButoni, paneliHapur && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
+          <Text style={[st.tekstAa, paneliHapur && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja tjetër" testID="btn-para" disabled={!gati} accessibilityState={{ disabled: !gati }}
           onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Para ›</Text>
+          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Para</Text>
+          <Ikona emri="para" madhesia={18} ngjyra={n.teksti} />
         </Pressable>
       </View>
 
@@ -580,20 +589,26 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         <View style={st.mbuleseFletes} testID="fleta-idete">
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll listën e ideve" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => setIdeteHapur(false)} />
           <HyrjaPoshte style={st.fleta} accessibilityViewIsModal>
-            <View style={st.rreshtiPanelit}>
+            <View style={st.kreuIFletes}>
               <Text style={st.titulliFletes} accessibilityRole="header">Idetë e këtij libri</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Mbyll listën e ideve" testID="btn-mbyll-idete" onPress={() => setIdeteHapur(false)} style={({ pressed }) => [st.butoniX, pressed && SHTYPUR]}>
-                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>×</Text>
-              </Pressable>
+              <ButonIkone ikona="mbyll" etiketa="Mbyll listën e ideve" testID="btn-mbyll-idete" onPress={() => setIdeteHapur(false)} pafund />
             </View>
             <ScrollView style={st.lista} contentContainerStyle={st.listaPerbrenda}>
-              {idete.map((x) => (
-                <Pressable key={x.ide.id} accessibilityRole="button" accessibilityLabel={`Shko te fjalia: ${x.ide.teksti}`} testID={`ide-${x.ide.id}`}
-                  onPress={() => shkoTeIdeja(x)} style={({ pressed }) => [st.karta, { borderLeftColor: ngjyraEVendit(x.ide.vendi) }, pressed && SHTYPUR]}>
-                  <Text style={st.fjaliaKartes}>{x.ide.teksti}</Text>
-                  {x.ide.shenimi ? <Text style={st.shenimiKartes}>{x.ide.shenimi}</Text> : null}
-                </Pressable>
-              ))}
+              {idete.map((x, i) => {
+                const emri = VENDET.find((v) => v.vendi === x.ide.vendi)?.emri ?? '';
+                return (
+                  <Pressable key={x.ide.id} accessibilityRole="button" accessibilityLabel={`Shko te fjalia: ${x.ide.teksti}`} testID={`ide-${x.ide.id}`}
+                    accessibilityHint={x.ide.shenimi ? `${emri}. ${x.ide.shenimi}` : emri}
+                    onPress={() => shkoTeIdeja(x)} style={({ pressed }) => [st.ideja, i > 0 && st.meVije, pressed && SHTYPUR]}>
+                    <Text style={faqja.fjalia}>{x.ide.teksti}</Text>
+                    <View style={st.vendiIIdese}>
+                      <PikaEBojes ngjyra={ngjyraEVendit(x.ide.vendi)} />
+                      <Text style={faqja.vogel}>{emri}</Text>
+                    </View>
+                    {x.ide.shenimi ? <Text style={st.shenimiIIdese}>{x.ide.shenimi}</Text> : null}
+                  </Pressable>
+                );
+              })}
             </ScrollView>
           </HyrjaPoshte>
         </View>
@@ -603,18 +618,16 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit">
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll shënimin" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => mbyllPjesen('shenimi')} />
           <HyrjaPoshte style={st.fleta}>
-            <Text style={st.titulliFletes} accessibilityRole="header">Shënim</Text>
-            <TextInput value={shenimiTeksti} onChangeText={setShenimiTeksti} multiline maxLength={GJATESIA_MAKS_SHENIMIT} autoFocus
-              accessibilityLabel="Shënimi" placeholder="Shkruaj një shënim" placeholderTextColor={n.zbehte} style={st.fusha} testID="fusha-shenimit" />
-            {gabimiShenimit !== null && <Text style={st.gabimiKapjes} accessibilityRole="alert" testID="gabim-shenimit">{gabimiShenimit}</Text>}
-            <View style={st.rreshtiPanelit}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Anulo" testID="btn-anulo-shenimin" onPress={() => mbyllPjesen('shenimi')} style={({ pressed }) => [[st.butoni, st.i_gjere], pressed && SHTYPUR]}>
-                <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Anulo</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Ruaj" testID="btn-ruaj-shenimin" onPress={() => { void ruajShenimin(); }} style={({ pressed }) => [[st.butoniKryesor, st.i_gjere], pressed && SHTYPUR]}>
-                <Text style={st.tekstKryesor} maxFontSizeMultiplier={SHKALLA_MAKS}>Ruaj</Text>
-              </Pressable>
-            </View>
+            <ScrollView style={st.lista} contentContainerStyle={st.fletaPerbrenda} keyboardShouldPersistTaps="handled" bounces={false}>
+              <Text style={st.titulliFletes} accessibilityRole="header">Shënim</Text>
+              <TextInput value={shenimiTeksti} onChangeText={setShenimiTeksti} multiline maxLength={GJATESIA_MAKS_SHENIMIT} autoFocus
+                accessibilityLabel="Shënimi" placeholder="Shkruaj një shënim" placeholderTextColor={NGJYRA.vijeZbehte} style={[faqja.fusheTeksti, st.fusha]} testID="fusha-shenimit" />
+              {gabimiShenimit !== null && <View testID="gabim-shenimit"><Lajmerimi tekst={gabimiShenimit} /></View>}
+              <Cifti>
+                <Butoni tekst="Anulo" testID="btn-anulo-shenimin" onPress={() => mbyllPjesen('shenimi')} />
+                <Butoni tekst="Ruaj" lloji="kryesor" testID="btn-ruaj-shenimin" onPress={() => { void ruajShenimin(); }} />
+              </Cifti>
+            </ScrollView>
           </HyrjaPoshte>
         </KeyboardAvoidingView>
       )}
@@ -622,14 +635,23 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       {karta !== null && (
         <View style={st.mbuleseFletes} testID="karta-seances">
           <View style={st.perde} />
-          <HyrjaPoshte style={st.kartaSeances} accessibilityViewIsModal>
-            <Text style={st.etiketaSeances} accessibilityRole="header" accessibilityLabel="Mbyllja e seancës">Seanca</Text>
-            <Text style={st.kohaSeances} testID="seanca-koha">{karta.koha}</Text>
-            <Text style={st.rrugaSeances} testID="seanca-rruga">{karta.rruga}</Text>
-            {karta.ide !== null && <Text style={st.rrugaSeances} testID="seanca-ide">{karta.ide}</Text>}
-            <Pressable accessibilityRole="button" accessibilityLabel="Kthehu" testID="btn-kthehu-seance" onPress={onMbyll} style={({ pressed }) => [st.butoniKryesor, pressed && SHTYPUR]}>
-              <Text style={st.tekstKryesor}>Kthehu</Text>
-            </Pressable>
+          <HyrjaPoshte style={st.fleta} accessibilityViewIsModal>
+            <ScrollView style={st.lista} contentContainerStyle={st.fletaPerbrenda} bounces={false}>
+              <Text style={st.titulliSeances} accessibilityRole="header" accessibilityLabel={`Mbyllja e seancës. Lexove ${karta.koha}`} testID="seanca-koha">{`Lexove ${karta.koha}`}</Text>
+              <View>
+                <View style={st.rreshtiSeances}>
+                  <Text style={faqja.vogel}>Vendi në libër</Text>
+                  <Text style={faqja.teksti} testID="seanca-rruga">{karta.rruga}</Text>
+                </View>
+                {karta.ide !== null && (
+                  <View style={[st.rreshtiSeances, st.meVije]}>
+                    <Text style={faqja.vogel}>Të kapura</Text>
+                    <Text style={faqja.teksti} testID="seanca-ide">{karta.ide}</Text>
+                  </View>
+                )}
+              </View>
+              <Butoni tekst="Mbyll librin" lloji="kryesor" testID="btn-kthehu-seance" onPress={onMbyll} />
+            </ScrollView>
           </HyrjaPoshte>
         </View>
       )}
@@ -643,59 +665,89 @@ function HyrjaPoshte(p: { style: StyleProp<ViewStyle>; children: ReactNode; test
   return <Animated.View style={[p.style, hyrja]} testID={p.testID} accessibilityViewIsModal={p.accessibilityViewIsModal}>{p.children}</Animated.View>;
 }
 
-function TemaButon(p: { tema: TemaLeximit; emri: string; aktive: boolean; onZgjidh: () => void; stilet: ReturnType<typeof stilet> }) {
-  const st = p.stilet;
+/** A theme shown as itself: a small leaf of its paper with "Aa" in its ink; the chosen one carries a ring. */
+function TemaButon(p: { tema: TemaLeximit; emri: string; aktive: boolean; onZgjidh: () => void }) {
+  const n = ngjyratETemes(p.tema);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Tema ${p.emri}`} accessibilityState={{ selected: p.aktive }} testID={`tema-${p.tema}`}
-      onPress={p.onZgjidh} style={({ pressed }) => [st.butoniTema, p.aktive && st.aktive, pressed && SHTYPUR]}>
-      <Text style={[st.tekstButoni, p.aktive && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.emri}</Text>
+      onPress={p.onZgjidh} style={({ pressed }) => [panel.tema, pressed && SHTYPUR]}>
+      <View style={[panel.unaza, p.aktive && panel.unazaZgjedhur]}>
+        <View style={[panel.fleta, { backgroundColor: n.fonu }]}>
+          <Text style={[panel.aa, { color: n.teksti }]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
+        </View>
+      </View>
+      <Text style={[panel.emri, p.aktive && panel.emriZgjedhur]} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.emri}</Text>
     </Pressable>
   );
 }
 
-function stilet(n: NgjyratTemes) {
-  const butoni = { minHeight: PREKJA_MIN, borderRadius: RREZE.m, borderWidth: 1, borderColor: n.vija, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: HAPESIRA.l };
+const panel = StyleSheet.create({
+  tema: { flex: 1, minWidth: PREKJA_MIN, minHeight: PREKJA_MIN, alignItems: 'center', gap: HAPESIRA.xs },
+  unaza: { alignSelf: 'stretch', padding: 2, borderWidth: 2, borderColor: 'transparent', borderRadius: RREZE.m },
+  unazaZgjedhur: { borderColor: NGJYRA.vije },
+  fleta: { minHeight: PREKJA_MIN + HAPESIRA.s, alignItems: 'center', justifyContent: 'center', borderRadius: RREZE.s, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
+  aa: { fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
+  emri: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, textAlign: 'center' },
+  emriZgjedhur: { color: NGJYRA.vije, fontWeight: '600' },
+});
+
+/** Widths of the still lines on the loading page. */
+const RRESHTAT_E_PRITJES = ['100%', '94%', '98%', '88%', '96%', '56%'] as const;
+
+/** Two families: what belongs to the page (bars, loading, errors) takes the reading theme's colours `n`; what floats over it (the "Aa"
+ *  panel, the sheets, the closing card) is night, like the capture pill and the rest of the app. */
+function stilet(n: NgjyratTemes, tema: TemaLeximit) {
+  const butoni = { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, flexDirection: 'row' as const, borderRadius: RREZE.rreth, alignItems: 'center' as const, justifyContent: 'center' as const, gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.l };
+  const butoniDytesor = { ...butoni, borderWidth: 1, borderColor: n.vija };
+  // the one filled button of a page state: cream on the night page, ink on the paper ones
+  const [kryesorFonu, kryesorTeksti] = tema === 'erret' ? [NGJYRA.krem, NGJYRA.nate] : [n.teksti, n.fonu];
   return StyleSheet.create({
     rrenja: { flex: 1, backgroundColor: n.fonu },
-    krye: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, gap: HAPESIRA.m, minHeight: PREKJA_MIN + HAPESIRA.s },
-    titulliKuti: { flex: 1, minWidth: 0 },
-    titulli: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l },
+    krye: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, gap: HAPESIRA.s, minHeight: PREKJA_MIN + HAPESIRA.s },
+    titulliKuti: { flexGrow: 1, flexShrink: 1, flexBasis: 96, minWidth: 0 },
+    titulli: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p },
     vendi: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s },
     lexuesi: { flex: 1 },
     mbulese: { ...StyleSheet.absoluteFill as object, backgroundColor: n.fonu, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
+    flete: { width: '100%', alignSelf: 'center', maxWidth: PERMBAJTJA_MAKS, gap: HAPESIRA.l },
+    vijaEPritjes: { height: 12, borderRadius: RREZE.s, backgroundColor: n.vija },
     mesazhi: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, textAlign: 'center' },
     rreshtiButonash: { flexDirection: 'row', gap: HAPESIRA.m, flexWrap: 'wrap', justifyContent: 'center' },
-    butoni,
-    butoniKryesor: { ...butoni, backgroundColor: n.teksti, borderColor: n.teksti },
-    tekstKryesor: { color: n.fonu, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
-    tekstButoni: { color: n.teksti, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', textAlign: 'center' },
+    butoniQete: butoni,
+    butoniDytesor,
+    butoniKryesor: { ...butoni, backgroundColor: kryesorFonu },
+    tekstKryesor: { color: kryesorTeksti, fontSize: SHKRONJA.madhesi.m, fontWeight: '600', textAlign: 'center' },
+    tekstButoni: { color: n.teksti, fontSize: SHKRONJA.madhesi.m, textAlign: 'center', flexShrink: 1 },
     fundi: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.m, paddingVertical: HAPESIRA.s, borderTopWidth: 1, borderTopColor: n.vija },
     butoniFaqes: { ...butoni, flex: 1, paddingHorizontal: HAPESIRA.s },
-    butoniAa: { ...butoni, minWidth: PREKJA_MIN + HAPESIRA.l, paddingHorizontal: HAPESIRA.m },
-    butoniKatror: { ...butoni, minWidth: PREKJA_MIN + HAPESIRA.m },
-    butoniTema: { ...butoni, flex: 1, paddingHorizontal: HAPESIRA.s },
+    butoniAa: { ...butoniDytesor, paddingHorizontal: HAPESIRA.s },
+    tekstAa: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.p },
     aktive: { backgroundColor: n.teksti, borderColor: n.teksti },
     tekstAktive: { color: n.fonu },
     joAktiv: { opacity: 0.4 },
-    paneli: { position: 'absolute', left: HAPESIRA.m, right: HAPESIRA.m, bottom: HAPESIRA.s, backgroundColor: n.fonu, borderWidth: 1, borderColor: n.vija, borderRadius: RREZE.l, padding: HAPESIRA.m, gap: HAPESIRA.m },
-    rreshtiPanelit: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, justifyContent: 'space-between' },
-    butoniX: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, alignItems: 'center', justifyContent: 'center' },
-    gabimiKapjes: { color: n.teksti, fontSize: SHKRONJA.madhesi.s, fontWeight: '600' },
-    i_gjere: { flex: 1 },
+    // ---- over the page: night
+    paneli: { position: 'absolute', left: HAPESIRA.m, right: HAPESIRA.m, bottom: HAPESIRA.s, maxHeight: '96%', backgroundColor: NGJYRA.nateLart, borderWidth: 1, borderColor: NGJYRA.vijeHolle, borderRadius: RREZE.l },
+    paneliPerbrenda: { padding: HAPESIRA.l, gap: HAPESIRA.l },
+    temat: { flexDirection: 'row', gap: HAPESIRA.m },
+    rreshtiMadhesise: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.s, borderTopWidth: 1, borderTopColor: NGJYRA.ndarese, paddingTop: HAPESIRA.m },
+    emriRreshtit: { flexShrink: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
+    hapat: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
+    disku: { backgroundColor: NGJYRA.nate },
+    vlera: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'] },
     mbuleseFletes: { ...StyleSheet.absoluteFill as object, justifyContent: 'flex-end' },
     perde: { ...StyleSheet.absoluteFill as object, backgroundColor: NGJYRA.xham },
-    fleta: { backgroundColor: n.fonu, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderWidth: 1, borderColor: n.vija, padding: HAPESIRA.l, gap: HAPESIRA.m, maxHeight: '75%' },
-    titulliFletes: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l },
-    lista: { flexGrow: 0 },
-    listaPerbrenda: { gap: HAPESIRA.s },
-    karta: { minHeight: PREKJA_MIN, borderLeftWidth: 4, borderRadius: RREZE.s, backgroundColor: n.vija, paddingVertical: HAPESIRA.m, paddingHorizontal: HAPESIRA.m, gap: HAPESIRA.xs },
-    fjaliaKartes: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
-    shenimiKartes: { color: n.zbehte, fontFamily: SHKRONJA.serifPjerret, fontSize: SHKRONJA.madhesi.s },
-    fusha: { minHeight: PREKJA_MIN * 2, borderWidth: 1, borderColor: n.vija, borderRadius: RREZE.m, padding: HAPESIRA.m, color: n.teksti, fontSize: SHKRONJA.madhesi.m, textAlignVertical: 'top' },
-    kartaSeances: { backgroundColor: n.fonu, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderWidth: 1, borderColor: n.vija, padding: HAPESIRA.xl, gap: HAPESIRA.m, alignItems: 'center' },
-    etiketaSeances: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', textTransform: 'uppercase' },
-    kohaSeances: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-    rrugaSeances: { color: n.teksti, fontSize: SHKRONJA.madhesi.m },
-    vlera: { color: n.teksti, fontSize: SHKRONJA.madhesi.m, minWidth: 64, textAlign: 'center' },
+    fleta: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', maxHeight: '88%', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderTopWidth: 1, borderColor: NGJYRA.vijeHolle },
+    fletaPerbrenda: { paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.xl, paddingBottom: HAPESIRA.l, gap: HAPESIRA.m },
+    kreuIFletes: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingLeft: HAPESIRA.xl, paddingRight: HAPESIRA.m, paddingTop: HAPESIRA.m },
+    titulliFletes: { flexShrink: 1, flexGrow: 1, color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 25 },
+    lista: { flexGrow: 0, flexShrink: 1 },
+    listaPerbrenda: { paddingHorizontal: HAPESIRA.xl, paddingBottom: HAPESIRA.l },
+    ideja: { minHeight: PREKJA_MIN, paddingVertical: HAPESIRA.l, gap: HAPESIRA.s },
+    meVije: { borderTopWidth: 1, borderTopColor: NGJYRA.ndarese },
+    vendiIIdese: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
+    shenimiIIdese: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serifPjerret, fontSize: SHKRONJA.madhesi.s },
+    fusha: { minHeight: PREKJA_MIN * 2, textAlignVertical: 'top' },
+    titulliSeances: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.xl, lineHeight: 32 },
+    rreshtiSeances: { minHeight: PREKJA_MIN, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: HAPESIRA.m, paddingVertical: HAPESIRA.s },
   });
 }

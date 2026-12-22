@@ -90,3 +90,8 @@ export function afatiNga(z: ZgjedhjaEAfatit, tani: Date): Kur | null {
   const shtese = z === 'sot' ? 0 : z === 'neser' ? 1 : (7 - tani.getDay()) % 7; // getDay: 0 = Sunday
   return new Date(tani.getFullYear(), tani.getMonth(), tani.getDate() + shtese, 23, 59, 59, 999).toISOString();
 }
+
+/** For a message that stands above a "Provo përsëri" button: the button already says "Provo përsëri", so a sentence that ends with it does not say it twice. */
+export function paProvoPerseri(tekst: string): string {
+  return tekst.replace(/ Provo përsëri\.$/, '');
+}

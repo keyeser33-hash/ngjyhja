@@ -18,10 +18,10 @@ describe('rreshtiIGurit', () => {
 });
 
 describe('the Figura settings', () => {
-  test('two switches with the design\'s labels, sound off and vibrations on by default values', () => {
+  test('two switches with their labels, sound off and vibrations on by default values', () => {
     const r = rreshtatEFigures({ tingulli: false, dridhjet: true });
     expect(r.map((x) => [x.fusha, x.etiketa, x.ndezur])).toEqual([['tingulli', 'Tingulli i figurës', false], ['dridhjet', 'Dridhjet e lehta', true]]);
-    expect(r[0].shpjegimi).toContain('I fikur derisa ta ndezësh');
+    expect(r[0].shpjegimi).toContain('Nëse nuk dëgjohet, prek figurën');
   });
   test('each switch saves only its own preference', () => {
     expect(ndryshimiIFigures('tingulli', true)).toEqual({ tingulli: true });

@@ -2,7 +2,7 @@ import type { Ide, Liber, Seanca } from '../src/kontrata/modeli';
 import type { VazoNeFushe } from '../src/kontrata/plani';
 import { JAVE_NE_HISTORI } from '../src/kontrata/plani';
 import {
-  dataNeGjinore, emriIMuajit, etiketaEJaves, etiketaESipermeJaves, historiaEshteBosh, javetEHistorise, muajtEHistorise, numratEHistorise,
+  dataNeGjinore, emriIMuajit, etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, muajtEHistorise, numratEHistorise,
   permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat,
 } from '../src/ekranet/logjikaEHistorise';
 
@@ -36,15 +36,12 @@ describe('Historia: time text', () => {
     expect(tekstiKohesNgaSekondat(30)).toBe('nën 1 min');
     expect(tekstiKohesNgaSekondat(0)).toBe('0 min');
   });
-  test('bar label: whole minutes with a prime, then H:MM; cut, no unit letters', () => {
-    expect(etiketaESipermeJaves(0)).toBe('');
-    expect(etiketaESipermeJaves(Number.NaN)).toBe('');
-    expect(etiketaESipermeJaves(45)).toBe("45'");
-    expect(etiketaESipermeJaves(59.9)).toBe("59'");
-    expect(etiketaESipermeJaves(60)).toBe('1:00');
-    expect(etiketaESipermeJaves(119)).toBe('1:59');
-    expect(etiketaESipermeJaves(125)).toBe('2:05');
-    expect(etiketaESipermeJaves(125)).not.toMatch(/[a-z]/i);
+  test('under the bars: a month is named once, below its first week', () => {
+    const j = (d: string) => ({ nga: new Date(`${d}T12:00:00`) });
+    expect(etiketatEMuajve([j('2026-10-26'), j('2026-11-02'), j('2026-11-09'), j('2026-11-30'), j('2026-12-07')])).toEqual(['', 'nën', '', '', 'dhj']);
+    expect(etiketatEMuajve([j('2026-10-19'), j('2026-10-26'), j('2026-11-02')])).toEqual(['tet', '', 'nën']);
+    expect(etiketatEMuajve([])).toEqual([]);
+    expect(etiketatEMuajve(javetEHistorise([], SOT)).filter((x) => x !== '')).toHaveLength(3);
   });
   test('Albanian names', () => {
     expect(emriIMuajit('2026-12')).toBe('Dhjetor 2026');

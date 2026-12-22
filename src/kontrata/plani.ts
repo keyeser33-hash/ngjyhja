@@ -43,7 +43,7 @@ export interface Vazo {
   celesiFalas: string | null;
   shtuar: Kur;
   /** A copy of the book's read mark (`Liber.mbaruar`), written together with it by `shenoTeLexuar`. It stays when the book is removed
-   *  from the shelf, so tidying the shelf never erases what was read (the pot still says "E lexuar" and the history still counts it). */
+   *  from the shelf, so tidying the shelf never erases what was read (the pot still says "I lexuar" and the history still counts it). */
   mbaruar: Kur | null;
 }
 /** A new pot. With `liberId` the title and author come from the book unless given, and `celesiFalas` from the book's `burimi`.
@@ -58,7 +58,7 @@ export interface VazoNeFushe { vazo: Vazo; liberId: Id | null; }
 /** Where a book stands in the plan. `perqind` 0..1 while reading. */
 export type GjendjaELibrit = { lloji: 'radhe' } | { lloji: 'lexim'; perqind: number } | { lloji: 'lexuar'; kur: Kur };
 
-/** "E lexuar" only when the reader said so (`Liber.mbaruar`, or the pot's copy `mbaruarIVazos` when the book is no longer on the
+/** "I lexuar" only when the reader said so (`Liber.mbaruar`, or the pot's copy `mbaruarIVazos` when the book is no longer on the
  *  shelf); a book opened at least once is "Në lexim"; anything else is "Në radhë". */
 export function gjendjaELibrit(liber: Liber | null, pozicioni: Pozicioni | null, mbaruarIVazos: Kur | null = null): GjendjaELibrit {
   if (liber?.mbaruar) return { lloji: 'lexuar', kur: liber.mbaruar };

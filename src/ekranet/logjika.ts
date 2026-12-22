@@ -15,12 +15,10 @@ export function pjesaELexuar(p: Pozicioni | null): number {
   return kufizo01(p.perqind);
 }
 
-/** "38%" for a book that was opened, "pa nisur" for one that never was. */
-export function perqindjaTekst(p: Pozicioni | null): string {
-  return p ? `${nePerqind(pjesaELexuar(p))}%` : 'pa nisur';
-}
+/** A caught sentence up to this length stands large when it is the one big thing of a page; a longer one keeps the reading size. */
+export const FJALI_E_SHKURTER = 140;
 
-/** Whole percent for the "Vazhdo" card. */
+/** Whole percent of what is read. */
 export function perqindjaPerKarten(p: Pozicioni | null): string {
   return `${nePerqind(pjesaELexuar(p))}%`;
 }
@@ -33,9 +31,10 @@ export function lartesiaEBlozes(pjesa: number, brendaLartesia: number): number {
   return Math.min(h, Math.max(3, Math.round(f * h)));
 }
 
-/** Shelf layout: two columns up to 480 px wide, three above. */
-export function kolonatERafit(gjeresia: number): 2 | 3 {
-  return gjeresia > 480 ? 3 : 2;
+/** Shelf layout: three bottles side by side on a phone, four on a tablet, two on a narrow phone or with large text (the titles need the room). */
+export function kolonatERafit(gjeresia: number, shkalla = 1): 2 | 3 | 4 {
+  if (shkalla > 1.3 || gjeresia < 350) return 2;
+  return gjeresia > 560 ? 4 : 3;
 }
 
 /** Splits a list into rows of `n`; the last row may be shorter. */
@@ -71,13 +70,6 @@ export const MESAZHET = {
   shtimiNeRrjedhe: 'Po shtohet libri…',
 } as const;
 
-export const TEKSTET_E_VENDEVE = {
-  sot: 'Këtu do të të presë çdo ditë një ide e vjetër dhe leximi i ditës.',
-  thesari: 'Këtu do të mblidhen fjalitë që kap gjatë leximit, secila me ngjyrën e vendit të vet.',
-  rruga: 'Këtu do të shfaqen planet e tua, një gur për çdo libër.',
-} as const;
-export const VJEN_ME_VONE = 'Vjen në një fazë të mëvonshme.';
-
 export function konfirmimiIHeqjes(titulli: string, kaVendNePlan = false): string {
   const baza = `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.`;
   return kaVendNePlan ? `${baza} Vendi i tij në plan mbetet.` : baza;
@@ -85,7 +77,7 @@ export function konfirmimiIHeqjes(titulli: string, kaVendNePlan = false): string
 
 // ---- Thesari (phase 2)
 
-const MUAJT_E_SHKURTER = ['jan', 'shk', 'mar', 'pri', 'maj', 'qer', 'korr', 'gush', 'sht', 'tet', 'nën', 'dhj'] as const;
+export const MUAJT_E_SHKURTER = ['jan', 'shk', 'mar', 'pri', 'maj', 'qer', 'korr', 'gush', 'sht', 'tet', 'nën', 'dhj'] as const;
 
 /** "5 dhj" from a `kapur` value (ISO text or a timestamp). Anything that is not a date gives an empty string. */
 export function dataShkurter(kapur: unknown): string {
@@ -254,6 +246,8 @@ export function lartesiaEShtylles(minuta: number, maks: number): number {
 }
 
 export const GABIM_LEXIMI = 'Leximi i sotëm nuk u hap. Provo përsëri.';
+/** Both parts of Sot failed: said once. */
+export const GABIM_SOT = 'Dita e sotme nuk u hap. Provo përsëri.';
 export const GABIM_IDEJE = 'Idetë nuk u hapën. Provo përsëri.';
 export const GABIM_RIKUJTIMI = 'Nuk u ruajt. Provo përsëri.';
 export const GABIM_QELLIMI = 'Qëllimi nuk u ruajt. Provo përsëri.';

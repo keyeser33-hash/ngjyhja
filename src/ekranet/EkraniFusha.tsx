@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX, type ReactNode } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AccessibilityInfo, ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-} from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from 'react';
+import { AccessibilityInfo, BackHandler, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GJATESIA_MAKS_TITULLIT, type Depo, type LiberNeRaft } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { fushaMeKod, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, emriIGjuhes, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA } from '../kontrata/tema';
 import { FletaEFushes } from './FletaEFushes';
-import { FletaScroll } from './FletaHyrese';
 import { Koka } from './Koka';
+import { RreshtiILibrit } from './RreshtiILibrit';
 import { meShkarkim, rreshtiAutorGjuhe, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
   MESAZHET_E_PLANIT, autoriIVazos, falasPerFushe, gjendjaEVazos, gjendjaPaSkedar, hartaELibrave, kaKuruarPerFushe, kaLiberNeRaft, konfirmimiIHeqjesSeVazos, libraPaVend,
@@ -158,162 +156,104 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
   const vazoEFletes = t && fleta && (fleta.lloji === 'vazo' || fleta.lloji === 'hiq' || fleta.lloji === 'zhvendos') ? t.vazot.find((v) => v.vazo.id === fleta.id) : undefined;
 
   return (
-    <View style={s.ekrani}>
-      <View style={s.pjesa} importantForAccessibility={fleta !== null ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta !== null}>
+    <View style={faqja.ekrani}>
+      <View style={faqja.pjesaKryesore} importantForAccessibility={fleta !== null ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta !== null}>
         <Koka titulli={f?.emri ?? 'Fusha'} mbrapaTe="Plani" onMbrapa={onMbrapa} />
-        {gjendja.lloji === 'ngarkim' && (
-          <View style={s.qender} accessibilityLiveRegion="polite">
-            <ActivityIndicator color={NGJYRA.vije} size="large" />
-            <Text style={s.teksti}>{MESAZHET_E_PLANIT.ngarkim}</Text>
-          </View>
-        )}
-        {gjendja.lloji === 'gabim' && (
-          <View style={s.qender}>
-            <Text style={s.teksti} accessibilityRole="alert" accessibilityLiveRegion="polite">{MESAZHET_E_PLANIT.gabimFushes}</Text>
-            <Pressable onPress={() => void ngarko(true)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>Provo përsëri</Text>
-            </Pressable>
-          </View>
-        )}
+        {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={MESAZHET_E_PLANIT.ngarkim} /></View>}
+        {gjendja.lloji === 'gabim' && <Gabimi tekst={MESAZHET_E_PLANIT.gabimFushes} onProvo={() => void ngarko(true)} neQender />}
         {t && harta && f && (
-          <ScrollView contentContainerStyle={s.lista}>
-            {mesazhi !== null && (
-              <View style={s.mesazh} accessibilityRole="alert" accessibilityLiveRegion="polite"><Text style={s.mesazhTekst}>{mesazhi}</Text></View>
-            )}
+          <ScrollView contentContainerStyle={faqja.permbajtja}>
+            {mesazhi !== null && <Njoftimi tekst={mesazhi} />}
             {f.nendarjet.map((n) => {
               const vazot = vazotENendarjes(t.vazot, fusha, n.kodi);
               return (
-                <View key={n.kodi} style={s.seksioni}>
-                  <View style={s.seksioniKreu}>
-                    <Text accessibilityRole="header" style={s.seksioniTitulli}>{n.emri}</Text>
-                    <Pressable
-                      onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'shto', nendarja: n.kodi, hapi: 'zgjedh', sesioni: ++sesioniFletes.current }); }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Shto një libër te ${n.emri}`}
-                      style={({ pressed }) => [s.shto, pressed && SHTYPUR]}
-                    >
-                      <Text style={s.shtoTekst}>+ Shto</Text>
-                    </Pressable>
-                  </View>
-                  {vazot.length === 0 && <Text style={s.bosh}>{MESAZHET_E_PLANIT.boshNendarja}</Text>}
-                  {vazot.map((v) => {
-                    const g = gjendjaEVazos(v, harta);
-                    const veprimi = veprimiIVazos(v, harta, KURUAR);
-                    const titulli = titulliIVazos(v, harta);
-                    const autori = autoriIVazos(v, harta);
-                    const sh = veprimi?.lloji === 'shkarko' ? shkarkimet[veprimi.liber.celesi] : undefined;
-                    const shkarkim = sh?.lloji === 'shkarkim';
-                    return (
-                      <View key={v.vazo.id} style={s.vazo}>
-                        <View style={s.vazoKreu}>
-                          <View style={s.vazoTrupi}>
-                            <Text style={s.vazoTitulli}>{titulli}</Text>
-                            {autori !== null && autori !== '' && <Text style={s.vazoAutori}>{autori}</Text>}
-                            <Text style={s.vazoGjendja}>{gjendjaPaSkedar(v, harta) ?? tekstiIGjendjes(g)}</Text>
-                          </View>
-                          <Pressable
-                            onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'vazo', id: v.vazo.id }); }}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Veprime për «${titulli}»`}
-                            style={({ pressed }) => [s.tripika, pressed && SHTYPUR]}
-                          >
-                            <Text style={s.tripikaTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>…</Text>
-                          </Pressable>
-                        </View>
-                        {sh?.lloji === 'gabim' && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{sh.mesazhi}</Text>}
-                        <View style={s.veprimet}>
-                          {veprimi !== null && (
-                            <Pressable
-                              onPress={() => (veprimi.lloji === 'lexo' ? onLexo(veprimi.liberId) : void shkarko(veprimi.liber, null))}
-                              disabled={shkarkim}
-                              accessibilityRole="button"
-                              accessibilityLabel={veprimi.lloji === 'lexo' ? `Lexo «${titulli}»` : sh?.lloji === 'gabim' ? `Provo ta shkarkosh përsëri «${titulli}»` : `Shkarko «${titulli}»`}
-                              accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-                              style={({ pressed }) => [s.buton, veprimi.lloji === 'lexo' && s.butonLexo, pressed && SHTYPUR]}
-                            >
-                              {shkarkim ? (
-                                <View style={s.brenda} accessibilityLiveRegion="polite">
-                                  <ActivityIndicator color={NGJYRA.vije} />
-                                  <Text style={s.butonTekst}>{MESAZHET_E_PLANIT.poShkarkohet}</Text>
-                                </View>
-                              ) : (
-                                <Text style={s.butonTekst}>{veprimi.lloji === 'lexo' ? 'Lexo' : sh?.lloji === 'gabim' ? 'Provo përsëri' : 'Shkarko'}</Text>
-                              )}
-                            </Pressable>
-                          )}
-                          {sugjeroMbarimin(g) && v.liberId !== null && (
-                            <Pressable
-                              onPress={() => void veprim(() => depo.shenoTeLexuar(v.liberId as Id, new Date().toISOString()), njoftimIShenimit(titulli, true), false)}
-                              disabled={zene}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Mbarove «${titulli}»? Shëno si të lexuar`}
-                              accessibilityState={{ disabled: zene }}
-                              style={({ pressed }) => [s.buton, pressed && SHTYPUR]}
-                            >
-                              <Text style={s.butonTekst}>{MESAZHET_E_PLANIT.mbarove}</Text>
-                            </Pressable>
-                          )}
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
+                <Seksion
+                  key={n.kodi}
+                  titulli={n.emri}
+                  djathtas={<Butoni tekst="Shto" ikona="plus" etiketa={`Shto një libër te ${n.emri}`} onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'shto', nendarja: n.kodi, hapi: 'zgjedh', sesioni: ++sesioniFletes.current }); }} />}
+                >
+                  {vazot.length === 0 ? <Shpjegim>{MESAZHET_E_PLANIT.boshNendarja}</Shpjegim> : (
+                    <Grupi>
+                      {vazot.map((v) => {
+                        const g = gjendjaEVazos(v, harta);
+                        const veprimi = veprimiIVazos(v, harta, KURUAR);
+                        const titulli = titulliIVazos(v, harta);
+                        const sh = veprimi?.lloji === 'shkarko' ? shkarkimet[veprimi.liber.celesi] : undefined;
+                        const gabim = sh?.lloji === 'gabim';
+                        return (
+                          <RreshtiILibrit
+                            key={v.vazo.id}
+                            titulli={titulli}
+                            rreshta={[autoriIVazos(v, harta), gjendjaPaSkedar(v, harta) ?? tekstiIGjendjes(g)]}
+                            veprimi={veprimi === null ? null : veprimi.lloji === 'lexo'
+                              ? { tekst: 'Lexo', etiketa: `Lexo «${titulli}»`, onPress: () => onLexo(veprimi.liberId) }
+                              : { tekst: gabim ? 'Provo përsëri' : 'Shkarko', etiketa: gabim ? `Provo ta shkarkosh përsëri «${titulli}»` : `Shkarko «${titulli}»`, onPress: () => void shkarko(veprimi.liber, null) }}
+                            poShkarkohet={sh?.lloji === 'shkarkim' ? { tekst: MESAZHET_E_PLANIT.poShkarkohet, etiketa: `Po shkarkohet «${titulli}»` } : null}
+                            gabimi={sh?.lloji === 'gabim' ? sh.mesazhi : null}
+                            pas={<ButonIkone ikona="tripika" etiketa={`Veprime për «${titulli}»`} onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'vazo', id: v.vazo.id }); }} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />}
+                            poshte={sugjeroMbarimin(g) && v.liberId !== null ? (
+                              <View style={s.mbarove}>
+                                <Butoni
+                                  tekst={MESAZHET_E_PLANIT.mbarove}
+                                  ikona="po"
+                                  etiketa={`Mbarove «${titulli}»? Shëno si të lexuar`}
+                                  caktivizuar={zene}
+                                  onPress={() => void veprim(() => depo.shenoTeLexuar(v.liberId as Id, new Date().toISOString()), njoftimIShenimit(titulli, true), false)}
+                                />
+                              </View>
+                            ) : null}
+                          />
+                        );
+                      })}
+                    </Grupi>
+                  )}
+                </Seksion>
               );
             })}
           </ScrollView>
         )}
       </View>
 
-      {t && harta && fleta?.lloji === 'vazo' && vazoEFletes && (
-        <FleteBaze onMbyll={mbyllFleten}>
-          {(() => {
-            const v = vazoEFletes;
-            const titulli = titulliIVazos(v, harta);
-            const g = gjendjaEVazos(v, harta);
-            const kaLiber = v.liberId !== null && harta.has(v.liberId);
-            return (
-              <>
-                <Text accessibilityRole="header" style={s.fleteTitulli} numberOfLines={2}>{titulli}</Text>
-                {kaLiber && (
-                  <Rreshti
-                    tekst={g.lloji === 'lexuar' ? 'Shëno si të palexuar' : 'Shëno si të lexuar'}
-                    disabled={zene}
-                    onPress={() => void veprim(
-                      () => depo.shenoTeLexuar(v.liberId as Id, g.lloji === 'lexuar' ? null : new Date().toISOString()),
-                      njoftimIShenimit(titulli, g.lloji !== 'lexuar'), true,
-                    )}
-                  />
-                )}
-                <Rreshti tekst="Zhvendose" disabled={zene} onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'zhvendos', id: v.vazo.id }); }} />
-                <Rreshti tekst="Hiqe nga fusha" rrezik disabled={zene} onPress={() => setFleta({ lloji: 'hiq', id: v.vazo.id })} />
-                <Rreshti tekst="Anulo" zbehte onPress={mbyllFleten} />
-                {gabimiFletes !== null && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{gabimiFletes}</Text>}
-              </>
-            );
-          })()}
-        </FleteBaze>
-      )}
+      {t && harta && fleta?.lloji === 'vazo' && vazoEFletes && (() => {
+        const v = vazoEFletes;
+        const titulli = titulliIVazos(v, harta);
+        const lexuar = gjendjaEVazos(v, harta).lloji === 'lexuar';
+        const kaLiber = v.liberId !== null && harta.has(v.liberId);
+        return (
+          <Fleta onMbyll={mbyllFleten} titulli={titulli} rreshtaMaks={2}>
+            <View>
+              {kaLiber && (
+                <Rresht
+                  ikona="po"
+                  titulli={lexuar ? 'Shëno si të palexuar' : 'Shëno si të lexuar'}
+                  caktivizuar={zene}
+                  onPress={() => void veprim(() => depo.shenoTeLexuar(v.liberId as Id, lexuar ? null : new Date().toISOString()), njoftimIShenimit(titulli, !lexuar), true)}
+                />
+              )}
+              <Rresht ikona="plani" titulli="Zhvendose" caktivizuar={zene} onPress={() => { setGabimiFletes(null); setFleta({ lloji: 'zhvendos', id: v.vazo.id }); }} />
+              <Rresht ikona="hiq" titulli="Hiqe nga fusha" rrezik caktivizuar={zene} onPress={() => setFleta({ lloji: 'hiq', id: v.vazo.id })} />
+            </View>
+            {gabimiFletes !== null && <Njoftimi tekst={gabimiFletes} />}
+            <Butoni tekst="Anulo" onPress={mbyllFleten} />
+          </Fleta>
+        );
+      })()}
 
       {t && harta && fleta?.lloji === 'hiq' && vazoEFletes && (
-        <FleteBaze onMbyll={mbyllFleten}>
-          <Text style={s.fleteTeksti} accessibilityRole="alert">{konfirmimiIHeqjesSeVazos(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta))}</Text>
-          {gabimiFletes !== null && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{gabimiFletes}</Text>}
-          <View style={s.fleteRresht}>
-            <Pressable onPress={mbyllFleten} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
-              <Text style={s.butonTekst}>Anulo</Text>
-            </Pressable>
-            <Pressable
+        <Fleta onMbyll={mbyllFleten}>
+          <Text style={faqja.teksti} accessibilityRole="alert">{konfirmimiIHeqjesSeVazos(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta))}</Text>
+          {gabimiFletes !== null && <Njoftimi tekst={gabimiFletes} />}
+          <Cifti>
+            <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
+            <Butoni
+              tekst={zene ? 'Po hiqet…' : 'Hiqe'}
+              etiketa="Hiqe nga fusha"
+              lloji="rrezik"
+              zene={zene}
               onPress={() => void veprim(() => depo.fshiVazo(vazoEFletes.vazo.id), njoftimIHeqjes(titulliIVazos(vazoEFletes, harta), kaLiberNeRaft(vazoEFletes, harta)), true)}
-              disabled={zene}
-              accessibilityRole="button"
-              accessibilityLabel="Hiqe nga fusha"
-              accessibilityState={{ busy: zene }}
-              style={({ pressed }) => [s.buton, s.gjysme, s.rrezik, pressed && SHTYPUR]}
-            >
-              <Text style={s.rrezikTekst}>{zene ? 'Po hiqet…' : 'Hiqe'}</Text>
-            </Pressable>
-          </View>
-        </FleteBaze>
+            />
+          </Cifti>
+        </Fleta>
       )}
 
       {t && fleta?.lloji === 'zhvendos' && vazoEFletes && harta && (
@@ -357,36 +297,6 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushe
   );
 }
 
-/** The bottom sheet frame: backdrop, rounded panel, keyboard avoiding and scrolling for text fields (lesson 43).
- *  `keyboardVerticalOffset` is the top safe-area inset: the sheet sits below it, and KeyboardAvoidingView measures its distance from
- *  the screen's top through its parent, so without the offset it pads too little on an iPhone with a notch (lesson 48). */
-function FleteBaze(p: { onMbyll: () => void; children: ReactNode }): JSX.Element {
-  const { top } = useSafeAreaInsets();
-  return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
-      <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <FletaScroll style={s.flete} contentContainerStyle={s.fletePermbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
-        {p.children}
-      </FletaScroll>
-    </KeyboardAvoidingView>
-  );
-}
-
-function Rreshti(p: { tekst: string; onPress: () => void; rrezik?: boolean; zbehte?: boolean; disabled?: boolean }): JSX.Element {
-  return (
-    <Pressable
-      onPress={p.onPress}
-      disabled={p.disabled}
-      accessibilityRole="button"
-      accessibilityLabel={p.tekst}
-      accessibilityState={{ disabled: !!p.disabled }}
-      style={({ pressed }) => [s.fleteVeprimi, pressed && SHTYPUR]}
-    >
-      <Text style={p.rrezik ? s.fleteVeprimiRrezik : p.zbehte ? s.butonTekstZbehte : s.fleteVeprimiTekst}>{p.tekst}</Text>
-    </Pressable>
-  );
-}
-
 function FleteShtimi(p: {
   depo: Depo; fusha: KodiFushes; nendarja: string; hapi: 'zgjedh' | 'raft' | 'vone' | 'falas'; t: TeDhenat; harta: ReadonlyMap<Id, LiberNeRaft>;
   zene: boolean; gabimi: string | null; shkarkimet: Record<string, ShkarkimiIKartes | undefined>;
@@ -411,34 +321,19 @@ function FleteShtimi(p: {
   };
 
   return (
-    <FleteBaze onMbyll={p.onMbyll}>
-      <Text accessibilityRole="header" style={s.fleteTitulli}>{`Shto te ${emriINendarjes}`}</Text>
+    <Fleta onMbyll={p.onMbyll} titulli={`Shto te ${emriINendarjes}`} tastiera>
       {hapi === 'zgjedh' && (
-        <>
-          <Rreshti tekst="Nga rafti" onPress={() => p.onHapi('raft')} />
-          <Rreshti tekst="Libër për më vonë" onPress={() => p.onHapi('vone')} />
-          {kaKuruar && <Rreshti tekst="Libra falas për këtë fushë" onPress={() => p.onHapi('falas')} />}
-        </>
+        <View>
+          <Rresht ikona="biblioteka" titulli="Nga rafti" shigjete onPress={() => p.onHapi('raft')} />
+          <Rresht ikona="ora" titulli="Libër për më vonë" shigjete onPress={() => p.onHapi('vone')} />
+          {kaKuruar && <Rresht ikona="shkarko" titulli="Libra falas për këtë fushë" shigjete onPress={() => p.onHapi('falas')} />}
+        </View>
       )}
-      {hapi === 'raft' && (
-        <>
-          {raft.length === 0 && <Text style={s.fleteTeksti}>{MESAZHET_E_PLANIT.boshRafti}</Text>}
-          {raft.map((l) => (
-            <Pressable
-              key={l.liber.id}
-              onPress={() => p.onRaft(l)}
-              disabled={zene}
-              accessibilityRole="button"
-              accessibilityLabel={`Shto «${l.liber.titulli}»`}
-              accessibilityState={{ disabled: zene }}
-              style={({ pressed }) => [s.zgjedhje, pressed && SHTYPUR]}
-            >
-              <Text style={s.vazoTitulli}>{l.liber.titulli}</Text>
-              {l.liber.autori ? <Text style={s.vazoAutori}>{l.liber.autori}</Text> : null}
-            </Pressable>
-          ))}
-        </>
-      )}
+      {hapi === 'raft' && (raft.length === 0 ? <Shpjegim>{MESAZHET_E_PLANIT.boshRafti}</Shpjegim> : (
+        <View>
+          {raft.map((l) => <Rresht key={l.liber.id} serif titulli={l.liber.titulli} nentitulli={l.liber.autori} etiketa={`Shto «${l.liber.titulli}»`} caktivizuar={zene} onPress={() => p.onRaft(l)} />)}
+        </View>
+      ))}
       {hapi === 'vone' && (
         <>
           <TextInput
@@ -453,7 +348,7 @@ function FleteShtimi(p: {
             returnKeyType="next"
             blurOnSubmit={false}
             onSubmitEditing={() => autoriRef.current?.focus()}
-            style={s.fushe}
+            style={faqja.fusheTeksti}
           />
           <TextInput
             ref={autoriRef}
@@ -466,107 +361,37 @@ function FleteShtimi(p: {
             editable={!zene}
             returnKeyType="done"
             onSubmitEditing={ruaj}
-            style={s.fushe}
+            style={faqja.fusheTeksti}
           />
-          {kerkohet && <Text style={s.gabim} accessibilityRole="alert">Shkruaj titullin e librit.</Text>}
-          <Pressable
-            onPress={ruaj}
-            disabled={zene}
-            accessibilityRole="button"
-            accessibilityLabel="Ruaj"
-            accessibilityState={{ busy: zene, disabled: zene }}
-            style={({ pressed }) => [s.buton, s.ruaj, pressed && SHTYPUR]}
-          >
-            <Text style={s.ruajTekst}>{zene ? MESAZHET_E_PLANIT.poRuhet : 'Ruaj'}</Text>
-          </Pressable>
+          {kerkohet && <Njoftimi tekst="Shkruaj titullin e librit." />}
+          <Butoni tekst={zene ? MESAZHET_E_PLANIT.poRuhet : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={ruaj} zene={zene} />
         </>
       )}
-      {hapi === 'falas' && (
-        <>
-          {falas.length === 0 && <Text style={s.fleteTeksti}>{tekstiBoshFalas(kaKuruar)}</Text>}
+      {hapi === 'falas' && (falas.length === 0 ? <Shpjegim>{tekstiBoshFalas(kaKuruar)}</Shpjegim> : (
+        <View>
           {falas.map((l) => {
             const sh = p.shkarkimet[l.celesi];
-            const shkarkim = sh?.lloji === 'shkarkim';
-            const rreshti = rreshtiAutorGjuhe(l.autori, emriIGjuhes(l.gjuha));
+            const etiketa = `Shkarko dhe shto «${l.titulli}»`;
             return (
-              <View key={l.celesi} style={s.zgjedhje}>
-                <Text style={s.vazoTitulli}>{l.titulli}</Text>
-                {rreshti !== null && <Text style={s.vazoAutori}>{rreshti}</Text>}
-                {l.pershkrimi ? <Text style={s.vazoAutori}>{l.pershkrimi}</Text> : null}
-                {sh?.lloji === 'gabim' && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{sh.mesazhi}</Text>}
-                <Pressable
-                  onPress={() => p.onShkarko(l)}
-                  disabled={shkarkim}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Shkarko dhe shto «${l.titulli}»`}
-                  accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-                  style={({ pressed }) => [s.buton, s.rreshtiButon, pressed && SHTYPUR]}
-                >
-                  {shkarkim ? (
-                    <View style={s.brenda} accessibilityLiveRegion="polite">
-                      <ActivityIndicator color={NGJYRA.vije} />
-                      <Text style={s.butonTekst}>{MESAZHET_E_PLANIT.poShkarkohet}</Text>
-                    </View>
-                  ) : (
-                    <Text style={s.butonTekst}>{sh?.lloji === 'gabim' ? 'Provo përsëri' : 'Shkarko dhe shto'}</Text>
-                  )}
-                </Pressable>
-              </View>
+              <RreshtiILibrit
+                key={l.celesi}
+                titulli={l.titulli}
+                rreshta={[rreshtiAutorGjuhe(l.autori, emriIGjuhes(l.gjuha)), l.pershkrimi]}
+                veprimi={{ tekst: sh?.lloji === 'gabim' ? 'Provo përsëri' : 'Shkarko', etiketa, onPress: () => p.onShkarko(l) }}
+                poShkarkohet={sh?.lloji === 'shkarkim' ? { tekst: MESAZHET_E_PLANIT.poShkarkohet, etiketa: `Po shkarkohet «${l.titulli}»` } : null}
+                gabimi={sh?.lloji === 'gabim' ? sh.mesazhi : null}
+              />
             );
           })}
-        </>
-      )}
-      {p.gabimi !== null && <Text style={s.gabim} accessibilityRole="alert" accessibilityLiveRegion="polite">{p.gabimi}</Text>}
-      <Rreshti tekst={mbrapa ? 'Mbrapa' : 'Anulo'} zbehte onPress={mbrapa ? () => p.onHapi('zgjedh') : p.onMbyll} disabled={zene} />
-    </FleteBaze>
+        </View>
+      ))}
+      {p.gabimi !== null && <Njoftimi tekst={p.gabimi} />}
+      <Butoni tekst={mbrapa ? 'Mbrapa' : 'Anulo'} onPress={mbrapa ? () => p.onHapi('zgjedh') : p.onMbyll} caktivizuar={zene} />
+    </Fleta>
   );
 }
 
 const s = StyleSheet.create({
-  ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
-  pjesa: { flex: 1 },
-  qender: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
-  teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, textAlign: 'center' },
-  lista: { paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.xxl * 2 },
-  mesazh: { borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.gabim, padding: HAPESIRA.m, marginTop: HAPESIRA.s },
-  mesazhTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
-  seksioni: { marginTop: HAPESIRA.xl, gap: HAPESIRA.s },
-  seksioniKreu: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: HAPESIRA.m },
-  seksioniTitulli: { flex: 1, color: NGJYRA.vijeZbehte, ...SHKRONJA.etikete },
-  shto: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle, alignItems: 'center', justifyContent: 'center' },
-  shtoTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
-  bosh: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, paddingVertical: HAPESIRA.s },
-  vazo: { backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, padding: HAPESIRA.l, gap: HAPESIRA.xs },
-  vazoKreu: { flexDirection: 'row', alignItems: 'flex-start', gap: HAPESIRA.s },
-  vazoTrupi: { flex: 1, gap: HAPESIRA.xs },
-  vazoTitulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  vazoAutori: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  vazoGjendja: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.xs },
-  tripika: { width: PREKJA_MIN, height: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', marginTop: -HAPESIRA.s, marginRight: -HAPESIRA.s },
-  tripikaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.l, lineHeight: 32, backgroundColor: NGJYRA.nate, borderRadius: RREZE.rreth, width: 32, height: 32, textAlign: 'center', overflow: 'hidden' },
-  veprimet: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s, marginTop: HAPESIRA.s },
-  brenda: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nate, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonLexo: { borderColor: NGJYRA.duart },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  butonTekstZbehte: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m },
-  gabim: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
-  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  flete: { flexGrow: 0, maxHeight: '88%', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l },
-  fletePermbajtja: { padding: HAPESIRA.xl, gap: HAPESIRA.m },
-  fleteTitulli: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m },
-  fleteTeksti: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, lineHeight: 24 },
-  fleteVeprimi: { minHeight: PREKJA_MIN, justifyContent: 'center' },
-  fleteVeprimiTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  fleteVeprimiRrezik: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.m },
-  fleteRresht: { flexDirection: 'row', gap: HAPESIRA.m },
-  gjysme: { flex: 1 },
-  rrezik: { borderColor: NGJYRA.gabim },
-  rrezikTekst: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.m },
-  zgjedhje: { minHeight: PREKJA_MIN, backgroundColor: NGJYRA.nate, borderRadius: RREZE.m, padding: HAPESIRA.m, gap: HAPESIRA.xs },
-  rreshtiButon: { alignSelf: 'flex-start', marginTop: HAPESIRA.s },
-  fushe: { minHeight: PREKJA_MIN, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, backgroundColor: NGJYRA.nate, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.m },
-  ruaj: { backgroundColor: NGJYRA.vije },
-  ruajTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
+  tripika: { marginHorizontal: -HAPESIRA.m },
+  mbarove: { alignSelf: 'flex-start' },
 });

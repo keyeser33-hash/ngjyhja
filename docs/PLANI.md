@@ -15,5 +15,9 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | 8 | **Figura e gjallë**: akulli kur mungon, avulli kur kap, kremtimi kur mbaron një libër, damarët e arit, guri te Sot, tingulli dhe dridhjet (plani i 6 dhj, vendimi "vazhdojme") | e bërë |
 | 9 | **Lustrimi dhe ndjesia**: kalimet drejt vendeve, Literata te titujt dhe te EPUB-i, ekranet bosh me figurën, shkronjat e mëdha, aksesueshmëria | e bërë |
 | 10 | **Shpejtësia dhe qëndrueshmëria**: matjet nga ky mjedis (skena e fshehur nuk vizaton; libri 40 MB hapet), "Matjet" te Cilësimet; matjet në telefon (nisja, kuadri, libri 40 MB, bateria) i bën pronari | pjesa e kodit e bërë; presin matjet në telefon |
+| Koncepti 6 | Vendet në shiritin poshtë, karta "Vazhdo", kapja me një prekje, ari te guri (20 dhj 2026) | e bërë; pret provën në telefon |
+| Lustrimi | Gjithë ekranet e tjera në nivelin e ekranit të parë, një komplet pjesësh, versioni 1.4.0 (22 dhj 2026, `docs/DIZAJNI-lustrimi.md`) | e bërë; pret provën në telefon |
+| 11 | iPhone | pret llogarinë e pronarit te Apple |
+| 12 | Dyqanet | pret pagesat dhe vendimet e pronarit |
 
 Jashtë planit derisa pronari të vendosë: lidhja e Kodrës me app-in, ndryshimet në skenë (gjendjet e ujit, gurët e çmuar), përkthimi me Claude (kërkon një shërbyes me çelës, jo në telefon), sinkronizimi me Supabase, publikimi në dyqane (kredencialet).

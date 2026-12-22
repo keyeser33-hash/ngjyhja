@@ -1,28 +1,25 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_VEPRIMIT, type Depo } from '../kontrata/depo';
 import type { Id, Kur, Plan } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { ZgjedhjaEAfatit } from '../kontrata/ndihmese';
-import { FletaScroll } from './FletaHyrese';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { Butoni, Cifti, Cipa, Fleta, Njoftimi, PikaEBojes, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, SHKRONJA } from '../kontrata/tema';
 import {
   AFATET, GABIM_VEPRIMI, U_SHTUA_TE_RRUGA, afatiPerRuajtje, dataShkurter, mbrapaNeFleteVeprimi, zgjedhjaFillestare,
 } from './logjika';
+import { emriIVendit } from './logjikaEVendeve';
 
-const NGJYRA_E_VENDIT: Record<Vendi, string> = { koka: NGJYRA.koka, zemra: NGJYRA.zemra, barku: NGJYRA.barku, duart: NGJYRA.duart };
 const KOHA_E_KONFIRMIMIT_MS = 900;
 
 /** The shared "Ktheje në veprim" sheet. New action: pass `ide`. Edit: pass `plan` too (text and deadline start from it; saving calls ndryshoPlanin).
- *  It draws its own backdrop and handles Android back itself (rule 15). `onRuajtur` fires right after a save; `onMbyll` when the sheet should go away. */
+ *  `vendi` is null when
+ *  the sentence is no longer in Thesari. It draws its own backdrop and handles Android back itself (rule 15). `onRuajtur` fires right after a save; `onMbyll` when the sheet should go away. */
 export function FletaEVeprimit(p: {
-  depo: Depo; ide: { id: Id; teksti: string; vendi: Vendi }; plan?: Plan; onMbyll: () => void; onRuajtur?: () => void;
+  depo: Depo; ide: { id: Id; teksti: string; vendi: Vendi | null }; plan?: Plan; onMbyll: () => void; onRuajtur?: () => void;
 }): JSX.Element {
   const { depo, ide, plan, onMbyll, onRuajtur } = p;
-  // The sheet sits below the top safe-area inset and KeyboardAvoidingView measures its place through its parent, so it needs that inset as
-  // `keyboardVerticalOffset` or the keyboard covers the bottom of the sheet on an iPhone with a notch (lesson 48).
-  const { top } = useSafeAreaInsets();
   const [teksti, setTeksti] = useState(plan?.veprimi ?? '');
   const [tani] = useState(() => new Date()); // one "now" for preselecting and saving
   const [zgjedhja, setZgjedhja] = useState<ZgjedhjaEAfatit | 'mbaj'>(() => (plan ? zgjedhjaFillestare(plan.afati, tani) : 'javen'));
@@ -76,97 +73,43 @@ export function FletaEVeprimit(p: {
     }
   }, [depo, ide.id, plan, teksti, zgjedhja, prekur, tani, onMbyll, onRuajtur]);
 
+  if (ruajtur) {
+    return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim} accessibilityRole="alert" accessibilityLiveRegion="polite">{U_SHTUA_TE_RRUGA}</Text></Fleta>;
+  }
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top} style={s.mbulesa}>
-      <Pressable style={({ pressed }) => [s.perdele, pressed && SHTYPUR]} onPress={mbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <FletaScroll style={s.flete} contentContainerStyle={s.permbajtja} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
-        {ruajtur ? (
-          <Text style={s.konfirmim} accessibilityRole="alert" accessibilityLiveRegion="polite">{U_SHTUA_TE_RRUGA}</Text>
-        ) : (
-          <>
-            <View style={s.ideja}>
-              <View style={[s.buza, { backgroundColor: NGJYRA_E_VENDIT[ide.vendi] }]} />
-              <Text style={s.fjalia} numberOfLines={4}>{ide.teksti}</Text>
-            </View>
-            <TextInput
-              value={teksti}
-              onChangeText={setTeksti}
-              maxLength={GJATESIA_MAKS_VEPRIMIT}
-              placeholder="Çfarë do të bësh?"
-              placeholderTextColor={NGJYRA.vijeZbehte}
-              accessibilityLabel="Çfarë do të bësh?"
-              editable={!zene}
-              autoFocus
-              returnKeyType="done"
-              onSubmitEditing={() => void ruaj()}
-              style={s.fushe}
-            />
-            <View style={s.cipat} accessibilityRole="radiogroup">
-              {afatiPaChip && plan?.afati ? (
-                <Pressable
-                  onPress={() => { setZgjedhja('mbaj'); setPrekur(true); }}
-                  disabled={zene}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`Afati aktual, ${dataShkurter(plan.afati)}`}
-                  accessibilityState={{ selected: zgjedhja === 'mbaj' }}
-                  style={({ pressed }) => [s.cipa, zgjedhja === 'mbaj' && s.cipaZgjedhur, pressed && SHTYPUR]}
-                >
-                  <Text style={[s.cipaTekst, zgjedhja === 'mbaj' && s.cipaTekstZgjedhur]}>Deri më {dataShkurter(plan.afati)}</Text>
-                </Pressable>
-              ) : null}
-              {AFATET.map(({ z, emri }) => {
-                const zgjedhur = z === zgjedhja;
-                return (
-                  <Pressable
-                    key={z}
-                    onPress={() => { setZgjedhja(z); setPrekur(true); }}
-                    disabled={zene}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`Afati: ${emri}`}
-                    accessibilityState={{ selected: zgjedhur }}
-                    style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && SHTYPUR]}
-                  >
-                    <Text style={[s.cipaTekst, zgjedhur && s.cipaTekstZgjedhur]}>{emri}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {gabimi !== null && <Text style={s.gabim} accessibilityRole="alert">{gabimi}</Text>}
-            <View style={s.rresht}>
-              <Pressable onPress={mbyll} disabled={zene} accessibilityRole="button" accessibilityLabel="Anulo" style={({ pressed }) => [s.buton, s.gjysme, pressed && SHTYPUR]}>
-                <Text style={s.butonTekst}>Anulo</Text>
-              </Pressable>
-              <Pressable onPress={() => void ruaj()} disabled={zene} accessibilityRole="button" accessibilityLabel="Ruaj" accessibilityState={{ busy: zene }} style={({ pressed }) => [s.buton, s.gjysme, s.ruaj, pressed && SHTYPUR]}>
-                <Text style={s.ruajTekst}>{zene ? 'Po ruhet…' : 'Ruaj'}</Text>
-              </Pressable>
-            </View>
-          </>
-        )}
-      </FletaScroll>
-    </KeyboardAvoidingView>
+    <Fleta onMbyll={mbyll} titulli={ide.teksti} rreshtaMaks={4} tastiera>
+      {ide.vendi !== null && <View style={s.vendi}><PikaEBojes ngjyra={NGJYRA_E_VENDIT[ide.vendi]} /><Text style={faqja.vogel}>{emriIVendit(ide.vendi)}</Text></View>}
+      <TextInput
+        value={teksti}
+        onChangeText={setTeksti}
+        maxLength={GJATESIA_MAKS_VEPRIMIT}
+        placeholder="Çfarë do të bësh?"
+        placeholderTextColor={NGJYRA.vijeZbehte}
+        accessibilityLabel="Çfarë do të bësh?"
+        editable={!zene}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={() => void ruaj()}
+        style={faqja.fusheTeksti}
+      />
+      <View style={faqja.cipat} accessibilityRole="radiogroup">
+        {afatiPaChip && plan?.afati ? (
+          <Cipa tekst={`Deri më ${dataShkurter(plan.afati)}`} etiketa={`Afati aktual, ${dataShkurter(plan.afati)}`} zgjedhur={zgjedhja === 'mbaj'} caktivizuar={zene} onPress={() => { setZgjedhja('mbaj'); setPrekur(true); }} />
+        ) : null}
+        {AFATET.map(({ z, emri }) => (
+          <Cipa key={z} tekst={emri} etiketa={`Afati: ${emri}`} zgjedhur={z === zgjedhja} caktivizuar={zene} onPress={() => { setZgjedhja(z); setPrekur(true); }} />
+        ))}
+      </View>
+      {gabimi !== null && <Njoftimi tekst={gabimi} />}
+      <Cifti>
+        <Butoni tekst="Anulo" onPress={mbyll} caktivizuar={zene} />
+        <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
+      </Cifti>
+    </Fleta>
   );
 }
 
 const s = StyleSheet.create({
-  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
-  perdele: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  flete: { flexGrow: 0, maxHeight: '90%', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l },
-  permbajtja: { padding: HAPESIRA.xl, gap: HAPESIRA.m },
-  ideja: { flexDirection: 'row', gap: HAPESIRA.m },
-  buza: { width: HAPESIRA.xs, borderRadius: RREZE.rreth },
-  fjalia: { flex: 1, color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, lineHeight: 28 },
-  fushe: { minHeight: PREKJA_MIN, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, backgroundColor: NGJYRA.nate, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.m },
-  cipat: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s },
-  cipa: { minHeight: PREKJA_MIN, justifyContent: 'center', paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nate, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  cipaZgjedhur: { backgroundColor: NGJYRA.vije },
-  cipaTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s },
-  cipaTekstZgjedhur: { color: NGJYRA.nate, fontWeight: '600' },
-  gabim: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s },
-  konfirmim: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, textAlign: 'center', paddingVertical: HAPESIRA.xl },
-  rresht: { flexDirection: 'row', gap: HAPESIRA.m },
-  gjysme: { flex: 1 },
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nateLart, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  ruaj: { backgroundColor: NGJYRA.vije },
-  ruajTekst: { color: NGJYRA.nate, fontSize: SHKRONJA.madhesi.m, fontWeight: '600' },
+  vendi: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
+  konfirmim: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, lineHeight: 28, textAlign: 'center', paddingVertical: HAPESIRA.xl },
 });

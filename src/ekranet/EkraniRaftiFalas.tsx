@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Linking, Platform, Pressable, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, FlatList, Keyboard, Linking, Platform, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { type Depo } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import { RAFTI_I_KURUAR, emriIGjuhes, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { ButonIkone, Butoni, Cipa, Gabimi, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 import { Koka } from './Koka';
+import { RreshtiILibrit } from './RreshtiILibrit';
 import {
   BURIMET, EMRAT_E_BURIMEVE, MESAZHET_E_RAFTIT, etiketaEButonit, gjendjaEKartes, kerkimiMeRezultate, mesazhiIGabimit, meLiberin, meShkarkim,
   ndertoHartenERaftit, njoftimIKerkimit, njoftimIShkarkimit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura, eVjeter,
@@ -115,24 +117,23 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
   }, []);
 
   const renderKarte = useCallback(({ item }: { item: LiberFalas }) => (
-    <Karta l={item} g={gjendjaEKartes(item, harta, shkarkimet)} onShkarko={shkarko} onLexo={onLexo} onHapFaqen={hapFaqen} />
+    <Libri l={item} g={gjendjaEKartes(item, harta, shkarkimet)} onShkarko={shkarko} onLexo={onLexo} onHapFaqen={hapFaqen} />
   ), [harta, shkarkimet, shkarko, onLexo, hapFaqen]);
 
   const kaPyetje = pyetjaEPastruar(tekst) !== '';
-  const poKerkohet = kerkimi.lloji === 'ngarkim';
   const kembim = useMemo(() => ({ harta, shkarkimet }), [harta, shkarkimet]);
-  const kapaku = <Text style={s.atribuimi}>{MESAZHET_E_RAFTIT.atribuimi}</Text>;
+  const kapaku = <Text style={[faqja.vogel, s.atribuimi]}>{MESAZHET_E_RAFTIT.atribuimi}</Text>;
   // The keyboard goes away on scroll, and on iPhone the list leaves room for it, so the last cards can always be reached (lesson 43).
   const lista = {
     keyboardShouldPersistTaps: 'handled' as const, keyboardDismissMode: 'on-drag' as const, automaticallyAdjustKeyboardInsets: Platform.OS === 'ios',
-    contentContainerStyle: s.lista, ListFooterComponent: kapaku, extraData: kembim,
+    contentContainerStyle: s.lista, ListFooterComponent: kapaku, ItemSeparatorComponent: Vija, extraData: kembim,
   };
 
   return (
-    <View style={s.ekrani}>
+    <View style={faqja.ekrani}>
       <Koka titulli="Libra falas" mbrapaTe="Biblioteka" onMbrapa={onMbrapa} />
       <View style={s.kerkimi}>
-        <View style={s.rreshtiKerkimit}>
+        <View style={s.fusha}>
           <TextInput
             value={tekst}
             onChangeText={ndrysho}
@@ -143,36 +144,17 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
             autoCapitalize="none"
             autoCorrect={false}
             accessibilityLabel="Kërko titull ose autor"
-            style={s.fusha}
+            style={s.fushaTeksti}
           />
-          <Pressable
-            onPress={() => void nisKerkimin(tekst, burimi)}
-            disabled={!kaPyetje}
-            accessibilityRole="button"
-            accessibilityLabel="Kërko"
-            accessibilityState={{ disabled: !kaPyetje }}
-            style={({ pressed }) => [s.buton, !kaPyetje && s.ceket, pressed && SHTYPUR]}
-          >
-            <Text style={s.butonTekst}>Kërko</Text>
-          </Pressable>
+          {tekst !== '' && <ButonIkone ikona="mbyll" etiketa="Pastro kërkimin" onPress={() => ndrysho('')} pafund ngjyra={NGJYRA.vijeZbehte} />}
+          <ButonIkone ikona="kerko" etiketa="Kërko" onPress={() => void nisKerkimin(tekst, burimi)} caktivizuar={!kaPyetje} pafund />
         </View>
-        <View style={s.cipat}>
-          {BURIMET.map((b) => {
-            const zgjedhur = b === burimi;
-            return (
-              <Pressable
-                key={b}
-                onPress={() => zgjidhBurimin(b)}
-                accessibilityRole="button"
-                accessibilityLabel={EMRAT_E_BURIMEVE[b]}
-                accessibilityState={{ selected: zgjedhur }}
-                style={({ pressed }) => [s.cipa, zgjedhur && s.cipaZgjedhur, pressed && SHTYPUR]}
-              >
-                <Text style={[s.cipaTekst, zgjedhur && s.cipaTekstZgjedhur]}>{EMRAT_E_BURIMEVE[b]}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {/* Where to search only matters once there is something to search for. */}
+        {tekst.trim() !== '' && (
+          <View style={faqja.cipat} accessibilityRole="radiogroup">
+            {BURIMET.map((b) => <Cipa key={b} tekst={EMRAT_E_BURIMEVE[b]} zgjedhur={b === burimi} onPress={() => zgjidhBurimin(b)} />)}
+          </View>
+        )}
       </View>
 
       {!kaPyetje || kerkimi.lloji === 'kuruar' ? (
@@ -192,17 +174,16 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
           renderItem={() => null}
           {...lista}
           ListHeaderComponent={
-            <View style={s.qender} accessibilityLiveRegion="polite">
-              {poKerkohet && (<><ActivityIndicator color={NGJYRA.vije} size="large" /><Text style={s.teksti}>{MESAZHET_E_RAFTIT.poKerkohet}</Text></>)}
-              {kerkimi.lloji === 'bosh' && <Text style={s.teksti}>{MESAZHET_E_RAFTIT.asgjeNukUGjet}</Text>}
-              {kerkimi.lloji === 'gabim' && (
-                <>
-                  <Text style={s.teksti} accessibilityRole="alert">{kerkimi.mesazhi}</Text>
-                  <Pressable onPress={() => void nisKerkimin(tekst, burimi)} accessibilityRole="button" accessibilityLabel="Provo përsëri" style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-                    <Text style={s.butonTekst}>Provo përsëri</Text>
-                  </Pressable>
-                </>
+            <View style={s.pergjigja}>
+              {/* a search the reader started and the web answers: it can take 15 s, so it says what it is doing (rule 63) */}
+              {kerkimi.lloji === 'ngarkim' && (
+                <View style={s.duke} accessible accessibilityLabel={MESAZHET_E_RAFTIT.poKerkohet} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
+                  <ActivityIndicator color={NGJYRA.vije} />
+                  <Text style={s.asgje}>{MESAZHET_E_RAFTIT.poKerkohet}</Text>
+                </View>
               )}
+              {kerkimi.lloji === 'bosh' && <Text style={s.asgje} accessibilityLiveRegion="polite">{MESAZHET_E_RAFTIT.asgjeNukUGjet}</Text>}
+              {kerkimi.lloji === 'gabim' && <Gabimi tekst={kerkimi.mesazhi} onProvo={() => void nisKerkimin(tekst, burimi)} />}
             </View>
           }
         />
@@ -211,70 +192,39 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (li
   );
 }
 
-function Karta(p: { l: LiberFalas; g: GjendjaEKartes; onShkarko: (l: LiberFalas) => void; onLexo: (id: Id) => void; onHapFaqen: (l: LiberFalas) => void }): JSX.Element {
+function Vija(): JSX.Element { return <View style={s.vija} />; }
+
+function Libri(p: { l: LiberFalas; g: GjendjaEKartes; onShkarko: (l: LiberFalas) => void; onLexo: (id: Id) => void; onHapFaqen: (l: LiberFalas) => void }): JSX.Element {
   const { l, g } = p;
-  const rreshti = rreshtiAutorGjuhe(l.autori, emriIGjuhes(l.gjuha));
-  const shkarkim = g.lloji === 'shkarkim';
+  const meta = [rreshtiAutorGjuhe(l.autori, emriIGjuhes(l.gjuha)), EMRAT_E_BURIMEVE[l.burimi]].filter(Boolean).join(' · ');
+  const etiketa = etiketaEButonit(g, l.titulli);
   return (
-    <View style={s.karta}>
-      <Text style={s.titulli}>{l.titulli}</Text>
-      {rreshti !== null && <Text style={s.autori}>{rreshti}</Text>}
-      {l.pershkrimi ? <Text style={s.pershkrimi}>{l.pershkrimi}</Text> : null}
-      <Text style={s.burimi}>{EMRAT_E_BURIMEVE[l.burimi]}</Text>
-      {g.lloji === 'gabim' && <Text style={s.gabimi} accessibilityRole="alert" accessibilityLiveRegion="polite">{g.mesazhi}</Text>}
-      <View style={s.veprimet}>
-        <Pressable
-          onPress={() => (g.lloji === 'neRaft' ? p.onLexo(g.liberId) : p.onShkarko(l))}
-          disabled={shkarkim}
-          accessibilityRole="button"
-          accessibilityLabel={etiketaEButonit(g, l.titulli)}
-          accessibilityState={{ disabled: shkarkim, busy: shkarkim }}
-          style={({ pressed }) => [s.buton, g.lloji === 'neRaft' && s.butonLexo, pressed && SHTYPUR]}
-        >
-          {shkarkim ? (
-            <View style={s.brenda} accessibilityLiveRegion="polite">
-              <ActivityIndicator color={NGJYRA.vije} />
-              <Text style={s.butonTekst}>{MESAZHET_E_RAFTIT.poShkarkohet}</Text>
-            </View>
-          ) : (
-            <Text style={s.butonTekst}>{g.lloji === 'neRaft' ? 'Lexo' : g.lloji === 'gabim' ? 'Provo përsëri' : 'Shkarko'}</Text>
-          )}
-        </Pressable>
-        {g.lloji === 'gabim' && (
-          <Pressable onPress={() => p.onHapFaqen(l)} accessibilityRole="button" accessibilityLabel={`Hape faqen e «${l.titulli}»`} style={({ pressed }) => [s.buton, pressed && SHTYPUR]}>
-            <Text style={s.butonTekst}>Hape faqen</Text>
-          </Pressable>
-        )}
-      </View>
-    </View>
+    <RreshtiILibrit
+      titulli={l.titulli}
+      rreshta={[meta, l.pershkrimi]}
+      veprimi={g.lloji === 'neRaft' ? { tekst: 'Lexo', etiketa, onPress: () => p.onLexo(g.liberId) } : g.lloji === 'gati' ? { tekst: 'Shkarko', etiketa, onPress: () => p.onShkarko(l) } : null}
+      poShkarkohet={g.lloji === 'shkarkim' ? { tekst: MESAZHET_E_RAFTIT.poShkarkohet, etiketa } : null}
+      gabimi={g.lloji === 'gabim' ? g.mesazhi : null}
+      poshte={g.lloji === 'gabim' ? (
+        <View style={s.veprimet}>
+          <Butoni tekst="Provo përsëri" etiketa={etiketa} onPress={() => p.onShkarko(l)} />
+          <Butoni lloji="qete" tekst="Hape faqen" etiketa={`Hape faqen e «${l.titulli}»`} onPress={() => p.onHapFaqen(l)} />
+        </View>
+      ) : null}
+    />
   );
 }
 
 const s = StyleSheet.create({
-  ekrani: { flex: 1, backgroundColor: NGJYRA.nate },
-  kerkimi: { paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s, gap: HAPESIRA.s },
-  rreshtiKerkimit: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s, alignItems: 'center' },
-  fusha: { flexGrow: 1, flexBasis: 200, minWidth: 160, minHeight: PREKJA_MIN, color: NGJYRA.vije, backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.l, fontSize: SHKRONJA.madhesi.m },
-  cipat: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s },
-  cipa: { minHeight: PREKJA_MIN, justifyContent: 'center', paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  cipaZgjedhur: { backgroundColor: NGJYRA.nateLart, borderColor: NGJYRA.koka },
-  cipaTekst: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  cipaTekstZgjedhur: { color: NGJYRA.vije },
-  lista: { paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.xxl * 2, flexGrow: 1 },
-  seksioni: { color: NGJYRA.vijeZbehte, ...SHKRONJA.etikete, paddingTop: HAPESIRA.xl, paddingBottom: HAPESIRA.s },
-  karta: { backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.m, padding: HAPESIRA.l, marginBottom: HAPESIRA.m, gap: HAPESIRA.xs },
-  titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l },
-  autori: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s },
-  pershkrimi: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, lineHeight: 20, marginTop: HAPESIRA.xs },
-  burimi: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, marginTop: HAPESIRA.xs },
-  gabimi: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, marginTop: HAPESIRA.s },
-  veprimet: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s, marginTop: HAPESIRA.m },
-  brenda: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
-  buton: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, paddingHorizontal: HAPESIRA.xl, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.nate, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: NGJYRA.vijeHolle },
-  butonLexo: { borderColor: NGJYRA.duart },
-  butonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m },
-  ceket: { opacity: 0.5 },
-  qender: { alignItems: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
-  teksti: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, textAlign: 'center' },
-  atribuimi: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, textAlign: 'center', paddingTop: HAPESIRA.xl },
+  kerkimi: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', gap: HAPESIRA.m, paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.xs, paddingBottom: HAPESIRA.m },
+  fusha: { minHeight: PREKJA_MIN + 2, flexDirection: 'row', alignItems: 'center', backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingLeft: HAPESIRA.l + 2 },
+  fushaTeksti: { flex: 1, minWidth: 0, minHeight: PREKJA_MIN, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, paddingVertical: HAPESIRA.s },
+  lista: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.xxl * 2 },
+  seksioni: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.l, lineHeight: 27, paddingTop: HAPESIRA.xl, paddingBottom: HAPESIRA.xs },
+  vija: { height: 1, backgroundColor: NGJYRA.ndarese },
+  veprimet: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s },
+  duke: { alignItems: 'center', gap: HAPESIRA.m },
+  pergjigja: { paddingTop: HAPESIRA.xl },
+  asgje: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, textAlign: 'center' },
+  atribuimi: { paddingTop: HAPESIRA.xl },
 });
