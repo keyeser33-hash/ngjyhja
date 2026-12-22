@@ -245,7 +245,7 @@ const TRUPI_MENDIMEVE = String.raw`
     if (!gati) { return; }
     var h = hapur(), f = fjaliteJashte(), levizje = !!gisht && gisht.l > 9, t = tani(), v;
     var dalja = h ? 'mendimet' : f ? 'fjalite' : 'asgje';
-    if (dalja !== daljaFundit) { daljaFundit = dalja; U.dergo({ t: 'dalja', cka: dalja }); if (h) { shkruaj(KENJOHJES, '1'); } }
+    if (dalja !== daljaFundit) { daljaFundit = dalja; U.dergo({ t: 'dalja', cka: dalja }); if (h && njohjaT !== -1) { shkruaj(KENJOHJES, '1'); } }
     var nd = document.documentElement.getAttribute('data-theme') === 'light';
     if (nd !== ndriturFundit) { ndriturFundit = nd; U.dergo({ t: 'drita', ndritur: nd }); }
     if (!perpara) { return; }
@@ -299,6 +299,12 @@ const TRUPI_MENDIMEVE = String.raw`
     vizatoQiellin(); shkruajEmrat(); shkruajNumrat();
     setInterval(rrah, 90);
     njohja();
+  };
+  // The page is about to be replaced: an introduction that has only just begun is not over, the next page gives it again.
+  U.paraRinisjes = function () {
+    if (njohjaT) { clearTimeout(njohjaT); }
+    njohjaT = -1;
+    if (tani() < mesimiDeri - 5000) { try { window.localStorage.removeItem(KENJOHJES); } catch (e) {} }
   };
   U.tjera = function (u) {
     if (u.k === 'mendimet') { emrat = u.emrat; lesho = u.lesho; mesimi = u.mesimi; shkruajEmrat(); }

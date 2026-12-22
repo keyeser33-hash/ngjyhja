@@ -272,6 +272,7 @@ const TRUPI_URES = String.raw`
     // A moment playing now would be cut by the new page: keep it, so it plays again on the next page (luajTeRuajturin).
     if (castjaVlera) { ruajCastin(castjaVlera); }
     if (rinisT) { return; }
+    if (window.__ngjyhjaUra.paraRinisjes) { window.__ngjyhjaUra.paraRinisjes(); }
     dergo({ t: 'rinis-pret' });
     rinisT = setTimeout(function () { dergo({ t: 'rinis' }); }, 250);
   }

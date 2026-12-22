@@ -612,6 +612,28 @@ describe('the figure going back and the first-time introduction', () => {
     expect(objs().classList.contains('open')).toBe(true);
   });
 
+  test('an introduction cut short by a restart of the page is given again by the next page', () => {
+    nis();
+    localStorage.removeItem(CELESI_I_NJOHJES);
+    mendimet();
+    dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
+    jest.advanceTimersByTime(PRITJA_E_NJOHJES_MS + 100);
+    expect(localStorage.getItem(CELESI_I_NJOHJES)).toBe('1');
+    dergoNgaApp({ t: 'figura', baza: 'qetesi', damare: 2, tingulli: false });
+    expect(localStorage.getItem(CELESI_I_NJOHJES)).toBeNull();
+  });
+
+  test('no introduction begins on a page that is about to be replaced', () => {
+    nis();
+    localStorage.removeItem(CELESI_I_NJOHJES);
+    mendimet();
+    dergoNgaApp({ t: 'figura', baza: 'qetesi', damare: 2, tingulli: false });
+    dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
+    jest.advanceTimersByTime(PRITJA_E_NJOHJES_MS + 100);
+    expect(objs().classList.contains('open')).toBe(false);
+    expect(localStorage.getItem(CELESI_I_NJOHJES)).toBeNull();
+  });
+
   test('a page that already holds the key never opens the thoughts by itself', () => {
     nis();
     dergoNgaApp({ t: 'perpara', aktiv: true, siper: 0, poshte: 0, shkalla: 1 });
