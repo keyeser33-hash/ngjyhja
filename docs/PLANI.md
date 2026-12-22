@@ -18,6 +18,6 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | Koncepti 6 | Vendet në shiritin poshtë, karta "Vazhdo", kapja me një prekje, ari te guri (20 dhj 2026) | e bërë; pret provën në telefon |
 | Lustrimi | Gjithë ekranet e tjera në nivelin e ekranit të parë, një komplet pjesësh, versioni 1.4.0 (22 dhj 2026, `docs/DIZAJNI-lustrimi.md`) | e bërë; pret provën në telefon |
 | 11 | **iPhone**: cilësimet, ikonat, leja e vetme, politika brenda aplikacionit, skena në gjerësinë e telefonit (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; ndërtimi pret llogarinë e pronarit te Apple |
-| 12 | **Dyqanet**: tekstet shqip e anglisht, pamjet, politika, përgjigjet e formularëve (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; pret pagesat, emrin e kontaktin dhe vendimet e pronarit |
+| 12 | **Dyqanet**: tekstet shqip e anglisht, pamjet, politika, përgjigjet e formularëve (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; pret pagesat, emrin, kontaktin dhe vendimet e pronarit |
 
 Jashtë planit derisa pronari të vendosë: lidhja e Kodrës me app-in, ndryshimet në skenë (gjendjet e ujit, gurët e çmuar), përkthimi me Claude (kërkon një shërbyes me çelës, jo në telefon), sinkronizimi me Supabase, publikimi në dyqane (kredencialet).

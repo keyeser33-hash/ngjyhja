@@ -357,7 +357,12 @@
       kohaGuard = setTimeout(function () { refuzo(new Error('EPUB i pavlefshëm: nuk u hap brenda ' + Math.round(guardMs / 1000) + ' s')); }, guardMs);
     });
     deshtoi.catch(function () { /* handled where it is awaited */ });
-    var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+    // allowScriptedContent is for WebKit (iPhone), not for the book: without it the book's frame has no `allow-scripts`, and WebKit then
+    // calls none of the listeners attached from here, so no sentence can be selected and no tap turns the page (lesson 95). The book's own
+    // scripts still never run: the page's Content-Security-Policy, which the frame inherits, allows only the page's own scripts by their
+    // hash (ndertimi.mjs), and they are taken out of every chapter as well.
+    libri.spine.hooks.content.register(function (kapitulli) { [].slice.call(kapitulli.querySelectorAll('script')).forEach(function (s) { s.parentNode.removeChild(s); }); });
+    var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none', allowScriptedContent: true });
     gjendja.rendition = rend;
     pamjaEpub(false);
     rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
@@ -365,8 +370,6 @@
     // Only a page turn or a jump is a move. Until then every report is the opening place (fillestar), so a reflow (a font arriving,
     // a theme or size change) never overwrites the saved place or ends a jump to an idea.
     rend.on('relocated', function (loc) { if (!gati) return; if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return; if (gjendja.levizi) gjendja.pritFillestar = false; raportoEpub(loc, !gjendja.levizi); });
-    // iPhone WARNING: epub.js sandboxes the book frame WITHOUT allow-scripts. On WebKit (iPhone) that may block
-    // this sentence selection and the tap/swipe listeners attached from here. It was NOT tested on an iPhone. Test on a real iPhone before anyone changes the sandbox.
     rend.on('selected', function (cfiRange, contents) {
       var s = String(contents.window.getSelection() || '').trim();
       if (s.length > 0) dergoZgjedhjen(s, null, cfiRange, contents.window);

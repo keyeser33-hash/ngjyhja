@@ -1,5 +1,6 @@
 // Builds assets/lexuesi/lexuesi.html: one offline page with pdf.js, its worker, epub.js and our reader script inlined.
 // Run: node src/lexuesi/ndertimi.mjs   (needs the dev packages pdfjs-dist and epubjs from node_modules)
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,14 +35,19 @@ const shkronjatCss = SHKRONJAT.map(([skedari, pesha, stili]) => {
   return `@font-face{font-family:'Literata';font-weight:${pesha};font-style:${stili};font-display:block;src:url(data:font/woff2;base64,${b64}) format('woff2')}`;
 }).join('\n');
 
-const html = lexo('src/lexuesi/faqja/faqja.html')
+const paGjurma = lexo('src/lexuesi/faqja/faqja.html')
   .replace('/*SHKRONJAT*/', () => JSON.stringify(shkronjatCss))
   .replace('/*CSS*/', () => lexo('src/lexuesi/faqja/faqja.css'))
   .replace('/*PDFJS*/', () => pa(pdf))
   .replace('/*PDFWORKER*/', () => pa(puntori))
   .replace('/*JSZIP*/', () => pa(jszip))
   .replace('/*EPUBJS*/', () => pa(epub))
-  .replace('/*FAQJA*/', () => pa(lexo('src/lexuesi/faqja/faqja.js')));
+  .replace('/*FAQJA*/', () => pa(lexo('src/lexuesi/faqja/faqja.js')))
+  .replace(/\r\n?/g, '\n'); // as the browser reads it, or the hashes would not match
+
+// Only these scripts may run, each named by its hash. A script inside a book has no hash here, so it is refused (faqja.js, renderTo).
+const gjurmat = [...paGjurma.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+const html = paGjurma.replace('/*GJURMAT*/', () => gjurmat.join(' '));
 
 mkdirSync(join(rrenja, 'assets/lexuesi'), { recursive: true });
 writeFileSync(join(rrenja, 'assets/lexuesi/lexuesi.html'), html);

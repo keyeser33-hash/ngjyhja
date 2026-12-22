@@ -28,8 +28,16 @@ describe('skena në telefon', () => {
 
   test('arrin skajet e ekranit: rregulli i hostit peshon më shumë se kufiri i skenës', () => {
     expect(SKENA).toMatch(/\n\.app\{[^}]*max-width:430px/);
-    expect(STILI_I_HOSTIT).toContain('body .app{max-width:none}');
+    expect(STILI_I_HOSTIT).toMatch(/body \.app\{[^}]*max-width:none/);
     expect(STILI_I_HOSTIT).toContain('body{margin:0}');
+  });
+
+  test('nga 900 pikë hiqet pamja e tavolinës: as shënime anash, as figurë në kartë', () => {
+    const gjere = SKENA.match(/@media \(min-width:900px\)\{([\s\S]*?)\n\}/)![1]; // what the scene changes there, rule by rule
+    expect([...gjere.matchAll(/^\s*(\.\w+)\{/gm)].map((m) => m[1])).toEqual(['.wrap', '.app', '.map']);
+    expect(STILI_I_HOSTIT).toContain('body .map{display:none}');
+    expect(STILI_I_HOSTIT).toMatch(/body \.app\{width:100%;[^}]*height:100%;border:0;border-radius:0\}/);
+    expect(STILI_I_HOSTIT).toMatch(/body \.wrap\{grid-template-columns:minmax\(0,1fr\);[^}]*padding:0\}/);
   });
 
   test('nuk kërkon asgjë nga rrjeti', () => {

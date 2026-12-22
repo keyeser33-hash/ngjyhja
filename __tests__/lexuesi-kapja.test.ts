@@ -182,7 +182,7 @@ describe('faqja e leximit: EPUB', () => {
       on: (e: string, fn: (...x: unknown[]) => void) => { (ngjarjet[e] ??= []).push(fn); },
       display: () => Promise.resolve(), currentLocation: () => vend, getContents: () => [], resize() {},
     };
-    f.w.ePub = () => ({ ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 1 }, locations: { generate: () => new Promise(() => undefined), length: () => 0 }, renderTo: () => rend });
+    f.w.ePub = () => ({ ready: Promise.resolve(), on() {}, destroy() {}, spine: { length: 1, hooks: { content: { register() {} } } }, locations: { generate: () => new Promise(() => undefined), length: () => 0 }, renderTo: () => rend });
     f.eval();
     f.w.__nga({ t: 'pjese', i: 0, d: 'UEs=' });
     f.w.__nga({ t: 'hap', lloji: 'epub' });

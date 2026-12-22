@@ -1,5 +1,5 @@
 // Contract: the privacy policy. Owner: orchestrator. The one source for the sheet under Cilësimet and for the public page the stores
-// ask for (dyqanet/politika.mjs, with the English text of dyqanet/privatesia-en.ts). A test checks that every host the app contacts is
+// ask for (dyqanet/faqet.mjs, with the English text of dyqanet/privatesia-en.ts). A test checks that every host the app contacts is
 // named here: a new host, a new permission or anything that leaves the phone changes this text first (contract rule 70).
 import botuesi from './botuesi.json';
 
@@ -20,7 +20,7 @@ export const FAQET_E_LIDHURA = ['gutendex.com', 'www.gutenberg.org', 'wikisource
 export const POLITIKA: Politika = {
   titulli: 'Politika e privatësisë',
   dataELexueshme: '22 dhjetor 2026',
-  hyrja: 'Ngjyhja është një aplikacion për të lexuar librat e tu dhe për të mbajtur idetë që merr prej tyre. Nuk ka llogari, nuk ka reklama dhe nuk ndjek askënd.',
+  hyrja: 'Ngjyhja është një aplikacion për të lexuar librat e tu dhe për të mbajtur idetë që merr prej tyre. Nuk ka llogari, nuk ka reklama dhe nuk gjurmon askënd.',
   pjeset: [
     {
       titulli: 'Çfarë ruhet dhe ku',
@@ -30,9 +30,9 @@ export const POLITIKA: Politika = {
     },
     {
       titulli: 'Kur lidhet me internetin',
-      tekstet: ['Vetëm kur ti kërkon ose shkarkon një libër falas. Atëherë telefoni ua dërgon fjalët e kërkimit, ose emrin e librit, drejtpërdrejt këtyre faqeve:'],
-      pikat: ['gutendex.com: katalogu i librave të Project Gutenberg', 'www.gutenberg.org: librat e Project Gutenberg', 'wikisource.org: kërkimi te Wikisource', 'ws-export.wmcloud.org: librat e Wikisource'],
-      pas: 'Si çdo faqe interneti, ato shohin edhe adresën IP të telefonit dhe emrin e aplikacionit, dhe kanë rregullat e tyre të privatësisë. Emri yt, idetë dhe librat që ke shtuar vetë nuk dërgohen kurrë.',
+      tekstet: ['Vetëm kur ti kërkon ose shkarkon një libër falas. Atëherë telefoni ua dërgon fjalët e kërkimit, ose titullin apo numrin e librit, drejtpërdrejt këtyre faqeve:'],
+      pikat: ['gutendex.com: një shërbim i pavarur për kërkimin e librave të Project Gutenberg', 'www.gutenberg.org: librat e Project Gutenberg', 'wikisource.org: kërkimi te Wikisource', 'ws-export.wmcloud.org: librat e Wikisource'],
+      pas: 'Si çdo faqe interneti, ato shohin edhe adresën IP të telefonit dhe emrin e aplikacionit, dhe kanë rregullat e tyre të privatësisë. Këtyre faqeve nuk u dërgohen kurrë idetë e tua dhe librat që ke shtuar vetë.',
     },
     {
       titulli: 'Lejet dhe kujtesa ditore',
@@ -41,13 +41,16 @@ export const POLITIKA: Politika = {
     {
       titulli: 'Kopjet rezervë',
       tekstet: [
-        'Kopja bëhet vetëm kur e kërkon ti, dhe shkon vetëm aty ku e dërgon ti. Skedari nuk mbyllet me fjalëkalim, ndaj ruaje në një vend të sigurt.',
+        'Kopja bëhet vetëm kur e kërkon ti, dhe shkon vetëm aty ku e dërgon ti. Skedari nuk mbrohet me fjalëkalim, ndaj ruaje në një vend të sigurt.',
         'Vetë telefoni mund t’i përfshijë të dhënat e aplikacionit në kopjen e tij: te iCloud në iPhone, te llogaria Google në Android. Kjo ndizet dhe fiket te cilësimet e telefonit.',
       ],
     },
     {
-      titulli: 'Sa mbahen dhe si fshihen',
-      tekstet: ['Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq aplikacionin nga telefoni, fshihet gjithçka që mbante. Kopjet që ke ruajtur diku tjetër i fshin aty ku i ruajte.'],
+      titulli: 'Sa kohë mbahen të dhënat dhe si fshihen',
+      tekstet: [
+        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Koha e leximit nuk fshihet veçmas: ikën bashkë me aplikacionin.',
+        'Kur heq aplikacionin nga telefoni, fshihet gjithçka që mbante. Kopjet që ke ruajtur diku tjetër mbeten aty derisa t’i fshish vetë. Kopjen që mund të ketë bërë vetë telefoni e fshin te cilësimet e iCloud ose të llogarisë Google.',
+      ],
     },
     {
       titulli: 'Dyqanet dhe fëmijët',
@@ -58,12 +61,12 @@ export const POLITIKA: Politika = {
     },
     {
       titulli: 'Kur ndryshon kjo politikë',
-      tekstet: ['Data lart ndryshon dhe teksti i ri del këtu dhe te faqja e aplikacionit në dyqan.'],
+      tekstet: ['Ndryshon data në krye, dhe teksti i ri del në aplikacion dhe te faqja publike që hapet nga dyqanet.'],
     },
   ],
 };
 
 /** The last part, with who publishes the app and where to write. Null while the owner has not given them: nothing is made up. */
 export function pjesaEKontaktit(b: Botuesi): PjesaEPolitikes | null {
-  return b.emri && b.kontakti ? { titulli: 'Kush e boton dhe si të shkruash', tekstet: [`Ngjyhja botohet nga ${b.emri}. Për çdo pyetje mbi të dhënat e tua shkruaj te ${b.kontakti}.`] } : null;
+  return b.emri && b.kontakti ? { titulli: 'Kush e boton dhe ku mund t’i shkruash', tekstet: [`Ngjyhja zhvillohet dhe botohet nga ${b.emri}. Për çdo pyetje mbi të dhënat e tua shkruaj te ${b.kontakti}.`] } : null;
 }

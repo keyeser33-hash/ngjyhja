@@ -54,10 +54,19 @@ describe('tekstet e dyqaneve', () => {
 
   test('nuk dërgohet asgjë pa emrin dhe faqet e pronarit', () => {
     expect(() => ndertoKonfigurimin({ emri: null, kontakti: null, faqjaEPolitikes: null, faqjaENdihmes: null }, 2026)).toThrow(/Mungon/);
-    const k = ndertoKonfigurimin({ emri: 'Emri Mbiemri', kontakti: null, faqjaEPolitikes: 'https://example.org/p', faqjaENdihmes: 'https://example.org/n' }, 2026);
+    const PRONARI = { emri: 'Emri Mbiemri', kontakti: null, faqjaEPolitikes: 'https://example.org/p', faqjaENdihmes: 'https://example.org/n' };
+    const k = ndertoKonfigurimin(PRONARI, 2026, 'Risi.');
+    expect(() => ndertoKonfigurimin(PRONARI, 2026, null)).toThrow(/risitë/);
+    expect(eas.submit.production.ios.language).toBe(tekstet.apple.gjuha); // the app record starts in the one language that has texts
+    expect(k.apple.info[tekstet.apple.gjuha].releaseNotes).toBe('Risi.');
     expect(k.apple.version).toBe(app.version);
     expect(k.apple.copyright).toBe('2026 Emri Mbiemri');
     expect(k.apple.release.automaticRelease).toBe(false); // going on sale is the owner's own press of a button
+    for (const [lloji, madhesia] of [['APP_IPHONE_67', { w: 1320, h: 2868 }], ['APP_IPHONE_61', { w: 1206, h: 2622 }]] as const) {
+      const foto: string[] = k.apple.info[tekstet.apple.gjuha].screenshots[lloji];
+      expect(foto).toHaveLength(6);
+      for (const f of foto) expect(jpg(join(RRENJA, f))).toEqual({ ...madhesia, kanale: 3 });
+    }
     expect(k.apple.review).toBeUndefined(); // a phone number and an email never go in a public repository
   });
 });
@@ -66,8 +75,9 @@ describe('politika e privatësisë', () => {
   const teksti = (p: Politika): string => JSON.stringify(p);
 
   test('i përmend të gjitha faqet që kontakton kodi, dhe asnjë tjetër', () => {
-    const kodi = ['src/rafti/logjika.ts', 'src/rafti/rafti.ts', 'src/kontrata/rafti.ts'].map((f) => readFileSync(join(RRENJA, f), 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, '');
-    const ne = new Set([...kodi.matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]));
+    const src = (readdirSync(join(RRENJA, 'src'), { recursive: true }) as string[]).filter((f) => /\.(tsx?|jsx?|html)$/.test(f)).map((f) => join('src', f));
+    const kodi = [...src, 'App.tsx'].map((f) => readFileSync(join(RRENJA, f), 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, '');
+    const ne = new Set([...kodi.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]).filter((h) => !h.endsWith('.invalid'))); // .invalid: the made-up base address of the pages inside the app
     expect([...ne].sort()).toEqual([...FAQET_E_LIDHURA].sort());
     for (const p of [POLITIKA, POLICY]) {
       const pikat = p.pjeset[1].pikat ?? [];
@@ -87,6 +97,16 @@ describe('politika e privatësisë', () => {
   test('lejet: asnjë leje përveç njoftimeve, siç thotë politika', () => {
     expect(teksti(POLITIKA)).toContain('kërkon vetëm lejen e njoftimeve');
     expect(app.android.permissions ?? []).toEqual([]);
+    // The template and expo-file-system ask for these three; the app needs none of them.
+    expect([...app.android.blockedPermissions].sort()).toEqual(['READ_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW', 'WRITE_EXTERNAL_STORAGE'].map((l) => `android.permission.${l}`));
+    // A plugin can add a permission without a word in app.json: a new one is read against the policy first, then added here.
+    expect(app.plugins.map((p: unknown) => (Array.isArray(p) ? p[0] : p)).sort()).toEqual(['expo-asset', 'expo-font', 'expo-notifications', 'expo-sharing', 'expo-splash-screen', 'expo-sqlite']);
+    // What the installed packages ask for on Android, without the blocked ones: the network, and what a local notification needs.
+    const M = join(RRENJA, 'node_modules');
+    const paketat = Object.keys(require('../package.json').dependencies).map((p) => join(M, p, 'android/src/main/AndroidManifest.xml')).filter((f) => existsSync(f));
+    const lejet = paketat.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map((m) => m[1])).filter((l) => !app.android.blockedPermissions.includes(l));
+    expect(paketat.length).toBeGreaterThan(5);
+    expect([...new Set(lejet)].sort()).toEqual(['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE'].map((l) => `android.permission.${l}`));
     expect(Object.keys(app.ios.infoPlist).filter((k) => /UsageDescription$/.test(k))).toEqual([]);
   });
 
@@ -108,7 +128,7 @@ describe('cilësimet për dyqanet', () => {
     expect(png(app.ios.icon.dark)).toEqual({ w: 1024, h: 1024, alfa: true });
   });
 
-  test('iPhone: vetëm telefon, vetëm shqip, njoftime vendore, pa ndjekje', () => {
+  test('iPhone: vetëm telefon, vetëm shqip, njoftime vendore, pa gjurmim', () => {
     expect(app.ios.supportsTablet).toBe(false); // the figure has no tablet layout; adding iPad later is possible, taking it away is not
     expect(app.ios.config.usesNonExemptEncryption).toBe(false);
     expect(app.ios.infoPlist.CFBundleLocalizations).toEqual(['sq']);

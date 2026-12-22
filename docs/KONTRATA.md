@@ -313,7 +313,8 @@ Rregullat:
 | askush | `assets/skena/shkronjat.html` (tri shkronjat e skenës, OFL: `assets/skena/OFL.txt`) |
 
 Rregullat:
-69. Skena hapet vetëm përmes `pergatitSkenen` (në telefon) ose me `STILI_I_HOSTIT` (në ueb): gjerësia e telefonit, skaj më skaj, shkronjat nga aplikacioni dhe asnjë kërkesë në rrjet. Skedari i skenës nuk preket (rregulli 3). Kur skena t'i ketë vetë, ndreqja hiqet; një test e thotë.
+69. Skena hapet vetëm përmes `pergatitSkenen` (në telefon): gjerësia e telefonit, skaj më skaj në çdo gjerësi, shkronjat nga aplikacioni dhe asnjë kërkesë në rrjet. Në ueb, që është vetëm për kontroll, `STILI_I_HOSTIT` jep vetëm pamjen skaj më skaj; shkronjat vijnë ende nga Google Fonts. Skedari i skenës nuk preket (rregulli 3). Kur skena t'i ketë vetë, ndreqja hiqet; një test e thotë.
 70. Politika e privatësisë ka një burim (`src/kontrata/privatesia.ts`) dhe thotë të vërtetën e kodit. Një faqe e re që kontaktohet, një leje e re ose çdo gjë që del nga telefoni ndryshon së pari politikën (shqip dhe anglisht, bashkë me datën), pastaj kodin.
 71. Tekstet e dyqaneve thonë vetëm çfarë bën aplikacioni sot. Kur një veçori hiqet ose ndryshon, ndryshon edhe `dyqanet/tekstet.js`.
 72. Emri dhe kontakti i pronarit rrinë vetëm te `src/kontrata/botuesi.json`, dhe vetëm pasi i jep ai: depoja është publike. Pa to, faqet publike nuk ndërtohen dhe `store.config.js` refuzon. Telefoni dhe emaili për rishikuesin nuk shkruhen në depo.
+73. Korniza e librit EPUB ka `allow-scripts` që dëgjuesit e faqes të punojnë te iPhone, prandaj `script-src` i faqes së lexuesit mban vetëm gjurmët (hash) e skripteve tona, kurrë `'unsafe-inline'`. Gjurmët i shkruan `npm run ndert-lexuesin`; `lexuesi.html` nuk ndryshohet me dorë.

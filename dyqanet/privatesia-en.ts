@@ -15,9 +15,9 @@ export const POLICY: Politika = {
     },
     {
       titulli: 'When the app goes online',
-      tekstet: ['Only when you search for or download a free book. Your phone then sends the search words, or the name of the book, directly to these sites:'],
-      pikat: ['gutendex.com: the catalogue of Project Gutenberg books', 'www.gutenberg.org: Project Gutenberg books', 'wikisource.org: search on Wikisource', 'ws-export.wmcloud.org: Wikisource books'],
-      pas: 'Like any website, they also see your phone’s IP address and the name of the app, and they have their own privacy rules. Your name, your ideas and the books you added yourself are never sent.',
+      tekstet: ['Only when you search for or download a free book. Your phone then sends the search words, or the title or number of the book, directly to these sites:'],
+      pikat: ['gutendex.com: an independent service for searching Project Gutenberg books', 'www.gutenberg.org: Project Gutenberg books', 'wikisource.org: search on Wikisource', 'ws-export.wmcloud.org: Wikisource books'],
+      pas: 'Like any website, they also see your phone’s IP address and the name of the app, and they have their own privacy rules. Your ideas and the books you added yourself are never sent to these sites.',
     },
     {
       titulli: 'Permissions and the daily reminder',
@@ -32,7 +32,10 @@ export const POLICY: Politika = {
     },
     {
       titulli: 'How long data is kept, and how to delete it',
-      tekstet: ['Data stays on your phone until you delete it. You can remove a book, an idea or an action inside the app. Removing the app from your phone deletes everything it kept. Backups you saved elsewhere are deleted where you saved them.'],
+      tekstet: [
+        'Data stays on your phone until you delete it. You can remove a book, an idea or an action inside the app. Removing a book does not remove the ideas, actions and reading time that came from it. Reading time cannot be deleted separately; it goes when you remove the app.',
+        'Removing the app from your phone deletes everything it kept. Backups you saved elsewhere stay there until you delete them yourself. A copy the phone itself may have made is deleted in your iCloud or Google account settings.',
+      ],
     },
     {
       titulli: 'App stores and children',
@@ -43,11 +46,11 @@ export const POLICY: Politika = {
     },
     {
       titulli: 'When this policy changes',
-      tekstet: ['The date above changes, and the new text appears here and on the app’s store page.'],
+      tekstet: ['The date at the top changes, and the new text appears in the app and on the public page linked from the app stores.'],
     },
   ],
 };
 
 export function contactPart(b: Botuesi): PjesaEPolitikes | null {
-  return b.emri && b.kontakti ? { titulli: 'Who publishes the app and how to write', tekstet: [`Ngjyhja is published by ${b.emri}. For any question about your data, write to ${b.kontakti}.`] } : null;
+  return b.emri && b.kontakti ? { titulli: 'Who publishes the app and how to contact them', tekstet: [`Ngjyhja is developed and published by ${b.emri}. For any question about your data, write to ${b.kontakti}.`] } : null;
 }

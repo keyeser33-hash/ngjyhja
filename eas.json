@@ -30,6 +30,7 @@
         "releaseStatus": "draft"
       },
       "ios": {
+        "language": "en-GB",
         "metadataPath": "./dyqanet/store.config.js"
       }
     }
