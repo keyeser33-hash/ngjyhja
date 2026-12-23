@@ -37,7 +37,7 @@ async function epub(toc: any[] = []) {
   const ngjarjet: Record<string, ((x: any) => void)[]> = {}, hooks: ((c: any) => void)[] = [];
   let tani = { sek: 0, cfi: 'c0-0' };
   const ngjarje = (e: string, x: unknown) => (ngjarjet[e] ?? []).forEach((h) => h(x));
-  const vend = () => ({ start: { cfi: tani.cfi, index: tani.sek, displayed: { page: 1, total: 4 } } });
+  const vend = () => (shpejtesia.bosh ? {} : { start: { cfi: tani.cfi, index: tani.sek, displayed: { page: 1, total: 4 } } });
   const kornizat = SKEDARET.map((_, i) => {
     const w = new JSDOM(`<!DOCTYPE html><html xmlns:epub="x"><body>${FAQET[i]}</body></html>`).window;
     const lidhjet: ((h: string) => void)[] = [];
@@ -46,13 +46,14 @@ async function epub(toc: any[] = []) {
   let gjalle: any = null;
   const shfaqjet: string[] = [], permasat: (string | undefined)[] = [];
   let hartaGati = () => undefined as void;
-  const shpejtesia = { ms: 0 }; // how long a chapter takes to be laid out
+  const shpejtesia = { ms: 0, bosh: false }; // how long a chapter takes to be laid out; `bosh`: after the next one there is no page
   const nr = (href: string) => SKEDARET.findIndex((x) => x === href || encodeURI(x) === href); // epub.js knows a file by both spellings
   const rend = {
     hooks: { content: { register: (h: any) => hooks.push(h) } }, themes: { register() {}, select() {}, fontSize() {} },
     on: (e: string, h: any) => { (ngjarjet[e] ??= []).push(h); },
     display(ku?: string) {
       if (ku) shfaqjet.push(ku);
+      if (shfaqjet.length > 1) shpejtesia.bosh = false;
       const i = !ku ? 0 : ku.startsWith('c') ? Number(ku[1]) : nr(ku.split('#')[0]);
       if (i < 0) return Promise.reject(new Error('No Section Found'));
       if (gjalle !== kornizat[i]) { gjalle = kornizat[i]; hooks.forEach((h) => h(gjalle)); }
@@ -114,7 +115,9 @@ describe('vendi në faqe (EPUB)', () => {
     const vendi = f.levizjet().at(-1)!.cfi, sa = f.mesazhet.length;
     f.w.dispatchEvent(new f.w.Event('resize')); f.w.dispatchEvent(new f.w.Event('resize'));
     expect(f.permasat).toEqual([vendi, vendi]);
-    expect(f.mesazhet.slice(sa).map((m) => m.cfi)).toEqual([vendi, vendi]);
+    await prit(60);
+    expect(f.shfaqjet.at(-1)).toBe(vendi); // shown again by the page itself, so that it can be held while the font arrives in the new frame
+    expect(new Set(f.mesazhet.slice(sa).map((m) => m.cfi))).toEqual(new Set([vendi]));
     f.kthe(); await deri(() => f.levizjet().at(-1)!.cfi !== vendi);
   });
   test('the keyboard that closes, or the map of places that is ready, while a jump is on its way: one landing, said as a jump', async () => {
@@ -127,6 +130,12 @@ describe('vendi në faqe (EPUB)', () => {
     await deri(() => f.levizjet().length > 0); await prit(60);
     expect(f.permasat).toEqual(['Text/k%202.xhtml']);
     expect(f.levizjet().map((m) => m.kercim)).toEqual(['shko']);
+  });
+  test('a new height that takes the page away in the middle of a jump: the landing still has a place', async () => {
+    const f = await epub();
+    f.shpejtesia.bosh = true;
+    f.prek('r4', 'Text/k 2.xhtml'); await deri(() => f.levizjet().length > 0);
+    expect(f.levizjet().map((m) => [m.cfi, m.kercim])).toEqual([['c1-0', 'shko']]);
   });
   test('a mark in the text written in the address with its own code (%C3%AB for ë) is looked for as the book writes it', async () => {
     const f = await epub([{ label: 'Këtu', href: '../Text/k%202.xhtml#k%C3%ABtu' }]);

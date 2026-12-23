@@ -9,7 +9,16 @@ import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHK
 import { ngjyraEVendit } from './logjika';
 
 /** Everything of the pill that is not its words: ✕ and the room around them. */
-export const GJERESIA_PA_TEKST_E_KTHIMIT = PREKJA_MIN + HAPESIRA.m + HAPESIRA.xs + 1;
+const GJERESIA_PA_TEKST_E_KTHIMIT = PREKJA_MIN + HAPESIRA.m + HAPESIRA.xs + 1;
+
+/** Room one letter takes in the button, as a part of its size: a little over the widest of its words ("Kthehu", 0,58). */
+const GJERESIA_E_SHKRONJES = 0.6;
+/** Whether the words stand in two lines in a button this wide, at this text size: three would make the row taller. */
+export function hynNeDyRreshta(tekst: string, gjeresia: number, shkalla: number): boolean {
+  const f = tekst.split(' ');
+  const shkronja = Math.min(tekst.length, ...f.slice(1).map((_, i) => Math.max(f.slice(0, i + 1).join(' ').length, f.slice(i + 1).join(' ').length)));
+  return shkronja * SHKRONJA.madhesi.s * GJERESIA_E_SHKRONJES * shkalla <= gjeresia - GJERESIA_PA_TEKST_E_KTHIMIT;
+}
 
 /** "Kthehu te 7%", and a way to stay. It stands in the row under the page, so it covers no line of the book: ink on the paper themes, paper on
  *  the dark one, the one filled thing of that row. */
@@ -18,7 +27,7 @@ export function ButoniIKthimit(p: { tekst: string; fonu: string; ngjyra: string;
   return (
     <Animated.View style={[st.kthimi, { backgroundColor: p.fonu }, hyrja]} testID="kthimi">
       <Pressable accessibilityRole="button" accessibilityLabel={p.tekst} testID="btn-kthimi" onPress={p.onKthehu} style={({ pressed }) => [st.kthimiButon, pressed && SHTYPUR]}>
-        <Text style={[st.kthimiTekst, { color: p.ngjyra }]} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.tekst}</Text>
+        <Text style={[st.kthimiTekst, { color: p.ngjyra }]} numberOfLines={2} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.tekst}</Text>
       </Pressable>
       <View style={[st.ndarese, { backgroundColor: p.ngjyra }]} />
       <ButonIkone ikona="mbyll" etiketa="Qëndro këtu" testID="btn-qendro" onPress={p.onQendro} ngjyra={p.ngjyra} pafund />
@@ -61,8 +70,9 @@ export function KeshillaEKapjes(p: { hapi: 'fjalia'; erret: boolean; onMbyll: ()
 const st = StyleSheet.create({
   kthimi: { flex: 1, minWidth: 0, minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', borderRadius: RREZE.l },
   sfondiErret: { backgroundColor: NGJYRA.nateLart },
-  kthimiButon: { flex: 1, minWidth: 0, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingLeft: HAPESIRA.m, paddingRight: HAPESIRA.xs, paddingVertical: HAPESIRA.xs },
-  kthimiTekst: { fontSize: SHKRONJA.madhesi.s, fontWeight: '600', textAlign: 'center' },
+  kthimiButon: { flex: 1, minWidth: 0, minHeight: PREKJA_MIN, alignItems: 'center', justifyContent: 'center', paddingLeft: HAPESIRA.m, paddingRight: HAPESIRA.xs },
+  // Two lines at the largest letters stay under PREKJA_MIN: the row must not grow when the button comes, or the book is laid out again.
+  kthimiTekst: { fontSize: SHKRONJA.madhesi.s, lineHeight: 17, fontWeight: '600', textAlign: 'center' },
   ndarese: { width: 1, alignSelf: 'stretch', marginVertical: HAPESIRA.m, opacity: 0.35 },
   keshilla: {
     backgroundColor: NGJYRA.nate, borderRadius: RREZE.l,

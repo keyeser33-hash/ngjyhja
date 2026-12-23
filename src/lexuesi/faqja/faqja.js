@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, lidhja: null, kapitujt: null, prekjaKoha: 0, synimiTani: null };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, lidhja: null, kapitujt: null, prekjaKoha: 0, synimiTani: null, nrPermases: 0 };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -390,7 +390,11 @@
   function kercejEpub(synimi, si) {
     var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes;
     gjendja.levizi = true; gjendja.prapa = false; gjendja.heshtNr = nr; gjendja.kercimi = si; gjendja.synimiTani = synimi;
-    Promise.resolve(rend.display(synimi)).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); }).catch(shenim).then(function () {
+    Promise.resolve(rend.display(synimi)).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); }).then(function () {
+      // a new height in the middle of the jump may have taken the page away: shown once more, so the landing has a place
+      var l = rend.currentLocation(); if (nr !== gjendja.nrLevizjes || (l && l.start && l.start.cfi)) return;
+      return Promise.resolve(rend.display(synimi)).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); });
+    }).catch(shenim).then(function () {
       if (gjendja.heshtNr !== nr) return;
       gjendja.heshtNr = 0;
       if (nr === gjendja.nrLevizjes && rend === gjendja.rendition) raportoEpub(rend.currentLocation(), false);
@@ -461,7 +465,10 @@
       if (!gati || !gjendja.cfiLargu) { rend.resize('100%', '100%'); return; }
       if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) { rend.resize('100%', '100%', gjendja.synimiTani); return; }
       if (!gjendja.spiranca || gjendja.spiranca.nr !== gjendja.nrLevizjes) gjendja.spiranca = { cfi: gjendja.cfiLargu, nr: gjendja.nrLevizjes };
-      rend.resize('100%', '100%', gjendja.spiranca.cfi);
+      var cfi = gjendja.spiranca.cfi, nr = gjendja.nrLevizjes, nrP = ++gjendja.nrPermases;
+      rend.resize('100%', '100%', cfi);
+      // the chapter is laid out in a new frame, where Literata has not arrived yet: hold the place through it, once, after the last new height
+      Promise.resolve(rend.display(cfi)).then(function () { if (nr === gjendja.nrLevizjes && nrP === gjendja.nrPermases) return mbajVendin(cfi); }).catch(shenim);
     });
     try { await Promise.race([libri.ready, deshtoi]); clearTimeout(kohaGuard); } catch (e) { try { libri.destroy(); } catch (e2) { /* nothing to free */ } throw e; }
     ecuria();

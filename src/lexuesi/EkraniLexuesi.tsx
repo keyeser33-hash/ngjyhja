@@ -15,7 +15,7 @@ import { dridh } from '../kontrata/dridhja';
 import { thuaj, useTheksi, useThene } from '../kontrata/zeri';
 import { Host } from './Host';
 import { NjoftimiIKapjes, PilulaEKapjes } from './Kapja';
-import { ButoniIKthimit, GJERESIA_PA_TEKST_E_KTHIMIT, KeshillaEKapjes } from './Poshte';
+import { ButoniIKthimit, KeshillaEKapjes, hynNeDyRreshta } from './Poshte';
 import { FletaEPermbajtjes } from './FletaEPermbajtjes';
 import type { HostiLexuesit } from './host.types';
 import { nisKercimin, pasVendit, tekstiIKthimit, type Kthimi } from './kthimi';
@@ -92,8 +92,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const [lartesiaKeshilles, setLartesiaKeshilles] = useState<number>(KESHILLA_LARTESIA_FILLESTARE);
   // The first advice stands in a strip of its own under the page, never on the text. When a sentence is selected or caught it leaves and the
   // strip stays, so the book is not laid out again under the finger; it goes when the advice is closed by hand, or with the book.
+  // Empty, it also gives the header the line it takes for "1 ide": the book keeps the height it had beside the advice.
   const [rripi, setRripi] = useState(false);
   const [lartesiaRripit, setLartesiaRripit] = useState(0);
+  const [lartesiaELibrit, setLartesiaELibrit] = useState<number | null>(null);
   const [paRuajtur, setPaRuajtur] = useState(false); // the card says that the reading was not stored
   const [karta, setKarta] = useState<{ koha: string; rruga: string; ide: string | null } | null>(null); // phase 3: the closing card of the session
 
@@ -616,7 +618,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const fjaliaDuket = keshilla && (gati || faza === 'ngarkim') && zgj === null && njoftimi === null && !paneliHapur; // nothing else stands at the bottom of the page
   const kthehet = gati && kthimi?.vendi ? kthimi.vendi : null;
   // The way back shares the row with "Aa" while it stands; on a phone too narrow for both, "Aa" waits.
-  const vendiPerAa = shkallaPerFjalen('Kthehu', SHKRONJA.madhesi.s, gjeresia - 2 * HAPESIRA.m - 3 * (PREKJA_MIN + HAPESIRA.s) - GJERESIA_PA_TEKST_E_KTHIMIT) >= Math.min(SHKALLA_MAKS, fontScale);
+  const tekstiKthimit = kthehet ? tekstiIKthimit(kthehet, poz?.perqind ?? null) : '';
+  const vendiPerAa = hynNeDyRreshta(tekstiKthimit, gjeresia - 2 * HAPESIRA.m - 3 * (PREKJA_MIN + HAPESIRA.s), Math.min(SHKALLA_MAKS, fontScale));
 
   return (
     <View style={st.rrenja} testID="ekrani-lexuesi">
@@ -655,13 +658,16 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       </View>
 
       <View style={st.lexuesi} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setMasa((m) => (m.w === w && m.h === h ? m : { w, h })); }}>
-        <View style={st.lexuesi}>
+        <View style={rripi && !fjaliaDuket && lartesiaELibrit !== null ? { flexGrow: 1, flexShrink: 1, flexBasis: lartesiaELibrit, minHeight: 0 } : st.lexuesi} testID="zona-librit"
+          onLayout={(e) => { if (fjaliaDuket) setLartesiaELibrit(e.nativeEvent.layout.height); }}>
           {faqjaHtml !== null && hostiNdez && (faza === 'ngarkim' || faza === 'gati') && (
             <Host key={provo} ref={host} html={faqjaHtml} fonu={n.fonu} onMesazh={onMesazh} onGabim={onGabimHost} />
           )}
         </View>
         {rripi && (
-          <View style={{ minHeight: lartesiaRripit }} testID="rripi" onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setLartesiaRripit((x) => Math.max(x, h)); }}>
+          <View style={fjaliaDuket ? { minHeight: lartesiaRripit } : { flexGrow: 0, flexShrink: 1e5, flexBasis: lartesiaRripit, minHeight: 0 }} testID="rripi"
+            importantForAccessibility={gati ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!gati}
+            onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setLartesiaRripit((x) => Math.max(x, h)); }}>
             {fjaliaDuket && <KeshillaEKapjes hapi="fjalia" erret={cil.tema === 'erret'} onMbyll={() => { setRripi(false); mesuaKapjen(); }} />}
           </View>
         )}
@@ -742,7 +748,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
           disabled={!gati} onPress={() => { if (!paneliHapur && shiritiHapur) mbyllPjesen('shiriti'); setPaneliHapur((v) => !v); }} style={({ pressed }) => [st.butoniAa, paneliHapur && st.aktive, !gati && st.joAktiv, pressed && SHTYPUR]}>
           <Text style={[st.tekstAa, paneliHapur && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
         </Pressable>}
-        {kthehet && <ButoniIKthimit tekst={tekstiIKthimit(kthehet, poz?.perqind ?? null)} fonu={n.teksti} ngjyra={n.fonu} onKthehu={kthehu} onQendro={qendro} />}
+        {kthehet && <ButoniIKthimit tekst={tekstiKthimit} fonu={n.teksti} ngjyra={n.fonu} onKthehu={kthehu} onQendro={qendro} />}
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja tjetër" testID="btn-para" disabled={!gati} accessibilityState={{ disabled: !gati }}
           onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, kthehet && st.butoniFaqesNgushte, !gati && st.joAktiv, pressed && SHTYPUR]}>
           {!kthehet && <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Para</Text>}

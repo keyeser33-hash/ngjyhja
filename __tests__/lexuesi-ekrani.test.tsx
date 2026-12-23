@@ -1,6 +1,7 @@
 // The reader screen itself with a stand-in for the page: what is saved, what is sent, what stands at the bottom of the page (rules 21, 117 to 120).
 import React, { act } from 'react';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
+import { hynNeDyRreshta } from '../src/lexuesi/Poshte';
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,13 +42,16 @@ function depo(o: { lloji?: 'epub' | 'pdf'; poz?: any; idete?: any[]; pref?: any 
   };
 }
 
-// Sizes, which jsdom does not give: the reading area is 600 high, the pill 72, the advice 100, everything else 0.
-const LARTESITE: Record<string, number> = { 'shiriti-kapjes': 72, 'keshilla-vendi': 100, 'njoftimi-kapjes': 76 };
+// Sizes, which jsdom does not give: the reading area is 600 high, the pill 72, the advice 100, everything else 0; the window is 390 wide.
+const matesit: (() => void)[] = []; // called again when something on the screen took or gave room
+const LARTESITE: Record<string, number> = { 'shiriti-kapjes': 72, 'keshilla-vendi': 100, 'njoftimi-kapjes': 76, 'zona-librit': 510, rripi: 90 };
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const teksti = (e: HTMLElement) => e.dataset.testid ?? '';
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return teksti(this) in LARTESITE ? LARTESITE[teksti(this)] : teksti(this) === '' ? 600 : 0; } });
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 390 });
-  (window as any).ResizeObserver = class { cb: any; constructor(cb: any) { this.cb = cb; } observe(target: any) { this.cb([{ target }]); } unobserve() { /* nothing */ } disconnect() { /* nothing */ } };
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => 390 });
+  window.dispatchEvent(new Event('resize'));
+  (window as any).ResizeObserver = class { cb: any; constructor(cb: any) { this.cb = cb; } observe(target: any) { this.cb([{ target }]); matesit.push(() => this.cb([{ target }])); } unobserve() { /* nothing */ } disconnect() { /* nothing */ } };
 }
 
 let rrenja: any, kutia: HTMLElement;
@@ -153,6 +157,13 @@ ueb('ekrani i leximit', () => {
     expect(rreshti()).toEqual(['btn-mbrapa', 'btn-aa', 'btn-para']);
   });
 
+  test('beside "Aa" only when the words stand in two lines: three would make the row taller and lay the book out again', () => {
+    const vend = (w: number) => w - 2 * 12 - 3 * (48 + 8); // the row without its edges, the two page buttons and "Aa"
+    expect([390, 360, 320].map((w) => hynNeDyRreshta('Kthehu te faqja 142', vend(w), 1.3))).toEqual([true, true, false]);
+    expect(hynNeDyRreshta('Kthehu te 60%', vend(320), 1)).toBe(true);
+    expect(hynNeDyRreshta('Kthehu te faqja 142', vend(320) + 48 + 8, 1.3)).toBe(true); // alone in the row it always does
+  });
+
   test('the chapters: asked for, shown with the present one, and a chapter chosen is a move', async () => {
     const d = await hap(depo({ lloji: 'pdf', poz: { ...POZ, faqja: 7, cfi: null } }));
     await thote(faqe(7, { fillestar: true }));
@@ -187,6 +198,7 @@ ueb('ekrani i leximit', () => {
     const d = await hap(depo());
     await thote(vendi('k0', 0, { fillestar: true }));
     expect(gjej('rripi')?.textContent).toContain('Mbaj shtypur një fjalë');
+    await act(async () => { matesit.forEach((f) => f()); }); await kalo(); // the strip took its room from the page
     await thote(zgjedhja);
     expect([gjej('keshilla-fjalia'), gjej('rripi') !== null]).toEqual([null, true]); // the strip stays: the page is not laid out again under the finger
     expect(gjej('keshilla-vendi')?.textContent).toContain('Koka: qetësia');
@@ -194,6 +206,7 @@ ueb('ekrani i leximit', () => {
     expect([gjej('keshilla-vendi'), gjej('shiriti-kapjes') !== null]).toEqual([null, true]);
     await prek('kap-zemra');
     expect(d.gj.idete).toHaveLength(1);
+    expect([gjej('zona-librit')!.style.flexBasis, gjej('rripi')!.style.flexBasis, gjej('rripi')!.style.flexShrink]).toEqual(['510px', '90px', '100000']); // empty, it gives the header its new line
     expect(d.gj.pref.kapjaUMesua).toBe(new Date(d.gj.pref.kapjaUMesua).toISOString());
     await kalo(20_000);
     expect(gjej('keshilla-fjalia')).toBeNull();
