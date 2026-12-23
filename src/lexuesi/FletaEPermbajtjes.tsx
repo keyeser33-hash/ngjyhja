@@ -1,0 +1,78 @@
+// "Përmbajtja": the chapters as the book lists them, the one on the screen marked, and a page or a percent to go to (rule 117). It opens at
+// the chapter being read.
+import { useRef, useState, type JSX } from 'react';
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { useHyrja } from '../kontrata/levizja';
+import { ButonIkone, Butoni, Pritja, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { useTheksi } from '../kontrata/zeri';
+import type { LlojiSkedarit, MesazhPerFaqen } from './logjika';
+import { PA_KAPITUJ, mesazhiPerNumrin, type RreshtiIPermbajtjes } from './permbajtja';
+
+type Shko = Extract<MesazhPerFaqen, { t: 'shko' }>;
+
+export function FletaEPermbajtjes(p: {
+  /** Null while the page gathers them. */ rreshtat: RreshtiIPermbajtjes[] | null; lloji: LlojiSkedarit; faqeGjithsej: number | null; vendi: string;
+  /** The top safe area, for the keyboard (lesson 48). */ siper: number; onKapitulli: (nr: number) => void; onNumri: (m: Shko) => void; onMbyll: () => void;
+}): JSX.Element {
+  const hyrja = useHyrja('poshte');
+  const titulliRef = useTheksi();
+  const rrjedha = useRef<ScrollViewInstance>(null);
+  const [numri, setNumri] = useState('');
+  const m = mesazhiPerNumrin(numri, p.lloji, p.faqeGjithsej);
+  const shko = () => { if (m) p.onNumri(m); };
+  const emriIFushes = p.lloji === 'epub' ? 'Përqindja, 0 deri 100' : p.faqeGjithsej !== null ? `Faqja, 1 deri ${p.faqeGjithsej}` : 'Faqja';
+  const { fontScale } = useWindowDimensions();
+  const madh = fontScale > SHKALLA_MAKS; // very large text: the field takes a row of its own, and its hint only the numbers
+  const kufijte = p.lloji === 'epub' ? '0 deri 100%' : p.faqeGjithsej !== null ? `1 deri ${p.faqeGjithsej}` : '';
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={p.siper} style={s.mbulesa} testID="fleta-permbajtjes" accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Mbyll përmbajtjen" accessible={false} importantForAccessibility="no" style={s.perde} onPress={p.onMbyll} />
+      <Animated.View style={[s.fleta, hyrja]}>
+        <View style={s.kreu}>
+          <Text ref={titulliRef} style={s.titulli} accessibilityRole="header">Përmbajtja</Text>
+          <ButonIkone ikona="mbyll" etiketa="Mbyll përmbajtjen" testID="btn-mbyll-permbajtjen" onPress={p.onMbyll} pafund />
+        </View>
+        <View style={s.numri}>
+          <TextInput value={numri} onChangeText={setNumri} keyboardType="number-pad" inputMode="numeric" returnKeyType="go" maxLength={7} onSubmitEditing={shko}
+            accessibilityLabel={emriIFushes} placeholder={madh ? kufijte : emriIFushes} placeholderTextColor={NGJYRA.vijeZbehte} style={[faqja.fusheTeksti, s.fusha, madh && s.fushaEGjere]} testID="fusha-numri" />
+          <Butoni tekst="Shko" etiketa={p.lloji === 'epub' ? 'Shko te kjo përqindje' : 'Shko te kjo faqe'} onPress={shko} caktivizuar={m === null} testID="btn-shko-numri" />
+        </View>
+        <ScrollView ref={rrjedha} style={s.lista} contentContainerStyle={s.listaPerbrenda} keyboardShouldPersistTaps="handled">
+          {p.rreshtat === null && <Pritja etiketa="Po mblidhen kapitujt…" sa={5} />}
+          {p.rreshtat !== null && p.rreshtat.length === 0 && <Shpjegim>{PA_KAPITUJ}</Shpjegim>}
+          {p.rreshtat?.map((k, i) => (
+            <Pressable key={k.nr} accessibilityRole="button" accessibilityLabel={[k.titulli, k.faqja !== null ? `faqja ${k.faqja}` : '', k.tani ? 'je këtu' : ''].filter(Boolean).join('. ')}
+              accessibilityState={{ selected: k.tani }} testID={`kapitulli-${k.nr}`} onPress={() => p.onKapitulli(k.nr)}
+              onLayout={k.tani && i > 2 ? (e) => rrjedha.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 2 * PREKJA_MIN), animated: false }) : undefined}
+              style={({ pressed }) => [s.kapitulli, i > 0 && s.meVije, { paddingLeft: k.niveli * HAPESIRA.l }, pressed && SHTYPUR]}>
+              {k.tani && <View style={s.pika} />}
+              <Text style={[s.emri, k.niveli > 0 && s.emriBrenda, k.tani && s.emriTani]}>{k.titulli}</Text>
+              {k.faqja !== null && <Text style={s.faqja}>{k.faqja}</Text>}
+            </Pressable>
+          ))}
+        </ScrollView>
+      </Animated.View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const s = StyleSheet.create({
+  mbulesa: { ...StyleSheet.absoluteFill as object, justifyContent: 'flex-end' },
+  perde: { ...StyleSheet.absoluteFill as object, backgroundColor: NGJYRA.xham },
+  fleta: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', maxHeight: '88%', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, borderTopWidth: 1, borderColor: NGJYRA.vijeHolle },
+  kreu: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingLeft: HAPESIRA.xl, paddingRight: HAPESIRA.m, paddingTop: HAPESIRA.m },
+  titulli: { flexShrink: 1, flexGrow: 1, color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 25 },
+  numri: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.m },
+  fusha: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 },
+  fushaEGjere: { flexBasis: '100%' },
+  lista: { flexGrow: 0, flexShrink: 1, borderTopWidth: 1, borderTopColor: NGJYRA.ndarese },
+  listaPerbrenda: { paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.l },
+  kapitulli: { minHeight: PREKJA_MIN + 4, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingVertical: HAPESIRA.s },
+  meVije: { borderTopWidth: 1, borderTopColor: NGJYRA.ndarese },
+  pika: { width: 8, height: 8, borderRadius: RREZE.rreth, backgroundColor: NGJYRA.vije },
+  emri: { flex: 1, minWidth: 0, color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.m, lineHeight: 23 },
+  emriBrenda: { color: NGJYRA.vijeZbehte },
+  emriTani: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull },
+  faqja: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, fontVariant: ['tabular-nums'] },
+});

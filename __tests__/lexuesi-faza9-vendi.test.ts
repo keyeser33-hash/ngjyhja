@@ -163,8 +163,10 @@ describe('vendi i leximit kur Literata arrin vonë (faza 9)', () => {
     await prit(250);
     f.rreshqit('K2-100');
     await f.lidhje('K1-50');
+    await prit(250);
     f.rreshqit('K1-60');
-    expect(levizjet(f.mesazhet).map((m) => m.cfi)).toEqual(['K1-50', 'K1-60']);
+    // a jump says once, where it lands, that it is one (rule 117)
+    expect(levizjet(f.mesazhet).map((m) => [m.cfi, m.kercim])).toEqual([['K1-50', 'shko'], ['K1-60', undefined]]);
   });
 
   test('several steps of the letter size hold one place; after a page turn the new page is the place', async () => {

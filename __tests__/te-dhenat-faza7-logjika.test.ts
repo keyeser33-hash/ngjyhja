@@ -35,6 +35,14 @@ describe('preferencat', () => {
     expect(parePreferencat('{"kujtesa":{"ndezur":"po","ora":{"ora":8,"minuta":15}},"hapatEPare":"2026-12-06T10:00:00.000Z","kopjaEFundit":"jo"}'))
       .toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: false, ora: { ora: 8, minuta: 15 } }, hapatEPare: '2026-12-06T10:00:00.000Z', kopjaEFundit: null });
   });
+  test('kapjaUMesua (rule 119): absent until the first sentence is caught, kept by every other change, only a real time', () => {
+    expect(parePreferencat(null)).not.toHaveProperty('kapjaUMesua');
+    expect(parePreferencat('{"kapjaUMesua":"dje"}')).not.toHaveProperty('kapjaUMesua');
+    const pas = bashkoPreferencat(parePreferencat(null), { kapjaUMesua: '2026-12-23T10:00:00.000Z' });
+    expect(parePreferencat(JSON.stringify(pas)).kapjaUMesua).toBe('2026-12-23T10:00:00.000Z');
+    expect(bashkoPreferencat(pas, { tingulli: false }).kapjaUMesua).toBe('2026-12-23T10:00:00.000Z');
+    expect(() => bashkoPreferencat(pas, { kapjaUMesua: 'dje' })).toThrow();
+  });
   test('bashkoPreferencat changes only what is given, does not mutate, and refuses an unreadable time', () => {
     const para = parePreferencat(null);
     const re = bashkoPreferencat(para, { hapatEPare: '2026-12-06T10:00:00.000Z' });

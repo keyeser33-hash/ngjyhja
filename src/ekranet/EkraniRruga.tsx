@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from '../kontrata/depo';
+import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Pyetja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
@@ -40,6 +41,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const [zgjedhur, setZgjedhur] = useState<string | null | undefined>(undefined);
   const [fleta, setFleta] = useState<FletaERruges | null>(null);
   const [siShkoi, setSiShkoi] = useState('');
+  const [draftKthyer, setDraftKthyer] = useState(false); // "Si shkoi?" opened with words that were never saved
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   /** A change was made, but the list on the screen is still the one before it. */
@@ -96,6 +98,11 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
     return () => ab.remove();
   }, [fletaHapur, mbyllFleten]);
 
+  const teSiShkoi = useCallback((pl: Plan) => {
+    const d = merrDraftin('siShkoi', pl.id);
+    setSiShkoi(d?.teksti ?? pl.siShkoi ?? ''); setDraftKthyer(d !== null); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl });
+  }, []);
+
   const shenoKryer = useCallback(async (pl: Plan) => {
     if (zeneRef.current) return;
     zeneRef.current = true;
@@ -107,7 +114,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
       if (!gjalle.current) return;
       await ngarko(false);
       // Open "Si shkoi?" only if the user has not opened another sheet while the write was slow.
-      if (gjalle.current && taniKryer && fletaRef.current === null) { setSiShkoi(pl.siShkoi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl }); }
+      if (gjalle.current && taniKryer && fletaRef.current === null) teSiShkoi(pl);
     } catch (e) {
       console.warn('shenoKryer dështoi', e);
       if (gjalle.current) setMesazhi(e instanceof GabimDepoje && e.mesazhi ? e.mesazhi : GABIM_VEPRIMI);
@@ -124,6 +131,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
     setGabimiIFletes(null);
     try {
       await depo.ruajSiShkoi(id, tekst.trim() === '' ? null : tekst);
+      hiqDraftin('siShkoi', id);
       if (gjalle.current) { setFleta(null); await ngarko(false); }
     } catch (e) {
       console.warn('ruajSiShkoi dështoi', e);
@@ -140,6 +148,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
     setZene(true);
     try {
       await depo.fshiPlan(id);
+      hiqDraftin('siShkoi', id); hiqDraftin('plani', id);
       if (gjalle.current) {
         setFleta(null); setMesazhi(null);
         setGjendja((g) => (g.lloji === 'gati' ? { ...g, lista: g.lista.filter((x) => x.plan.id !== id) } : g)); // gone, whatever the next read says
@@ -160,7 +169,6 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const mbyllEdit = useCallback(() => setFleta(null), []);
   const rifresko = useCallback(() => { void ngarko(false); }, [ngarko]);
 
-  const teSiShkoi = (pl: Plan) => { setSiShkoi(pl.siShkoi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl }); };
   const rreshtiISotem = (
     <Grupi>
       <Rresht ikona="sot" titulli="Sot" nentitulli={tekstiISotPret(p.sotPret)} vlera={p.sot && tekstiQellimit(p.sot.minuta, p.sot.qellimi)} shigjete onPress={p.onSot} />
@@ -233,7 +241,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
               <Shpjegim>{fleta.plan.veprimi}</Shpjegim>
               <TextInput
                 value={siShkoi}
-                onChangeText={setSiShkoi}
+                onChangeText={(t) => { setSiShkoi(t); mbajDraftin('siShkoi', fleta.plan.id, { teksti: t }, fleta.plan.siShkoi); }}
                 multiline
                 maxLength={GJATESIA_MAKS_SHENIMIT}
                 placeholder="Një fjalë a dy, nëse do…"
@@ -243,6 +251,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
                 autoFocus
                 style={[faqja.fusheTeksti, s.fushe]}
               />
+              {draftKthyer && gabimiIFletes === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
               {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
               <Cifti>
                 <Butoni tekst="Më vonë" onPress={mbyllFleten} caktivizuar={zene} />

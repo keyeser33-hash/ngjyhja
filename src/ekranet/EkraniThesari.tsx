@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar } from '../kontrata/depo';
+import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
-import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
@@ -41,6 +42,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   const [filtri, setFiltri] = useState<FiltriThesarit>(p.vendi ?? 'te-gjitha');
   const [fleta, setFleta] = useState<FletaThesarit | null>(null);
   const [shenimi, setShenimi] = useState('');
+  const [draftKthyer, setDraftKthyer] = useState(false); // the note opened with words that were never saved
   const [zene, setZene] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   const [gabimiIFletes, setGabimiIFletes] = useState<string | null>(null);
@@ -102,6 +104,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
     setGabimiIFletes(null);
     try {
       await depo.ndryshoShenimin(id, tekst.trim() === '' ? null : tekst);
+      hiqDraftin('shenimi', id);
       if (gjalle.current) { setFleta(null); setMesazhi(null); await ngarko(false); }
     } catch (e) {
       if (gjalle.current) setGabimiIFletes(tekstiGabimit(e, GABIM_SHENIMI));
@@ -118,6 +121,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
     setGabimiIFletes(null);
     try {
       await depo.fshiIde(id);
+      hiqDraftin('shenimi', id); hiqDraftin('veprimi', id);
       if (gjalle.current) { setFleta(null); setMesazhi(null); await ngarko(false); }
     } catch (e) {
       if (gjalle.current) { setFleta(null); setMesazhi(tekstiGabimit(e, GABIM_HEQJE)); }
@@ -132,6 +136,10 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   const listaESiperfaqes = useMemo(() => filtroIdete(idete ?? [], filtri), [idete, filtri]);
 
   const hapVeprimet = useCallback((i: IdeNeThesar) => { setMesazhi(null); setGabimiIFletes(null); setFleta({ lloji: 'veprime', ide: i.ide }); }, []);
+  const hapShenimin = (ide: Ide) => {
+    const d = merrDraftin('shenimi', ide.id);
+    setShenimi(d?.teksti ?? ide.shenimi ?? ''); setDraftKthyer(d !== null); setGabimiIFletes(null); setFleta({ lloji: 'shenim', ide });
+  };
   const ideEFletes = fleta ? idete?.find((i) => i.ide.id === fleta.ide.id) ?? null : null;
 
   const pjesaPas = gjendja.lloji === 'gati' && gjendja.idete.length > 0;
@@ -181,7 +189,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                   <Rresht ikona="libri" titulli="Hap te libri" onPress={() => { const te = vendiPerHapje(ideEFletes); if (te) onHapTe(fleta.ide.liberId, te); }} />
                 )}
                 <Rresht ikona="veprimi" titulli="Ktheje në veprim" onPress={() => { setVeprimIde(fleta.ide); setFleta(null); }} />
-                <Rresht ikona="shenimi" titulli={fleta.ide.shenimi ? 'Ndrysho shënimin' : 'Shto shënim'} onPress={() => { setShenimi(fleta.ide.shenimi ?? ''); setGabimiIFletes(null); setFleta({ lloji: 'shenim', ide: fleta.ide }); }} />
+                <Rresht ikona="shenimi" titulli={fleta.ide.shenimi ? 'Ndrysho shënimin' : 'Shto shënim'} onPress={() => hapShenimin(fleta.ide)} />
                 <Rresht ikona="hiq" titulli="Hiqe" etiketa="Hiqe fjalinë" rrezik onPress={() => setFleta({ lloji: 'konfirmo', ide: fleta.ide })} />
               </View>
               <Butoni tekst="Anulo" onPress={mbyllFleten} />
@@ -191,7 +199,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
             <>
               <TextInput
                 value={shenimi}
-                onChangeText={setShenimi}
+                onChangeText={(t) => { setShenimi(t); mbajDraftin('shenimi', fleta.ide.id, { teksti: t }, fleta.ide.shenimi); }}
                 multiline
                 maxLength={GJATESIA_MAKS_SHENIMIT}
                 placeholder="Shënimi yt…"
@@ -201,9 +209,10 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                 autoFocus
                 style={[faqja.fusheTeksti, s.fushe]}
               />
+              {draftKthyer && gabimiIFletes === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
               {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
               <Cifti>
-                <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
+                <Butoni tekst="Anulo" onPress={() => { hiqDraftin('shenimi', fleta.ide.id); mbyllFleten(); }} caktivizuar={zene} />
                 <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajShenimin(fleta.ide.id, shenimi)} zene={zene} />
               </Cifti>
             </>

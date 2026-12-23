@@ -91,7 +91,7 @@ Rregulla shtesë të fazës 2:
 
 19. Heqja e një libri nuk heq idetë e tij. Idetë hiqen vetëm një nga një, me konfirmim (përveç "Zhbëj" menjëherë pas kapjes).
 20. Kapja nuk ndalet nga shënimi: ideja ruhet me prekjen e vendit; shënimi shtohet pas, nëse përdoruesi do.
-21. Hapja te një ide (`te`) nuk është hap leximi: nuk e mbishkruan vendin e ruajtur (si rregulli i hapjes fillestare, mësimi 23).
+21. Hapja te një ide (`te`) nuk është hap leximi: nuk e mbishkruan vendin e ruajtur (si rregulli i hapjes fillestare, mësimi 23). Që nga 1.8.0 e njëjta gjë vlen për çdo kërcim (rregulli 117).
 22. Teksti i kapur ruhet siç e zgjodhi përdoruesi (hapësirat e bashkuara); aplikacioni nuk shpik dhe nuk shkurton fjali përveç kufirit 1000 shkronja.
 23. Mesazhet e reja faqe ↔ lexues jetojnë te `src/lexuesi/logjika.ts` dhe kontrollohen në hyrje (mësimi 9).
 
@@ -116,7 +116,7 @@ Eksportet (ndryshimet):
 Rregulla shtesë të fazës 3:
 
 24. Ditët, "sot" dhe ditët rresht llogariten gjithmonë sipas orës së telefonit (`ditaVendore`), kurrë sipas UTC.
-25. Koha e leximit është vetëm koha aktive: jo kur app-i është në sfond, jo pas 5 minutash pa lëvizje.
+25. Koha e leximit është vetëm koha aktive: jo kur app-i është në sfond, jo pas 5 minutash pa lëvizje. Që nga 1.8.0 edhe një prekje mbi faqe (`prekje`) është shenjë e lexuesit, jo vetëm kthimi i faqes.
 26. Asnjë mesazh faji. Një ditë e humbur nis numërimin nga e para pa koment.
 27. Një ide pa rresht në `rikujtimet` sillet si `rikujtimiFillestar(id, kapur)`; asnjë shkrim nuk bëhet në kohën e kapjes.
 
@@ -373,7 +373,7 @@ Rregullat:
 99. Një vend i sapohapur nuk merr prekje për 350 ms (`PRITJA_E_PREKJES_MS`), që prekja e dytë e një dyshi të mos e mbyllë.
 100. Fjalia e qiellit nuk e prek dritën e mendimeve: zvogëlohet me hapa derisa të mbetet hapësirë, deri te një rresht i vetëm për burimin.
 101. Shkronjat e librit ndjekin madhësinë e telefonit derisa njeriu të prekë vetë − ose + te një EPUB; nga ai çast vlen zgjedhja e tij. Tema dhe zmadhimi i PDF-së nuk janë zgjedhje e shkronjave (`paZgjedhur`).
-102. Lëvizja që bën lexuesi i ekranit quhet lexim vetëm përtej vendit të fundit që u numërua. Kur ai rikthehet te rreshti i parë i kapitullit, vendi i ruajtur nuk lëviz; app-i merr vesh vetëm se dikush është aty. Butoni i faqes, kërcimi te një ide dhe një lidhje brenda librit e lëvizin gjithmonë. Disa hapa të madhësisë njëri pas tjetrit mbajnë të njëjtin vend.
+102. Lëvizja që bën lexuesi i ekranit quhet lexim vetëm përtej vendit të fundit që u numërua. Kur ai rikthehet te rreshti i parë i kapitullit, vendi i ruajtur nuk lëviz; app-i merr vesh vetëm se dikush është aty. Butoni i faqes e lëviz gjithmonë; një kërcim (ide, lidhje, kapitull) vetëm kur bëhet lexim (rregulli 117). Disa hapa të madhësisë njëri pas tjetrit mbajnë të njëjtin vend.
 103. Seanca i jepet depos në çast (`nisTani`), jo pak më vonë: ekrani që hapet pas librit lexon minutat e sotme menjëherë.
 
 ## Figura e plotë, pjesa 1 (22 dhjetor 2026, versioni 1.6.0)
@@ -429,3 +429,22 @@ Zgjedhja e Andit me kartë: ngjyra e bojës te shishja e një libri tregon vendi
 
 Rregullat:
 116. **Boja e një libri ka ngjyrën e vendit ku ai ka dhënë më shumë ide.** Kur dy vende janë baras, fiton ai me idenë më të re. Libri pa ide ka bojë gri; lartësia e bojës mbetet leximi. Numërohen vetëm idetë e kapura, jo veprimet. Ngjyra vetëm nuk mjafton (rregulli 62): vendi thuhet me emër te fleta e librit dhe nga lexuesi i ekranit, si ngjyrë dhe jo si numër, sepse dy vende mund të jenë baras. Kur idetë nuk lexohen dot, boja është gri dhe nuk thuhet asgjë për to.
+
+## Leximi para provës në telefon (23 dhjetor 2026, versioni 1.8.0)
+
+Porosia e Andit më 23 dhj 2026 ("po"): pesë ndreqje te leximi para se të ndërtohet versioni për telefon. Skena nuk preket. Një paketë e re, `expo-keep-awake`, pa leje në telefon dhe pa të dhëna që dalin prej tij. Asnjë migrim: baza mbetet te versioni 6.
+
+| Dosja | Çfarë jep |
+|---|---|
+| kontrata | `draftet.ts` (teksti i papërfunduar); `Preferencat.kapjaUMesua` |
+| lexuesi | `faqja.css` dhe `faqja.js` (shtresa e tekstit te PDF-ja, kërcimet, kapitujt, prekja), `kthimi.ts`, `permbajtja.ts`, `zgjuar.ts`, `Poshte.tsx`, `FletaEPermbajtjes.tsx` |
+| ekranet | Thesari, Rruga dhe `FletaEVeprimit` përdorin draftet; hapi i parë thotë si kapet një fjali |
+
+Mesazhet: app-i pyet `permbajtja`, faqja përgjigjet me `permbajtja` (`lista`, `tani`). `shko` mban `si` (`shiko`, `shko`, `kthim`) dhe merr edhe `kapitulli` ose `perqind`. `pozicioni.kercim` thotë që vendi erdhi nga një kërcim. `prekje`: dikush preku faqen (më e shumta një herë në 10 sekonda).
+
+Rregullat:
+117. **Një kërcim nuk e humb vendin.** Kush prek një shënim të librit, një ide ose një kapitull, e ka vendin e vet të ruajtur derisa të lexojë vërtet diku tjetër: pas tri faqesh të kthyera kur vetëm shikonte (shënim, ide), pas një faqeje kur zgjodhi vetë të shkojë (kapitull, faqe, lidhje me fjalë). Deri atëherë ruhet, te seanca dhe te rafti, vendi i mëparshëm. Poshtë rri "Kthehu te 7%" (te PDF-ja "Kthehu te faqja 42"), më e shumta për tri faqe; ✕ do të thotë "Qëndro këtu". Kërcim pas kërcimi: vendi mbetet i pari. Vendin e di vetëm `kthimi.ts`; faqja thotë vetëm që ishte kërcim dhe pse. Kapitujt hapen nga rreshti nën titull (`Përmbajtja`), i cili mban edhe numrin e faqes ose përqindjen; emrat dhe radha janë të vetë librit, dhe një rresht që nuk çon askund nuk shfaqet.
+118. **Çfarë po shkruhej nuk humbet nga një prekje anash.** Prekja jashtë fletës, butoni mbrapa i telefonit, "Më vonë" dhe mbyllja e librit e lënë tekstin te `draftet.ts`, për atë ide a atë veprim, derisa të ruhet, të lihet me "Anulo", ose të hiqet vetë ideja. Fleta hapet përsëri me të dhe thotë "Vazhdo ku e le. Ky tekst nuk është ruajtur ende." Draftet jetojnë vetëm sa app-i është i hapur: nuk shkruhen në bazë dhe nuk hyjnë në kopje. Njoftimi pas kapjes pret nën fletën e shënimit; koha e tij nis kur fleta mbyllet.
+119. **Libri i parë mëson kapjen aty ku ndodh.** Derisa të kapet fjalia e parë, poshtë faqes rri "Të preku një fjali?" me gjestin; kur zgjidhet një fjalë, këshilla thotë çfarë mban secili vend (ngjyra vetëm nuk mjafton, rregulli 62). Ajo nuk mbulon kurrë fjalinë, dorezat e saj ose shiritin e ngjyrave: kur s'ka vend as poshtë as lart, nuk shfaqet. Kapja e parë ose ✕ e mbyll përgjithmonë (`kapjaUMesua`); kush ka tashmë ide nuk e sheh.
+120. **Ekrani rri ndezur vetëm mbi një libër të hapur e përpara.** Fiket si gjithmonë pas 5 minutash pa asnjë shenjë të lexuesit (i njëjti kufi si rregulli 25), te karta e mbylljes, në sfond dhe kudo tjetër. Shenjë është një faqe e kthyer, një kapje ose një prekje mbi faqe.
+121. **Shtresa e tekstit te PDF-ja ndjek rregullat e pdf.js, jo tonat.** Madhësia e çdo rreshti vjen nga `--font-height` dhe `--total-scale-factor`, dhe shtresa ka përmasat e faqes si u shkrua, edhe kur faqja është e rrotulluar. Kush përditëson `pdf.js` i krahason këto rregulla me `pdf_viewer.css` të versionit të ri.

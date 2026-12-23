@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, lidhja: null, kapitujt: null, prekjaKoha: 0 };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -248,6 +248,8 @@
       return x;
     }
     doc.addEventListener('pointerdown', function (ev) {
+      // a finger on the page is a sign of the reader, also when it turns nothing: the screen stays on and the time counts (at most every 10 s)
+      var kp = Date.now(); if (gjendja.hapur && kp - gjendja.prekjaKoha >= 10000) { gjendja.prekjaKoha = kp; dergo({ t: 'prekje' }); }
       if (ev.isPrimary === false || (ev.pointerType === 'mouse' && ev.button !== 0)) { d = null; return; }
       d = { x: ev.clientX, y: ev.clientY, t: Date.now(), zgj: selektuar() };
     }, true);
@@ -258,6 +260,7 @@
       var dx = ev.clientX - q.x, dy = ev.clientY - q.y, dt = Date.now() - q.t;
       var gjer = window.innerWidth || 1;
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 450) {
+        if (ev.target && ev.target.closest && ev.target.closest('a[href]')) return; // a link near the edge is followed, it does not turn the page too
         var x = xKryesore(ev);
         if (x < gjer * 0.25) ktheFaqen('mbrapa'); else if (x > gjer * 0.75) ktheFaqen('para');
       } else if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && dt < 800) {
@@ -289,8 +292,7 @@
     kuti.className = 'kuti';
     kuti.style.width = Math.floor(vp.width) + 'px';
     kuti.style.height = Math.floor(vp.height) + 'px';
-    kuti.style.setProperty('--scale-factor', String(shkalla));
-    kuti.style.setProperty('--total-scale-factor', String(shkalla));
+    kuti.style.setProperty('--total-scale-factor', String(shkalla * (vp.userUnit || 1))); // the text layer's one measure (faqja.css)
     var canvas = document.createElement('canvas');
     canvas.width = Math.floor(vp.width * dpr); canvas.height = Math.floor(vp.height * dpr);
     canvas.style.width = Math.floor(vp.width) + 'px'; canvas.style.height = Math.floor(vp.height) + 'px';
@@ -298,6 +300,8 @@
     kuti.appendChild(canvas); kuti.appendChild(tekst);
     await faqe.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
     var tl = new pdfjsLib.TextLayer({ textContentSource: faqe.streamTextContent(), container: tekst, viewport: vp });
+    // the layer is laid out as the page was written and then turned with it: its own size, not the size of the turned picture
+    tekst.style.width = vp.rawDims.pageWidth * vp.scale * (vp.userUnit || 1) + 'px'; tekst.style.height = vp.rawDims.pageHeight * vp.scale * (vp.userUnit || 1) + 'px';
     await tl.render();
     if (id !== gjendja.vizatimi) return false; // a newer page was requested meanwhile
     gjendja.zmadhimiVizatuar = zm;
@@ -305,6 +309,10 @@
     pdfEl.scrollTop = 0; pdfEl.scrollLeft = 0;
     return true;
   }
+  // ---- jumps (rule 117). The app keeps the place the reader left until they are really reading somewhere else, so the report of a landing
+  // says that it is one, and why: 'shiko' a look (a note, an idea), 'shko' a move (a chapter, a page), 'kthim' the way back.
+  // It is said with the next report of a place, whatever that is: a page turned before the landing settled still comes from a jump.
+  function shenoKercimin(m) { if (gjendja.kercimi) { m.kercim = gjendja.kercimi; gjendja.kercimi = null; } return m; }
   // `fillestar` marks the position reported for the place the book opened at (not a reading step)
   async function shkoPdf(n, fillestar) {
     n = Math.min(gjendja.gjithsej, Math.max(1, Math.round(n) || 1)); // a saved page beyond the page count lands on the last page
@@ -314,7 +322,7 @@
     try { ok = await vizato(n); } catch (e) { if (gjendja.faqja === n) gjendja.faqja = para; throw e; }
     if (!ok) return;
     var m = { t: 'pozicioni', lloji: 'pdf', faqja: n, cfi: null, perqind: gjendja.gjithsej > 1 ? (n - 1) / (gjendja.gjithsej - 1) : 1, faqeGjithsej: gjendja.gjithsej };
-    if (fillestar) m.fillestar = true;
+    if (fillestar) m.fillestar = true; else shenoKercimin(m);
     dergo(m);
   }
   async function hapPdf(bytes, nga) {
@@ -356,8 +364,26 @@
   function raportoEpub(loc, fillestar) {
     var cfi = loc && loc.start && loc.start.cfi;
     var m = { t: 'pozicioni', lloji: 'epub', faqja: null, cfi: cfi || null, perqind: perqindja(loc), faqeGjithsej: null };
-    if (fillestar) m.fillestar = true; else gjendja.cfiLargu = m.cfi;
+    if (fillestar) m.fillestar = true; else { gjendja.cfiLargu = m.cfi; shenoKercimin(m); }
     dergo(m);
+  }
+  // A jump lands once: the place laid out before Literata arrived is not reported, only where it settles.
+  function kercejEpub(synimi, si) {
+    var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes;
+    gjendja.levizi = true; gjendja.prapa = false; gjendja.heshtNr = nr; gjendja.kercimi = si;
+    Promise.resolve(rend.display(synimi)).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); }).catch(shenim).then(function () {
+      if (gjendja.heshtNr !== nr) return;
+      gjendja.heshtNr = 0;
+      if (nr === gjendja.nrLevizjes && rend === gjendja.rendition) raportoEpub(rend.currentLocation(), false);
+    });
+  }
+  // The mark of a note: said by the book itself, set above the line, or only a number or a star. Its link is a look; any other link is a move.
+  function eshteShenje(a) {
+    if (!a) return false;
+    var lloji = (a.getAttribute('epub:type') || '') + ' ' + (a.getAttribute('role') || '');
+    if (/noteref|backlink/.test(lloji)) return true;
+    if (a.closest('sup') || a.querySelector('sup')) return true;
+    return /^[\s[({]*(\d{1,4}|[*†‡§¶↩↑^]+)[\s\])}.:]*(\uFE0E)?$/.test(a.textContent || '');
   }
   async function hapEpub(bytes, nga) {
     gjendja.lloji = 'epub';
@@ -382,8 +408,15 @@
     gjendja.rendition = rend;
     pamjaEpub(false);
     rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
-    // A link inside the book is followed by epub.js itself: a move of the reader's, like a page turn.
-    rend.hooks.content.register(function (contents) { if (contents.on) contents.on('linkClicked', function () { gjendja.nrLevizjes++; gjendja.levizi = true; gjendja.prapa = false; }); });
+    // A link inside the book: epub.js shows its target by itself, once; the jump shows it again where it settles, and reports it as a jump.
+    // Its event names only the address, so the link itself is remembered as the finger meets it, before anything answers it.
+    rend.hooks.content.register(function (contents) {
+      if (contents.document) contents.document.addEventListener('click', function (ev) { gjendja.lidhja = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null; }, true);
+      if (contents.on) contents.on('linkClicked', function (href) {
+        var a = gjendja.lidhja; gjendja.lidhja = null;
+        kercejEpub(synimiILidhjes(href), eshteShenje(a) ? 'shiko' : 'shko');
+      });
+    });
     var gati = false;
     // Only a page turn or a jump is a move. Until then every report is the opening place (fillestar), so a reflow (a font arriving,
     // a theme or size change) never overwrites the saved place or ends a jump to an idea.
@@ -432,6 +465,93 @@
     }).catch(shenim);
   }
 
+  // ---- the contents: the chapters as the book itself lists them, sent when the app asks. The targets stay here; the app names one by its number.
+  var KAPITUJ_MAKS = 2000;
+  function emriIKapitullit(s) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 200); }
+  // Books write a chapter's address from the package file, from the contents file, or escaped another way. epub.js knows only the first.
+  function seksioniI(href) {
+    var libri = gjendja.libri, sp = libri.spine, pa = String(href || '').split('#')[0];
+    if (!pa) return null;
+    var prova = [pa]; try { prova.push(decodeURI(pa)); } catch (e) { /* not escaped */ }
+    var p = libri.packaging || {}, dosja = String(p.navPath || p.ncxPath || '').split('/').slice(0, -1);
+    if (dosja.length) prova.slice().forEach(function (h) {
+      var r = dosja.slice(); h.split('/').forEach(function (x) { if (x === '..') r.pop(); else if (x && x !== '.') r.push(x); }); prova.push(r.join('/'));
+    });
+    for (var i = 0; i < prova.length; i++) { var s = sp.get(prova[i]); if (s) return s; }
+    var emri = function (h) { try { h = decodeURI(h); } catch (e) { /* as it is */ } return h.split('/').pop(); };
+    var njesoj = (sp.spineItems || []).filter(function (x) { return x && emri(String(x.href || '')) === emri(pa); });
+    return njesoj.length === 1 ? njesoj[0] : null;
+  }
+  function synimiILidhjes(href) {
+    var libri = gjendja.libri, r = libri.path ? libri.path.relative(href) : href;
+    if (!libri.spine.get || libri.spine.get(r)) return r;
+    var s = seksioniI(r) || seksioniI(href), h = String(href).split('#')[1];
+    return s ? s.href + (h ? '#' + h : '') : r;
+  }
+  function kapitujtEpub() {
+    var lista = [];
+    (function ec(toc, n) {
+      (toc || []).forEach(function (x) {
+        if (lista.length >= KAPITUJ_MAKS) return;
+        var s = seksioniI(x.href), t = emriIKapitullit(x.label), h = String(x.href || '').split('#')[1];
+        var ka = !!(s && t);
+        if (ka) lista.push({ t: t, n: n, f: null, i: s.index, id: h || null, synimi: s.href + (h ? '#' + h : '') });
+        ec(x.subitems, ka ? n + 1 : n);
+      });
+    })(gjendja.libri.navigation && gjendja.libri.navigation.toc, 0);
+    return Promise.resolve(lista);
+  }
+  async function kapitujtPdf() {
+    var pdf = gjendja.pdf, lista = [];
+    (function ec(items, n) { (items || []).forEach(function (x) { if (lista.length < KAPITUJ_MAKS) { lista.push({ t: emriIKapitullit(x.title), n: n, f: null, dest: x.dest }); ec(x.items, n + 1); } }); })(await pdf.getOutline(), 0);
+    await Promise.all(lista.map(async function (k) {
+      try {
+        var d = typeof k.dest === 'string' ? await pdf.getDestination(k.dest) : k.dest; k.dest = null;
+        if (!Array.isArray(d) || d[0] === null || d[0] === undefined) return;
+        k.f = (typeof d[0] === 'object' ? await pdf.getPageIndex(d[0]) : d[0]) + 1;
+      } catch (e) { /* a line that leads nowhere is left out */ }
+    }));
+    return lista.filter(function (k) { return k.t && k.f >= 1 && k.f <= gjendja.gjithsej; });
+  }
+  // The chapter on the screen: the last one that begins at or before this page.
+  function kapitulliTani(lista) {
+    var e = -1, i;
+    if (gjendja.lloji === 'pdf') { for (i = 0; i < lista.length; i++) if (lista[i].f <= gjendja.faqja && (e < 0 || lista[i].f >= lista[e].f)) e = i; return e; }
+    var loc = gjendja.rendition.currentLocation(), tani = loc && loc.start ? loc.start.index : -1;
+    var c = [].concat(gjendja.rendition.getContents() || []).filter(function (x) { return x && x.sectionIndex === tani; })[0];
+    function arriti(k) { // a chapter that begins further on in the same file has not begun yet
+      if (!k.id || !c || !c.document) return true;
+      var id = k.id; try { id = decodeURIComponent(id); } catch (x) { /* as it is */ }
+      var el = c.document.getElementById(id), fe = c.window && c.window.frameElement;
+      return !el || !fe || el.getBoundingClientRect().left + fe.getBoundingClientRect().left < window.innerWidth - 1;
+    }
+    for (i = 0; i < lista.length; i++) if ((lista[i].i < tani || (lista[i].i === tani && arriti(lista[i]))) && (e < 0 || lista[i].i >= lista[e].i)) e = i;
+    return e;
+  }
+  function dergoPermbajtjen() {
+    var gati = gjendja.kapitujt || (gjendja.kapitujt = (gjendja.lloji === 'pdf' ? kapitujtPdf() : kapitujtEpub()));
+    gati.catch(function (e) { shenim(e); return []; }).then(function (lista) {
+      var tani = -1; try { tani = kapitulliTani(lista); } catch (e) { shenim(e); }
+      dergo({ t: 'permbajtja', lista: lista.map(function (k) { return { t: k.t, n: k.n, f: k.f }; }), tani: tani });
+    });
+  }
+  // Where a jump of the app goes: a page, a place, a chapter of the list above, or a share of an EPUB.
+  function shko(m) {
+    var si = m.si === 'shko' || m.si === 'kthim' ? m.si : 'shiko';
+    var lista = typeof m.kapitulli === 'number' && gjendja.kapitujt ? gjendja.kapitujt : null;
+    if (lista) { lista.then(function (l) { var k = l[m.kapitulli]; if (!k) return; if (k.f) kercejPdf(k.f, si); else kercejEpub(k.synimi, si); }).catch(shenim); return; }
+    if (gjendja.lloji === 'pdf') { if (m.faqja) kercejPdf(m.faqja, si); return; }
+    if (!gjendja.rendition) return;
+    if (m.cfi) kercejEpub(m.cfi, si);
+    else if (typeof m.perqind === 'number') {
+      var l = gjendja.libri.locations, sp = gjendja.libri.spine, p = Math.min(1, Math.max(0, m.perqind)), ku = null;
+      if (gjendja.vendetGati && l.length() > 0) ku = l.cfiFromPercentage(p);
+      if (typeof ku !== 'string' || ku.indexOf('epubcfi(') !== 0) { var s = sp.get(Math.min(sp.length - 1, Math.floor(p * sp.length))); ku = s && s.href; } // until the map is ready: the chapter that stands there
+      if (ku) kercejEpub(ku, si);
+    }
+  }
+  function kercejPdf(n, si) { gjendja.kercimi = si; shkoPdf(n).catch(function (e) { gjendja.kercimi = null; shenim(e); }); }
+
   // ---- messages from the app
   window.__nga = function (m) {
     try {
@@ -452,17 +572,9 @@
       } else if (m.t === 'shenjat') {
         aplikoShenjat(m.lista);
       } else if (m.t === 'shko') {
-        if (gjendja.lloji === 'pdf' && m.faqja) shkoPdf(m.faqja).catch(shenim);
-        else if (gjendja.rendition && m.cfi) {
-          // a jump lands once: the place laid out before Literata arrived is not reported, only where it settles (rule 21: a landing is never saved, a second report would read as a move)
-          var rendShko = gjendja.rendition, nrShko = ++gjendja.nrLevizjes, cfiShko = m.cfi;
-          gjendja.levizi = true; gjendja.prapa = false; gjendja.heshtNr = nrShko;
-          Promise.resolve(rendShko.display(cfiShko)).then(function () { if (nrShko === gjendja.nrLevizjes) return mbajVendin(cfiShko); }).catch(shenim).then(function () {
-            if (gjendja.heshtNr !== nrShko) return;
-            gjendja.heshtNr = 0;
-            if (nrShko === gjendja.nrLevizjes && rendShko === gjendja.rendition) raportoEpub(rendShko.currentLocation(), false);
-          });
-        }
+        shko(m);
+      } else if (m.t === 'permbajtja') {
+        dergoPermbajtjen();
       }
     } catch (e) { gabim(e); }
   };

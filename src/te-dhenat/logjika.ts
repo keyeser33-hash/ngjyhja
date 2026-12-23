@@ -510,19 +510,24 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
     tingulli: typeof o.tingulli === 'boolean' ? o.tingulli : PREFERENCAT_BAZE.tingulli,
     dridhjet: typeof o.dridhjet === 'boolean' ? o.dridhjet : PREFERENCAT_BAZE.dridhjet,
     figura: pastroFiguren(o.figura),
+    ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }),
   };
 }
 
 /** Applies only the parts given (`kujtesa` as a whole). A time that cannot be read is refused rather than turned into "never". */
 export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
   const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit,
-    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null };
+    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }) };
   if (n.kujtesa !== undefined) dalje.kujtesa = pastroKujtesen(n.kujtesa);
   for (const celesi of ['hapatEPare', 'kopjaEFundit'] as const) {
     const v = n[celesi];
     if (v === undefined) continue;
     if (v !== null && kohaValide(v) === null) throw new GabimDepoje(GABIM_PREFERENCA, `${celesi}=${String(v)}`);
     dalje[celesi] = v;
+  }
+  if (n.kapjaUMesua !== undefined) {
+    if (kohaValide(n.kapjaUMesua) === null) throw new GabimDepoje(GABIM_PREFERENCA, `kapjaUMesua=${String(n.kapjaUMesua)}`);
+    dalje.kapjaUMesua = n.kapjaUMesua;
   }
   for (const celesi of ['tingulli', 'dridhjet'] as const) {
     const v = n[celesi];
