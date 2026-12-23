@@ -133,6 +133,26 @@ ueb('ekrani i leximit', () => {
     expect(gjej('kthimi')).toBeNull();
   });
 
+  test('opened at an idea on the page where they stopped: no button, and the next jump still knows the way back', async () => {
+    const d = await hap(depo({ poz: POZ }), { cfi: 'k1' });
+    await thote(vendi('k1', 0.07, { fillestar: true }));
+    expect(gjej('kthimi')).toBeNull();
+    await thote(vendi('shenimi', 0.94, { kercim: 'shiko' }));
+    expect(gjej('btn-kthimi')?.textContent).toBe('Kthehu te 7%');
+    await kalo(5000);
+    expect(d.gj.poz.cfi).toBe('k1');
+  });
+  test('the way back stands in the row under the page, between the two page buttons, which keep their names', async () => {
+    await hap(depo({ poz: POZ }));
+    await thote(vendi('k1', 0.07, { fillestar: true }));
+    const rreshti = () => [...gjej('btn-mbrapa')!.parentElement!.children].map((e) => (e as HTMLElement).dataset.testid);
+    expect([rreshti(), gjej('btn-mbrapa')?.textContent, gjej('btn-para')?.textContent]).toEqual([['btn-mbrapa', 'btn-aa', 'btn-para'], 'Mbrapa', 'Para']);
+    await thote(vendi('shenimi', 0.94, { kercim: 'shiko' }));
+    expect([rreshti(), gjej('btn-mbrapa')?.getAttribute('aria-label'), gjej('btn-para')?.getAttribute('aria-label')]).toEqual([['btn-mbrapa', 'btn-aa', 'kthimi', 'btn-para'], 'Faqja e mëparshme', 'Faqja tjetër']);
+    await prek('btn-qendro');
+    expect(rreshti()).toEqual(['btn-mbrapa', 'btn-aa', 'btn-para']);
+  });
+
   test('the chapters: asked for, shown with the present one, and a chapter chosen is a move', async () => {
     const d = await hap(depo({ lloji: 'pdf', poz: { ...POZ, faqja: 7, cfi: null } }));
     await thote(faqe(7, { fillestar: true }));
@@ -166,9 +186,9 @@ ueb('ekrani i leximit', () => {
   test('the first book teaches how a sentence is caught, until one is caught', async () => {
     const d = await hap(depo());
     await thote(vendi('k0', 0, { fillestar: true }));
-    expect(gjej('keshilla-fjalia')?.textContent).toContain('Mbaj shtypur një fjalë');
+    expect(gjej('rripi')?.textContent).toContain('Mbaj shtypur një fjalë');
     await thote(zgjedhja);
-    expect(gjej('keshilla-fjalia')).toBeNull();
+    expect([gjej('keshilla-fjalia'), gjej('rripi') !== null]).toEqual([null, true]); // the strip stays: the page is not laid out again under the finger
     expect(gjej('keshilla-vendi')?.textContent).toContain('Koka: qetësia');
     await thote({ ...zgjedhja, kuti: { x: 30, y: 60, w: 120, h: 460 } }); // a long selection: the advice would cover it, so the pill stays alone
     expect([gjej('keshilla-vendi'), gjej('shiriti-kapjes') !== null]).toEqual([null, true]);
@@ -182,11 +202,11 @@ ueb('ekrani i leximit', () => {
     const d = await hap(depo());
     await thote(vendi('k0', 0, { fillestar: true }));
     await prek('btn-mbyll-keshillen');
-    expect([gjej('keshilla-fjalia'), typeof d.gj.pref.kapjaUMesua]).toEqual([null, 'string']);
+    expect([gjej('rripi'), typeof d.gj.pref.kapjaUMesua]).toEqual([null, 'string']);
     await act(async () => { rrenja.unmount(); });
     await hap(depo({ idete: [{ id: 'i1', vendi: 'koka', teksti: 'x', shenimi: null, cfi: 'c', faqja: null }] }));
     await thote(vendi('k0', 0, { fillestar: true }));
-    expect(gjej('keshilla-fjalia')).toBeNull();
+    expect(gjej('rripi')).toBeNull();
   });
 
   test('a note half written: closed by a touch beside the sheet, it is there again; "Anulo" lets it go; saved, it is no draft', async () => {

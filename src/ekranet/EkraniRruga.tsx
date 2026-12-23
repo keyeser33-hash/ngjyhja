@@ -254,7 +254,9 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
               {draftKthyer && gabimiIFletes === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
               {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
               <Cifti>
-                <Butoni tekst="Më vonë" onPress={mbyllFleten} caktivizuar={zene} />
+                {fleta.plan.siShkoi === null
+                  ? <Butoni tekst="Më vonë" onPress={mbyllFleten} caktivizuar={zene} />
+                  : <Butoni tekst="Anulo" onPress={() => { hiqDraftin('siShkoi', fleta.plan.id); mbyllFleten(); }} caktivizuar={zene} />}
                 <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajSiShkoi(fleta.plan.id, siShkoi)} zene={zene} />
               </Cifti>
             </>

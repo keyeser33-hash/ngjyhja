@@ -11,11 +11,11 @@ test('kept until it is saved or given up, one per idea and kind', () => {
   expect(merrDraftin('shenimi', 'a')).toBeNull();
   expect(merrDraftin('veprimi', 'a')).not.toBeNull();
 });
-test('the words already stored, or an empty field that was empty, are no draft; an emptied one is', () => {
+test('the words already stored, or an empty field, are no draft: what was stored comes back', () => {
   mbajDraftin('shenimi', 'c', { teksti: 'i ri' }, 'i vjetër'); expect(merrDraftin('shenimi', 'c')).not.toBeNull();
   mbajDraftin('shenimi', 'c', { teksti: 'i vjetër' }, 'i vjetër'); expect(merrDraftin('shenimi', 'c')).toBeNull();
   mbajDraftin('shenimi', 'c', { teksti: '  ' }, null); expect(merrDraftin('shenimi', 'c')).toBeNull();
-  mbajDraftin('shenimi', 'c', { teksti: '' }, 'i vjetër'); expect(merrDraftin('shenimi', 'c')).toEqual({ teksti: '' });
+  mbajDraftin('shenimi', 'c', { teksti: '' }, 'i vjetër'); expect(merrDraftin('shenimi', 'c')).toBeNull();
 });
 test('an idea caught again at another place takes its unfinished note along', () => {
   mbajDraftin('shenimi', 'vjeter', { teksti: 'x' }, null);

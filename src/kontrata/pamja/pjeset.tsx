@@ -215,7 +215,7 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
     </>
   );
   return p.tastiera
-    ? <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={fletaEVendit?.kreu ?? top} style={s.mbulesa}>{brenda}</KeyboardAvoidingView>
+    ? <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={fletaEVendit?.kreu ?? top} style={s.mbulesa}>{brenda}</KeyboardAvoidingView>
     : <View style={s.mbulesa}>{brenda}</View>;
 }
 

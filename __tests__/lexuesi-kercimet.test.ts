@@ -29,7 +29,7 @@ function faqja() {
 const SKEDARET = ['Text/k1.xhtml', 'Text/k 2.xhtml', 'Text/shenime.xhtml'];
 const FAQET = [
   '<p>Teksti<a id="r1" epub:type="noteref" href="shenime.xhtml#n1">fjala</a> <sup><a id="r2" href="shenime.xhtml#n2">a</a></sup> <a id="r3" href="shenime.xhtml#n3">[3]</a> <a id="r4" href="k%202.xhtml">te kapitulli tjetër</a></p>',
-  '<p>Kapitulli i dytë</p><h2 id="mesi">Mesi</h2>',
+  '<p>Kapitulli i dytë</p><h2 id="mesi">Mesi</h2><h2 id="këtu">Këtu</h2>',
   '<p id="n1">1. Shënim <a id="k1" href="k1.xhtml#r1">↩</a></p>',
 ];
 async function epub(toc: any[] = []) {
@@ -44,7 +44,9 @@ async function epub(toc: any[] = []) {
     return { sectionIndex: i, document: w.document, window: { frameElement: { getBoundingClientRect: () => ({ left: 0, top: 0 }) }, getSelection: () => null }, on: (_e: string, h: (x: string) => void) => lidhjet.push(h), addStylesheetCss: () => true, lidhjet };
   });
   let gjalle: any = null;
-  const shfaqjet: string[] = [];
+  const shfaqjet: string[] = [], permasat: (string | undefined)[] = [];
+  let hartaGati = () => undefined as void;
+  const shpejtesia = { ms: 0 }; // how long a chapter takes to be laid out
   const nr = (href: string) => SKEDARET.findIndex((x) => x === href || encodeURI(x) === href); // epub.js knows a file by both spellings
   const rend = {
     hooks: { content: { register: (h: any) => hooks.push(h) } }, themes: { register() {}, select() {}, fontSize() {} },
@@ -55,15 +57,18 @@ async function epub(toc: any[] = []) {
       if (i < 0) return Promise.reject(new Error('No Section Found'));
       if (gjalle !== kornizat[i]) { gjalle = kornizat[i]; hooks.forEach((h) => h(gjalle)); }
       tani = { sek: i, cfi: ku?.startsWith('c') ? ku : `c${i}-${ku?.split('#')[1] ?? '0'}` };
+      if (shpejtesia.ms) return prit(shpejtesia.ms).then(() => ngjarje('relocated', vend()));
       ngjarje('relocated', vend()); return Promise.resolve();
     },
     next() { tani = { ...tani, cfi: tani.cfi + '+' }; ngjarje('relocated', vend()); return Promise.resolve(); },
-    prev() { return Promise.resolve(); }, currentLocation: vend, getContents: () => (gjalle ? [gjalle] : []), resize() {}, manager: { on() {} },
+    prev() { return Promise.resolve(); }, currentLocation: vend, getContents: () => (gjalle ? [gjalle] : []),
+    /** A new height lays the text out again: epub.js names the page that now shows the place, which begins a little before it. */
+    resize(_w: string, _h: string, ku?: string) { permasat.push(ku); tani = { ...tani, cfi: (ku ?? tani.cfi) + '~' }; ngjarje('relocated', vend()); }, manager: { on() {} },
   };
   const artikujt = SKEDARET.map((h, i) => ({ index: i, href: encodeURI(h) }));
   f.w.ePub = Object.assign(() => ({
     ready: Promise.resolve(), on() {}, destroy() {}, renderTo: () => rend, navigation: { toc }, packaging: { navPath: 'nav/toc.xhtml' },
-    path: { relative: (h: string) => h }, locations: { generate: () => new Promise(() => undefined), length: () => 0 },
+    path: { relative: (h: string) => h }, locations: { generate: () => new Promise<void>((r) => { hartaGati = r; }), length: () => 0 },
     spine: { length: 3, spineItems: artikujt, hooks: { content: { register() {} } }, get: (x: number | string) => (typeof x === 'number' ? artikujt[x] : artikujt.find((a) => a.href === x || decodeURI(a.href) === x)) ?? null },
   }), { CFI: class { compare(a: string, b: string) { return a === b ? 0 : a > b ? 1 : -1; } } });
   await f.hap('epub');
@@ -72,7 +77,7 @@ async function epub(toc: any[] = []) {
     gjalle.document.getElementById(id).dispatchEvent(new gjalle.document.defaultView.MouseEvent('click', { bubbles: true }));
     gjalle.lidhjet.forEach((h: any) => h(href));
   };
-  return { ...f, prek, shfaqjet, kthe: () => { f.w.__nga({ t: 'faqja', drejt: 'para' }); } };
+  return { ...f, prek, shfaqjet, permasat, kornizat, shpejtesia, harta: async () => { hartaGati(); await prit(0); }, kthe: () => { f.w.__nga({ t: 'faqja', drejt: 'para' }); } };
 }
 
 describe('lidhjet brenda librit (EPUB)', () => {
@@ -89,6 +94,47 @@ describe('lidhjet brenda librit (EPUB)', () => {
     f.prek('r4', 'Text/k 2.xhtml'); await deri(() => f.levizjet().length === 3); // written another way than the package file: found all the same
     f.kthe(); await deri(() => f.levizjet().length === 4);
     expect(f.levizjet().map((m) => [m.cfi, m.kercim])).toEqual([['c2-n1', 'shiko'], ['c0-r1', 'shiko'], ['c1-0', 'shko'], ['c1-0+', undefined]]);
+  });
+});
+
+describe('vendi në faqe (EPUB)', () => {
+  test('the place is the first letter on this page, not the blank or the lines of the page before', async () => {
+    const f = await epub();
+    // the text of the page: three lines of ten letters stand on the page before, then a blank, then the first word of this page
+    const k = f.kornizat[1] as any, teksti = k.document.createTextNode('0123456789'.repeat(3) + ' Dita nis këtu.');
+    k.range = () => ({ startContainer: teksti, startOffset: 0 });
+    k.document.createRange = () => ({ o: 0, setStart(_n: any, o: number) { this.o = o; }, setEnd() {}, collapse() {}, getBoundingClientRect() { return { right: this.o < 30 ? -5 : 40 }; } });
+    k.cfiFromRange = (r: any) => `c1-shkronja${r.o}`;
+    f.prek('r4', 'Text/k 2.xhtml'); await deri(() => f.levizjet().length > 0);
+    expect(f.levizjet()[0].cfi).toBe('c1-shkronja31');
+  });
+  test('another height of the reading area is no page turn: the same place is shown and said again', async () => {
+    const f = await epub();
+    f.kthe(); await deri(() => f.levizjet().length > 0); await prit(60);
+    const vendi = f.levizjet().at(-1)!.cfi, sa = f.mesazhet.length;
+    f.w.dispatchEvent(new f.w.Event('resize')); f.w.dispatchEvent(new f.w.Event('resize'));
+    expect(f.permasat).toEqual([vendi, vendi]);
+    expect(f.mesazhet.slice(sa).map((m) => m.cfi)).toEqual([vendi, vendi]);
+    f.kthe(); await deri(() => f.levizjet().at(-1)!.cfi !== vendi);
+  });
+  test('the keyboard that closes, or the map of places that is ready, while a jump is on its way: one landing, said as a jump', async () => {
+    const f = await epub([{ label: 'Dy', href: '../Text/k%202.xhtml' }]);
+    f.w.__nga({ t: 'permbajtja' }); await deri(() => f.te('permbajtja').length > 0);
+    f.shpejtesia.ms = 80;
+    f.w.__nga({ t: 'shko', si: 'shko', kapitulli: 0 }); await deri(() => f.shfaqjet.length > 0);
+    f.w.dispatchEvent(new f.w.Event('resize')); await f.harta();
+    expect(f.levizjet()).toEqual([]);
+    await deri(() => f.levizjet().length > 0); await prit(60);
+    expect(f.permasat).toEqual(['Text/k%202.xhtml']);
+    expect(f.levizjet().map((m) => m.kercim)).toEqual(['shko']);
+  });
+  test('a mark in the text written in the address with its own code (%C3%AB for ë) is looked for as the book writes it', async () => {
+    const f = await epub([{ label: 'Këtu', href: '../Text/k%202.xhtml#k%C3%ABtu' }]);
+    f.prek('r4', 'Text/k 2.xhtml#k%C3%ABtu'); await deri(() => f.levizjet().length > 0);
+    f.w.__nga({ t: 'permbajtja' }); await deri(() => f.te('permbajtja').length > 0);
+    f.w.__nga({ t: 'shko', si: 'shko', kapitulli: 0 }); await deri(() => f.levizjet().length > 1);
+    expect(f.shfaqjet.filter((x) => x.includes('#')).every((x) => x.endsWith('#këtu'))).toBe(true);
+    expect(f.shfaqjet.some((x) => x.endsWith('#këtu'))).toBe(true);
   });
 });
 

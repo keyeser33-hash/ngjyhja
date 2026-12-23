@@ -15,7 +15,7 @@ import { dridh } from '../kontrata/dridhja';
 import { thuaj, useTheksi, useThene } from '../kontrata/zeri';
 import { Host } from './Host';
 import { NjoftimiIKapjes, PilulaEKapjes } from './Kapja';
-import { ButoniIKthimit, KeshillaEKapjes } from './Poshte';
+import { ButoniIKthimit, GJERESIA_PA_TEKST_E_KTHIMIT, KeshillaEKapjes } from './Poshte';
 import { FletaEPermbajtjes } from './FletaEPermbajtjes';
 import type { HostiLexuesit } from './host.types';
 import { nisKercimin, pasVendit, tekstiIKthimit, type Kthimi } from './kthimi';
@@ -90,6 +90,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   // rule 119: how a sentence is caught, shown in the book until the first one is caught or the advice is closed
   const [keshilla, setKeshilla] = useState(false);
   const [lartesiaKeshilles, setLartesiaKeshilles] = useState<number>(KESHILLA_LARTESIA_FILLESTARE);
+  // The first advice stands in a strip of its own under the page, never on the text. When a sentence is selected or caught it leaves and the
+  // strip stays, so the book is not laid out again under the finger; it goes when the advice is closed by hand, or with the book.
+  const [rripi, setRripi] = useState(false);
+  const [lartesiaRripit, setLartesiaRripit] = useState(0);
   const [paRuajtur, setPaRuajtur] = useState(false); // the card says that the reading was not stored
   const [karta, setKarta] = useState<{ koha: string; rruga: string; ide: string | null } | null>(null); // phase 3: the closing card of the session
 
@@ -116,7 +120,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     void Promise.resolve().then(() => depo.merrPreferencat()).then(async (pr) => {
       if (!gjalle) return;
       dridhjetRef.current = pr.dridhjet;
-      if (pr.kapjaUMesua === undefined && (await depo.listoIdete()).length === 0 && gjalle) setKeshilla(true);
+      if (pr.kapjaUMesua === undefined && (await depo.listoIdete()).length === 0 && gjalle) { setKeshilla(true); setRripi(true); }
     }).catch((e: unknown) => console.warn('lexuesi: preferencat nuk u lexuan, dridhja mbetet e ndezur:', detajiGabimit(e)));
     return () => { gjalle = false; };
   }, [depo, liberId]);
@@ -297,7 +301,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
       b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(teRef.current, pozRuajtur, l) };
       matjaEHapjes.current = { filloi, mb: Math.floor(b64.length * 3 / 4) / 1048576, lloji: l };
-      if (teRef.current && (teRef.current.cfi || teRef.current.faqja)) vendosKthimin(nisKercimin(pozRuajtur)); // opened at an idea: a jump from the saved place (rule 21)
+      if (teRef.current && (teRef.current.cfi || teRef.current.faqja)) { // opened at an idea: a jump from the saved place (rule 21)
+        vendosKthimin(nisKercimin(pozRuajtur));
+        pozRef.current = pozRuajtur; ruajtur.current = pozRuajtur ? celesiPozicionit(pozRuajtur) : null;
+      }
       kufiriHapjes.current = Date.now() + AFATI_MAKS_MS; setHostiNdez(true); filloAfatin();
     })().catch((e) => deshtim(e));
     return () => { gjalle = false; };
@@ -606,7 +613,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const pilula = zgj ?? (njoftimi !== null ? pilulaPas : null);
   const vendiPilules = vendiIPilules({ kuti: pilula?.kuti, gjeresia: masa.w, lartesia: masa.h, lartesiaPilules, rezervaPoshte: lartesiaNjoftimit + 2 * HAPESIRA.s });
   const siperKeshilles = gati && zgj !== null && keshilla && !paneliHapur ? vendiIKeshilles({ kuti: zgj.kuti, lartesia: masa.h, pilula: vendiPilules, lartesiaPilules, lartesiaKeshilles }) : null;
-  const poshteLire = gati && zgj === null && njoftimi === null && !paneliHapur; // nothing about a sentence stands at the bottom of the page
+  const fjaliaDuket = keshilla && (gati || faza === 'ngarkim') && zgj === null && njoftimi === null && !paneliHapur; // nothing else stands at the bottom of the page
+  const kthehet = gati && kthimi?.vendi ? kthimi.vendi : null;
+  // The way back shares the row with "Aa" while it stands; on a phone too narrow for both, "Aa" waits.
+  const vendiPerAa = shkallaPerFjalen('Kthehu', SHKRONJA.madhesi.s, gjeresia - 2 * HAPESIRA.m - 3 * (PREKJA_MIN + HAPESIRA.s) - GJERESIA_PA_TEKST_E_KTHIMIT) >= Math.min(SHKALLA_MAKS, fontScale);
 
   return (
     <View style={st.rrenja} testID="ekrani-lexuesi">
@@ -645,8 +655,15 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       </View>
 
       <View style={st.lexuesi} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setMasa((m) => (m.w === w && m.h === h ? m : { w, h })); }}>
-        {faqjaHtml !== null && hostiNdez && (faza === 'ngarkim' || faza === 'gati') && (
-          <Host key={provo} ref={host} html={faqjaHtml} fonu={n.fonu} onMesazh={onMesazh} onGabim={onGabimHost} />
+        <View style={st.lexuesi}>
+          {faqjaHtml !== null && hostiNdez && (faza === 'ngarkim' || faza === 'gati') && (
+            <Host key={provo} ref={host} html={faqjaHtml} fonu={n.fonu} onMesazh={onMesazh} onGabim={onGabimHost} />
+          )}
+        </View>
+        {rripi && (
+          <View style={{ minHeight: lartesiaRripit }} testID="rripi" onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setLartesiaRripit((x) => Math.max(x, h)); }}>
+            {fjaliaDuket && <KeshillaEKapjes hapi="fjalia" erret={cil.tema === 'erret'} onMbyll={() => { setRripi(false); mesuaKapjen(); }} />}
+          </View>
         )}
         {faza === 'ngarkim' && (
           <View style={st.mbulese} testID="gjendje-ngarkim">
@@ -686,8 +703,6 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
             onLartesia={(h) => setLartesiaNjoftimit(Math.max(NJOFTIMI_LARTESIA_FILLESTARE, Math.ceil(h)))} />
         )}
         {siperKeshilles !== null && <KeshillaEKapjes hapi="vendi" erret={cil.tema === 'erret'} top={siperKeshilles} onLartesia={(h) => setLartesiaKeshilles(Math.ceil(h))} />}
-        {poshteLire && kthimi?.vendi && <ButoniIKthimit tekst={tekstiIKthimit(kthimi.vendi, poz?.perqind ?? null)} erret={cil.tema === 'erret'} onKthehu={kthehu} onQendro={qendro} />}
-        {poshteLire && !kthimi?.vendi && keshilla && <KeshillaEKapjes hapi="fjalia" erret={cil.tema === 'erret'} onMbyll={mesuaKapjen} />}
         {gati && pilula !== null && (
           <PilulaEKapjes vendi={vendiPilules} kapurTe={zgj !== null ? null : (njoftimi?.vendi ?? null)} gabimi={gabimiKapjes} erret={cil.tema === 'erret'}
             onVendi={(v) => { void (zgj !== null ? kap(v) : kalo(v)); }} onMbyll={hiqZgjedhjen} onShenim={hapShenimin}
@@ -719,17 +734,18 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
 
       <View style={st.fundi}>
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja e mëparshme" testID="btn-mbrapa" disabled={!gati} accessibilityState={{ disabled: !gati }}
-          onPress={() => kthe('mbrapa')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          onPress={() => kthe('mbrapa')} style={({ pressed }) => [st.butoniFaqes, kthehet && st.butoniFaqesNgushte, !gati && st.joAktiv, pressed && SHTYPUR]}>
           <Ikona emri="mbrapa" madhesia={18} ngjyra={n.teksti} />
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Mbrapa</Text>
+          {!kthehet && <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Mbrapa</Text>}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Pamja e faqes" accessibilityState={{ expanded: paneliHapur, disabled: !gati }} testID="btn-aa"
+        {(!kthehet || vendiPerAa || paneliHapur) && <Pressable accessibilityRole="button" accessibilityLabel="Pamja e faqes" accessibilityState={{ expanded: paneliHapur, disabled: !gati }} testID="btn-aa"
           disabled={!gati} onPress={() => { if (!paneliHapur && shiritiHapur) mbyllPjesen('shiriti'); setPaneliHapur((v) => !v); }} style={({ pressed }) => [st.butoniAa, paneliHapur && st.aktive, !gati && st.joAktiv, pressed && SHTYPUR]}>
           <Text style={[st.tekstAa, paneliHapur && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
-        </Pressable>
+        </Pressable>}
+        {kthehet && <ButoniIKthimit tekst={tekstiIKthimit(kthehet, poz?.perqind ?? null)} fonu={n.teksti} ngjyra={n.fonu} onKthehu={kthehu} onQendro={qendro} />}
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja tjetër" testID="btn-para" disabled={!gati} accessibilityState={{ disabled: !gati }}
-          onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Para</Text>
+          onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, kthehet && st.butoniFaqesNgushte, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          {!kthehet && <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Para</Text>}
           <Ikona emri="para" madhesia={18} ngjyra={n.teksti} />
         </Pressable>
       </View>
@@ -769,7 +785,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       )}
 
       {shenimiId !== null && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit" accessibilityViewIsModal onAccessibilityEscape={() => mbyllPjesen('shenimi')}>
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit" accessibilityViewIsModal onAccessibilityEscape={() => mbyllPjesen('shenimi')}>
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll shënimin" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => mbyllPjesen('shenimi')} />
           <HyrjaPoshte style={st.fleta}>
             <ScrollView style={st.lista} contentContainerStyle={st.fletaPerbrenda} keyboardShouldPersistTaps="handled" bounces={false}>
@@ -885,6 +901,7 @@ function stilet(n: NgjyratTemes, tema: TemaLeximit) {
     tekstButoni: { color: n.teksti, fontSize: SHKRONJA.madhesi.m, textAlign: 'center', flexShrink: 1 },
     fundi: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.m, paddingVertical: HAPESIRA.s, borderTopWidth: 1, borderTopColor: n.vija },
     butoniFaqes: { ...butoni, flex: 1, paddingHorizontal: HAPESIRA.s },
+    butoniFaqesNgushte: { flex: 0, width: PREKJA_MIN, paddingHorizontal: 0 },
     butoniAa: { ...butoniDytesor, paddingHorizontal: HAPESIRA.s },
     tekstAa: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.p },
     aktive: { backgroundColor: n.teksti, borderColor: n.teksti },

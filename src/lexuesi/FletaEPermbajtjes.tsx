@@ -1,7 +1,7 @@
 // "Përmbajtja": the chapters as the book lists them, the one on the screen marked, and a page or a percent to go to (rule 117). It opens at
 // the chapter being read.
 import { useRef, useState, type JSX } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useHyrja } from '../kontrata/levizja';
 import { ButonIkone, Butoni, Pritja, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
@@ -9,6 +9,8 @@ import { useTheksi } from '../kontrata/zeri';
 import type { LlojiSkedarit, MesazhPerFaqen } from './logjika';
 import { PA_KAPITUJ, mesazhiPerNumrin, type RreshtiIPermbajtjes } from './permbajtja';
 
+/** The rows are measured before Android has put them on the screen, and a list that is still short cannot scroll. */
+const VONESA_E_RRJEDHES_MS = 100;
 type Shko = Extract<MesazhPerFaqen, { t: 'shko' }>;
 
 export function FletaEPermbajtjes(p: {
@@ -26,7 +28,7 @@ export function FletaEPermbajtjes(p: {
   const madh = fontScale > SHKALLA_MAKS; // very large text: the field takes a row of its own, and its hint only the numbers
   const kufijte = p.lloji === 'epub' ? '0 deri 100%' : p.faqeGjithsej !== null ? `1 deri ${p.faqeGjithsej}` : '';
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={p.siper} style={s.mbulesa} testID="fleta-permbajtjes" accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={p.siper} style={s.mbulesa} testID="fleta-permbajtjes" accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
       <Pressable accessibilityRole="button" accessibilityLabel="Mbyll përmbajtjen" accessible={false} importantForAccessibility="no" style={s.perde} onPress={p.onMbyll} />
       <Animated.View style={[s.fleta, hyrja]}>
         <View style={s.kreu}>
@@ -44,7 +46,7 @@ export function FletaEPermbajtjes(p: {
           {p.rreshtat?.map((k, i) => (
             <Pressable key={k.nr} accessibilityRole="button" accessibilityLabel={[k.titulli, k.faqja !== null ? `faqja ${k.faqja}` : '', k.tani ? 'je këtu' : ''].filter(Boolean).join('. ')}
               accessibilityState={{ selected: k.tani }} testID={`kapitulli-${k.nr}`} onPress={() => p.onKapitulli(k.nr)}
-              onLayout={k.tani && i > 2 ? (e) => rrjedha.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 2 * PREKJA_MIN), animated: false }) : undefined}
+              onLayout={k.tani && i > 2 ? (e) => { const y = Math.max(0, e.nativeEvent.layout.y - 2 * PREKJA_MIN); setTimeout(() => rrjedha.current?.scrollTo({ y, animated: false }), VONESA_E_RRJEDHES_MS); } : undefined}
               style={({ pressed }) => [s.kapitulli, i > 0 && s.meVije, { paddingLeft: k.niveli * HAPESIRA.l }, pressed && SHTYPUR]}>
               {k.tani && <View style={s.pika} />}
               <Text style={[s.emri, k.niveli > 0 && s.emriBrenda, k.tani && s.emriTani]}>{k.titulli}</Text>

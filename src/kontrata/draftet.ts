@@ -14,9 +14,10 @@ const celesi = (lloji: LlojiIDraftit, id: Id) => `${lloji}:${id}`;
 
 export function merrDraftin(lloji: LlojiIDraftit, id: Id): Drafti | null { return draftet.get(celesi(lloji, id)) ?? null; }
 
-/** Called at every change. `ruajtur`: what is stored now; the same words again (or none, where there were none) are no draft. */
+/** Called at every change. `ruajtur`: what is stored now; the same words again are no draft, and neither is an emptied field: what was
+ *  stored comes back, so nobody finds an empty sheet where their words were. */
 export function mbajDraftin(lloji: LlojiIDraftit, id: Id, d: Drafti, ruajtur: string | null): void {
-  if (d.teksti === (ruajtur ?? '') || (d.teksti.trim() === '' && !ruajtur)) draftet.delete(celesi(lloji, id));
+  if (d.teksti.trim() === '' || d.teksti === ruajtur) draftet.delete(celesi(lloji, id));
   else draftet.set(celesi(lloji, id), d);
 }
 
