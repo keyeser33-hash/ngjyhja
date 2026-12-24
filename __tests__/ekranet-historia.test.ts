@@ -171,10 +171,14 @@ describe('Historia: a book taken off the shelf keeps its name (rule 126)', () =>
     expect(m.libra.map((l) => [l.titulli, l.eHequr])).toEqual([['Meditime', true], ['Libër i hequr nga rafti', true]]);
   });
   test('a finished book that left the shelf stays in its month and in the number, as its ring stays on the figure', () => {
-    const teHequr = [{ id: 'ikur', kur: new Date(2026, 11, 4, 9).toISOString() }, { id: 'pa-emer', kur: new Date(2026, 9, 1, 9).toISOString() }, { id: 'x', kur: 'jo' }, { id: 'kthyer', kur: new Date(2026, 11, 4, 9).toISOString() }];
+    const teHequr = [{ id: 'ikur', kur: new Date(2026, 11, 4, 9).toISOString() }, { id: 'pa-emer', kur: new Date(2026, 9, 1, 9).toISOString() }, { id: 'x', kur: 'jo' }, { id: 'kthyer', kur: new Date(2026, 11, 5, 9).toISOString() }];
     const m = muajtEHistorise([], [li('kthyer', 'Prapë këtu')], [], [], new Map([['ikur', 'Meditime']]), teHequr);
-    expect(m.map((x) => [x.celesi, x.mbaruar.map(rreshtiIMbaruar)])).toEqual([['2026-12', ['Meditime · E mbarove më 4 dhj']], ['2026-10', ['Libër i hequr nga rafti · E mbarove më 1 tet']]]);
+    expect(m.map((x) => [x.celesi, x.mbaruar.map(rreshtiIMbaruar)])).toEqual([['2026-12', ['Meditime · E mbarove më 4 dhj', 'Prapë këtu · E mbarove më 5 dhj']], ['2026-10', ['Libër i hequr nga rafti · E mbarove më 1 tet']]]);
     expect(numratEHistorise([], [], 0, 0, SOT, [], 2).libraTeLexuar).toBe(2);
+    // added again and not read again yet, with a place in the plan that still says it was read
+    const vazo = va('p', 'kthyer', 'Prapë këtu', new Date(2026, 11, 5, 9));
+    expect(muajtEHistorise([], [li('kthyer', 'Prapë këtu')], [], [vazo])[0].mbaruar).toHaveLength(1);
+    expect(muajtEHistorise([], [li('kthyer', 'Prapë këtu', new Date(2026, 11, 20, 9))], [], [vazo])[0].mbaruar.map(rreshtiIMbaruar)).toEqual(['Prapë këtu · E mbarove më 20 dhj']);
   });
   test('the shelf\'s own title wins while the book is there', () => {
     const [m] = muajtEHistorise([seancat[0]], [li('ikur', 'I riu')], [], [], new Map([['ikur', 'I vjetri']]));

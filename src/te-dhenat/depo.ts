@@ -489,7 +489,8 @@ export async function hapDepon(): Promise<Depo> {
               const mbetet = !!(await t.getFirstAsync(SQL.KA_LIDHJE, [id, id]));
               if (mbetet) pa.push(titulliIHequrNga(r, gjurma && gjurma.shtegu === shtegu ? gjurma.vlera : undefined));
               if (mbetet || pa.length !== titujt.length) await ruajTitujt(t, pa);
-              // The position row goes with it through ON DELETE CASCADE (foreign_keys is on).
+              // The position goes by hand: this connection is a new one, where foreign_keys is off, so ON DELETE CASCADE does not run.
+              await t.runAsync(SQL.FSHI_POZICIONIN, [id]);
               await t.runAsync(SQL.FSHI_LIBRIN, [id]);
             });
           } catch (e) {
@@ -844,6 +845,7 @@ export async function hapDepon(): Promise<Depo> {
           let kopja!: KopjaRezerve;
           // One read transaction on its own connection: every table is read from the same moment, and writers are not stopped.
           await baza.withExclusiveTransactionAsync(async (t) => {
+            await t.execAsync(SQL.KOHA_PRITJES);
             kopja = ndertoKopjen(tani, {
               libra: await t.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT),
               pozicionet: await t.getAllAsync<RreshtiPozicion>(SQL.LISTO_POZICIONET),
@@ -891,7 +893,7 @@ export async function hapDepon(): Promise<Depo> {
                 for (const vlerat of rreshtat) { const r = await d.executeAsync([...vlerat]); await r.resetAsync(); }
               } finally { await d.finalizeAsync(); }
             };
-            // Books first: positions have a foreign key to them.
+            // Books first, then what points at them. Nothing checks it here (foreign_keys is off): the plan has positions only for books that are on the shelf.
             await shto(SQL.SHTO_LIBRIN_NGA_KOPJA, plan.libra.map((r) => [r.id, r.titulli, r.autori, r.lloji, r.faqe_gjithsej, r.shtuar, r.mbaruar, r.burimi ?? null]));
             await shto(SQL.SHTO_POZICIONIN_NGA_KOPJA, plan.pozicionet.map((r) => [r.liber_id, r.faqja, r.cfi, r.perqind, r.ndryshuar]));
             await shto(SQL.SHTO_IDENE_NGA_KOPJA, plan.idete.map((r) => [r.id, r.liber_id, r.vendi, r.teksti, r.shenimi, r.faqja, r.cfi, r.kapur]));

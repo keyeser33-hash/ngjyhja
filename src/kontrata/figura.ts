@@ -30,8 +30,9 @@ export const SEKONDA_KREMTIMI = 9;
 
 /** What the figure is made of, without any text, oldest first: the end of every stored session, every idea with its place, when each action was
  *  done, and when each book was marked read (also one that has since been taken off the shelf: its ring stays). `ngaPlani`: those of them that only
- *  the plan remembers, taken off the shelf before 1.7.0; there only when there are any. `mbaruarTeHequr`: those of them that are no longer on the
- *  shelf and that the plan does not list as read, so that the history can say them too; an id and a time, no title (rule 114); only when any. */
+ *  the plan remembers, taken off the shelf before 1.7.0; there only when there are any. `mbaruarTeHequr`: those of them that no book
+ *  on the shelf says for itself (it was taken off, and may be there again, not yet read again) and that the plan does not list as read, so that the
+ *  history can say them too; an id and a time, no title (rule 114); only when any. */
 export interface GjurmetELeximit { seancat: Kur[]; idete: { kur: Kur; vendi: Vendi }[]; veprimet: Kur[]; mbaruar: Kur[]; ngaPlani?: Kur[]; mbaruarTeHequr?: { id: Id; kur: Kur }[]; }
 
 export interface FiguraNgaLeximi {

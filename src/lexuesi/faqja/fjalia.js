@@ -4,7 +4,10 @@
   'use strict';
   var MAKS = 1000; // GJATESIA_MAKS_IDES in src/kontrata/depo.ts (a test compares them)
   var MBYLLES = '["\'\u201D\u2019\u00BB\u201C)\\]]';
-  var SHKURTIMET = ['p.sh', 'psh', 'p', 'sh', 'z', 'zj', 'znj', 'dr', 'prof', 'nr', 'fq', 'bl', 'vëll', 'vol', 'shek', 'd.m.th', 'ing', 'av', 'mr', 'mrs', 'st', 'akad', 'shih'];
+  var SHKURTIMET = ['p.sh', 'psh', 'p', 'sh', 'z', 'zj', 'znj', 'dr', 'prof', 'nr', 'fq', 'bl', 'vëll', 'vol', 'shek', 'd.m.th', 'ing', 'av', 'mr', 'mrs', 'st', 'akad', 'shih', 'rev', 'capt', 'col', 'lieut', 'lt', 'sgt', 'messrs', 'gov', 'mme', 'mlle', 'mt', 'cf', 'e.g', 'i.e'];
+  var TITUJT = ['Gen', 'Hon']; // only written so: "gen" and "hon" are Albanian words
+  // Only before a number (f. 23, kap. 3, Sept. 1): "No." is an answer and "art." can end a sentence.
+  var PARA_NUMRIT = ['f', 'ff', 'faq', 'kap', 'fig', 'dt', 'art', 'vj', 'no', 'nos', 'pp', 'ch', 'chap', 'sec', 'vols', 'ed', 'jan', 'feb', 'mar', 'apr', 'aug', 'sept', 'oct', 'nov', 'dec'];
   var SHKRONJE = /[\p{L}\p{N}]/u;
 
   function kandidatet(s) {
@@ -29,7 +32,8 @@
     var fjala = /([\p{L}\p{N}.]+)\.$/u.exec(p);
     if (!fjala) return true;
     var w = fjala[1];
-    if (SHKURTIMET.indexOf(w.toLowerCase()) >= 0) return false;
+    if (SHKURTIMET.indexOf(w.toLowerCase()) >= 0 || TITUJT.indexOf(w) >= 0) return false;
+    if (tjetra && /\d/.test(tjetra[1]) && PARA_NUMRIT.indexOf(w.toLowerCase()) >= 0) return false;
     if (/^\p{Lu}$/u.test(w) || /^(\p{Lu}\.)+\p{Lu}$/u.test(w)) return false; // initials: M. Kadare, J. F. K.
     if (/^\d{1,3}$/.test(w) && p.length === w.length + 1) return false; // the number of a list item: "1. Hapi"
     return true;

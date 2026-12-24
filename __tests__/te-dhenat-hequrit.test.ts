@@ -120,19 +120,38 @@ nese('depo e telefonit, 1.10.0', () => {
     expect(anash()).toEqual([]);
   });
 
-  test('bazaPerRuajtje: a ZIP that opens, with the database, its log and the side copy, also when the database is broken', async () => {
+  test('bazaPerRuajtje: a ZIP that opens, with the database, what SQLite left next to it and the side copy, also when the database is broken', async () => {
     iRi();
     nfs.writeFileSync(shtegu(SQL.EMRI_DB), 'kjo nuk eshte baze');
     nfs.writeFileSync(shtegu(`${SQL.EMRI_DB}-wal`), Buffer.alloc(70_000, 7));
+    nfs.writeFileSync(shtegu(`${SQL.EMRI_DB}-journal`), 'faqet e para');
     nfs.writeFileSync(shtegu(SQL.emriIKopjesAnash(5)), 'anash');
     nfs.writeFileSync(disku.shtegu('cache', 'ngjyhja-te-dhenat-2020-01-01.zip'), 'e vjetër');
     const r = (await bazaPerRuajtje())!;
     expect(r).toMatchObject({ mime: 'application/zip', emri: expect.stringMatching(/^ngjyhja-te-dhenat-\d{4}-\d{2}-\d{2}\.zip$/) });
     expect(nfs.readdirSync(disku.shtegu('cache'))).toEqual([r.emri]);
     const zip = await JSZip.loadAsync(nfs.readFileSync(r.uri.slice(7)), { checkCRC32: true });
-    expect(Object.keys(zip.files).sort()).toEqual(['ngjyhja-anash-v5.db', 'ngjyhja.db', 'ngjyhja.db-wal']);
+    expect(Object.keys(zip.files).sort()).toEqual(['ngjyhja-anash-v5.db', 'ngjyhja.db', 'ngjyhja.db-journal', 'ngjyhja.db-wal']);
     expect(await zip.file('ngjyhja.db')!.async('string')).toBe('kjo nuk eshte baze');
     expect((await zip.file('ngjyhja.db-wal')!.async('uint8array')).length).toBe(70_000);
+    expect(await zip.file('ngjyhja.db-journal')!.async('string')).toBe('faqet e para');
+  });
+
+  test('bazaPerRuajtje: a database cut off in the middle of a write is whole again from what the ZIP holds', async () => {
+    iRi();
+    mockDb.exec('CREATE TABLE t (id INTEGER PRIMARY KEY, x TEXT)');
+    const shto = mockDb.prepare('INSERT INTO t (x) VALUES (?)');
+    mockDb.exec('BEGIN'); for (let i = 0; i < 3000; i++) shto.run(`rreshti ${i} ${'x'.repeat(200)}`); mockDb.exec('COMMIT');
+    // A small cache makes SQLite write pages into the file before the end; the ZIP is made there, as after a crash.
+    mockDb.exec('PRAGMA cache_size = 2; BEGIN; DELETE FROM t WHERE id % 3 = 0; UPDATE t SET x = upper(x) || x');
+    const r = (await bazaPerRuajtje())!;
+    mockDb.exec('ROLLBACK');
+    const zip = await JSZip.loadAsync(nfs.readFileSync(r.uri.slice(7)));
+    const ku = disku.shtegu('ruajtur'); nfs.mkdirSync(ku);
+    for (const e of Object.keys(zip.files)) nfs.writeFileSync(`${ku}/${e}`, await zip.file(e)!.async('uint8array'));
+    const d = new DatabaseSync!(`${ku}/${SQL.EMRI_DB}`); bazat.push(d);
+    expect(d.prepare('PRAGMA integrity_check').get()).toEqual({ integrity_check: 'ok' });
+    expect(d.prepare("SELECT COUNT(*) AS n FROM t WHERE x LIKE 'rreshti%'").get()).toEqual({ n: 3000 });
   });
 
   test('bazaPerRuajtje: null without a database; a full phone is said and no half file stays', async () => {

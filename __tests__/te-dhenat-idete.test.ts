@@ -61,7 +61,12 @@ describe('te-dhenat idete: pure logic', () => {
   test('the traces: oldest first, unreadable times left out, a damaged place falls back like in rreshtNeIde', () => {
     expect(gjurmetNgaKolonat(['2026-02-01', null, '2026-01-01'], [{ kapur: '2026-03-01', vendi: 'duart' }, { kapur: 5, vendi: 'koka' }, { kapur: '2026-01-05', vendi: 'gabim' }], ['2026-02-02', '2026-01-02', undefined],
       [{ id: 'b', mbaruar: '2026-03-03' }], [{ id: 'a', mbaruar: '2026-01-09' }, { id: 'b', mbaruar: '2026-02-01' }]))
-      .toEqual({ seancat: ['2026-01-01', '2026-02-01'], idete: [{ kur: '2026-01-05', vendi: 'koka' }, { kur: '2026-03-01', vendi: 'duart' }], veprimet: ['2026-01-02', '2026-02-02'], mbaruar: ['2026-01-09', '2026-03-03'] }); // a removed book back on the shelf speaks for itself
+      .toEqual({ seancat: ['2026-01-01', '2026-02-01'], idete: [{ kur: '2026-01-05', vendi: 'koka' }, { kur: '2026-03-01', vendi: 'duart' }], veprimet: ['2026-01-02', '2026-02-02'], mbaruar: ['2026-01-09', '2026-03-03'], mbaruarTeHequr: [{ id: 'a', kur: '2026-01-09' }] }); // a removed book back on the shelf speaks for itself
+  });
+  test('mbaruarTeHequr: a pot of the same free book speaks for it, a pot of a book that was not read does not', () => {
+    const teHequrit = [{ id: 'a', mbaruar: '2026-02-01', burimi: 'gutenberg:1' }, { id: 'b', mbaruar: '2026-01-01' }];
+    const g = gjurmetNgaKolonat([], [], [], [], teHequrit, [{ liber_id: null, celesi_falas: 'gutenberg:1', mbaruar: '2026-02-01' }, { liber_id: 'b', celesi_falas: null, mbaruar: null }]);
+    expect(g).toEqual({ seancat: [], idete: [], veprimet: [], mbaruar: ['2026-01-01', '2026-02-01'], mbaruarTeHequr: [{ id: 'b', kur: '2026-01-01' }] });
   });
 });
 

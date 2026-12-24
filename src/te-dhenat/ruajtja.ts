@@ -29,6 +29,8 @@ export async function bazaPerRuajtje(): Promise<SkedarPerNdarje | null> {
       if (f.exists) skedaret.push({ emri, bajtat: await f.bytes() });
     } catch (e) { console.warn(`${emri} nuk u lexua`, e); }
   };
+  // What a write that was cut off left behind: without its journal the database may be half written. SQLite finds it by its name.
+  await shto(`${EMRI_DB}-journal`);
   await shto(`${EMRI_DB}-wal`);
   try {
     for (const f of new fs.Directory(fs.Paths.document, DOSJA_E_BAZES).list()) if (KOPJA_ANASH.test(emriNga(f.uri))) await shto(emriNga(f.uri));

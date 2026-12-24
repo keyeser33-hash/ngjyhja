@@ -19,6 +19,11 @@ describe('ku mbaron një fjali', () => {
     ['Ai tha: „Po.“ Pastaj heshti.', 2],
     ['«Eja!» tha ai. Ajo erdhi.', 2],
     ['1. Hapi i parë.', 1],
+    // words cut short, some of them only before a number
+    ['Autori e thotë këtë në f. 23 dhe në kap. 3 të librit, më dt. 12 mars, shih fig. 4.', 1],
+    ['I took her to wife, Sept. 1, 1730, and Rev. William Lee saw Capt. Smith, Messrs. Brown and No. 5, e.g. Gen. Lee.', 1],
+    ['Was it so? No. He left at once. He came in Dec. He left in May.', 5],
+    ['Ajo ishte një vepër art. Ai ra në hon. Mori një gen. Pastaj iku, etj. Fund.', 5],
   ])('%s', (s, sa) => { expect(fjalite(s)).toHaveLength(sa); });
   test('a quotation mark stays with its sentence', () => { expect(fjalite('Ai tha: „Po.“ Pastaj heshti.')[0]).toBe('Ai tha: „Po.“'); });
   test('without Intl.Segmenter the same sentences are found', () => {

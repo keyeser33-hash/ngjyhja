@@ -118,6 +118,8 @@ export const SHTO_LIBRIN = `INSERT INTO libra (id, titulli, autori, lloji, skeda
 export const SHTO_LIBRIN_ME_BURIM = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar, burimi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 export const MERR_LIBRIN_NGA_BURIMI = `SELECT * FROM libra WHERE burimi = ?`;
 export const FSHI_LIBRIN = `DELETE FROM libra WHERE id = ?`;
+/** Together with FSHI_LIBRIN: ON DELETE CASCADE works only where foreign_keys is on, and in an exclusive transaction it is not. */
+export const FSHI_POZICIONIN = `DELETE FROM pozicionet WHERE liber_id = ?`;
 export const MERR_POZICIONIN = `SELECT * FROM pozicionet WHERE liber_id = ?`;
 export const RUAJ_POZICIONIN = `INSERT INTO pozicionet (liber_id, faqja, cfi, perqind, ndryshuar) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(liber_id) DO UPDATE SET faqja = excluded.faqja, cfi = excluded.cfi, perqind = excluded.perqind, ndryshuar = excluded.ndryshuar`;

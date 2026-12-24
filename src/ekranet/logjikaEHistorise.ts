@@ -106,10 +106,10 @@ export function etiketaEJaves(x: JavaNeHistori): string {
   return `Java e ${dataNeGjinore(x.nga)}, ${k}${x.eKetije ? ', kjo javë' : ''}`;
 }
 
-/** Pots whose book is off the shelf but that still carry a read mark (`Vazo.mbaruar`): they count as finished books, once.
- *  A pot whose book is on the shelf is skipped: the book's own `mbaruar` speaks for it (no double counting). */
+/** Pots that carry a read mark (`Vazo.mbaruar`) which no book on the shelf says for itself: the book was taken off, or was added again and not
+ *  read again yet (its ring stays, rule 127). They count as finished books, once. */
 export function vazotETeLexuaraPaLiber(vazot: readonly VazoNeFushe[], libra: readonly Liber[]): VazoNeFushe[] {
-  const neRaft = new Set(libra.map((l) => l.id));
+  const neRaft = new Set(libra.filter((l) => dataE(l.mbaruar) !== null).map((l) => l.id));
   return vazot.filter((v) => dataE(v.vazo.mbaruar) !== null && !(v.liberId !== null && neRaft.has(v.liberId)));
 }
 
@@ -147,11 +147,11 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
     const kur = v.vazo.mbaruar as string;
     merr(celesiIMuajit(dataE(kur) as Date)).mbaruar.push({ liberId: `vazo:${v.vazo.id}`, titulli: v.vazo.titulli.trim() || 'Pa titull', data: dataShkurter(kur) });
   }
-  // Finished and then taken off the shelf: its ring stays on the figure, so it stays here too, by its kept name.
+  // Finished and then taken off the shelf (it may be there again): its ring stays on the figure, so it stays here too, by its kept name.
   for (const { id, kur } of teHequr) {
     const d = dataE(kur);
-    if (d === null || titujt.has(id)) continue;
-    merr(celesiIMuajit(d)).mbaruar.push({ liberId: id, titulli: (emrat.get(id) ?? titujtEVazove.get(id))?.trim() || LIBER_I_HEQUR, data: dataShkurter(kur) });
+    if (d === null) continue;
+    merr(celesiIMuajit(d)).mbaruar.push({ liberId: id, titulli: (titujt.get(id) ?? emrat.get(id) ?? titujtEVazove.get(id))?.trim() || LIBER_I_HEQUR, data: dataShkurter(kur) });
   }
   const ide = new Map<string, number>(); // "month|book" -> ideas caught
   for (const i of idete) {

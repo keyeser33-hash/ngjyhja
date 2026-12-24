@@ -36,6 +36,7 @@ export function suiteETeHequrve(kush: string, n: NdertuesiIHequrve): void {
       const bosh = await depo.shtoLiber(n.skedar(PDF('bosh'), 'bosh.pdf'));
       await depo.fshiLiber(bosh.id);
       const { liber } = await hequr();
+      expect((await depo.eksporto(KUR)).pozicionet).toEqual([]); // where the reading stopped goes with the book
       const [i] = await depo.listoIdete();
       expect(i).toMatchObject({ titulliLibrit: 'Meditime', autoriLibrit: 'Mark Aureli', hequr: true });
       expect(neRaft(i)).toBe(false);
@@ -49,6 +50,7 @@ export function suiteETeHequrve(kush: string, n: NdertuesiIHequrve): void {
       const re = await depo.shtoLiber(n.skedar(PDF('a'), 'emer-tjeter.pdf'));
       expect(re).toMatchObject({ id: liber.id, titulli: 'Meditime', autori: 'Mark Aureli', mbaruar: null });
       expect(await depo.merrPozicionin(liber.id)).toBeNull();
+      expect((await depo.listoLibrat())[0].pozicioni).toBeNull();
       const [i] = await depo.listoIdete();
       expect(i).toEqual({ ide, titulliLibrit: 'Meditime', autoriLibrit: 'Mark Aureli' });
       expect((await depo.listoVazot())[0].liberId).toBe(liber.id);
@@ -125,6 +127,48 @@ export function suiteETeHequrve(kush: string, n: NdertuesiIHequrve): void {
       await depo.rikthe(kopja);
       expect((await depo.listoIdete())[0]).toMatchObject({ titulliLibrit: 'Meditations', ide: { liberId: ketu.id } });
       expect((await depo.eksporto(KUR)).titujtEHequr).toBeUndefined();
+    });
+
+    test('a backup with the free book on its shelf brings back the book removed here: its id, both halves together', async () => {
+      const falas = { titulli: 'Meditations', autori: null, burimi: 'gutenberg:2680' };
+      const atje = await depo.shtoLiber(n.skedar(PDF('v1'), 'pg.pdf'), falas);
+      await depo.shtoIde({ liberId: atje.id, vendi: 'koka', teksti: 'Fjali atje.', faqja: 4, cfi: null });
+      await depo.ruajPozicionin({ liberId: atje.id, faqja: 5, cfi: null, perqind: 0.2, ndryshuar: KUR });
+      const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR)));
+      depo = await n.hap();
+      const { liber } = await hequr(PDF('v1'), 'gutenberg:2680');
+      expect(await depo.rikthe(kopja)).toMatchObject({ libra: 1, idete: 1, libraPaSkedar: 1 });
+      expect((await depo.listoLibrat()).map((x) => [x.liber.id, x.liber.burimi, x.pozicioni?.faqja])).toEqual([[liber.id, 'gutenberg:2680', 5]]);
+      const idete = await depo.listoIdete();
+      expect(idete.map((x) => [x.ide.liberId, neRaft(x)])).toEqual([[liber.id, true], [liber.id, true]]);
+      expect((await depo.eksporto(KUR)).titujtEHequr).toBeUndefined();
+      expect(await depo.shtoLiber(n.skedar(PDF('v2'), 'pg.pdf'), falas)).toMatchObject({ id: liber.id }); // the download gives it its file
+      expect(await depo.rikthe(kopja)).toMatchObject({ libra: 0, idete: 0 });
+    });
+
+    test('the same picked file removed on two phones is one book: the rows join, one ring, and the file brings all of it back', async () => {
+      await hequr();
+      const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR)));
+      depo = await n.hap();
+      const { liber } = await hequr();
+      await depo.rikthe(kopja);
+      expect((await depo.listoIdete()).map((x) => [x.ide.liberId, x.titulliLibrit])).toEqual([[liber.id, 'Meditime'], [liber.id, 'Meditime']]);
+      expect((await depo.eksporto(KUR)).titujtEHequr).toHaveLength(1);
+      expect((await depo.merrGjurmetELeximit()).mbaruar).toEqual([KUR]);
+      expect((await depo.shtoLiber(n.skedar(PDF('a'), 'a.pdf'))).id).toBe(liber.id);
+      expect((await depo.listoIdete()).every(neRaft)).toBe(true);
+    });
+
+    test('one file twice on one shelf is two books: a restore does not move the rows of one to the other', async () => {
+      const dy = [await depo.shtoLiber(n.skedar(PDF('a'), 'a.pdf')), await depo.shtoLiber(n.skedar(PDF('a'), 'b.pdf'))];
+      const ide = async (l: number, teksti: string) => depo.shtoIde({ liberId: dy[l].id, vendi: 'koka', teksti, faqja: null, cfi: null });
+      await ide(0, 'a1'); await ide(1, 'b1');
+      const b2 = await ide(1, 'b2');
+      for (const l of dy) await depo.fshiLiber(l.id);
+      const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR)));
+      await depo.fshiIde(b2.id);
+      await depo.rikthe(kopja);
+      expect(new Map((await depo.listoIdete()).map((x) => [x.ide.teksti, x.titulliLibrit]))).toEqual(new Map([['a1', 'a'], ['b1', 'b'], ['b2', 'b']]));
     });
 
     test('ndryshoIden: only the text and the place change', async () => {

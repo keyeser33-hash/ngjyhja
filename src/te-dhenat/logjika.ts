@@ -805,6 +805,7 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   /** backup book id -> the id of the book here that stands for it */
   const hartaId = new Map<string, string>();
   const harta = (id: string): string => hartaId.get(id) ?? id;
+  const titujtKetu = g.titujtEHequr ?? [];
 
   for (const x of kopja.libra) {
     const l = leroLiber(x);
@@ -812,21 +813,24 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     if (libraId.has(l.id)) { hartaId.set(l.id, l.id); continue; }
     const njejti = l.burimi ? sipasBurimit.get(l.burimi) : undefined;
     if (njejti !== undefined) { hartaId.set(l.id, njejti); continue; }
-    plan.libra.push(l);
-    libraId.add(l.id); hartaId.set(l.id, l.id);
-    if (l.burimi) sipasBurimit.set(l.burimi, l.id);
+    // A free book that was removed here comes back as itself, with its old id (rule 127), as when it is downloaded again.
+    const id = (l.burimi ? titujtKetu.find((t) => t.burimi === l.burimi && !libraId.has(t.id))?.id : undefined) ?? l.id;
+    plan.libra.push({ ...l, id });
+    libraId.add(id); hartaId.set(l.id, id);
+    if (l.burimi) sipasBurimit.set(l.burimi, id);
     p.libra++;
     if (l.lloji !== 'leter') p.libraPaSkedar++;
   }
-  // A removed book's name from the file (rule 126). When its free book stands here under another id (or its name is kept here under one), the
-  // rows follow that id, as the rows of `libra` do.
-  const titujtKetu = g.titujtEHequr ?? [];
+  // A removed book's name from the file (rule 126). When its free book stands here under another id, or the name of the same book (the free one,
+  // or the very same file) is kept here under one, the rows follow that id, as the rows of `libra` do. A name kept here under its own id stays
+  // apart: one file can stand twice on a shelf.
   const nga = pastroTitujtEHequr(kopja.titujtEHequr);
   p.teAnashkaluara += nga.demtuar;
   for (const t of nga.titujt) {
-    if (libraId.has(t.id) || hartaId.has(t.id) || !t.burimi) continue;
-    const tjeter = sipasBurimit.get(t.burimi) ?? titujtKetu.find((x) => x.burimi === t.burimi)?.id;
-    if (tjeter !== undefined && tjeter !== t.id) hartaId.set(t.id, tjeter);
+    if (libraId.has(t.id) || hartaId.has(t.id) || titujtKetu.some((x) => x.id === t.id)) continue;
+    const tjeter = (t.burimi ? sipasBurimit.get(t.burimi) : undefined)
+      ?? titujtKetu.find((x) => (t.burimi ? x.burimi === t.burimi : !!t.gjurma && x.gjurma === t.gjurma && x.lloji === t.lloji))?.id;
+    if (tjeter !== undefined) hartaId.set(t.id, tjeter);
   }
   for (const x of kopja.pozicionet) {
     const r = leroPozicion(x);
@@ -880,7 +884,7 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     p.vazot++;
   }
   // A book that stands on this phone's shelf says for itself whether it was read (rule 114).
-  const teRinj = pastroTeHequrit(kopja.tehequrit).filter((l) => !g.tehequrit.some((x) => iNjejtiLiber(x, l)) && !neTelefon.some((x) => iNjejtiLiber(x, l)));
+  const teRinj = pastroTeHequrit(kopja.tehequrit).map((l) => ({ ...l, id: harta(l.id) })).filter((l) => !g.tehequrit.some((x) => iNjejtiLiber(x, l)) && !neTelefon.some((x) => iNjejtiLiber(x, l)));
   if (teRinj.length) plan.tehequrit = [...g.tehequrit, ...teRinj];
   // Names: a book that is on the shelf now needs none; one from the file is taken only for a book that has rows here and no name yet.
   const perdorur = new Set([...(g.lidhjet ?? []), ...plan.idete.map((r) => r.liber_id), ...plan.planet.map((r) => r.liber_id)]);
@@ -933,7 +937,8 @@ export function liberiIVazos(v: VazoELexuar): LiberIHequr | null {
 
 /** The traces for the figure from the time columns, the ideas with their place, the finished books on the shelf and those that left it: oldest
  *  first, nothing else. Unreadable times stay (the figure ignores them); an idea whose place cannot be read lives in Koka, as everywhere else
- *  (`rreshtNeIde`). A book that is on the shelf again (from a backup) speaks for itself. */
+ *  (`rreshtNeIde`). A book that is on the shelf again (from a backup) speaks for itself. `mbaruarTeHequr`: the books of `tehequrit` that count,
+ *  without those that a read pot of the plan names. */
 export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly { kapur: unknown; vendi: unknown }[], veprimet: readonly unknown[], librat: readonly (LiberIShenuar & { mbaruar: unknown })[], tehequrit: readonly LiberIHequr[], vazot: readonly VazoELexuar[] = []): GjurmetELeximit {
   const krahaso = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   const rendit = (v: readonly unknown[]): Kur[] => v.filter((x): x is string => typeof x === 'string').sort(krahaso);
@@ -941,10 +946,11 @@ export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly {
   // Each book once: the shelf first, then the list of those that left it, then the plan (a book taken off the shelf before 1.7.0 is known only there).
   const libratEMbaruar: (LiberIShenuar & { mbaruar: unknown })[] = [...librat];
   const shto = (lista: readonly LiberIHequr[]) => lista.filter((l) => !libratEMbaruar.some((x) => iNjejtiLiber(x, l)) && !!libratEMbaruar.push(l));
-  shto(tehequrit);
-  const ngaPlani = shto(vazot.flatMap((v) => liberiIVazos(v) ?? [])).map((l) => l.mbaruar);
+  const teHequr = shto(tehequrit), tePlanit = vazot.flatMap((v) => liberiIVazos(v) ?? []);
+  const ngaPlani = shto(tePlanit).map((l) => l.mbaruar);
+  const mbaruarTeHequr = teHequr.filter((l) => !tePlanit.some((x) => iNjejtiLiber(x, l))).map((l) => ({ id: l.id, kur: l.mbaruar })).sort((a, b) => krahaso(a.kur, b.kur));
   return { seancat: rendit(seancat), idete: ide.sort((a, b) => krahaso(a.kur, b.kur)), veprimet: rendit(veprimet),
-    mbaruar: rendit(libratEMbaruar.map((l) => l.mbaruar)), ...(ngaPlani.length ? { ngaPlani } : {}) };
+    mbaruar: rendit(libratEMbaruar.map((l) => l.mbaruar)), ...(ngaPlani.length ? { ngaPlani } : {}), ...(mbaruarTeHequr.length ? { mbaruarTeHequr } : {}) };
 }
 
 // ---- 1.10.0: the names of removed books (rules 126 and 127)
