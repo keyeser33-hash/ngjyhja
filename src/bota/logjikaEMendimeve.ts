@@ -1,6 +1,8 @@
 // Pure logic of the figure without a menu (the owner's choice, 22 Dec 2026): what stands under the five thoughts, which one sentence hangs
 // in the sky, what lives in each place of the body, and what a touch on any of them opens. No React, no scene: unit testable.
+import { PIKA_PER_DIAMANTIN, PIKA_PER_KRISTALIN, PIKA_PER_NGJYREN, guriNgaPikat } from '../kontrata/boja';
 import type { IdeNeThesar, PlanNeRruge } from '../kontrata/depo';
+import { UNAZAT_MAKS } from '../kontrata/figura';
 import type { GjendjaBaze, NgjarjaEFigures } from '../kontrata/figura';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL } from '../kontrata/mesazhet';
 import type { EmriIMendimit, FjaliaNeQiell, HapjaNgaFigura, Mendimi, Vendi, VendiITrupit } from '../kontrata/mesazhet';
@@ -31,6 +33,8 @@ export interface TeDhenatEFigures {
   ideja: { teksti: string; vendi: Vendi } | null;
   baza: GjendjaBaze;
   pasKremtimit: PasKremtimit | null;
+  /** All the reader's drops, oldest first, for the stone's words. Missing: the drops the scene draws are counted (the same up to 44). */
+  pikat?: readonly Vendi[] | null;
 }
 
 /** What a touch opens: a book, or a place of the app. */
@@ -86,11 +90,16 @@ export interface QielliIFigures { fjalia: FjaliaNeQiell; veprimi: VeprimiIFigure
 /** What the sky says for a few seconds about something that happens to the figure now. */
 export interface RreshtiICastit { teksti: string; poshte: string; vendi: Vendi | null }
 
-/** The line that goes with an event, or null: none when a book was finished (its own sentence stands in the sky); the new gold; otherwise what was
- *  done, in the reader's own words, when its drop falls. `bere`: the actions done since the figure was last seen, newest first. */
-export function rreshtiICastit(n: NgjarjaEFigures, bere: readonly string[]): RreshtiICastit | null {
+/** The line that goes with an event, or null: none when a book was finished (its own sentence stands in the sky); the new gold; the very first
+ *  drop (`ePara`: the figure had none before); otherwise what was done, in the reader's own words, when its drop falls. `bere`: the actions done
+ *  since the figure was last seen, newest first. */
+export function rreshtiICastit(n: NgjarjaEFigures, bere: readonly string[], ePara?: boolean): RreshtiICastit | null {
   if (n.castja === 'kremtim') return null;
   if (n.damarIRi) return { teksti: TEKSTI_I_DAMARIT, poshte: '', vendi: null };
+  if (ePara && n.frymezim && n.bien.length > 0) {
+    const nje = n.bien.length === 1 && !n.veprim;
+    return { teksti: nje ? `Fjalia jote u bë pikë ${TE[n.bien[0].vendi]}.` : 'Fjalitë e tua u bënë pika te figura.', poshte: '', vendi: null };
+  }
   if (!n.veprim || bere.length === 0) return null;
   return bere.length === 1
     ? { teksti: prit(bere[0], GJATESIA_MAKS_NE_QIELL), poshte: 'E bëre. Boja ra te Duart.', vendi: 'duart' }
@@ -135,6 +144,48 @@ export function qielliIFigures(d: TeDhenatEFigures, casti: RreshtiICastit | null
 }
 
 const TE: Record<Vendi, string> = { koka: 'te Koka', zemra: 'te Zemra', barku: 'te Barku', duart: 'te Duart' };
+
+/** What one of the gold things says (rule 140): `rreshti` under the feet after a touch, `titulli` and `teksti` as a row of the list; `ku` it leads. */
+export interface FjalaEArit { rreshti: string; titulli: string; teksti: string; ku: 'sot' | 'historia' }
+/** Where a gold thing leads. From the figure's rings the history is one step from the figure, not from Sot. */
+export function vendiIArit(ku: FjalaEArit['ku']): VeprimiIFigures { return teVendi(ku === 'historia' ? { ku, nga: 'bota' } : { ku }); }
+export interface AriIFigures { guri: FjalaEArit; unaza: FjalaEArit; damari: FjalaEArit | null }
+
+const EMRI_I_GURIT: Record<Vendi, string> = { koka: 'safir', zemra: 'rubin', barku: 'topaz', duart: 'smerald' };
+const EMRI: Record<Vendi, string> = { koka: 'Koka', zemra: 'Zemra', barku: 'Barku', duart: 'Duart' };
+
+/** The stone under the water and what it needs next, from the scene's own rule (boja.ts). Only the crystal comes by number alone; the colour and
+ *  the diamond also ask for a balance, so their lines never promise a drop. */
+function fjaliaEGurit(pikat: readonly Vendi[]): string {
+  const n = pikat.length, g = guriNgaPikat(pikat);
+  const diamanti = () => {
+    if (n < PIKA_PER_DIAMANTIN) return `Diamanti vjen pas ${PIKA_PER_DIAMANTIN} pikave, kur katër vendet barazohen: edhe ${PIKA_PER_DIAMANTIN - n}.`;
+    const sa = (v: Vendi) => pikat.filter((x) => x === v).length;
+    const pak = VENDET.map((v) => v.vendi).reduce((a, b) => (sa(b) < sa(a) ? b : a));
+    return `Diamanti vjen kur katër vendet barazohen; më pak bojë ka te ${EMRI[pak]}.`;
+  };
+  switch (g.lloji) {
+    case 'pa': return `Ende ujë. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të, edhe ${PIKA_PER_KRISTALIN - n}.`;
+    case 'kristal': return `Kristal. ${n < PIKA_PER_NGJYREN ? `Ngjyra vjen pas ${PIKA_PER_NGJYREN} pikave, kur njëri vend merr kryet: edhe ${PIKA_PER_NGJYREN - n}.` : 'Ngjyra vjen kur njëri vend merr kryet.'}`;
+    case 'ngjyre': return `${EMRI_I_GURIT[g.vendi].replace(/^./, (c) => c.toUpperCase())}. ${diamanti()}`;
+    case 'diamant': return 'Diamant. Të katër vendet arritën ekuilibrin.';
+  }
+}
+
+/** The stone, the rings and the seams of the figure as it stands on the screen; null until the store has answered (no number is made up). */
+export function ariIFigures(f: { pikat: readonly Vendi[]; unaza: number; damare: number } | null, pikat?: readonly Vendi[] | null): AriIFigures | null {
+  if (!f) return null;
+  const guri = fjaliaEGurit(pikat ?? f.pikat);
+  const n = f.unaza, unazat = `${n} ${n === 1 ? 'unazë' : 'unaza'} ari`, librat = n >= UNAZAT_MAKS ? 'Çdo unazë është një libër që mbarove.' : `${sa(n, 'libër', 'libra')} që mbarove.`;
+  const rreshtiIUnazave = `${unazat}: ${librat.charAt(0).toLowerCase()}${librat.slice(1)}`; // the scene stops at 40 rings, the books do not
+  const PA_UNAZA = 'Çdo libër që mbaron lë një unazë ari mbi ujë.';
+  return {
+    // The line goes on after the colon, so its first word is small; a stone's own name keeps the same shape.
+    guri: { rreshti: `Guri yt: ${guri.charAt(0).toLowerCase()}${guri.slice(1)}`, titulli: 'Guri yt', teksti: guri, ku: 'sot' },
+    unaza: n > 0 ? { rreshti: rreshtiIUnazave, titulli: unazat, teksti: librat, ku: 'historia' } : { rreshti: PA_UNAZA, titulli: 'Unazat e arit', teksti: PA_UNAZA, ku: 'historia' },
+    damari: f.damare > 0 ? { rreshti: 'Damari i artë: u ktheve pas një pauze.', titulli: 'Damari i artë', teksti: 'U ktheve pas një pauze.', ku: 'historia' } : null,
+  };
+}
 
 /** What a place of the body opens: its sentences in Thesari; Duart with only done actions, Rruga; an empty place, nothing. */
 export function veprimiITrupit(vendi: Vendi, ide: number, veprime: number): VeprimiIFigures | null {

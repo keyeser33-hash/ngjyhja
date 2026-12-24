@@ -23,6 +23,15 @@ export const CELESI_I_DITES = 'ngjyhja.ura.dita';
 /** How long the figure stands alone before the thoughts come out by themselves, the first time only. */
 export const PRITJA_E_NJOHJES_MS = 1800;
 
+/** Where a touch speaks of the stone or of the water (rule 140), in the scene's own units (its figure stands in 320 by 400) from the middle of
+ *  the figure's place on the screen: `x` to either side, `y` down. Measured on pictures of the real scene at 360x740, 412x915 and 820x1180: the
+ *  stone's front lies between 155 and 235 down and 155 to either side, the rings of gold reach about 300 down and 210 to the side. The body above
+ *  is left out: there only the four places answer. */
+export const ZONA_E_GURIT = { y: 195, rx: 155, ry: 40 } as const;
+export const ZONA_E_UJIT = { y: 180, rx: 230, ry: 130, trupiRx: 140, trupiFundi: 180 } as const;
+/** How long the line of the stone, the rings or a seam stays. */
+export const KOHA_E_ARIT_MS = 6000;
+
 /** How long a drop takes from the light to the crown, where the scene's own drop goes on through the body. */
 export const BIE_MS = 720;
 
@@ -80,6 +89,7 @@ const TRUPI_MENDIMEVE = String.raw`
   var emrat = null, lesho = '', mesimi = '', trupi = null, perpara = false, gati = false, pa3d = false;
   var qiell = null, drita = null, fundi = null, gisht = null, hesht = 0, daljaFundit = 'asgje', ndriturFundit = null, dritaY = -1, dritaX = -1, masa = null, masaY = -1;
   var liberOn = false, pulsDeri = 0, pulsVendi = -1, njohjaT = 0, mesimiDeri = 0;
+  var ari = null, ariCka = '', ariDeri = 0, ariKu = '', zuri = false, GURI = __GURI__, UJI = __UJI__;
   function $(q) { return document.querySelector(q); }
   function tani() { return new Date().getTime(); }
   function ka(el, c) { return !!el && el.classList.contains(c); }
@@ -98,7 +108,7 @@ const TRUPI_MENDIMEVE = String.raw`
   function pusho() {
     if (hapur()) { tast('ArrowDown'); }
     if (fjaliteJashte()) { tast('Escape'); }
-    pulsDeri = 0; mesimiDeri = 0;
+    pulsDeri = 0; mesimiDeri = 0; ariDeri = 0;
   }
   function hap(cka) { pusho(); U.dergo({ t: 'hap', cka: cka }); }
   function nxirr(meTastiere) {
@@ -106,6 +116,23 @@ const TRUPI_MENDIMEVE = String.raw`
     tast('ArrowUp');
     // The scene hands the focus to the book. After a touch that would hold the thoughts out and draw a frame around it.
     if (!meTastiere && document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+  }
+
+  // ---- the stone and the water: a touch there that the figure did not take for one of its places says what the gold is
+  function zona(x, y) {
+    var k = shkalla(), cy = Math.max(250 * k + 12, window.innerHeight * 0.5), u = (x - window.innerWidth / 2) / k, v = (y - cy) / k;
+    function ne(z) { var a = u / z.rx, b = (v - z.y) / z.ry; return a * a + b * b <= 1; }
+    if (ne(GURI)) { return 'guri'; }
+    return ne(UJI) && !(Math.abs(u) <= UJI.trupiRx && v <= UJI.trupiFundi) ? 'uji' : '';
+  }
+  function prekAri(z) {
+    if (!perpara || !ari || zuri || hapur() || fjaliteJashte() || ka($('.app'), 'sheeted') || $('#tags .tag.pulse')) { return; }   // the figure took the touch
+    var cka = z === 'guri' ? 'guri' : 'unaza', t = tani();
+    // A second touch while the line stands names the seams, when there are any; a third goes back.
+    if (ari.damari && t < ariDeri && ariCka === cka) { cka = 'damari'; }
+    ariCka = cka; ariDeri = t + __KOHAARIT__; pulsDeri = 0; mesimiDeri = 0;
+    hesht = t + 350;   // the same touch must not also press the line that has just come under the finger
+    rrah();
   }
 
   // ---- what the finger does, seen here before the figure sees it
@@ -119,7 +146,9 @@ const TRUPI_MENDIMEVE = String.raw`
   }
   window.addEventListener('pointerdown', function (e) {
     if (gisht || !perpara) { return; }
-    gisht = { id: e.pointerId, x: e.clientX, y: e.clientY, l: 0, larg: false, kaluar: -1, t: e.timeStamp, koha: tani(), s: [[e.timeStamp, e.clientY]], ishte: hapur() };
+    gisht = { id: e.pointerId, x: e.clientX, y: e.clientY, l: 0, larg: false, kaluar: -1, t: e.timeStamp, t0: e.timeStamp, koha: tani(), s: [[e.timeStamp, e.clientY]], ishte: hapur(),
+      // a touch on a button, or one that only puts something away, says nothing about the gold
+      lire: !hapur() && !fjaliteJashte() && !(e.target && e.target.closest && e.target.closest('button')) };
     if (njohjaT) { clearTimeout(njohjaT); njohjaT = 0; }
   }, true);
   window.addEventListener('pointermove', function (e) {
@@ -152,6 +181,15 @@ const TRUPI_MENDIMEVE = String.raw`
       e.stopImmediatePropagation();
       window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId }));
       hap('libri');
+      return;
+    }
+    // The same touch the scene takes for a tap (not a drag, not held long). It answers it after this: then it is seen whether it chose a place.
+    var z = !anuluar && g.lire && g.l < 9 && e.timeStamp - g.t0 <= 600 ? zona(g.x, g.y) : '';
+    if (z) {
+      var p = $('#tags .tag.pulse');
+      if (p) { p.classList.remove('pulse'); }
+      zuri = false;
+      setTimeout(function () { prekAri(z); }, 0);
     }
   }
   window.addEventListener('pointerup', function (e) { fund(e, false); }, true);
@@ -233,8 +271,14 @@ const TRUPI_MENDIMEVE = String.raw`
     if (fundi.getAttribute('data-c') === c) { return; }
     fundi.setAttribute('data-c', c); fundi.textContent = '';
     var a = document.createElement('span'), u = document.createElement('u');
-    a.textContent = teksti; u.textContent = veprimi; fundi.appendChild(a); fundi.appendChild(u);
+    // "17-të" never breaks at its hyphen.
+    a.textContent = teksti.replace(/(\d)-/g, '$1\u2011'); u.textContent = veprimi; fundi.appendChild(a); fundi.appendChild(u);
     fundi.disabled = !veprimi;
+  }
+  function shtypFundin() {
+    var ku = ariKu;
+    if (ku) { ariDeri = 0; pusho(); U.dergo({ t: 'hapAri', ku: ku }); rrah(); return; }
+    hapVendin(fjaliteJashte() ? shtypur() : pulsVendi);
   }
   // The sentence takes the size that keeps it clear of the light over the head, of its place for a finger too (28 round its middle; the
   // sentence's own box ends 10 below its last line): a long one on a small phone is set smaller, then cut.
@@ -276,16 +320,20 @@ const TRUPI_MENDIMEVE = String.raw`
     }
     if (!f) {      // a touched place without ink only pulses in the scene: say in words that nothing lives there yet
       var p = $('#tags .tag.pulse');
-      if (p) { pulsVendi = Array.prototype.indexOf.call(p.parentNode.children, p); pulsDeri = t + 4000; }
+      if (p) { pulsVendi = Array.prototype.indexOf.call(p.parentNode.children, p); pulsDeri = t + 4000; ariDeri = 0; }
     }
     vendosDriten();
     matQiellin();
     fshih(drita, h || levizje || pa3d);
     fshih(qiell, !fjalia || h || f || levizje);
     v = f ? vendi(shtypur()) : t < pulsDeri ? vendi(pulsVendi) : null;
+    if (f || h) { ariDeri = 0; }
+    var a = !v && t < ariDeri && ari ? ari[ariCka] : null;
+    ariKu = '';
     if (liberOn && reduktuar()) { vizatoFundin(lesho, ''); fshih(fundi, false); }   // without motion the book does not come forward: the words stand here
     else if (h && t < mesimiDeri) { vizatoFundin(mesimi, ''); fshih(fundi, false); }
     else if (v && !h && !levizje) { vizatoFundin(v.poshte, v.veprimi); fshih(fundi, false); }
+    else if (a && !levizje) { ariKu = ariCka === 'guri' ? 'sot' : 'historia'; vizatoFundin(a.teksti, a.veprimi); fshih(fundi, false); }
     else { fshih(fundi, true); }
   }
   // The very first time the thoughts come out by themselves, once, so nobody has to guess that they are there.
@@ -347,14 +395,14 @@ const TRUPI_MENDIMEVE = String.raw`
     qiell = buton('ngj-qiell', function () { if (fjalia && fjalia.hapet) { hap('qielli'); } });
     drita = buton('ngj-drita', function (e) { nxirr(e.detail === 0); });
     drita.appendChild(document.createElement('i')).appendChild(document.createElement('b')); vendosDiten();
-    fundi = buton('ngj-fundi', function () { hapVendin(fjaliteJashte() ? shtypur() : pulsVendi); });
+    fundi = buton('ngj-fundi', shtypFundin);
     fundi.setAttribute('aria-live', 'polite');
     var nm = document.querySelectorAll('.obj .nm'), em = document.querySelectorAll('#tags .tag b em'), i;
     for (i = 0; i < nm.length; i++) { vezhgo(nm[i], shkruajEmrat); }
     for (i = 0; i < em.length; i++) { vezhgo(em[i], shkruajNumrat); }
     vezhgo($('#words'), shkruajFjalite);
     // Whatever still leads into the scene's sample sheets (without motion a touch on the body opens one) is closed at once.
-    vezhgo(a, function () { if (ka(a, 'sheeted')) { i = shtypur(); tast('Escape'); if (reduktuar() || pa3d) { hapVendin(i); } } }, { attributes: true, attributeFilter: ['class'] });
+    vezhgo(a, function () { if (ka(a, 'sheeted')) { zuri = true; i = shtypur(); tast('Escape'); if (reduktuar() || pa3d) { hapVendin(i); } } }, { attributes: true, attributeFilter: ['class'] });
     gati = true;
     vizatoQiellin(); shkruajEmrat(); shkruajNumrat();
     setInterval(rrah, 90);
@@ -371,6 +419,7 @@ const TRUPI_MENDIMEVE = String.raw`
     else if (u.k === 'mendimet') { emrat = u.emrat; lesho = u.lesho; mesimi = u.mesimi; shkruajEmrat(); }
     else if (u.k === 'qielli') { fjalia = u.fjalia; vizatoQiellin(); rrah(); }
     else if (u.k === 'trupi') { trupi = u.vendet; shkruajNumrat(); shkruajFjalite(); rrah(); }
+    else if (u.k === 'ari') { ari = u; rrah(); }
     else if (u.k === 'pusho') { pusho(); rrah(); }
     else if (u.k === 'perpara') {
       var d = document.documentElement;
@@ -388,6 +437,7 @@ export function skriptiIMendimeve(sigurt: (v: unknown) => string): string {
   const vlerat: Record<string, string> = {
     __BOJA__: sigurt(NGJYRA_E_VENDIT), __NJOHJA__: sigurt(CELESI_I_NJOHJES), __KEDITA__: sigurt(CELESI_I_DITES), __STILI__: sigurt(STILI), __LARG__: String(GJATESIA_E_RRESHQITJES_TE_LIBRI),
     __QENDRIMI__: String(QENDRIMI_TE_LIBRI_MS), __NDALESA__: String(SHPEJTESIA_E_NDALESES), __PRITJA__: String(PRITJA_E_NJOHJES_MS), __BIE__: String(BIE_MS),
+    __GURI__: sigurt(ZONA_E_GURIT), __UJI__: sigurt(ZONA_E_UJIT), __KOHAARIT__: String(KOHA_E_ARIT_MS),
   };
   return TRUPI_MENDIMEVE.replace(/__[A-Z]+__/g, (k) => vlerat[k]);
 }

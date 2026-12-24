@@ -118,7 +118,7 @@ function faqja() {
 describe('faqja e leximit: PDF', () => {
   async function hapPdf() {
     const f = faqja();
-    const faqe = { getViewport: ({ scale }: { scale: number }) => ({ width: 300 * scale, height: 400 * scale, scale, rawDims: { pageWidth: 300, pageHeight: 400 } }), render: () => ({ promise: Promise.resolve() }), streamTextContent: () => null };
+    const faqe = { getViewport: ({ scale }: { scale: number }) => ({ width: 300 * scale, height: 400 * scale, scale, rawDims: { pageWidth: 300, pageHeight: 400 } }), render: () => ({ promise: Promise.resolve() }), streamTextContent: () => null, cleanup() {} };
     f.w.pdfjsLib = {
       getDocument: () => ({ promise: Promise.resolve({ numPages: 3, getPage: () => Promise.resolve(faqe) }) }),
       TextLayer: class { c: any; constructor(o: { container: unknown }) { this.c = o.container; } render() { const s = f.w.document.createElement('span'); s.id = 'fjalia'; s.textContent = 'Shtëpia nuk është muri.'; this.c.appendChild(s); return Promise.resolve(); } }, // eslint-disable-line @typescript-eslint/no-explicit-any

@@ -1,7 +1,8 @@
 // Pure logic for the reading-history screen (phase 6). No React, no native modules.
 // Time comes from stored sessions, attributed to the local day the session ended (rules 24, 40).
 // Minutes are always whole and rounded down; nothing is rounded up.
-import type { Ide, Liber, Seanca } from '../kontrata/modeli';
+import type { GjurmetELeximit } from '../kontrata/figura';
+import type { Id, Ide, Liber, Seanca } from '../kontrata/modeli';
 import { JAVE_NE_HISTORI, type VazoNeFushe } from '../kontrata/plani';
 import { ditaVendore } from '../kontrata/ndihmese';
 import { LIBER_I_HEQUR, MUAJT_E_SHKURTER, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
@@ -105,10 +106,10 @@ export function etiketaEJaves(x: JavaNeHistori): string {
   return `Java e ${dataNeGjinore(x.nga)}, ${k}${x.eKetije ? ', kjo javë' : ''}`;
 }
 
-/** Pots whose book is off the shelf but that still carry a read mark (`Vazo.mbaruar`): they count as finished books, once.
- *  A pot whose book is on the shelf is skipped: the book's own `mbaruar` speaks for it (no double counting). */
+/** Pots that carry a read mark (`Vazo.mbaruar`) which no book on the shelf says for itself: the book was taken off, or was added again and not
+ *  read again yet (its ring stays, rule 127). They count as finished books, once. */
 export function vazotETeLexuaraPaLiber(vazot: readonly VazoNeFushe[], libra: readonly Liber[]): VazoNeFushe[] {
-  const neRaft = new Set(libra.map((l) => l.id));
+  const neRaft = new Set(libra.filter((l) => dataE(l.mbaruar) !== null).map((l) => l.id));
   return vazot.filter((v) => dataE(v.vazo.mbaruar) !== null && !(v.liberId !== null && neRaft.has(v.liberId)));
 }
 
@@ -116,9 +117,19 @@ export interface LiberNeMuaj { liberId: string; titulli: string; eHequr: boolean
 export interface MbaruarNeMuaj { liberId: string; titulli: string; data: string; }
 export interface MuajNeHistori { celesi: string; emri: string; sekonda: number; libra: LiberNeMuaj[]; mbaruar: MbaruarNeMuaj[]; }
 
+/** The names of books taken off the shelf, as their sentences and actions still keep them (rule 126). `null`: no name was kept. */
+export function emratEHequr(rreshtat: readonly { liberId: Id | null; titulliLibrit: string | null }[]): Map<Id, string> {
+  const m = new Map<Id, string>();
+  for (const x of rreshtat) if (x.liberId !== null && x.titulliLibrit !== null) m.set(x.liberId, x.titulliLibrit);
+  return m;
+}
+
 /** Months newest first. A month shows when it has a session or a finished book. Ideas count by the month they were caught, per book. */
-export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[], vazot: readonly VazoNeFushe[] = []): MuajNeHistori[] {
+export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[], vazot: readonly VazoNeFushe[] = [], emrat: ReadonlyMap<Id, string> = new Map(), teHequr: NonNullable<GjurmetELeximit['mbaruarTeHequr']> = []): MuajNeHistori[] {
   const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+  // A free book removed and downloaded again by an older version stands here under another id.
+  const njejti = new Map(teHequr.flatMap((h) => { const l = h.burimi && !titujt.has(h.id) ? libra.find((x) => x.burimi === h.burimi) : undefined; return l ? [[h.id, l.id] as const] : []; }));
+  const idja = (id: Id): Id => njejti.get(id) ?? id;
   // A removed book's sessions take the title of the pot that still holds it (the pot keeps its own copy of the title).
   const titujtEVazove = new Map<string, string>();
   for (const v of vazot) for (const id of [v.vazo.liberId, v.liberId]) if (id !== null && !titujtEVazove.has(id)) titujtEVazove.set(id, v.vazo.titulli);
@@ -128,7 +139,7 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
     const d = dataE(s.mbaroi);
     if (d === null) continue;
     const sek = merr(celesiIMuajit(d)).sek;
-    sek.set(s.liberId, (sek.get(s.liberId) ?? 0) + sekondaE(s));
+    sek.set(idja(s.liberId), (sek.get(idja(s.liberId)) ?? 0) + sekondaE(s));
   }
   for (const l of libra) {
     const d = dataE(l.mbaruar);
@@ -139,17 +150,23 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
     const kur = v.vazo.mbaruar as string;
     merr(celesiIMuajit(dataE(kur) as Date)).mbaruar.push({ liberId: `vazo:${v.vazo.id}`, titulli: v.vazo.titulli.trim() || 'Pa titull', data: dataShkurter(kur) });
   }
+  // Finished and then taken off the shelf (it may be there again): its ring stays on the figure, so it stays here too, by its kept name.
+  for (const { id, kur } of teHequr) {
+    const d = dataE(kur);
+    if (d === null) continue;
+    merr(celesiIMuajit(d)).mbaruar.push({ liberId: id, titulli: (titujt.get(idja(id)) ?? emrat.get(id) ?? titujtEVazove.get(id))?.trim() || LIBER_I_HEQUR, data: dataShkurter(kur) });
+  }
   const ide = new Map<string, number>(); // "month|book" -> ideas caught
   for (const i of idete) {
     const d = dataE(i.kapur);
     if (d === null) continue;
-    const k = `${celesiIMuajit(d)}|${i.liberId}`;
+    const k = `${celesiIMuajit(d)}|${idja(i.liberId)}`;
     ide.set(k, (ide.get(k) ?? 0) + 1);
   }
   return [...muaj.keys()].sort().reverse().map((celesi) => {
     const m = muaj.get(celesi)!;
     const lista: LiberNeMuaj[] = [...m.sek.entries()].map(([liberId, sekonda]) => {
-      const t = titujt.get(liberId) ?? titujtEVazove.get(liberId);
+      const t = titujt.get(liberId) ?? emrat.get(liberId) ?? titujtEVazove.get(liberId);
       return { liberId, titulli: t === undefined ? LIBER_I_HEQUR : (t.trim() || 'Pa titull'), eHequr: !titujt.has(liberId), sekonda, ide: ide.get(`${celesi}|${liberId}`) ?? 0 };
     }).sort((a, b) => b.sekonda - a.sekonda || a.titulli.localeCompare(b.titulli));
     const mbaruar = [...m.mbaruar].sort((a, b) => a.titulli.localeCompare(b.titulli));
@@ -175,8 +192,9 @@ export function rreshtiIMbaruar(x: MbaruarNeMuaj): string {
 
 export interface NumratEHistorise { keteJave: number; keteMuaj: number; libraTeLexuar: number; ide: number; veprimeTeBera: number; }
 
-/** The four top numbers and the actions done. Minutes are whole, rounded down. */
-export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], numriIdeve: number, veprimeTeBera: number, tani: Date, vazot: readonly VazoNeFushe[] = []): NumratEHistorise {
+/** The four top numbers and the actions done. Minutes are whole, rounded down. `mbaruar`: how many finished books the figure's rings stand for, so
+ *  that both say one number; `null` when that could not be read. */
+export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], numriIdeve: number, veprimeTeBera: number, tani: Date, vazot: readonly VazoNeFushe[] = [], mbaruar: number | null = null): NumratEHistorise {
   const hena = henaEJaves(tani).getTime();
   const muaji = celesiIMuajit(tani);
   let javaSek = 0, muajSek = 0;
@@ -189,7 +207,7 @@ export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Lib
   return {
     keteJave: minutatNgaSekondat(javaSek),
     keteMuaj: minutatNgaSekondat(muajSek),
-    libraTeLexuar: libra.filter((l) => dataE(l.mbaruar) !== null).length + vazotETeLexuaraPaLiber(vazot, libra).length,
+    libraTeLexuar: mbaruar ?? libra.filter((l) => dataE(l.mbaruar) !== null).length + vazotETeLexuaraPaLiber(vazot, libra).length,
     ide: Math.max(0, Math.floor(numriIdeve)),
     veprimeTeBera: Math.max(0, Math.floor(veprimeTeBera)),
   };

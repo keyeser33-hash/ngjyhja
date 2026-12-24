@@ -55,6 +55,8 @@ describe('njeHapMbrapa: one step back towards the figure', () => {
   test('the history goes back to Sot, and keeps the row it came from when it was opened from Rruga', () => {
     expect(njeHapMbrapa({ ku: 'historia' })).toEqual({ ku: 'sot' });
     expect(njeHapMbrapa({ ku: 'historia', nga: 'rruga' })).toEqual({ ku: 'sot', nga: 'rruga' });
+    expect(njeHapMbrapa({ ku: 'historia', nga: 'bota' })).toEqual({ ku: 'bota' }); // opened from the rings of the figure
+    expect(thellesia({ ku: 'historia', nga: 'bota' })).toBe(1);
   });
 
   test('the free shelf and the plan go back to Biblioteka, one field goes back to the plan', () => {

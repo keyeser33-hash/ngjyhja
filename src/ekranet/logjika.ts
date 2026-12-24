@@ -1,7 +1,7 @@
 // Pure logic for the Library and the empty places. No React, no native modules: tested on its own.
 import type { Ide, Pozicioni } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
-import type { IdeNeThesar } from '../kontrata/depo';
+import { neRaft, type IdeNeThesar } from '../kontrata/depo';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { kufizo01, minutatESotme, minutatNgaSekondat, nePerqind, sekondatSipasDites } from '../kontrata/ndihmese';
 import { NGJYRA, NGJYRA_E_VENDIT } from '../kontrata/tema';
@@ -66,7 +66,7 @@ export const MESAZHET = {
 } as const;
 
 export function konfirmimiIHeqjes(titulli: string, kaVendNePlan = false): string {
-  const baza = `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar.`;
+  const baza = `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar, me titullin e tij.`;
   return kaVendNePlan ? `${baza} Vendi i tij në plan mbetet.` : baza;
 }
 
@@ -137,19 +137,29 @@ export function tekstiPerDergim(i: IdeNeThesar): string {
 }
 
 export const LIBER_I_HEQUR = 'Libër i hequr nga rafti';
+/** Said after the name of a book that is no longer on the shelf (rule 126). */
+export const JO_NE_RAFT = 'jo më në raft';
 
-/** "titulli · f. 42 · 5 dhj"; the page only for a PDF idea; a removed book reads "Libër i hequr nga rafti"; the year when it is not this one. */
+/** What a book is called wherever a sentence or an action names it: its title, also when it was taken off the shelf; "Libër i hequr nga rafti"
+ *  only when no name was kept (removed before 1.10.0). */
+export function emriILibritTe(x: { titulliLibrit: string | null }): string {
+  return x.titulliLibrit === null ? LIBER_I_HEQUR : (x.titulliLibrit.trim() || 'Pa titull');
+}
+
+/** "titulli · f. 42 · 5 dhj"; the page only for a PDF idea; "titulli · jo më në raft · 5 dhj" for a book that was removed (a page of a book that
+ *  cannot be opened says nothing); the year when it is not this one. */
 export function nentituIIdese(i: IdeNeThesar, tani?: Date): string {
-  const pjeset: string[] = [i.titulliLibrit === null ? LIBER_I_HEQUR : (i.titulliLibrit.trim() || 'Pa titull')];
-  if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) pjeset.push(`f. ${i.ide.faqja}`);
+  const pjeset: string[] = [emriILibritTe(i)];
+  if (i.titulliLibrit !== null && !neRaft(i)) pjeset.push(JO_NE_RAFT);
+  if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja) && (neRaft(i) || i.titulliLibrit === null)) pjeset.push(`f. ${i.ide.faqja}`);
   const d = dataMeVit(i.ide.kapur, tani);
   if (d) pjeset.push(d);
   return pjeset.join(' · ');
 }
 
 /** Where "Hap te libri" goes, or null when the book is gone or the idea has no place in it. */
-export function vendiPerHapje(i: Pick<IdeNeThesar, 'ide' | 'titulliLibrit'>): VendiNeLiber | null {
-  if (i.titulliLibrit === null) return null;
+export function vendiPerHapje(i: Pick<IdeNeThesar, 'ide' | 'titulliLibrit' | 'hequr'>): VendiNeLiber | null {
+  if (!neRaft(i)) return null;
   if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) return { faqja: i.ide.faqja };
   if (typeof i.ide.cfi === 'string' && i.ide.cfi) return { cfi: i.ide.cfi };
   return null;
@@ -271,24 +281,12 @@ export const GABIM_RIKUJTIMI = 'Nuk u ruajt. Provo përsëri.';
 export const GABIM_QELLIMI = 'Qëllimi nuk u ruajt. Provo përsëri.';
 export const BOSH_PA_IDE = 'Kap fjalinë e parë gjatë leximit dhe ajo do të të presë këtu.';
 
-/** The idea shown now: the first due one, with "1 nga 3" only when several are due. Null when none is due. */
-export function ideaESotme(r: RikujtimetESotme): { ide: IdePerRikujtim; numri: string | null } | null {
-  if (r.sot.length === 0) return null;
-  return { ide: r.sot[0], numri: r.sot.length > 1 ? `1 nga ${r.sot.length}` : null };
-}
-
 export const BOSH_TE_MESUARA = 'Të gjitha idetë e tua janë mësuar. Kap të reja gjatë leximit.';
 /** Text when nothing is due: the next date, the invitation when there are no ideas at all, or "all learnt". */
 export function tekstiBoshIIdeve(r: RikujtimetESotme): string {
   if (r.tjetra === null) return r.kaIde ? BOSH_TE_MESUARA : BOSH_PA_IDE;
   const d = dataShkurter(r.tjetra);
   return d ? `Asnjë ide për sot. E radhës vjen më ${d}.` : 'Asnjë ide për sot.';
-}
-
-/** Said aloud after an answer, when another sentence has taken the place of the one just heard (or none is left). */
-export function njoftimiPasRikujtimit(r: RikujtimetESotme): string {
-  const a = ideaESotme(r);
-  return a === null ? tekstiBoshIIdeve(r) : `Ideja tjetër${a.numri === null ? '' : `, ${a.numri}`}. ${a.ide.ide.teksti}`;
 }
 
 /** After one review is saved: the list without that idea. */
@@ -298,7 +296,7 @@ export function pasRikujtimitLista(r: RikujtimetESotme, ideId: string): Rikujtim
 
 /** Where "Hap te libri" goes for a due idea (same rule as the Thesari). */
 export function vendiPerRikujtim(i: IdePerRikujtim): VendiNeLiber | null {
-  return vendiPerHapje({ ide: i.ide, titulliLibrit: i.titulliLibrit });
+  return vendiPerHapje(i);
 }
 
 /** Android back with the goal sheet: consumed while it is open (rule 15), closed unless a save is running. */
@@ -385,7 +383,7 @@ export interface Guri { celesi: string; liberId: string | null; titulli: string;
 const CELESI_PA_LIBER = '__pa-liber__';
 
 /** One stone per book that has actions, the book with the newest action first (the store lists newest first).
- *  Actions are grouped by the book stored with them (`liberId`); only those with no book go under one stone "Pa libër"; a removed book keeps its stone, titled "Libër i hequr nga rafti". */
+ *  Actions are grouped by the book stored with them (`liberId`); only those with no book go under one stone "Pa libër"; a removed book keeps its stone and its name (rule 126). */
 export function guraEVeprimeve(lista: readonly PlanNeRruge[]): Guri[] {
   const rendi: string[] = [];
   const grupet = new Map<string, Guri>();
@@ -396,7 +394,7 @@ export function guraEVeprimeve(lista: readonly PlanNeRruge[]): Guri[] {
     if (lid !== null) {
       liberId = lid;
       celesi = lid;
-      titulli = p.titulliLibrit === null ? LIBER_I_HEQUR : (p.titulliLibrit.trim() || 'Pa titull');
+      titulli = emriILibritTe(p);
     }
     let g = grupet.get(celesi);
     if (!g) { g = { celesi, liberId, titulli, veprimet: [], kryera: 0, gjithsej: 0, pjesa: 0 }; grupet.set(celesi, g); rendi.push(celesi); }
@@ -446,6 +444,6 @@ export function mbrapaNeFleteVeprimi(zene: boolean): { konsumo: boolean; mbyll: 
 
 /** Where "Hap te libri" goes for an action: needs the idea and its book, and a page or position in the idea. */
 export function vendiPerVeprim(p: PlanNeRruge): VendiNeLiber | null {
-  if (p.ide === null || p.titulliLibrit === null) return null;
-  return vendiPerHapje({ ide: p.ide, titulliLibrit: p.titulliLibrit });
+  if (p.ide === null || !neRaft(p)) return null;
+  return vendiPerHapje({ ide: p.ide, titulliLibrit: p.titulliLibrit, ...(p.hequr ? { hequr: p.hequr } : {}) });
 }

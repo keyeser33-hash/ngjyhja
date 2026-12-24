@@ -45,6 +45,9 @@ export const HUMBJA_E_RE_MS = 60_000;
 
 /** From one falling drop to the next: the light over the head lets one go, it falls to the crown, and the next one gathers. */
 export const HAPI_I_PIKAVE_MS = 900;
+/** The same when a drop to Duart is among those that fall: its way down both arms is the longest, and the scene remembers only three drops on
+ *  their way, so with the short step the fourth would put out the first one before it reaches the hands. */
+export const HAPI_ME_DUART_MS = 1500;
 /** A Kremtim comes after the last drop has reached its place. */
 export const PAS_PIKAVE_MS = 1600;
 
@@ -53,6 +56,13 @@ export const LENDET = 'qwkdrftslmhubnaoje';
 
 /** The scene's own names for the figure's lasting states. */
 export type BazaESkenes = 'today' | 'reading' | 'away';
+
+/** The gold as the page takes it: the line under the feet for each, and the words that lead on. Bridge and screen only, not the scene's contract. */
+export interface RreshtiIPrekur { teksti: string; veprimi: string; }
+export type MesazhiIArit = { t: 'ari'; guri: RreshtiIPrekur; unaza: RreshtiIPrekur; damari: RreshtiIPrekur | null };
+export type MesazhPerBoten = MesazhPerSkenen | MesazhiIArit;
+/** A touch on the line of the stone, the rings or a seam. */
+export type MesazhNgaBota = MesazhNgaSkena | { t: 'hapAri'; ku: 'sot' | 'historia' };
 
 /** What the bridge in the page understands. Already mapped to the scene's own representation. */
 export type Urdhri =
@@ -74,6 +84,7 @@ export type Urdhri =
   | { k: 'qielli'; fjalia: FjaliaNeQiell | null }
   | { k: 'trupi'; vendet: Record<Vendi, VendiITrupit> }
   | { k: 'perpara'; aktiv: boolean; siper: number; poshte: number; shkalla: number }
+  | { k: 'ari'; guri: RreshtiIPrekur; unaza: RreshtiIPrekur; damari: RreshtiIPrekur | null }
   | { k: 'pusho' };
 
 /** Drops as the page takes them: one letter each, at most as many as the scene keeps. Anything that is not a place is left out. */
@@ -139,6 +150,15 @@ function urdhriITrupit(vendet: Record<Vendi, VendiITrupit>): Urdhri | null {
   return { k: 'trupi', vendet: o };
 }
 
+function urdhriIArit(m: MesazhiIArit): Urdhri | null {
+  const rreshti = (r: RreshtiIPrekur | null | undefined): RreshtiIPrekur | null => {
+    const teksti = tekstPerFaqen(r?.teksti);
+    return teksti ? { teksti, veprimi: tekstPerFaqen(r?.veprimi) } : null;
+  };
+  const guri = rreshti(m.guri), unaza = rreshti(m.unaza);
+  return guri && unaza ? { k: 'ari', guri, unaza, damari: rreshti(m.damari) } : null;
+}
+
 const gjendjaESkenes = (b: unknown): BazaESkenes | null => (b === 'qetesi' ? 'today' : b === 'perqendrim' ? 'reading' : b === 'pritje' ? 'away' : null);
 const numriDeri = (n: unknown, maks: number): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.min(maks, Math.max(0, Math.floor(n))) : null);
 
@@ -150,8 +170,9 @@ function urdhriINgjarjes(m: Extract<MesazhPerSkenen, { t: 'ngjarja' }>): Urdhri 
 }
 
 /** Typed app message -> bridge order, or null when the message is not valid. */
-export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
+export function urdhriPerSkenen(m: MesazhPerBoten): Urdhri | null {
   switch (m.t) {
+    case 'ari': return urdhriIArit(m);
     case 'boja': return Array.isArray(m.pikat) ? { k: 'boja', p: pikatNeKode(m.pikat) } : null;
     case 'ora': return typeof m.ore === 'number' && !Number.isFinite(m.ore) ? null : { k: 'tema', v: oraNeTeme(m.ore) };
     case 'lenda':
@@ -190,7 +211,7 @@ export function zarfPerUeb(u: Urdhri): { ngjyhjaUra: Urdhri } {
 }
 
 /** `rinis-pret`: a restart is on its way (the page asks for it a moment later, `rinis`): the host covers the scene at once, so the old one is not seen for a blink. */
-export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'mesazh'; m: MesazhNgaSkena };
+export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'mesazh'; m: MesazhNgaBota };
 
 /** Read what the page posted: either the bridge's own restart request or a typed scene message. */
 export function lexoNgaUra(raw: unknown): NgaUra | null {
@@ -200,6 +221,8 @@ export function lexoNgaUra(raw: unknown): NgaUra | null {
   }
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis') return { lloji: 'rinis' };
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis-pret') return { lloji: 'rinis-pret' };
+  const a = p as { t?: unknown; ku?: unknown } | null;
+  if (a && typeof a === 'object' && a.t === 'hapAri') return a.ku === 'sot' || a.ku === 'historia' ? { lloji: 'mesazh', m: { t: 'hapAri', ku: a.ku } } : null;
   const m = lexoNgaSkena(p);
   return m ? { lloji: 'mesazh', m } : null;
 }
@@ -455,7 +478,7 @@ const TRUPI_URES = String.raw`
       if (meAr) { ari = false; }
       i++;
       // A drop that is seen falling takes its time; one that nobody can see (no motion wanted, the light covered) is in the body at once.
-      if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, __HAPI__); }
+      if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, bien.toUpperCase().indexOf('D') >= 0 ? __HAPIDUART__ : __HAPI__); }
       else { bjer(); tjetra(); }
     }
     nis();
@@ -561,5 +584,5 @@ export function skriptiIFillimit(f: FillimiISkenes, neFaqe: boolean): string {
 
 /** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
 export function ndertoSkriptinURes(): string {
-  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)).replace('__UNAZAT__', String(UNAZAT_MAKS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
+  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPIDUART__', String(HAPI_ME_DUART_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)).replace('__UNAZAT__', String(UNAZAT_MAKS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
 }

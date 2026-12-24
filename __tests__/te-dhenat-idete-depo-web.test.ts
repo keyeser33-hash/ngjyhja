@@ -86,11 +86,11 @@ describe('depo web: ideas', () => {
     expect((await depo.vendetELibrave()).has(liber.id)).toBe(false);
   });
 
-  test('removing the book keeps its ideas, with a null title', async () => {
+  test('removing the book keeps its ideas, with its name (rule 126)', async () => {
     const i = await depo.shtoIde({ liberId: liber.id, vendi: 'barku', teksti: 'mbetet', faqja: null, cfi: null });
     await depo.fshiLiber(liber.id);
     const l = await depo.listoIdete();
-    expect(l).toEqual([{ ide: i, titulliLibrit: null, autoriLibrit: null }]);
+    expect(l).toEqual([{ ide: i, titulliLibrit: liber.titulli, autoriLibrit: liber.autori, hequr: true }]);
     expect(await depo.listoIdete({ liberId: liber.id })).toHaveLength(1);
     await gabimiI(depo.shtoIde({ liberId: liber.id, vendi: 'koka', teksti: 'x', faqja: null, cfi: null }));
   });

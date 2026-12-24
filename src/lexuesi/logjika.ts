@@ -2,7 +2,7 @@
 import type { Ide, Pozicioni } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import {
-  CILESIMET_BAZE, KUFIJTE_E_SHKRONJAVE, KUFIJTE_E_ZMADHIMIT, MADHESIA_MAKS_LIBRIT,
+  CILESIMET_BAZE, GabimDepoje, KUFIJTE_E_SHKRONJAVE, KUFIJTE_E_ZMADHIMIT, MADHESIA_MAKS_LIBRIT,
   type CilesimetLeximit, type TemaLeximit,
 } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, VENDET, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
@@ -25,7 +25,9 @@ export type MesazhNgaFaqja =
   | { t: 'gati'; lloji: LlojiSkedarit; faqeGjithsej: number | null }
   | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true; /** The first report after a jump. */ kercim?: LlojiIKercimit }
   /** `kuti` (concept 6): where the selection sits in the reading area, when the page could measure it. Sent again while a PDF scrolls. */
-  | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes }
+  /** `fjalia` (rule 132): the selection is shorter than the sentence it lies in. `vazhdon`: that sentence (or the text, once extended) also
+   *  takes words of the PDF page after, before, or both. */
+  | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes; fjalia?: true; vazhdon?: Vazhdimi }
   /** The selection became empty (main document or any EPUB content document). */
   | { t: 'zgjedhja_hiqet' }
   /** Concept 6: a PDF page scrolled with nothing selected; whatever stood next to a sentence no longer does. */
@@ -50,6 +52,8 @@ export type MesazhPerFaqen =
   | { t: 'faqja'; drejt: 'para' | 'mbrapa' }
   /** A jump: to a page (PDF), a place, a chapter by its number in the last `permbajtja`, or a share of an EPUB. */
   | { t: 'shko'; si: LlojiIKercimit; faqja?: number; cfi?: string; kapitulli?: number; perqind?: number }
+  /** Extend the selection to the whole sentence; the page reports the new selection as always. */
+  | { t: 'gjithFjalia' }
   /** Send the chapters. */
   | { t: 'permbajtja' }
   /** Clear the selection everywhere (main document and every EPUB content document). */
@@ -57,7 +61,15 @@ export type MesazhPerFaqen =
   /** EPUB only: replace every highlight this page added before with these (a CFI range each, colour of the place). Ignored for PDF. */
   | { t: 'shenjat'; lista: ShenjeEIdes[] }
   /** `shkronjat`: EPUB font percent. `zmadhimi`: PDF zoom as a factor of fit-to-width (1 = fit, 2.5 = 250%). `zgjedhja`: colour of selected text (EPUB and the PDF text layer). */
-  | { t: 'pamja'; tema: TemaLeximit; ngjyrat: NgjyratTemes; shkronjat: number; zmadhimi: number; zgjedhja: string; paAnimacion: boolean };
+  | { t: 'pamja'; tema: TemaLeximit; ngjyrat: NgjyratTemes; shkronjat: number; zmadhimi: number; zgjedhja: string; paAnimacion: boolean; pritAnet?: true };
+
+export type Vazhdimi = 'para' | 'pas' | 'dyja';
+/** What the pill says when the sentence is not all on this page. */
+export function tekstiIVazhdimit(v: Vazhdimi): string {
+  if (v === 'pas') return 'Vazhdon te faqja tjetër, merret e tëra.';
+  return v === 'para' ? 'Nis te faqja para, merret e tëra.' : 'Nis te faqja para dhe vazhdon te tjetra, merret e tëra.';
+}
+export const FJALIA_U_ZGJODH = 'U zgjodh e gjithë fjalia.';
 
 export interface ShenjeEIdes { id: string; cfi: string; ngjyra: string }
 
@@ -119,7 +131,8 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
       if (typeof m.teksti !== 'string') return null;
       const teksti = pastroZgjedhjen(m.teksti);
       const kuti = kutiaNga(m.kuti);
-      return teksti ? { t: 'zgjedhja', teksti, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), ...(kuti ? { kuti } : {}) } : null;
+      const shtese = { ...(kuti ? { kuti } : {}), ...(m.fjalia === true ? { fjalia: true as const } : {}), ...(m.vazhdon === 'para' || m.vazhdon === 'pas' || m.vazhdon === 'dyja' ? { vazhdon: m.vazhdon as Vazhdimi } : {}) };
+      return teksti ? { t: 'zgjedhja', teksti, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), ...shtese } : null;
     }
     case 'zgjedhja_hiqet': return { t: 'zgjedhja_hiqet' };
     case 'rrotulloi': return { t: 'rrotulloi' };
@@ -282,7 +295,8 @@ export function cilesimetEHapjes(c: CilesimetLeximit, shkalla: number): Cilesime
 
 /** The settings after a change in "Aa". A new theme or PDF zoom says nothing about the letters: those stay unchosen until their own buttons are used. */
 export function cilesimetPasNdryshimit(tani: CilesimetLeximit, c: Partial<CilesimetLeximit>): CilesimetLeximit {
-  const { paZgjedhur, ...re } = { ...tani, ...c };
+  const { paZgjedhur, pritAnet, ...te } = { ...tani, ...c };
+  const re = pritAnet === true ? { ...te, pritAnet } : te; // off is absent (the contract)
   return paZgjedhur === true && c.madhesiaShkronjave === undefined ? { ...re, paZgjedhur: true } : re;
 }
 
@@ -312,7 +326,7 @@ export function faktoriZmadhimit(zmadhimiPdf: number): number {
 
 /** The settings with every size made valid (what the screen keeps after reading the store). */
 export function rregulloCilesimet(c: Partial<CilesimetLeximit> & { tema: TemaLeximit }): CilesimetLeximit {
-  return { tema: c.tema, madhesiaShkronjave: rregulloShkronjat(c.madhesiaShkronjave), zmadhimiPdf: rregulloZmadhimin(c.zmadhimiPdf) };
+  return { tema: c.tema, madhesiaShkronjave: rregulloShkronjat(c.madhesiaShkronjave), zmadhimiPdf: rregulloZmadhimin(c.zmadhimiPdf), ...(c.pritAnet === true ? { pritAnet: true } : {}) };
 }
 
 /** What the panel shows for a book: the PDF zoom percent for a PDF, the font percent for an EPUB. Never the other one. */
@@ -384,8 +398,8 @@ export function pengesaPaSkedar(l: { lloji: string; skedari: string | null }): s
 export const GABIM_DEPOJA = 'Libri nuk u mor nga rafti. Provo përsëri.';
 
 /** The look message for the page: theme colours, EPUB font size, PDF zoom factor (from its own setting), selection colour, reduced motion. */
-export function krijoPamjen(c: { tema: TemaLeximit; madhesiaShkronjave: number; zmadhimiPdf: number }, paAnimacion: boolean): Extract<MesazhPerFaqen, { t: 'pamja' }> {
-  return { t: 'pamja', tema: c.tema, ngjyrat: ngjyratETemes(c.tema), shkronjat: rregulloShkronjat(c.madhesiaShkronjave), zmadhimi: faktoriZmadhimit(c.zmadhimiPdf), zgjedhja: NGJYRA.zgjedhje, paAnimacion };
+export function krijoPamjen(c: { tema: TemaLeximit; madhesiaShkronjave: number; zmadhimiPdf: number; pritAnet?: true }, paAnimacion: boolean): Extract<MesazhPerFaqen, { t: 'pamja' }> {
+  return { t: 'pamja', tema: c.tema, ngjyrat: ngjyratETemes(c.tema), shkronjat: rregulloShkronjat(c.madhesiaShkronjave), zmadhimi: faktoriZmadhimit(c.zmadhimiPdf), zgjedhja: NGJYRA.zgjedhje, paAnimacion, ...(c.pritAnet === true ? { pritAnet: true } : {}) };
 }
 
 /** Should the place the book opened at be saved once? Only when the store had no position for the book (so the shelf shows it as started and "Vazhdo" appears).
@@ -424,6 +438,14 @@ export function tekstiISkajit(drejt: 'para' | 'mbrapa'): string {
   return drejt === 'para' ? 'Je te fundi i librit.' : 'Je te fillimi i librit.';
 }
 export const GABIM_KAPJA = 'Fjalia nuk u kap. Provo përsëri.';
+/** A write that failed: the store's own sentence when it has one (a full phone says how much to free, rule 142), else ours. */
+export function mesazhiIShkrimit(e: unknown, baze: string): string {
+  return e instanceof GabimDepoje && e.mesazhi ? e.mesazhi : baze;
+}
+/** "Shiko pikën te figura" on the closing card (rule 129). */
+export function tekstiShikoPiken(ide: number): string {
+  return ide > 1 ? 'Shiko pikat te figura' : 'Shiko pikën te figura';
+}
 /** The closing card, when the time or the place could not be stored. */
 export const GABIM_LEXIMI = 'Leximi nuk u ruajt.';
 export const LEXIMI_U_RUAJT = 'Leximi u ruajt.';
@@ -628,7 +650,7 @@ export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | nul
     ? [`f. ${u.ngaFaqja}`, `f. ${u.deriFaqja ?? u.ngaFaqja}`]
     : [`${Math.round(kufizo01(nga) * 100)}%`, `${Math.round(kufizo01(deri) * 100)}%`];
   const rruga = prej === tek ? tek : `nga ${prej} në ${tek}`;
-  return { koha: `${Math.max(1, Math.floor(p.sekonda / 60))} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };
+  return { koha: p.sekonda < 60 ? 'nën 1 min' : `${Math.floor(p.sekonda / 60)} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };
 }
 
 /** Phase 8: whether a caught sentence vibrates. `null` = the preference was not read (yet) or failed: counts as on. */

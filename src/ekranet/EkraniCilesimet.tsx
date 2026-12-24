@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { HostInstance, LayoutChangeEvent, ScrollViewInstance } from 'react-native';
+import type { RegjistriIGabimeve } from '../kontrata/gabimet';
 import { VERSIONI_I_APLIKACIONIT, type KujtesaDitore } from '../kontrata/aplikacioni';
 import { merrMatjet, rreshtatEMatjeve } from '../kontrata/matjet';
 import { GabimDepoje, type Depo } from '../kontrata/depo';
@@ -8,14 +10,15 @@ import type { Kur } from '../kontrata/modeli';
 import { Butoni, Celesi, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Rresht, Seksion, Shpjegim, faqja, useFletaEVendit } from '../kontrata/pamja';
 import { POLITIKA } from '../kontrata/privatesia';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, SHTYPUR } from '../kontrata/tema';
-import { thuaj } from '../kontrata/zeri';
+import { KOHA_E_MBERRITJES_MS, perqendro, thuaj } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { FletaEPolitikes } from './FletaEPolitikes';
 import { Koka } from './Koka';
+import { ListaEGabimeve } from './ListaEGabimeve';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
   KUJTESA_GABIM, TITULLI_I_FIGURES, rreshtatEFigures,
-  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
+  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, kopjaPasRikthimit, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from './logjikaECilesimeve';
 import { perdorCilesimet, type PlanifikimiIKujteses } from './perdorCilesimet';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
@@ -45,6 +48,7 @@ function mesazhiNga(e: unknown, rezerva: string): string {
 }
 
 export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: PlanifikimiIKujteses;
+  /** The errors the app caught in itself (rule 139). */ gabimet: RegjistriIGabimeve; /** Opened by the line about a copy in Thesari: it starts at the copy, and back returns there. */ teKopja?: boolean;
   /** The frame line over the figure, for a phone test. */ diag: boolean; onDiag: (v: boolean) => void; onHapatEPare: () => void; onMbrapa: () => void }): JSX.Element {
   const { depo, kujtesa, onKujtesa, diag, onDiag, onHapatEPare, onMbrapa } = p;
   const [prova, setProva] = useState(diag);
@@ -139,11 +143,17 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       const vlera = await zgjidhKopjen();
       if (vlera === null) { if (gjalle.current) setKopja({ lloji: 'bosh' }); return; }
       const permbledhja = await depo.rikthe(vlera);
+      let eSkedarit: Kur | null = null; // the file is a copy too (rule 128)
+      try {
+        const [idete, prefs] = await Promise.all([depo.listoIdete(), depo.merrPreferencat()]);
+        eSkedarit = kopjaPasRikthimit(vlera, idete, prefs.kopjaEFundit, new Date());
+      } catch (e) { console.warn('data e kopjes pas rikthimit', e); }
       // Restored ideas, finished books and returns are old news: the figure takes the present as seen and plays nothing for them.
-      await depo.ndryshoPreferencat({ figura: null }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
+      await depo.ndryshoPreferencat({ figura: null, ...(eSkedarit === null ? {} : { kopjaEFundit: eSkedarit }) }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
       // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
       riplanifiko();
       if (!gjalle.current) return;
+      if (eSkedarit !== null) setKopjaEFundit(eSkedarit);
       setKopja({ lloji: 'rikthyer', permbledhja });
       thuaj(rreshtatERikthimit(permbledhja).join(' '));
     } catch (e) {
@@ -154,18 +164,35 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     }
   }, [depo, riplanifiko, hiqGabimin]);
 
+  // Opened for the copy (rule 128): the page starts there, once, and the screen reader stands on its first row.
+  const rrjedha = useRef<ScrollViewInstance>(null);
+  const rreshtiIKopjes = useRef<HostInstance>(null);
+  const [kopjaY, setKopjaY] = useState<number | null>(null);
+  const shkoi = useRef(false);
+  const vendosKopjen = (e: LayoutChangeEvent) => {
+    if (!p.teKopja || shkoi.current) return;
+    setKopjaY(e.nativeEvent.layout.y);
+  };
+  useEffect(() => {
+    if (kopjaY === null || shkoi.current) return undefined;
+    rrjedha.current?.scrollTo({ y: kopjaY, animated: false });
+    // Later than the header's own move to the title, or that one would take the reader back.
+    const t = setTimeout(() => { shkoi.current = true; rrjedha.current?.scrollTo({ y: kopjaY, animated: false }); perqendro(rreshtiIKopjes.current); }, KOHA_E_MBERRITJES_MS + 100);
+    return () => clearTimeout(t);
+  }, [kopjaY]);
+
   const g = c.gjendja;
   const shfaqja = shfaqjaEKujteses(c.leja);
 
   return (
     <View style={faqja.ekrani}>
       <View style={faqja.pjesaKryesore} importantForAccessibility={fleta ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta}>
-        <Koka titulli="Cilësimet" onMbrapa={onMbrapa} zene={rikthen} />
+        <Koka titulli="Cilësimet" onMbrapa={onMbrapa} zene={rikthen} mbrapaTe={p.teKopja ? 'Thesari' : undefined} />
         {c.gabimi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={c.gabimi} /></View>}
         {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapen cilësimet…" /></View>}
         {g.lloji === 'gabim' && <Gabimi tekst="Cilësimet nuk u hapën. Provo përsëri." onProvo={c.riprovo} neQender />}
         {g.lloji === 'gati' && (
-          <ScrollView contentContainerStyle={faqja.permbajtja} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={rrjedha} contentContainerStyle={faqja.permbajtja} keyboardShouldPersistTaps="handled">
             <Seksion titulli="Sa minuta lexim në ditë">
               <ChipetEQellimit qellimi={g.qellimi} zene={c.zene || rikthen} onZgjidh={c.zgjidhQellimin} />
             </Seksion>
@@ -188,6 +215,27 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
               {c.paKujtese && c.ndezur && shfaqja.mesazhi !== KUJTESA_GABIM && <Njoftimi tekst={KUJTESA_GABIM} lloji="qete" />}
             </Seksion>
 
+            <View onLayout={vendosKopjen}>
+              <Seksion titulli="Kopja rezervë">
+                <Grupi>
+                  <Rresht ref={rreshtiIKopjes} ikona="shkarko" titulli={kopja.lloji === 'ruan' ? 'Po përgatitet…' : 'Ruaj një kopje'} nentitulli={tekstiIKopjesSeFundit(kopjaEFundit === undefined ? g.prefs.kopjaEFundit : kopjaEFundit)} onPress={() => void ruaj()} caktivizuar={rikthen} zene={kopja.lloji === 'ruan'} />
+                  <Rresht ikona="ora" titulli={rikthen ? 'Po rikthehet…' : 'Rikthe nga një kopje'} etiketa="Rikthe nga një kopje" onPress={() => setKonfirmim(true)} caktivizuar={kopja.lloji === 'ruan'} zene={rikthen} />
+                </Grupi>
+                {kopja.lloji === 'pyet' && (
+                  <View style={s.pyetja}>
+                    <Text style={faqja.teksti}>{PYETJA_E_KOPJES}</Text>
+                    <Cifti>
+                      <Butoni tekst="Jo" etiketa="Jo, kopja nuk u ruajt" onPress={() => setKopja({ lloji: 'bosh' })} />
+                      <Butoni tekst="Po, u ruajt" etiketa="Po, kopja u ruajt" lloji="kryesor" onPress={() => void konfirmoRuajtjen(kopja.kur)} />
+                    </Cifti>
+                  </View>
+                )}
+                {kopja.lloji === 'rikthyer' && <Njoftimi tekst={rreshtatERikthimit(kopja.permbledhja).join('\n')} lloji="qete" />}
+                {kopja.lloji === 'gabim' && <Njoftimi tekst={kopja.mesazhi} />}
+                <Shpjegim>{SHPJEGIMI_I_KOPJES}</Shpjegim>
+              </Seksion>
+            </View>
+
             <Seksion titulli={TITULLI_I_FIGURES}>
               <Grupi>
                 {rreshtatEFigures(g.prefs).map((r) => (
@@ -200,25 +248,6 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                   />
                 ))}
               </Grupi>
-            </Seksion>
-
-            <Seksion titulli="Kopja rezervë">
-              <Grupi>
-                <Rresht ikona="shkarko" titulli={kopja.lloji === 'ruan' ? 'Po përgatitet…' : 'Ruaj një kopje'} nentitulli={tekstiIKopjesSeFundit(kopjaEFundit === undefined ? g.prefs.kopjaEFundit : kopjaEFundit)} onPress={() => void ruaj()} caktivizuar={rikthen} zene={kopja.lloji === 'ruan'} />
-                <Rresht ikona="ora" titulli={rikthen ? 'Po rikthehet…' : 'Rikthe nga një kopje'} etiketa="Rikthe nga një kopje" onPress={() => setKonfirmim(true)} caktivizuar={kopja.lloji === 'ruan'} zene={rikthen} />
-              </Grupi>
-              {kopja.lloji === 'pyet' && (
-                <View style={s.pyetja}>
-                  <Text style={faqja.teksti}>{PYETJA_E_KOPJES}</Text>
-                  <Cifti>
-                    <Butoni tekst="Jo" etiketa="Jo, kopja nuk u ruajt" onPress={() => setKopja({ lloji: 'bosh' })} />
-                    <Butoni tekst="Po, u ruajt" etiketa="Po, kopja u ruajt" lloji="kryesor" onPress={() => void konfirmoRuajtjen(kopja.kur)} />
-                  </Cifti>
-                </View>
-              )}
-              {kopja.lloji === 'rikthyer' && <Njoftimi tekst={rreshtatERikthimit(kopja.permbledhja).join('\n')} lloji="qete" />}
-              {kopja.lloji === 'gabim' && <Njoftimi tekst={kopja.mesazhi} />}
-              <Shpjegim>{SHPJEGIMI_I_KOPJES}</Shpjegim>
             </Seksion>
 
             <Seksion titulli="Rreth aplikacionit">
@@ -243,6 +272,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                   <Grupi>
                     <Rresht emriTeKontrolli titulli="Trego matjet mbi figurë" nentitulli="Një rresht i vogël me shpejtësinë e skenës, derisa ta mbyllësh aplikacionin." pas={<Celesi etiketa="Trego matjet mbi figurë" ndezur={diag} onNdrysho={onDiag} />} />
                   </Grupi>
+                  <ListaEGabimeve gabimet={p.gabimet} />
                 </>
               )}
             </View>

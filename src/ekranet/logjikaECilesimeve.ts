@@ -1,12 +1,8 @@
 // Pure logic of the settings screen and the first steps (phase 7): no React, no I/O. Tested in __tests__/ekranet-cilesimet.test.ts and ekranet-hapat.test.ts.
 import { oraSiTekst, type GjendjaEKujteses, type OraEKujteses, type Preferencat } from '../kontrata/aplikacioni';
-import { PIKA_PER_DIAMANTIN, PIKA_PER_KRISTALIN, PIKA_PER_NGJYREN, guriNgaPikat } from '../kontrata/boja';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
-import type { Vendi } from '../kontrata/mesazhet';
-import type { Kur } from '../kontrata/modeli';
-import { VENDET } from '../kontrata/ndihmese';
+import type { Id, Kur } from '../kontrata/modeli';
 import { dataShkurter } from './logjika';
-import { emriIVendit } from './logjikaEVendeve';
 
 /** "1 libër" / "3 libra". Albanian nouns differ only for one; the count is whole. */
 export function numriMeEmrin(n: number, njejes: string, shumes: string): string {
@@ -54,6 +50,16 @@ export function tekstiIKopjesSeFundit(kur: Kur | null): string {
   if (!kur) return 'Ende pa kopje';
   const d = dataShkurter(kur);
   return d === '' ? 'Ende pa kopje' : `Kopja e fundit: ${d}`;
+}
+
+/** The file that was just restored is itself a copy of what it brought: its date counts as the last copy, but only when every sentence on this phone
+ *  is in it or was caught after it (two phones joined into one have sentences that no copy holds), and never an older date than the stored one. */
+export function kopjaPasRikthimit(vlera: unknown, idete: readonly { ide: { id: Id; kapur: Kur } }[], eRuajtur: Kur | null, tani: Date): Kur | null {
+  const k = (typeof vlera === 'object' && vlera !== null ? vlera : {}) as { krijuar?: unknown; idete?: unknown };
+  const t = typeof k.krijuar === 'string' ? Date.parse(k.krijuar) : NaN;
+  if (!Number.isFinite(t) || t > tani.getTime() || Date.parse(eRuajtur ?? '') >= t) return null;
+  const neSkedar = new Set((Array.isArray(k.idete) ? k.idete : []).map((x: unknown) => (typeof x === 'object' && x !== null ? (x as { id?: unknown }).id : null)));
+  return idete.every(({ ide }) => neSkedar.has(ide.id) || Date.parse(ide.kapur) > t) ? new Date(t).toISOString() : null;
 }
 
 /** "Çdo ditë në 20:00. Kur e ke arritur qëllimin e ditës, s'të kujton." */
@@ -123,29 +129,5 @@ export function ndryshimiIFigures(fusha: FushaEFigures, v: boolean): Partial<Pre
   return fusha === 'tingulli' ? { tingulli: v } : { dridhjet: v };
 }
 
-const GURI_I_VENDIT: Record<Vendi, string> = { koka: 'safir', zemra: 'rubin', barku: 'topaz', duart: 'smerald' };
-
-/** Phase 8, "Guri yt" on Sot: what stands under the figure's water, and what the next stone needs, counted from the reader's own drops (rule 104).
- *  `pikat`: all of them, oldest first; null until the store has answered. */
-export function rreshtiIGurit(pikat: readonly Vendi[] | null): { titulli: string; pershkrimi: string } | null {
-  if (pikat === null) return null;
-  const n = pikat.length;
-  const guri = guriNgaPikat(pikat); // the scene shows the same one (rule 104)
-  const diamanti = `Diamanti vjen kur të katër vendet të jenë në ekuilibër${n < PIKA_PER_DIAMANTIN ? `, pas ${PIKA_PER_DIAMANTIN} pikave: edhe ${PIKA_PER_DIAMANTIN - n}` : ''}.`;
-  switch (guri.lloji) {
-    case 'pa':
-      return { titulli: 'Guri yt: ende ujë', pershkrimi: n === 0
-        ? `Çdo ide që kap dhe çdo veprim që kryen lë një pikë bojë. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të.`
-        : `Ke ${n} ${n === 1 ? 'pikë' : 'pika'} bojë, një për çdo ide dhe për çdo veprim të kryer. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të: edhe ${PIKA_PER_KRISTALIN - n}.` };
-    case 'kristal':
-      return { titulli: 'Guri yt: ujë dhe kristal', pershkrimi: n < PIKA_PER_NGJYREN
-        ? `Erdhi me pikën e ${PIKA_PER_KRISTALIN}-të. Pas ${PIKA_PER_NGJYREN} pikave guri merr ngjyrën e vendit që kryeson: edhe ${PIKA_PER_NGJYREN - n}.`
-        : `Asnjë vend nuk kryeson ende. Kur njëri merr kryet, guri merr ngjyrën e tij. ${diamanti}` };
-    case 'ngjyre': {
-      const sa = (v: Vendi) => pikat.filter((x) => x === v).length;
-      const iFundit = VENDET.map((v) => v.vendi).reduce((a, b) => (sa(b) < sa(a) ? b : a));
-      return { titulli: `Guri yt: ujë dhe ${GURI_I_VENDIT[guri.vendi]}`, pershkrimi: `${emriIVendit(guri.vendi)} ${guri.vendi === 'duart' ? 'kryesojnë' : 'kryeson'}. ${diamanti} Më pak bojë ka te ${emriIVendit(iFundit)}.` };
-    }
-    case 'diamant': return { titulli: 'Guri yt: ujë dhe diamant', pershkrimi: 'Të katër vendet arritën ekuilibrin.' };
-  }
-}
+/** "Guri yt" lives in its own file (logjikaEGurit.ts). */
+export { rreshtiIGurit } from './logjikaEGurit';

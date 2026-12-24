@@ -35,6 +35,14 @@ Përgatitur më 22 dhjetor 2026. Kërkesat u lexuan atë ditë te faqet e Apple,
 2. Krijohet aplikacioni te Play Console dhe plotësohen formularët më poshtë, bashkë me adresën e politikës. Ngarkimi i parë bëhet me dorë, ose me `eas submit` pasi të krijohet çelësi i shërbimit (çelësi nuk futet kurrë në depo).
 3. Llogaritë personale të reja: provë e mbyllur me të paktën 12 veta për 14 ditë rresht, para se të kërkohet publikimi.
 
+## Kur kalon nga versioni i provës te ai i dyqanit
+Versioni që shpërndan Google Play nënshkruhet me një çelës tjetër nga ndërtimi `preview` [S], ndaj telefoni nuk e instalon mbi të: duhet hequr i pari, dhe bashkë me të ikin të gjitha të dhënat. Para se ta heqësh:
+1. Te Cilësimet, "Ruaj një kopje", dhe ruaje skedarin jashtë telefonit (Drive, email).
+2. Hape skedarin nga vendi ku e ruajte, që të jesh i sigurt se është aty.
+3. Hiq versionin e provës, instalo atë të dyqanit, "Rikthe nga një kopje", pastaj te Biblioteka "Shkarko përsëri librat falas" dhe "Zgjidh skedarin" për të tjerët.
+
+E njëjta gjë vlen kur një ndërtim i ri nuk instalohet mbi të vjetrin.
+
 ## Përgjigjet e formularëve
 
 **Etiketa e privatësisë te Apple:** "Data Not Collected". Apple quan "mbledhje" dërgimin jashtë telefonit që zhvilluesi ose partnerët e tij ta mbajnë. Fjalët e kërkimit shkojnë drejt te Gutendex dhe Wikisource, vetëm kur njeriu kërkon, dhe zhvilluesi nuk i sheh. Është gjykim yni; përgjigja më e kujdesshme do të ishte "Search History, App Functionality, Not Linked".

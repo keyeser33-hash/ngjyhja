@@ -27,13 +27,13 @@ let mockVendet: any = {};
 jest.mock('../src/ekranet', () => {
   const bej = (emri: string) => (p: any) => { mockVendet[emri] = p; return null; };
   return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPlani: bej('plani'),
-    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null };
+    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null, ndajSkedarin: async () => undefined, ruajNjeKopje: async () => undefined };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
 jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}) }));
 jest.mock('../src/kujtesa', () => ({ krijoKujtesen: () => ({ gjendja: async () => 'ok' }), sinkronizoKujtesen: async () => 'ok' }));
 let mockDepo: any;
-jest.mock('../src/te-dhenat', () => ({ hapDepon: async () => mockDepo }));
+jest.mock('../src/te-dhenat', () => ({ hapDepon: async () => mockDepo, bazaPerRuajtje: async () => null, krijoRegjistrin: () => ({ shto: () => undefined, lista: async () => [], pastro: async () => undefined }) }));
 
 const ueb = Platform.OS === 'web' && typeof document !== 'undefined' ? describe : describe.skip; // react-dom draws it; the logic under the other presets has its own tests
 
@@ -95,6 +95,13 @@ ueb('the shell and the figure together', () => {
     expect(lloji('boja').map((m) => m.pikat)).toEqual([['koka'], ['koka', 'zemra']]);
     await kthehu(); await kalo(3000);
     expect(lloji('ngjarja')).toHaveLength(1);
+  });
+
+  test('the very first reading with many sentences: they are still told where they went, though the figure plays only the last ones', async () => {
+    const idete = Array.from({ length: 7 }, (_, k) => ide(`2026-12-22T08:2${k}:00.000Z`));
+    await ndiz(depo({ seancat: ['2026-12-22T08:30:00.000Z'], idete, pare: { ...PARE, ide: 0 } })); await gati(); await kalo(1200);
+    await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(100);
+    expect(mockThene).toContain('Fjalitë e tua u bënë pika te figura.');
   });
 
   test('the page starts again before it could show the event: the next page shows it', async () => {

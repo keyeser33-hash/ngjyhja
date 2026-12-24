@@ -12,7 +12,9 @@ export type Ana = 'sot' | 'thesari' | 'rruga' | 'biblioteka';
 
 export type Vendndodhja =
   | { ku: 'bota' }
-  | { ku: 'rruga' | 'biblioteka' }
+  | { ku: 'rruga' }
+  /** `shto`: opened by "Shto librin tim" of the first steps, so the phone's file list opens at once, once (rule 141). */
+  | { ku: 'biblioteka'; shto?: true }
   /** `nga`: opened from its row in Rruga, so back returns there; from the sky it returns to the figure. */
   | { ku: 'sot'; nga?: 'rruga' }
   /** `vendi`: opened from a place of the body, showing only the sentences that live there. `kerkimi`: what was being looked for, when the
@@ -23,9 +25,11 @@ export type Vendndodhja =
   /** Phase 6: the development plan (from Biblioteka), one field (from the plan), the reading history (from Sot). Back goes one step up. */
   | { ku: 'plani' }
   | { ku: 'fusha'; fusha: KodiFushes }
-  | { ku: 'historia'; nga?: 'rruga' }
-  /** Phase 7: settings, one of the five thoughts; back returns to the figure. */
-  | { ku: 'cilesimet' }
+  /** `nga: 'bota'`: opened from the rings of the figure (rule 140), so back returns to the figure. */
+  | { ku: 'historia'; nga?: 'rruga' | 'bota' }
+  /** Phase 7: settings, one of the five thoughts; back returns to the figure. `nga`: opened by the line about a copy in Thesari (rule 128): it
+   *  stands at the copy, and back returns to Thesari. */
+  | { ku: 'cilesimet'; nga?: 'thesari' }
   /** `te`: open at a caught idea instead of the saved place (phase 2, from Thesari). Not a reading step: it never overwrites the saved place. */
   | { ku: 'lexim'; liberId: Id; te?: VendiNeLiber };
 
@@ -36,8 +40,8 @@ export function njeHapMbrapa(v: Vendndodhja): Vendndodhja {
   switch (v.ku) {
     case 'rafti': case 'plani': return { ku: 'biblioteka' };
     case 'fusha': return { ku: 'plani' };
-    case 'historia': return v.nga ? { ku: 'sot', nga: v.nga } : { ku: 'sot' };
-    case 'sot': return v.nga ? { ku: v.nga } : { ku: 'bota' };
+    case 'historia': return v.nga === 'bota' ? { ku: 'bota' } : v.nga ? { ku: 'sot', nga: v.nga } : { ku: 'sot' };
+    case 'sot': case 'cilesimet': return v.nga ? { ku: v.nga } : { ku: 'bota' };
     default: return { ku: 'bota' };
   }
 }

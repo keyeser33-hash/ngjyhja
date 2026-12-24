@@ -1,6 +1,6 @@
 // Contract: phase 7, the backup file. Owner: orchestrator. A backup is one JSON file with every row the reader made. It holds no book
 // files (they are large and the user still has the originals, or can download a free book again) and no device preferences.
-import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
+import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanca } from './modeli';
 import type { Vazo } from './plani';
 
 export const LLOJI_I_KOPJES = 'ngjyhja-kopje';
@@ -18,6 +18,11 @@ export interface PlanNeKopje { plan: Plan; liberId: Id; krijuar: Kur; }
  *  too: downloaded again it gets a new id, and it is still the same book. Never a title. */
 export interface LiberIHequr { id: Id; mbaruar: Kur; burimi?: string; }
 
+/** 1.10.0. What a book that was taken off the shelf was called, kept only while a sentence or an action of it is still here (rule 126).
+ *  `gjurma`: SHA-256 of its file in lower-case hex, when it had one: the very same file added again is this same book, and so is the same free
+ *  book (`burimi`). Apart from `LiberIHequr`, which never holds a title. */
+export interface TitulliIHequr { id: Id; titulli: string; autori: string | null; lloji: LlojiLibrit; burimi?: string; gjurma?: string; }
+
 export interface KopjaRezerve {
   lloji: typeof LLOJI_I_KOPJES;
   versioni: number;
@@ -33,6 +38,9 @@ export interface KopjaRezerve {
   vazot: Vazo[];
   /** Since 1.7.0: finished books that are no longer on the shelf, for their rings (rule 114). Missing in an older file; an older app passes over it. */
   tehequrit?: LiberIHequr[];
+  /** Since 1.10.0: the names of the books that are no longer on the shelf and still have sentences or actions here. Missing in an older file; an
+   *  older app passes over it. */
+  titujtEHequr?: TitulliIHequr[];
 }
 
 /** What a restore added. Restoring only adds what is missing: it never changes or removes a row that is already on the phone.

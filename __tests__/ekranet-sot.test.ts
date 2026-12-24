@@ -1,7 +1,7 @@
 import type { Seanca } from '../src/kontrata/modeli';
 import type { RikujtimetESotme } from '../src/kontrata/depo';
 import {
-  BOSH_PA_IDE, BOSH_TE_MESUARA, DITE_PARA_JAVES, diteRresht, henaEJaves, ideaESotme, lartesiaEShtylles, mbrapaNeQellim, minutatESotme, ngaPerSeancat,
+  BOSH_PA_IDE, BOSH_TE_MESUARA, DITE_PARA_JAVES, diteRresht, henaEJaves, lartesiaEShtylles, mbrapaNeQellim, minutatESotme, ngaPerSeancat,
   pasRikujtimitLista, pjesaEQellimit, shtyllatEJaves, tekstiBoshIIdeve, tekstiDiteveRresht, tekstiQellimit, vendiPerRikujtim,
 } from '../src/ekranet/logjika';
 
@@ -87,13 +87,6 @@ describe('Sot: the week', () => {
 });
 
 describe('Sot: the idea of the day', () => {
-  test('first due idea, with the count only when several', () => {
-    expect(ideaESotme({ sot: [], tjetra: null, kaIde: false })).toBeNull();
-    expect(ideaESotme({ sot: [ide('a')], tjetra: null, kaIde: true })?.numri).toBeNull();
-    const r = ideaESotme({ sot: [ide('a'), ide('b'), ide('c')], tjetra: null, kaIde: true });
-    expect(r?.ide.ide.id).toBe('a');
-    expect(r?.numri).toBe('1 nga 3');
-  });
   test('empty texts', () => {
     expect(tekstiBoshIIdeve({ sot: [], tjetra: null, kaIde: false })).toBe(BOSH_PA_IDE);
     expect(tekstiBoshIIdeve({ sot: [], tjetra: null, kaIde: true })).toBe(BOSH_TE_MESUARA); // every idea learnt: not the first-idea invitation

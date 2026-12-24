@@ -142,6 +142,18 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
         await Promise.all([depo.fshiLiber(b), depo.fshiLiber(b)]);
         expect(await mbaruar()).toEqual([NJE, DY]);
         expect((await depo.listoLibrat())).toEqual([]);
+        expect((await depo.merrGjurmetELeximit()).mbaruarTeHequr).toEqual([{ id: b, kur: NJE }, { id: a, kur: DY }]);
+      });
+      test('mbaruarTeHequr: the finished books that only the kept list knows, not one that the plan still says was read', async () => {
+        const a = await libri(DY), b = await libri(NJE);
+        const v = await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', titulli: 'T', autori: null, liberId: a });
+        expect(await depo.merrGjurmetELeximit()).not.toHaveProperty('mbaruarTeHequr');
+        await depo.fshiLiber(a);
+        expect(await depo.merrGjurmetELeximit()).not.toHaveProperty('mbaruarTeHequr');
+        await depo.fshiLiber(b);
+        expect(await depo.merrGjurmetELeximit()).toMatchObject({ mbaruar: [NJE, DY], mbaruarTeHequr: [{ id: b, kur: NJE }] });
+        await depo.fshiVazo(v.id);
+        expect(await depo.merrGjurmetELeximit()).toMatchObject({ mbaruar: [NJE, DY], mbaruarTeHequr: [{ id: b, kur: NJE }, { id: a, kur: DY }] });
       });
       test('a backup carries it, without its title, and restoring twice or bringing the book back counts it once', async () => {
         const a = await libri(NJE), para = await depo.eksporto(DY);
@@ -177,7 +189,7 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
         await depo.shenoTeLexuar(a.id, NJE);
         await depo.fshiLiber(a.id);
         const b = await falas();
-        expect([b.id === a.id, await mbaruar()]).toEqual([false, [NJE]]); // not read again yet: the first reading is still true
+        expect([b.id === a.id, await mbaruar()]).toEqual([true, [NJE]]); // the same id, though it left no sentence; not read again yet: the first reading is still true
         await depo.shenoTeLexuar(b.id, DY);
         expect(await mbaruar()).toEqual([DY]);
         const tjeter = await n.hap();

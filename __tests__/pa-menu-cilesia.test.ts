@@ -1,32 +1,12 @@
 // The quality check of the app without a menu (1.5.1): sentences that must agree, and the small rules behind what a page says or does when
 // something is missing.
 import { RINISJA_PAS_RENIES_MS, rinisetVete } from '../src/bota/logjika';
-import { ideaESotme, njoftimiPasRikujtimit } from '../src/ekranet/logjika';
 import { TITULLI_I_LISTES, TITUJT_E_HAPAVE, njoftimIHapit, titulliIHapit } from '../src/ekranet/logjikaEHapave';
-import type { IdePerRikujtim, RikujtimetESotme } from '../src/kontrata/depo';
 import {
   AFATI_NJOFTIMIT_ME_ZE_MS, AFATI_NJOFTIMIT_MS, GABIM_EPUB_I_PAVLEFSHEM, GABIM_LIBER_LETRE, GABIM_PA_SKEDAR, GABIM_PERGJITHSHEM, mundetProvohet, parsoMesazhin, tekstiISkajit,
   cilesimetEHapjes, cilesimetPasNdryshimit, nisTani,
 } from '../src/lexuesi/logjika';
 import { kufizoCilesimet, pareCilesimet } from '../src/te-dhenat/logjika';
-
-const idePerSot = (id: string, teksti: string): IdePerRikujtim => ({
-  ide: { id, liberId: 'l', vendi: 'koka', teksti, shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: 'Meditime',
-  rikujtim: { ideId: id, hapi: 0, radhaTjeter: '2026-12-02T10:00:00.000Z' },
-});
-
-describe('pas «E mbaj mend» dëgjohet fjalia tjetër', () => {
-  test('another sentence waits: which one it is, then its words', () => {
-    const r: RikujtimetESotme = { sot: [idePerSot('a', 'Qetësia është zgjedhje.'), idePerSot('b', 'Bëj një gjë sot.')], tjetra: null, kaIde: true };
-    const t = njoftimiPasRikujtimit(r);
-    expect(t).toMatch(/^Ideja tjetër/);
-    expect(t).toContain(ideaESotme(r)!.numri!);
-    expect(t).toMatch(/Qetësia është zgjedhje\.$/);
-  });
-  test('none left: the sentence of the empty page', () => {
-    expect(njoftimiPasRikujtimit({ sot: [], tjetra: '2026-12-24T10:00:00.000Z', kaIde: true })).toMatch(/Asnjë ide për sot/);
-  });
-});
 
 describe('hapat e parë ku ekrani i parë është listë', () => {
   test('step 2 does not teach a gesture there; the other steps are the same', () => {

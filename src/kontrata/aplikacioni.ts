@@ -2,9 +2,10 @@
 // the first-steps flag and the daily reminder.
 import type { Kur } from './modeli';
 import type { FiguraEPare } from './figura';
+import type { Porcioni } from './porcioni';
 
 /** Must equal `version` in app.json and package.json (a test checks it). Shown under Cilësimet → Rreth. */
-export const VERSIONI_I_APLIKACIONIT = '1.9.0';
+export const VERSIONI_I_APLIKACIONIT = '1.10.0';
 
 /** A local time of day on the phone. `ora` 0..23, `minuta` 0..59. */
 export interface OraEKujteses { ora: number; minuta: number; }
@@ -18,7 +19,8 @@ export const HAPI_I_ORES_MINUTA = 15;
  *  and when the figure celebrates a finished book (on); `figura`: what the figure last showed, null = never (figura.ts).
  *  1.8.0: `kapjaUMesua`: when the first sentence was caught, or the advice about it closed (rule 119); absent = the reader still shows it.
  *  1.9.0: `hapatPresin`: the first steps belong to this reader and were not seen yet (a book from another app may stand before them, rule 123).
- *  Without it a shelf with books means an older build, whose reader needs no first steps. */
+ *  Without it a shelf with books means an older build, whose reader needs no first steps.
+ *  1.10.0: `kopjaMeVone`: when the line in Thesari about a copy was closed (rule 128); `porcioni`: today's portion of the review (rule 134). */
 export interface Preferencat {
   kujtesa: { ndezur: boolean; ora: OraEKujteses };
   hapatEPare: Kur | null;
@@ -28,6 +30,8 @@ export interface Preferencat {
   figura: FiguraEPare | null;
   kapjaUMesua?: Kur;
   hapatPresin?: true;
+  kopjaMeVone?: Kur;
+  porcioni?: Porcioni;
 }
 export const PREFERENCAT_BAZE: Preferencat = {
   kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null,

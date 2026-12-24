@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, lidhja: null, kapitujt: null, prekjaKoha: 0, synimiTani: null, nrPermases: 0 };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, ofruar: null, plote: null, nrZgjedhjes: 0, tekstet: {}, pdfTekst: null, pritAnet: false, pritVizatuar: false, kutite: {}, faktori: null, fillimiAnash: 0, faqjaVizatuar: 0, lidhja: null, kapitujt: null, prekjaKoha: 0, synimiTani: null, nrPermases: 0, mbajtur: {} };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -47,6 +47,7 @@
       if (!r || typeof r.getBoundingClientRect !== 'function') return null;
       var b = r.getBoundingClientRect();
       if (!b || !(b.width > 0 || b.height > 0)) return null;
+      b = pjesaNeEkran(w, r, b);
       var dx = 0, dy = 0;
       if (w !== window) {
         var fe = w.frameElement;
@@ -57,17 +58,158 @@
       return isFinite(k.x) && isFinite(k.y) && isFinite(k.w) && isFinite(k.h) ? k : null;
     } catch (e) { return null; }
   }
-  function dergoZgjedhjen(teksti, faqja, cfi, w) {
+  // A sentence that runs into the next page of an EPUB chapter has a box as wide as both: the box is then of what is on the screen.
+  function pjesaNeEkran(w, r, b) {
+    try {
+      if (w === window || !w.frameElement || typeof r.getClientRects !== 'function') return b;
+      var dx = w.frameElement.getBoundingClientRect().left, gj = window.innerWidth;
+      if (b.left + dx >= -1 && b.right + dx <= gj + 1) return b;
+      var ne = [].filter.call(r.getClientRects(), function (c) { var x = c.left + dx + c.width / 2; return x >= 0 && x <= gj; });
+      if (!ne.length) return b;
+      var l = Math.min.apply(null, ne.map(function (c) { return c.left; })), t = Math.min.apply(null, ne.map(function (c) { return c.top; }));
+      var d = Math.max.apply(null, ne.map(function (c) { return c.right; })), f = Math.max.apply(null, ne.map(function (c) { return c.bottom; }));
+      return { left: l, top: t, width: d - l, height: f - t };
+    } catch (e) { return b; }
+  }
+  function dergoZgjedhjen(teksti, faqja, cfi, w, shtese) {
     var m = { t: 'zgjedhja', teksti: teksti, faqja: faqja, cfi: cfi };
+    if (shtese && shtese.fjalia) m.fjalia = true;
+    if (shtese && shtese.vazhdon) m.vazhdon = shtese.vazhdon;
     var k = kutiaEZgjedhjes(w);
     if (k) m.kuti = k;
     gjendja.zgjedhjeDerguar = true;
     dergo(m);
   }
   function zgjedhjaPdf() {
-    var s = String(window.getSelection() || '').trim();
-    if (s.length > 0) dergoZgjedhjen(s, gjendja.faqja, null, window);
-    else if (gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
+    var s = String(window.getSelection() || '').trim(), nr = ++gjendja.nrZgjedhjes;
+    if (s.length === 0) {
+      gjendja.ofruar = null; gjendja.plote = null;
+      if (gjendja.zgjedhjeDerguar) { gjendja.zgjedhjeDerguar = false; dergo({ t: 'zgjedhja_hiqet' }); }
+      return;
+    }
+    if (ePlota(s, window)) return;
+    gjendja.plote = null;
+    if (gjendja.ofruar && gjendja.ofruar.selekt !== s) gjendja.ofruar = null; // the same selection scrolled keeps its offer meanwhile
+    var faqja = gjendja.faqja;
+    analizoPdf().catch(function (e) { shenim(e); return null; }).then(function (a) {
+      if (nr !== gjendja.nrZgjedhjes || faqja !== gjendja.faqja) return; // another selection or page since
+      gjendja.ofruar = a ? { selekt: s, w: window, range: a.range, teksti: a.teksti, faqja: a.faqja, cfi: null, vazhdon: a.vazhdon } : null;
+      dergoZgjedhjen(s, faqja, null, window, a ? { fjalia: true, vazhdon: a.vazhdon } : null);
+    });
+  }
+  // ---- "Gjithë fjalinë" (rule 132). `ofruar`: the sentence around the last selection that was shorter than it. `plote`: after the app asked
+  // for it, so that the same selection is reported with the whole text (which may include words of the page beside, or leave out a note's mark).
+  function ePlota(selekt, w) {
+    var p = gjendja.plote;
+    if (!p || p.selekt !== selekt || p.w !== w) return false;
+    dergoZgjedhjen(p.teksti, p.faqja, p.cfi, w, { vazhdon: p.vazhdon });
+    return true;
+  }
+  function gjitheFjalia() {
+    var o = gjendja.ofruar;
+    if (!o) return;
+    gjendja.ofruar = null;
+    var w = o.w, sel = w.getSelection();
+    var kuti = null; try { kuti = epubEl.querySelector('.epub-container'); } catch (e) { kuti = null; }
+    var vendi = kuti ? kuti.scrollLeft : 0;
+    sel.removeAllRanges(); sel.addRange(o.range);
+    if (kuti) kuti.scrollLeft = vendi; // the page on screen stays where it is
+    var cfi = o.contents ? o.contents.cfiFromRange(o.range) : o.cfi;
+    gjendja.nrZgjedhjes++;
+    gjendja.plote = { selekt: String(sel).trim(), w: w, teksti: o.teksti, faqja: o.faqja, cfi: cfi, vazhdon: o.vazhdon };
+    ePlota(gjendja.plote.selekt, w);
+  }
+  function tekstiIFaqes(n) {
+    if (n < 1 || n > gjendja.gjithsej) return Promise.resolve(null);
+    if (!gjendja.tekstet[n]) {
+      gjendja.tekstet[n] = gjendja.pdf.getPage(n).then(function (f) { return f.getTextContent(); }).then(function (t) {
+        return (t.items || []).filter(function (x) { return x.str !== undefined; });
+      });
+      gjendja.tekstet[n].catch(function () { delete gjendja.tekstet[n]; });
+    }
+    return gjendja.tekstet[n];
+  }
+  async function analizoPdf() {
+    var F = window.ngjFjalia, sel = window.getSelection(), n = gjendja.faqja, divs = gjendja.pdfTekst && gjendja.pdfTekst.n === n ? gjendja.pdfTekst.divs : null;
+    if (!F || !divs || !sel || sel.rangeCount < 1) return null;
+    var range = sel.getRangeAt(0).cloneRange();
+    var faqet = await Promise.all([n - 1, n, n + 1].map(function (k) { return tekstiIFaqes(k).catch(function () { return null; }); }));
+    var ketu = faqet[1];
+    if (!ketu || ketu.length !== divs.length) return null; // the layer and the text do not match: leave the selection as it is
+    var rr = faqet.map(function (x) { return x ? F.rreshtat(x) : null; });
+    function blloqe(i) { return rr[i] ? F.blloqet(F.trupi(rr[i], rr.filter(function (x, j) { return j !== i && x; }))) : null; }
+    var zgjedhur = function (i) {
+      var t = divs[i] && divs[i].firstChild;
+      if (!t || !range.intersectsNode(t)) return null;
+      return [t === range.startContainer ? range.startOffset : 0, t === range.endContainer ? range.endOffset : t.length];
+    };
+    var a = F.fjaliaPdf(blloqe(1), zgjedhur, blloqe(0), blloqe(2));
+    if (!a || !a.shkurter) return null;
+    var nga = divs[a.nga[0]] && divs[a.nga[0]].firstChild, te = divs[a.te[0]] && divs[a.te[0]].firstChild;
+    if (!nga || !te) return null;
+    var r = document.createRange(); r.setStart(nga, a.nga[1]); r.setEnd(te, a.te[1]);
+    // begun on the page before: the idea belongs to that page
+    return { range: r, teksti: a.teksti, vazhdon: a.vazhdon, faqja: a.vazhdon === 'para' || a.vazhdon === 'dyja' ? n - 1 : n };
+  }
+  // EPUB: the paragraph around the selection, as one string with each character's node. Notes' marks are left out; <br> is a space.
+  var BLLOK = /^(p|li|h[1-6]|blockquote|div|td|th|dd|dt|pre|figcaption|caption|section|article|body|aside|header|footer|table|tr|ul|ol|dl|figure|nav)$/i;
+  function eshteShenjeShenimi(e) {
+    var lloji = (e.getAttribute('epub:type') || '') + ' ' + (e.getAttribute('role') || '');
+    if (/noteref|pagebreak/.test(lloji)) return true;
+    var emri = e.localName;
+    if (!((emri === 'sup' || (emri === 'a' && e.querySelector('sup'))) && /^[\s[({]*(\d{1,4}|[*†‡§]+)[\s\])}]*$/.test(e.textContent || ''))) return false;
+    // a number that is no link and follows a unit or a variable is part of the text (m², x²)
+    return emri === 'a' || !!e.querySelector('a') || (e.parentNode && e.parentNode.localName === 'a') || window.ngjFjalia.pasFjale((e.previousSibling && e.previousSibling.textContent) || '');
+  }
+  function bllokuI(nyja) {
+    var e = nyja.nodeType === 1 ? nyja : nyja.parentNode;
+    while (e && e.parentNode && e.parentNode.nodeType === 1 && !BLLOK.test(e.localName)) e = e.parentNode;
+    return e;
+  }
+  function analizoEpub(contents, range) {
+    var F = window.ngjFjalia;
+    if (!F) return null;
+    var doc = contents.document, bl = bllokuI(range.startContainer);
+    if (!bl || bllokuI(range.endContainer) !== bl) return null;
+    var s = '', ku = [], mbaroi = false, a = -1, b = -1;
+    function prish() { if (a >= 0) mbaroi = true; else { s = ''; ku = []; } } // another paragraph inside this one
+    (function ec(e) {
+      for (var n = e.firstChild; n && !mbaroi; n = n.nextSibling) {
+        if (n.nodeType === 3) {
+          var zg = range.intersectsNode(n), o0 = n === range.startContainer ? range.startOffset : 0, o1 = n === range.endContainer ? range.endOffset : n.data.length;
+          for (var o = 0; o < n.data.length; o++) {
+            var c = n.data.charAt(o);
+            s += /\s/.test(c) ? ' ' : c; ku.push([n, o]);
+            if (zg && o >= o0 && o < o1 && /\S/.test(c)) { if (a < 0) a = s.length - 1; b = s.length; }
+          }
+        } else if (n.nodeType === 1) {
+          var emri = n.localName;
+          if (emri === 'br') { if (n.previousSibling && n.previousSibling.localName === 'br') prish(); else { s += ' '; ku.push(null); } }
+          else if (/^(script|style|rt|rp)$/.test(emri) || eshteShenjeShenimi(n)) continue;
+          else if (BLLOK.test(emri)) { prish(); if (!mbaroi) { ec(n); prish(); } }
+          else ec(n);
+        }
+      }
+    })(bl);
+    if (a < 0) return null;
+    var f = F.fjalia(s, a, b);
+    if (!f || !f.shkurter) return null;
+    var teksti = F.paster(s.slice(f.nga, f.te));
+    if (teksti.length > F.MAKS) return null;
+    var i0 = f.nga; while (i0 < f.te && !ku[i0]) i0++;
+    var i1 = f.te - 1; while (i1 > i0 && !ku[i1]) i1--;
+    var r = doc.createRange(); r.setStart(ku[i0][0], ku[i0][1]); r.setEnd(ku[i1][0], ku[i1][1] + 1);
+    return { range: r, teksti: teksti };
+  }
+  function zgjedhjaEpub(cfiRange, contents) {
+    var w = contents.window, sel = w.getSelection(), s = String(sel || '').trim();
+    if (s.length === 0) return;
+    if (ePlota(s, w)) return;
+    gjendja.plote = null; gjendja.ofruar = null;
+    var a = null;
+    try { if (sel.rangeCount > 0) a = analizoEpub(contents, sel.getRangeAt(0)); } catch (e) { shenim(e); }
+    if (a) gjendja.ofruar = { selekt: s, w: w, contents: contents, range: a.range, teksti: a.teksti, faqja: null, cfi: cfiRange };
+    dergoZgjedhjen(s, null, cfiRange, w, a ? { fjalia: true } : null);
   }
   var kohaZgjedhjes = null;
   document.addEventListener('selectionchange', function () {
@@ -102,7 +244,7 @@
   }
   // clear the selection everywhere; the page does not echo it back as 'zgjedhja_hiqet' (the app already knows)
   function pastroZgjedhjen() {
-    gjendja.zgjedhjeDerguar = false;
+    gjendja.zgjedhjeDerguar = false; gjendja.ofruar = null; gjendja.plote = null; gjendja.nrZgjedhjes++;
     try { var s = window.getSelection(); if (s) s.removeAllRanges(); } catch (e) { /* nothing to clear */ }
     try {
       var cs = gjendja.rendition && gjendja.rendition.getContents ? [].concat(gjendja.rendition.getContents()) : [];
@@ -140,9 +282,10 @@
     if (m.zgjedhja) r.setProperty('--zgjedhja', m.zgjedhja);
     document.body.classList.toggle('erret', m.tema === 'erret');
     document.body.classList.toggle('paanim', !!m.paAnimacion);
+    gjendja.pritAnet = m.pritAnet === true;
     pdfEl.classList.toggle('zmadhuar', zmadhimi() > 1.001);
     if (gjendja.lloji === 'epub' && gjendja.rendition) pamjaEpub(true);
-    else if (gjendja.lloji === 'pdf' && gjendja.pdf && Math.abs(zmadhimi() - gjendja.zmadhimiVizatuar) > 0.001) vizato(gjendja.faqja).catch(shenim);
+    else if (gjendja.lloji === 'pdf' && gjendja.pdf && (Math.abs(zmadhimi() - gjendja.zmadhimiVizatuar) > 0.001 || gjendja.pritAnet !== gjendja.pritVizatuar)) vizato(gjendja.faqja).catch(shenim);
   }
   // Literata (embedded as data: URLs by ndertimi.mjs) must reach each content document epub.js renders in its iframe: no network.
   function futShkronjat(contents) {
@@ -191,16 +334,16 @@
     if (!m || !rend) return;
     // epub.js adds a theme's style sheet to a book frame once and never refreshes it, and a later sheet wins over an earlier one:
     // a fresh name for every change is what makes switching back to an earlier theme work.
-    var n = m.ngjyrat || {}, emri = 't-' + m.tema + '-' + (++gjendja.nrTemes);
+    var n = m.ngjyrat || {}, emri = 't-' + m.tema + '-' + (++gjendja.nrTemes), madh = Math.round(m.shkronjat) + '%';
     var rregulla = {
-      'html': { background: n.fonu + ' !important', 'touch-action': 'pan-y' },
+      // the size chosen here, for the page and as a measure for the book's own sizes (stilet.js)
+      'html': { background: n.fonu + ' !important', 'touch-action': 'pan-y', '--ngj-madh': madh, '--ngj-baza': parseInt(madh, 10) / 100 + 'rem' },
       'body': { 'touch-action': 'pan-y', background: n.fonu + ' !important', color: n.teksti + ' !important', 'font-family': 'Literata, Georgia, serif', 'line-height': '1.5', padding: '0 4px' },
       'p, div, span, li, h1, h2, h3, h4, h5, h6, blockquote, em, strong': { color: n.teksti + ' !important' },
       'a': { color: n.teksti + ' !important' },
       '::selection': { background: m.zgjedhja || 'Highlight' }
     };
     epubEl.style.background = n.fonu || '';
-    var madh = Math.round(m.shkronjat) + '%';
     var cfi = null;
     if (ruajVendin) {
       cfi = fillimiFaqes(rend.currentLocation());
@@ -278,12 +421,53 @@
   });
 
   // ---- PDF
+  // pdf.js keeps the pictures of every page it has drawn, unpacked, until it is told: a scanned page is about 35 MB. Only the page on the screen
+  // and the next one, measured ahead, are kept. A page still being drawn is let go when that ends (pdf.js waits by itself).
+  function leshoFaqet() {
+    Object.keys(gjendja.mbajtur).forEach(function (k) {
+      if (Number(k) === gjendja.faqja || Number(k) === gjendja.faqja + 1) return;
+      gjendja.mbajtur[k].cleanup(); delete gjendja.mbajtur[k];
+    });
+  }
+  // What is printed on a page, from a render about 200 pixels wide; measured once. null: nothing printed, or it could not be measured.
+  function kutiaEFaqes(n) {
+    if (!gjendja.kutite[n]) {
+      gjendja.kutite[n] = gjendja.pdf.getPage(n).then(async function (faqe) {
+        gjendja.mbajtur[n] = faqe;
+        var vp = faqe.getViewport({ scale: 200 / faqe.getViewport({ scale: 1 }).width });
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.floor(vp.width)); c.height = Math.max(1, Math.floor(vp.height));
+        var g = c.getContext('2d', { willReadFrequently: true });
+        await faqe.render({ canvasContext: g, viewport: vp }).promise;
+        var k = window.ngjAnet.kutia(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+        c.width = c.height = 1; // the memory back at once
+        leshoFaqet();
+        return k;
+      }).catch(function (e) { shenim(e); return { x0: 0, y0: 0, x1: 1, y1: 1 }; });
+    }
+    return gjendja.kutite[n];
+  }
+  // How much page `n` grows with the margins cut: the book's one factor, less where this page's print is wider.
+  async function preraja(n) {
+    var A = window.ngjAnet;
+    if (!gjendja.pritAnet || !A) return { f: 1, k: null };
+    if (!gjendja.faktori) {
+      gjendja.faktori = (async function () {
+        var l = A.mostrat(n, gjendja.gjithsej), kutite = [];
+        for (var i = 0; i < l.length; i++) kutite.push(await kutiaEFaqes(l[i])); // one at a time: a scan is heavy
+        return A.eLibrit(kutite);
+      })();
+    }
+    var f = await gjendja.faktori, k = await kutiaEFaqes(n);
+    return { f: k ? Math.min(f, A.eFaqes(k)) : f, k: k };
+  }
   async function vizato(n) {
     var id = ++gjendja.vizatimi;
     var faqe = await gjendja.pdf.getPage(n);
     var baza = faqe.getViewport({ scale: 1 });
-    var zm = zmadhimi();
-    var gjeresia = Math.max(200, pdfEl.clientWidth - 16) * zm;
+    var zm = zmadhimi(), prit = gjendja.pritAnet;
+    var pr = await preraja(n);
+    var gjeresia = Math.max(200, pdfEl.clientWidth - 16) * zm * pr.f;
     var shkalla = gjeresia / baza.width;
     var vp = faqe.getViewport({ scale: shkalla });
     var dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -298,15 +482,26 @@
     canvas.style.width = Math.floor(vp.width) + 'px'; canvas.style.height = Math.floor(vp.height) + 'px';
     var tekst = document.createElement('div'); tekst.className = 'textLayer';
     kuti.appendChild(canvas); kuti.appendChild(tekst);
+    gjendja.mbajtur[n] = faqe;
     await faqe.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
     var tl = new pdfjsLib.TextLayer({ textContentSource: faqe.streamTextContent(), container: tekst, viewport: vp });
     // the layer is laid out as the page was written and then turned with it: its own size, not the size of the turned picture
     tekst.style.width = vp.rawDims.pageWidth * vp.scale * (vp.userUnit || 1) + 'px'; tekst.style.height = vp.rawDims.pageHeight * vp.scale * (vp.userUnit || 1) + 'px';
     await tl.render();
-    if (id !== gjendja.vizatimi) return false; // a newer page was requested meanwhile
-    gjendja.zmadhimiVizatuar = zm;
+    if (id !== gjendja.vizatimi) { leshoFaqet(); return false; } // a newer page was requested meanwhile
+    gjendja.zmadhimiVizatuar = zm; gjendja.pritVizatuar = prit;
+    // The next page starts at its top; sideways it stays where the reader had it, counted from where its print starts.
+    var anash = pdfEl.scrollLeft - gjendja.fillimiAnash;
+    if (!gjendja.faqjaVizatuar || zm <= 1.001) anash = 0;
     pdfEl.replaceChildren(kuti);
-    pdfEl.scrollTop = 0; pdfEl.scrollLeft = 0;
+    gjendja.fillimiAnash = prit && window.ngjAnet ? window.ngjAnet.fillimi(pr.k, gjeresia, pdfEl.clientWidth) : 0;
+    pdfEl.scrollTop = 0; pdfEl.scrollLeft = Math.max(0, gjendja.fillimiAnash + anash);
+    gjendja.faqjaVizatuar = n;
+    gjendja.pdfTekst = { n: n, divs: tl.textDivs || null };
+    gjendja.ofruar = null; gjendja.plote = null; gjendja.nrZgjedhjes++; // the text under a selection is gone
+    leshoFaqet();
+    // measured ahead, so turning stays quick; after this page is on the screen, because unpacking a scan holds everything up for a while
+    if (prit && n < gjendja.gjithsej) pasKuadrit().then(function () { if (gjendja.faqja === n) kutiaEFaqes(n + 1); });
     return true;
   }
   // ---- jumps (rule 117). The app keeps the place the reader left until they are really reading somewhere else, so the report of a landing
@@ -427,6 +622,16 @@
     // scripts still never run: the page's Content-Security-Policy, which the frame inherits, allows only the page's own scripts by their
     // hash (ndertimi.mjs), and they are taken out of every chapter as well.
     libri.spine.hooks.content.register(function (kapitulli) { [].slice.call(kapitulli.querySelectorAll('script')).forEach(function (s) { s.parentNode.removeChild(s); }); });
+    // the book's own look, cleaned (stilet.js, rule 130), before the chapter is laid out; a failure leaves the chapter plain
+    var fletet = {};
+    var lexoNgaArkivi = function (ku) { return libri.archive && libri.archive.getText(ku); };
+    libri.spine.hooks.content.register(function (kapitulli, seksioni) {
+      if (!window.ngjStilet) return undefined;
+      try {
+        var d = kapitulli.ownerDocument || kapitulli;
+        return window.ngjStilet.pastroKapitullin(document, d, (seksioni && seksioni.url) || '/', lexoNgaArkivi, fletet).catch(shenim);
+      } catch (e) { shenim(e); return undefined; }
+    });
     var rend = libri.renderTo('epub', { width: '100%', height: '100%', flow: 'paginated', spread: 'none', allowScriptedContent: true });
     gjendja.rendition = rend;
     pamjaEpub(false);
@@ -455,10 +660,7 @@
       if (gjendja.levizi) gjendja.pritFillestar = false;
       raportoEpub(loc, !gjendja.levizi);
     });
-    rend.on('selected', function (cfiRange, contents) {
-      var s = String(contents.window.getSelection() || '').trim();
-      if (s.length > 0) dergoZgjedhjen(s, null, cfiRange, contents.window);
-    });
+    rend.on('selected', zgjedhjaEpub);
     // The reading area can change its height under an open book (a taller header, the first advice closed, the keyboard): no page was turned,
     // so the same place is shown again, or the target of a jump still on its way.
     window.addEventListener('resize', function () {
@@ -471,6 +673,8 @@
       Promise.resolve(rend.display(cfi)).then(function () { if (nr === gjendja.nrLevizjes && nrP === gjendja.nrPermases) return mbajVendin(cfi); }).catch(shenim);
     });
     try { await Promise.race([libri.ready, deshtoi]); clearTimeout(kohaGuard); } catch (e) { try { libri.destroy(); } catch (e2) { /* nothing to free */ } throw e; }
+    // Only now: opening the book, epub.js registers a hook of its own here (the addresses of the pictures), and it writes over what came before it.
+    if (window.ngjStilet) libri.spine.hooks.serialize.register(function (_, seksioni) { seksioni.output = window.ngjStilet.siHtml(seksioni.output); });
     ecuria();
     var kthyeNeFillim = false;
     if (nga && nga.cfi) {
@@ -604,6 +808,8 @@
         (m.lloji === 'epub' ? hapEpub(bytes, m.nga) : hapPdf(bytes, m.nga)).catch(gabim); // before 'gati' this is fatal, after it only a note
       } else if (m.t === 'faqja') {
         ktheFaqen(m.drejt);
+      } else if (m.t === 'gjithFjalia') {
+        gjitheFjalia();
       } else if (m.t === 'pastroZgjedhjen') {
         pastroZgjedhjen();
       } else if (m.t === 'shenjat') {

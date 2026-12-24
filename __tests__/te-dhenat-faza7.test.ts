@@ -118,13 +118,14 @@ nese('depo e telefonit, faza 7', () => {
       expect(await depo.merrPreferencat()).toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: true, ora: { ora: 6, minuta: 30 } }, hapatEPare: null, kopjaEFundit: TANI });
     });
 
-    test('restore adds with plain INSERTs: the books come in with skedari NULL and the foreign key to positions holds', async () => {
+    test('restore adds with plain INSERTs: the books come in with skedari NULL and every position has its book', async () => {
       const burimi = await mbushe(depo, ndertuesi);
       const k = klono(await depo.eksporto(TANI));
       const ku = await ndertuesi.hap();
       await ku.rikthe(k);
       expect(mockDb.prepare('SELECT COUNT(*) AS n FROM libra WHERE skedari IS NOT NULL').get()).toEqual({ n: 0 });
       expect(nr('pozicionet')).toBe(2);
+      expect(mockDb.prepare('PRAGMA foreign_key_check').all()).toEqual([]); // the transaction itself does not check it
       expect(burimi.epub).toBeTruthy();
     });
 
@@ -190,7 +191,7 @@ nese('depo e telefonit, faza 7', () => {
 
     describe('izolimi i rikthimit dhe kopjes', () => {
       const plote = async () => { const b = await ndertuesi.hap(); const ids = await mbushe(b, ndertuesi); return { k: klono(await b.eksporto(TANI)), ids }; };
-      beforeEach(() => { statistika.ekskluzive = 0; statistika.pergatitur = 0; statistika.finalizuar = 0; });
+      beforeEach(() => { statistika.ekskluzive = 0; statistika.pergatitur = 0; statistika.finalizuar = 0; statistika.paPritje = 0; });
 
       test('rikthe and eksporto each run in one exclusive transaction; every query goes through it (the main connection waits while it is open, so a stray query would hang)', async () => {
         const { k } = await plote();
@@ -200,6 +201,7 @@ nese('depo e telefonit, faza 7', () => {
         expect(statistika.ekskluzive).toBe(1);
         await ku.eksporto(TANI);
         expect(statistika.ekskluzive).toBe(2);
+        expect(statistika.paPritje).toBe(0); // each waits for a write of the main connection instead of failing at once
       });
 
       test('shenoTeLexuar next to a restore does not open a transaction inside it: both finish and the restore is whole', async () => {

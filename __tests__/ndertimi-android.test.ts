@@ -2,6 +2,7 @@
 // they write can. HapMe.kt itself was compiled and run against Android 16 with Robolectric (docs/MESIMET.md, lesson 160).
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { DOSJA_E_BAZES, VERSIONI, emriIKopjesAnash } from '../src/te-dhenat/sql';
 
 const RRENJA = join(__dirname, '..');
 const lexo = (f: string): string => readFileSync(join(RRENJA, f), 'utf8');
@@ -69,13 +70,16 @@ describe('"Hap me Ngjyhja"', () => {
 });
 
 describe('the copy of the phone', () => {
-  test('the cloud leaves out exactly the folder of the books; from phone to phone everything goes', () => {
+  test('the cloud leaves out exactly the folder of the books and the side copies of the database; from phone to phone everything goes', () => {
     const dosja = lexo('src/te-dhenat/depo.ts').match(/const DOSJA = '([^']+)'/)?.[1];
     expect(dosja).toBeTruthy();
     const r = kopja.RREGULLAT as Record<string, string>;
     expect(Object.keys(r).sort()).toEqual(['ngjyhja_kopja_11.xml', 'ngjyhja_kopja_12.xml']);
     for (const xml of Object.values(r)) {
-      expect(xml.match(/<(exclude|include)[^>]*>/g)).toEqual([`<exclude domain="file" path="${dosja}/" />`]); // an include would leave out all the rest
+      const rregullat = xml.match(/<(exclude|include)[^>]*>/g) ?? []; // an include would leave out all the rest
+      expect(rregullat[0]).toBe(`<exclude domain="file" path="${dosja}/" />`);
+      expect(rregullat.slice(1)).toEqual(Array.from({ length: rregullat.length - 1 }, (_, i) => `<exclude domain="file" path="${DOSJA_E_BAZES}/${emriIKopjesAnash(i + 1)}" />`));
+      expect(rregullat.length - 1).toBeGreaterThan(VERSIONI + 10); // room for the versions to come
       const d = new Map<string, number>();
       for (const [, mbyll, emri, vete] of xml.matchAll(/<(\/?)([a-z-]+)[^>]*?(\/?)>/g)) if (!vete) d.set(emri, (d.get(emri) ?? 0) + (mbyll ? -1 : 1));
       expect([...d.values()].every((n) => n === 0)).toBe(true);

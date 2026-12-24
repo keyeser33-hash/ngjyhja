@@ -1,5 +1,12 @@
 // All SQL of the phone store lives here. The version is the SQLite `user_version` pragma; MIGRIMET[i] takes the database from version i to i+1.
 export const EMRI_DB = 'ngjyhja.db';
+/** Where expo-sqlite keeps it, inside the document folder (SQLiteModule.kt and SQLiteModule.swift of the installed version). */
+export const DOSJA_E_BAZES = 'SQLite';
+/** The copy kept aside before an upgrade (rule 138), next to the database; the number is the version it was copied at. */
+export const emriIKopjesAnash = (versioni: number) => `ngjyhja-anash-v${Math.trunc(versioni)}.db`;
+export const KOPJA_ANASH = /^ngjyhja-anash-v\d+\.db$/;
+/** One whole, consistent database in a new file. Not inside a transaction. */
+export const KOPJO_ANASH = (shtegu: string) => `VACUUM INTO '${shtegu.replace(/'/g, "''")}'`;
 
 export const MIGRIMET: readonly string[] = [
   // 0 -> 1
@@ -105,13 +112,14 @@ export const PRENO_SHKRIMIN = 'DELETE FROM cilesimet WHERE 1 = 0';
 
 export const LISTO_LIBRAT = `SELECT * FROM libra`;
 export const LISTO_POZICIONET = `SELECT * FROM pozicionet`;
-export const LISTO_TITUJT = `SELECT titulli FROM libra`;
 export const MERR_LIBRIN = `SELECT * FROM libra WHERE id = ?`;
 export const SHTO_LIBRIN = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
 /** Phase 5: a downloaded book. One statement; the unique index refuses a second book with the same burimi. */
 export const SHTO_LIBRIN_ME_BURIM = `INSERT INTO libra (id, titulli, autori, lloji, skedari, faqe_gjithsej, shtuar, mbaruar, burimi) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 export const MERR_LIBRIN_NGA_BURIMI = `SELECT * FROM libra WHERE burimi = ?`;
 export const FSHI_LIBRIN = `DELETE FROM libra WHERE id = ?`;
+/** Together with FSHI_LIBRIN: ON DELETE CASCADE works only where foreign_keys is on, and in an exclusive transaction it is not. */
+export const FSHI_POZICIONIN = `DELETE FROM pozicionet WHERE liber_id = ?`;
 export const MERR_POZICIONIN = `SELECT * FROM pozicionet WHERE liber_id = ?`;
 export const RUAJ_POZICIONIN = `INSERT INTO pozicionet (liber_id, faqja, cfi, perqind, ndryshuar) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(liber_id) DO UPDATE SET faqja = excluded.faqja, cfi = excluded.cfi, perqind = excluded.perqind, ndryshuar = excluded.ndryshuar`;
@@ -225,6 +233,8 @@ export const SHTO_VAZON_NGA_KOPJA = `INSERT INTO vazot (id, fusha, nendarja, lib
 export const VENDOS_SKEDARIN = `UPDATE libra SET skedari = ? WHERE id = ? AND skedari IS NULL`;
 /** The file is gone from the phone: the row says so, unless another file was attached meanwhile. */
 export const HIQ_SKEDARIN = `UPDATE libra SET skedari = NULL WHERE id = ? AND skedari = ?`;
+/** 1.10.0: another file for a book, whatever it had (rule 137). */
+export const NDERRO_SKEDARIN = `UPDATE libra SET skedari = ? WHERE id = ?`;
 
 // Phase 8: only the times and the places, no texts.
 export const KOHET_E_SEANCAVE = `SELECT mbaroi FROM seancat ORDER BY mbaroi ASC`;
@@ -240,3 +250,10 @@ export const EMERTO_VAZON = `UPDATE vazot SET titulli = ?, autori = ? WHERE libe
   OR (celesi_falas IS NOT NULL AND celesi_falas = (SELECT burimi FROM libra WHERE id = ?))`;
 /** Set once plotesoTitujt has gone over the shelf of this phone. */
 export const CELESI_TITUJT = 'titujt_e_epub';
+
+// 1.10.0: correcting a caught sentence (rule 133), and the names of removed books (rule 126).
+export const NDRYSHO_IDENE = `UPDATE idete SET teksti = ?, vendi = ? WHERE id = ?`;
+export const CELESI_TITUJT_E_HEQUR = 'titujt_e_hequr';
+/** Does anything the reader made still point at this book? Parameters: book id, book id. */
+export const KA_LIDHJE = `SELECT 1 AS ka WHERE EXISTS (SELECT 1 FROM idete WHERE liber_id = ?) OR EXISTS (SELECT 1 FROM planet WHERE liber_id = ?)`;
+export const LIDHJET_E_LIBRAVE = `SELECT liber_id FROM idete UNION SELECT liber_id FROM planet`;

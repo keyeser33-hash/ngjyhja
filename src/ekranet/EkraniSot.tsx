@@ -1,28 +1,37 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { QELLIMI_BAZE, type Depo, type LiberNeRaft, type RikujtimetESotme } from '../kontrata/depo';
+import { QELLIMI_BAZE, type Depo, type IdePerRikujtim, type LiberNeRaft, type RikujtimetESotme } from '../kontrata/depo';
 import { useDitaERe } from '../kontrata/dita';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Seanca } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { pasRikujtimit } from '../kontrata/ndihmese';
+import { useLexuesiIEkranit } from '../kontrata/levizja';
+import { edhePak, pasPergjigjes, pasZhberjes, porcioniIVlefshem, saPerSot, type Porcioni } from '../kontrata/porcioni';
 import { Butoni, Cifti, Fleta, Gabimi, Grupi, Njoftimi, PikaEBojes, Pritja, Rresht, Seksion, VijaEEcurise, faqja } from '../kontrata/pamja';
-import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, RREZE, SHKRONJA } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, RREZE, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Koka } from './Koka';
 import {
-  FJALI_E_SHKURTER, GABIM_IDEJE, GABIM_LEXIMI, GABIM_QELLIMI, GABIM_RIKUJTIMI, GABIM_SOT, LIBER_I_HEQUR, diteRresht, etiketaEShtylles, ideaESotme,
-  lartesiaEShtylles, maksimumiIJaves, mbrapaNeQellim, minutatESotme, ngaPerSeancat, njoftimiPasRikujtimit, pasRikujtimitLista, perqindjaPerKarten, pjesaEQellimit, shtyllatEJaves,
+  FJALI_E_SHKURTER, GABIM_IDEJE, GABIM_LEXIMI, GABIM_QELLIMI, GABIM_RIKUJTIMI, GABIM_SOT, diteRresht, emriILibritTe, etiketaEShtylles,
+  lartesiaEShtylles, maksimumiIJaves, mbrapaNeQellim, minutatESotme, ngaPerSeancat, pasRikujtimitLista, perqindjaPerKarten, pjesaEQellimit, shtyllatEJaves,
   tekstiBoshIIdeve, tekstiDiteveRresht, tekstiQellimit, vendiPerRikujtim,
 } from './logjika';
 import { tekstiKohes } from './logjikaEHistorise';
 import { emriIVendit } from './logjikaEVendeve';
-import { rreshtiIGurit } from './logjikaECilesimeve';
+import { rreshtiIGurit } from './logjikaEGurit';
+import {
+  AFATI_ZHBERJES_ME_ZE_MS, AFATI_ZHBERJES_MS, EDHE_PAK, E_MESOVE, GABIM_ZHBERJA, MJAFTON_PER_SOT, PERGJIGJJA_U_RUAJT, PERGJIGJJA_U_ZHBE,
+  TE_TJERAT_VIJNE, ZHBEJ, ditaEIdese, listaPasZhberjes, njoftimiIDites,
+} from './logjikaESotit';
 
 type Leximi = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; seancat: Seanca[]; qellimi: number; tani: Date };
 type Idete = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; r: RikujtimetESotme };
+
+/** The last answer, while it can still be undone: the idea as it was before it. */
+type Zhberja = { ide: IdePerRikujtim; mesuar: boolean };
 
 const SHTYLLA_MAKS = 72;
 
@@ -30,7 +39,13 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
   /** All the reader's drops of ink, oldest first: what the stone's words count; null until known. */
   pikat: readonly Vendi[] | null }): JSX.Element {
   const { depo, vazhdo, onVazhdo, onHapTe, onHistoria, onMbrapa } = p;
-  const guri = rreshtiIGurit(p.pikat);
+  const guri = useMemo(() => rreshtiIGurit(p.pikat), [p.pikat]);
+  const [porcioni, setPorcioni] = useState<Porcioni | null>(null);
+  const [zhberja, setZhberja] = useState<Zhberja | null>(null);
+  const [gabimiIZhberjes, setGabimiIZhberjes] = useState(false);
+  const meZe = useLexuesiIEkranit();
+  const porcioniRef = useRef<Porcioni | null>(null);
+  const leximiIPorcionit = useRef<Promise<void> | null>(null);
   const [leximi, setLeximi] = useState<Leximi>({ lloji: 'ngarkim' });
   const [idete, setIdete] = useState<Idete>({ lloji: 'ngarkim' });
   const [fleta, setFleta] = useState(false);
@@ -62,11 +77,28 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
     }
   }, [depo]);
 
+  /** Read once per visit; from then on the screen's own count is the newer one. When it cannot be read the portion lives on the screen only. */
+  const lexoPorcionin = useCallback((): Promise<void> => (leximiIPorcionit.current ??= (async () => {
+    try {
+      porcioniRef.current = porcioniIVlefshem((await depo.merrPreferencat()).porcioni);
+      if (gjalle.current) setPorcioni(porcioniRef.current);
+    } catch (e) { console.warn('Porcioni nuk u lexua', e); }
+  })()), [depo]);
+
+  /** Also after the screen was left: an answer that was written counts. */
+  const vendosPorcionin = useCallback((x: Porcioni) => {
+    porcioniRef.current = x;
+    if (gjalle.current) setPorcioni(x);
+    void (async () => {
+      try { await depo.ndryshoPreferencat({ porcioni: x }); } catch (e) { console.warn('Porcioni nuk u ruajt', e); }
+    })();
+  }, [depo]);
+
   const ngarkoIdete = useCallback(async (): Promise<RikujtimetESotme | null> => {
     const nr = ++nrIdete.current;
     setIdete({ lloji: 'ngarkim' });
     try {
-      const r = await depo.rikujtimet(new Date().toISOString());
+      const [r] = await Promise.all([depo.rikujtimet(new Date().toISOString()), lexoPorcionin()]);
       if (!gjalle.current || nr !== nrIdete.current) return null;
       setIdete({ lloji: 'gati', r });
       return r;
@@ -75,7 +107,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       if (gjalle.current && nr === nrIdete.current) setIdete({ lloji: 'gabim' });
       return null;
     }
-  }, [depo]);
+  }, [depo, lexoPorcionin]);
 
   // The screen mounts on each visit, so this reloads every time it is shown.
   useEffect(() => { void ngarkoLeximin(); void ngarkoIdete(); }, [ngarkoLeximin, ngarkoIdete]);
@@ -120,18 +152,25 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
 
   const rikujto = useCallback(async (eMbajMend: boolean) => {
     if (rikujtimiRef.current || idete.lloji !== 'gati') return;
-    const aktuale = ideaESotme(idete.r);
-    if (aktuale === null) return;
+    const aktuale = ditaEIdese(idete.r, porcioniRef.current, new Date());
+    if (aktuale.lloji !== 'ide') return;
     rikujtimiRef.current = true;
     setZeneIdete(true);
     setGabimiIRikujtimit(null);
+    setGabimiIZhberjes(false);
     try {
-      await depo.ruajRikujtimin(pasRikujtimit(aktuale.ide.rikujtim, eMbajMend, new Date()));
+      const i = aktuale.ide;
+      const ri = pasRikujtimit(i.rikujtim, eMbajMend, new Date());
+      await depo.ruajRikujtimin(ri);
+      vendosPorcionin(pasPergjigjes(porcioniRef.current, new Date()));
       if (!gjalle.current) return;
-      const mbetur = pasRikujtimitLista(idete.r, aktuale.ide.ide.id);
+      const mesuar = ri.radhaTjeter === null;
+      setZhberja({ ide: i, mesuar });
+      const mbetur = pasRikujtimitLista(idete.r, i.ide.id);
       if (mbetur.sot.length > 0) setIdete({ lloji: 'gati', r: mbetur });
       const tani = mbetur.sot.length > 0 ? mbetur : await ngarkoIdete(); // the next date may have changed
-      if (tani !== null) thuaj(njoftimiPasRikujtimit(tani)); // the button stays where it is while the sentence over it changes
+      // The button stays where it is while the sentence over it changes.
+      thuaj([mesuar ? E_MESOVE : PERGJIGJJA_U_RUAJT, `${ZHBEJ}: butoni poshtë.`, tani && njoftimiIDites(tani, porcioniRef.current, new Date())].filter(Boolean).join(' '));
     } catch (e) {
       console.warn('ruajRikujtimin dështoi', e);
       if (gjalle.current) setGabimiIRikujtimit(GABIM_RIKUJTIMI);
@@ -139,7 +178,45 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       rikujtimiRef.current = false;
       if (gjalle.current) setZeneIdete(false);
     }
-  }, [depo, idete, ngarkoIdete]);
+  }, [depo, idete, ngarkoIdete, vendosPorcionin]);
+
+  /** "Zhbëj": the review state from before the answer goes back, the idea stands first again and the portion goes one back. */
+  const zhbej = useCallback(async () => {
+    if (rikujtimiRef.current || zhberja === null) return;
+    rikujtimiRef.current = true;
+    setZeneIdete(true);
+    setGabimiIZhberjes(false);
+    setGabimiIRikujtimit(null);
+    try {
+      await depo.ruajRikujtimin(zhberja.ide.rikujtim);
+      vendosPorcionin(pasZhberjes(porcioniRef.current, new Date()));
+      if (!gjalle.current) return;
+      setZhberja(null);
+      if (idete.lloji === 'gati') setIdete({ lloji: 'gati', r: listaPasZhberjes(idete.r, zhberja.ide) });
+      else await ngarkoIdete();
+      thuaj(`${PERGJIGJJA_U_ZHBE} ${zhberja.ide.ide.teksti}`);
+    } catch (e) {
+      console.warn('Zhbërja dështoi', e);
+      if (gjalle.current) { setGabimiIZhberjes(true); setZhberja({ ...zhberja }); } // still there to try again
+    } finally {
+      rikujtimiRef.current = false;
+      if (gjalle.current) setZeneIdete(false);
+    }
+  }, [depo, idete, zhberja, ngarkoIdete, vendosPorcionin]);
+
+  // "Zhbëj" stands for a while, counted from when nothing is being written.
+  useEffect(() => {
+    if (zhberja === null || zeneIdete) return undefined;
+    const t = setTimeout(() => { setZhberja(null); setGabimiIZhberjes(false); }, meZe ? AFATI_ZHBERJES_ME_ZE_MS : AFATI_ZHBERJES_MS);
+    return () => clearTimeout(t);
+  }, [zhberja, zeneIdete, meZe]);
+
+  const meShume = useCallback(() => {
+    // The stored count is checked, so a second tap before the screen changes adds nothing.
+    if (idete.lloji !== 'gati' || saPerSot(idete.r.sot.length, porcioniRef.current, new Date()) > 0) return;
+    vendosPorcionin(edhePak(porcioniRef.current, new Date()));
+    thuaj(njoftimiIDites(idete.r, porcioniRef.current, new Date()));
+  }, [idete, vendosPorcionin]);
 
   const eMbuluar = fleta || veprimIde !== null;
   /** Neither part opened: one sentence and one button, not the same pair twice. */
@@ -152,7 +229,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
           {asgjeSot
             ? <Gabimi tekst={GABIM_SOT} onProvo={() => { void ngarkoLeximin(); void ngarkoIdete(); }} />
             : <PjesaELeximit l={leximi} onProvo={() => void ngarkoLeximin()} />}
-          {!asgjeSot && <PjesaEIdese i={idete} zene={zeneIdete} gabimi={gabimiIRikujtimit} onRikujto={(b) => void rikujto(b)} onHapTe={onHapTe} onVeprim={setVeprimIde} onProvo={() => void ngarkoIdete()} />}
+          {!asgjeSot && <PjesaEIdese i={idete} porcioni={porcioni} onMeShume={meShume} zene={zeneIdete} gabimi={gabimiIRikujtimit} onRikujto={(b) => void rikujto(b)} onHapTe={onHapTe} onVeprim={setVeprimIde} onProvo={() => void ngarkoIdete()} />}
           {leximi.lloji === 'gati' && <Java seancat={leximi.seancat} tani={leximi.tani} />}
           <Grupi>
             {vazhdo !== null && (
@@ -169,6 +246,16 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
             </Seksion>
           )}
         </ScrollView>
+        {/* under the page, so nothing above it moves when it comes and goes */}
+        {zhberja !== null && (
+          <View style={s.zhberja}>
+            {gabimiIZhberjes && <Njoftimi tekst={GABIM_ZHBERJA} />}
+            <View style={s.zhberjaRresht}>
+              <Text style={[faqja.teksti, s.zhberjaTekst]}>{zhberja.mesuar ? E_MESOVE : PERGJIGJJA_U_RUAJT}</Text>
+              <Butoni tekst={ZHBEJ} etiketa="Zhbëj përgjigjen" onPress={() => void zhbej()} zene={zeneIdete} />
+            </View>
+          </View>
+        )}
       </View>
 
       {veprimIde !== null && <FletaEVeprimit depo={depo} ide={veprimIde} onMbyll={() => setVeprimIde(null)} />}
@@ -206,23 +293,34 @@ function PjesaELeximit(p: { l: Leximi; onProvo: () => void }): JSX.Element {
 
 /** The one big thing of the place: a sentence to remember, and what to answer. */
 function PjesaEIdese(p: {
-  i: Idete; zene: boolean; gabimi: string | null; onRikujto: (eMbajMend: boolean) => void;
+  i: Idete; porcioni: Porcioni | null; onMeShume: () => void; zene: boolean; gabimi: string | null; onRikujto: (eMbajMend: boolean) => void;
   onHapTe: (liberId: Id, te: VendiNeLiber) => void; onVeprim: (ide: Ide) => void; onProvo: () => void;
 }): JSX.Element {
   const { i } = p;
   if (i.lloji === 'ngarkim') return <Pritja etiketa="Po hapen idetë…" forma="karta" />;
   if (i.lloji === 'gabim') return <Gabimi tekst={GABIM_IDEJE} onProvo={p.onProvo} />;
-  const a = ideaESotme(i.r);
-  if (a === null) {
+  const a = ditaEIdese(i.r, p.porcioni, new Date());
+  if (a.lloji === 'bosh') {
     return (
       <Seksion titulli="Ideja e ditës">
         <Text style={s.guri}>{tekstiBoshIIdeve(i.r)}</Text>
       </Seksion>
     );
   }
+  if (a.lloji === 'mjafton') {
+    return (
+      <Seksion titulli="Ideja e ditës">
+        <View style={[s.karta, s.mjafton]}>
+          <Text style={s.fjaliaEMadhe}>{MJAFTON_PER_SOT}</Text>
+          <Text style={s.guri}>{TE_TJERAT_VIJNE}</Text>
+          <Butoni tekst={EDHE_PAK} onPress={p.onMeShume} />
+        </View>
+      </Seksion>
+    );
+  }
   const te = vendiPerRikujtim(a.ide);
   const { ide } = a.ide;
-  const titulli = a.ide.titulliLibrit === null ? LIBER_I_HEQUR : (a.ide.titulliLibrit.trim() || 'Pa titull');
+  const titulli = emriILibritTe(a.ide);
   return (
     <Seksion titulli="Ideja e ditës" djathtas={a.numri ?? undefined}>
       <View style={s.karta}>
@@ -276,6 +374,10 @@ const s = StyleSheet.create({
   burimi: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
   burimiTekst: { flex: 1 },
   meTej: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', borderTopWidth: 1, borderTopColor: NGJYRA.ndarese, paddingTop: HAPESIRA.xs },
+  mjafton: { paddingBottom: HAPESIRA.xl - 4 },
+  zhberja: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, gap: HAPESIRA.xs, borderTopWidth: 1, borderTopColor: NGJYRA.ndarese },
+  zhberjaRresht: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: HAPESIRA.m, rowGap: HAPESIRA.xs },
+  zhberjaTekst: { flexShrink: 1 },
   java: { flexDirection: 'row', justifyContent: 'space-between', gap: HAPESIRA.s },
   dita: { flex: 1, alignItems: 'center', gap: HAPESIRA.s },
   shtyllaVend: { height: SHTYLLA_MAKS, justifyContent: 'flex-end' },

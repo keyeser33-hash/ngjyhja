@@ -179,7 +179,7 @@ describe('përmbajtja e librit (EPUB)', () => {
 // ---- PDF
 async function pdf(skica: any[] | null = null) {
   const f = faqja();
-  const faqe = { getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 300 * scale, scale, rawDims: { pageWidth: 300, pageHeight: 400 }, userUnit: 1 }), render: () => ({ promise: Promise.resolve() }), streamTextContent: () => null };
+  const faqe = { getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 300 * scale, scale, rawDims: { pageWidth: 300, pageHeight: 400 }, userUnit: 1 }), render: () => ({ promise: Promise.resolve() }), streamTextContent: () => null, cleanup() {} };
   f.w.pdfjsLib = {
     getDocument: () => ({ promise: Promise.resolve({ numPages: 9, getPage: () => Promise.resolve(faqe), getOutline: () => Promise.resolve(skica), getDestination: (e: string) => Promise.resolve(e === 'dy' ? [{ num: 5 }] : null), getPageIndex: (r: any) => (r.num < 20 ? Promise.resolve(r.num - 1) : Promise.reject(new Error('x'))) }) }),
     TextLayer: class { render() { return Promise.resolve(); } },

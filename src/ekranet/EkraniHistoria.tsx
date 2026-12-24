@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import type { Depo } from '../kontrata/depo';
+import type { Depo, PlanNeRruge } from '../kontrata/depo';
 import { useDitaERe } from '../kontrata/dita';
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
 import type { VazoNeFushe } from '../kontrata/plani';
@@ -13,7 +13,7 @@ import { BOSH_HISTORIA_E_RE } from './kopjaBosh';
 import { lartesiaEShtylles } from './logjika';
 import {
   GABIM_HISTORIA, HISTORIA_U_HAP, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
-  etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, numratEHistorise,
+  emratEHequr, etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, numratEHistorise,
   permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat, vleraELibrit, type JavaNeHistori, type MuajNeHistori, type NumratEHistorise,
 } from './logjikaEHistorise';
 
@@ -25,7 +25,7 @@ type Gjendja =
 const SHTYLLA_MAKS = 88;
 const NGA_FILLIMI = '1970-01-01T00:00:00.000Z';
 
-export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Element {
+export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void; /** Opened from the figure's rings: back returns there, not to Sot. */ ngaFigura?: boolean }): JSX.Element {
   const { depo, onMbrapa } = p;
   const [g, setG] = useState<Gjendja>({ lloji: 'ngarkim' });
   const gjalle = useRef(true);
@@ -40,9 +40,13 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
       const tani = new Date();
       // Every session, not a window: the history lists months back to the first one, and a cut month would show a smaller time (rule 40).
       // Pots only add the books that were read and later removed from the shelf; without them the rest of the history still opens.
-      const [seancat, librat, idete, veprime, vazot] = await Promise.all([
+      const [seancat, librat, idete, veprime, vazot, planet, gjurmet] = await Promise.all([
         depo.listoSeancat(NGA_FILLIMI), depo.listoLibrat(), depo.listoIdete(), depo.numeroPlanetEKryera(),
         depo.listoVazot().catch((e: unknown): VazoNeFushe[] => { console.warn('vazot nuk u lexuan', e); return []; }),
+        // Only for the names of removed books: without them they stay unnamed, and the history still opens.
+        depo.listoPlanet().catch((e: unknown): PlanNeRruge[] => { console.warn('veprimet nuk u lexuan', e); return []; }),
+        // The finished books as the figure's rings count them, also those taken off the shelf.
+        depo.merrGjurmetELeximit().catch((e: unknown): null => { console.warn('gjurmët nuk u lexuan', e); return null; }),
       ]);
       if (!gjalle.current || k !== nr.current) return;
       const libra: Liber[] = librat.map((x) => x.liber);
@@ -50,8 +54,10 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
       setG({
         lloji: 'gati', seancat,
         javet: javetEHistorise(seancat, tani),
-        muajt: muajtEHistorise(seancat, libra, ide, vazot),
-        numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani, vazot),
+        muajt: muajtEHistorise(seancat, libra, ide, vazot, emratEHequr([
+          ...planet, ...idete.map((x) => ({ liberId: x.ide.liberId, titulliLibrit: x.titulliLibrit })),
+        ]), gjurmet?.mbaruarTeHequr),
+        numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani, vazot, gjurmet?.mbaruar.length ?? null),
       });
       thuaj(HISTORIA_U_HAP);
     } catch (e) {
@@ -67,7 +73,7 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void }): JSX.Ele
 
   return (
     <View style={faqja.ekrani}>
-      <Koka titulli={TITULLI_I_HISTORISE} onMbrapa={onMbrapa} mbrapaTe="Sot" />
+      <Koka titulli={TITULLI_I_HISTORISE} onMbrapa={onMbrapa} mbrapaTe={p.ngaFigura ? undefined : 'Sot'} />
       {g.lloji === 'gabim' && <Gabimi tekst={GABIM_HISTORIA} onProvo={() => void ngarko()} neQender />}
       {g.lloji === 'gati' && historiaEshteBosh(g.seancat, g.muajt) && <Bosh titulli={BOSH_HISTORIA_E_RE.titulli} teksti={BOSH_HISTORIA_E_RE.teksti} />}
       {g.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={PO_HAPET_HISTORIA} sa={5} /></View>}
