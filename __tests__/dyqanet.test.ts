@@ -100,7 +100,7 @@ describe('politika e privatësisë', () => {
     // The template and expo-file-system ask for these three; the app needs none of them.
     expect([...app.android.blockedPermissions].sort()).toEqual(['READ_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW', 'WRITE_EXTERNAL_STORAGE'].map((l) => `android.permission.${l}`));
     // A plugin can add a permission without a word in app.json: a new one is read against the policy first, then added here.
-    expect(app.plugins.map((p: unknown) => (Array.isArray(p) ? p[0] : p)).sort()).toEqual(['expo-asset', 'expo-font', 'expo-notifications', 'expo-sharing', 'expo-splash-screen', 'expo-sqlite']);
+    expect(app.plugins.map((p: unknown) => (Array.isArray(p) ? p[0] : p)).sort()).toEqual(['./plugins/hap-me', './plugins/kopja-e-telefonit', 'expo-asset', 'expo-font', 'expo-notifications', 'expo-sharing', 'expo-splash-screen', 'expo-sqlite']);
     // What the installed packages ask for on Android, without the blocked ones: the network, and what a local notification needs.
     const M = join(RRENJA, 'node_modules');
     const paketat = Object.keys(require('../package.json').dependencies).map((p) => join(M, p, 'android/src/main/AndroidManifest.xml')).filter((f) => existsSync(f));

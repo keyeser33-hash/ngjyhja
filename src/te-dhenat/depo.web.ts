@@ -1,5 +1,5 @@
 // Store for a browser (used only for checks): IndexedDB, book files kept as base64. Does not import expo-sqlite.
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type EmriILibrit, type IdeERe, type IdeNeThesar, type LiberNeRaft, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
@@ -21,7 +21,9 @@ import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit } from '../kontrata/kopja';
 import {
   GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, lexoTeHequrit, liberiIVazos, meTeHequrin, ndertoKopjen, paTeHequrin, parePreferencat, planifikoRikthimin,
+  emratERinj, eshteEmriISkedarit, libriQePretSkedarin, meEmrinEVet, pastroEmrin, priteTitullin, type EmriILexuar,
 } from './logjika';
+import { lexoTeDhenatEEpub, type TeDhenatEEpub } from './titulliEpub';
 
 const EMRI_DB = 'ngjyhja';
 const LIBRA = 'libra';
@@ -39,6 +41,8 @@ const CELESI_QELLIMI = 'qellimi';
 const CELESI_PREFERENCAT = 'preferencat';
 /** Finished books that left the shelf (rule 114): the same key as on the phone (sql.ts). */
 const CELESI_TE_HEQURIT = 'librat_e_hequr';
+/** Set once plotesoTitujt has gone over the shelf: the same key as on the phone (sql.ts). */
+const CELESI_TITUJT = 'titujt_e_epub';
 
 /** MIGRIMET[i] takes the database from version i to i+1 (the IndexedDB version number). `t` is the upgrade transaction (for changing an existing store). */
 const MIGRIMET: readonly ((db: IDBDatabase, t: IDBTransaction) => void)[] = [
@@ -118,6 +122,38 @@ async function tekstiITeHequrve(t: IDBTransaction): Promise<string | undefined> 
   return (await nga(t.objectStore(CILESIMET).get(CELESI_TE_HEQURIT) as IDBRequest<{ celesi: string; vlera: string } | undefined>))?.vlera;
 }
 
+/** What an EPUB kept as base64 says about itself. Never throws. */
+async function ngaEpubi(b64: string): Promise<TeDhenatEEpub | null> {
+  try {
+    const b = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    return await lexoTeDhenatEEpub({ madhesia: b.length, lexo: async (nga_, sa) => b.subarray(nga_, nga_ + sa) });
+  } catch (e) { console.warn('EPUB-i nuk u lexua për titullin', e); return null; }
+}
+/** The names read from the EPUBs, written into the shelf and the plan. Returns how many books changed. */
+async function shkruajEmrat(t: IDBTransaction, lexuar: ReadonlyMap<Id, EmriILexuar>): Promise<number> {
+  const tani_ = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+  const teRinj = emratERinj(tani_, lexuar);
+  for (const e of teRinj) {
+    const re: RreshtiLiber = { ...(tani_.find((l) => l.id === e.id) as RreshtiLiber), titulli: e.titulli, autori: e.autori };
+    await nga(t.objectStore(LIBRA).put(re));
+    await emertoVazon(t, re);
+  }
+  return teRinj.length;
+}
+/** Gives a file to a book that has none. A book still called like its file takes the name it carries inside (as lidhKopjen on the phone). */
+async function lidhKopjen(t: IDBTransaction, r: RreshtiLiber, b64: string, emriISkedarit: string, teDhenat: TeDhenatEEpub | null): Promise<Liber> {
+  await nga(t.objectStore(SKEDARET).put({ id: r.id, base64: b64 }));
+  await nga(t.objectStore(LIBRA).put({ ...r, skedari: `${SKEDARET}/${r.id}` }));
+  if (teDhenat && eshteEmriISkedarit(r.titulli, emriISkedarit)) await shkruajEmrat(t, new Map([[r.id, { para: r.titulli, ...teDhenat }]]));
+  return rreshtNeLiber(await nga(t.objectStore(LIBRA).get(r.id) as IDBRequest<RreshtiLiber>));
+}
+/** The pot's copy of a book's name (rule 37): the pot of this book, or the one with its free-book key. */
+async function emertoVazon(t: IDBTransaction, l: RreshtiLiber): Promise<void> {
+  for (const v of await nga(t.objectStore(VAZOT).getAll() as IDBRequest<RreshtiVazo[]>)) {
+    if (v.liber_id === l.id || (!!v.celesi_falas && v.celesi_falas === l.burimi)) await nga(t.objectStore(VAZOT).put({ ...v, titulli: l.titulli, autori: l.autori }));
+  }
+}
+
 export async function hapDepon(): Promise<Depo> {
   let db: IDBDatabase;
   try { db = await hapIdb(); } catch (e) { throw gabim('Rafti nuk u hap. Provo përsëri.', e); }
@@ -147,8 +183,10 @@ export async function hapDepon(): Promise<Depo> {
    *  book already on the shelf) a book that has its file is the answer, not an error. */
   async function vendosBrenda(liberId: Id, s: SkedarIZgjedhur, kthejNeseKaSkedar: boolean): Promise<Liber> {
     let rezultati: Liber | undefined;
+    // Read before the transaction, which ends by itself while something else is awaited. A download has the shelf's own title.
+    const teDhenat = !kthejNeseKaSkedar && s.base64 && llojiNgaKoka(Uint8Array.from(bajtatENjeBase64(s.base64, BAJTE_PER_LLOJIN))) === 'epub' ? await ngaEpubi(s.base64) : null;
     try {
-      await transaksion(baza, [LIBRA, SKEDARET], 'readwrite', async (t) => {
+      await transaksion(baza, [LIBRA, SKEDARET, VAZOT], 'readwrite', async (t) => {
         const r = await nga(t.objectStore(LIBRA).get(liberId) as IDBRequest<RreshtiLiber | undefined>);
         if (!r) throw new GabimDepoje(GABIM_SKEDARI_PA_LIBER, `id=${liberId}`);
         const liber = rreshtNeLiber(r);
@@ -160,13 +198,55 @@ export async function hapDepon(): Promise<Depo> {
         const lloji = llojiNgaKoka(Uint8Array.from(bajtatENjeBase64(s.base64, BAJTE_PER_LLOJIN)));
         if (!lloji) throw new GabimDepoje(GABIM_JO_LIBER);
         if (lloji !== liber.lloji) throw new GabimDepoje(gabimLlojiTjeter(liber.lloji), `skedari=${lloji}`);
-        await nga(t.objectStore(SKEDARET).put({ id: liberId, base64: s.base64 }));
-        const re: RreshtiLiber = { ...r, skedari: `${SKEDARET}/${liberId}` };
-        await nga(t.objectStore(LIBRA).put(re));
-        rezultati = rreshtNeLiber(re);
+        rezultati = await lidhKopjen(t, r, s.base64, s.emri, teDhenat);
       });
     } catch (e) { throw gabim('Skedari nuk u ruajt. Provo përsëri.', e); }
     return rezultati as Liber;
+  }
+
+  async function shto(s: SkedarIZgjedhur, prejardhja: PrejardhjaELibrit | undefined, teNjejtin: boolean): Promise<{ liber: Liber; iRi: boolean }> {
+    if (prejardhja) {
+      // Already on the shelf: nothing is stored. (Checked again inside the write transaction below, which settles a race.)
+      let ekziston: RreshtiLiber | undefined;
+      try { ekziston = await transaksion(baza, [LIBRA], 'readonly', (t) => nga(t.objectStore(LIBRA).index(INDEKSI_BURIMI).get(prejardhja.burimi) as IDBRequest<RreshtiLiber | undefined>)); }
+      catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
+      if (ekziston) { const e = rreshtNeLiber(ekziston); return { liber: eshtePaSkedar(e) ? await vendosBrenda(e.id, s, true) : e, iRi: false }; } // a book restored from a backup gets its file now
+    }
+    kontrolloMadhesine(s.madhesia);
+    if (!s.base64) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa base64');
+    const b64 = s.base64;
+    if (madhesiaBase64(b64) > MADHESIA_MAKS_LIBRIT) throw new GabimDepoje(GABIM_SHUME_I_MADH, 'madhesia reale');
+    const lloji = llojiNgaKoka(Uint8Array.from(bajtatENjeBase64(b64, BAJTE_PER_LLOJIN)));
+    if (!lloji) throw new GabimDepoje(GABIM_JO_LIBER);
+
+    const id = krijoId(), teDhenat = !prejardhja && lloji === 'epub' ? await ngaEpubi(b64) : null;
+    const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, `${SKEDARET}/${id}`, prejardhja)
+      : meEmrinEVet(librinERi(id, s.emri, lloji, `${SKEDARET}/${id}`), teDhenat);
+    let tjeter: Liber | undefined;
+    try {
+      // One transaction: the file and the row go in together or not at all, so no orphan file is left behind.
+      await transaksion(baza, [LIBRA, SKEDARET, VAZOT], 'readwrite', async (t) => {
+        if (prejardhja) {
+          // Write transactions on the books store run one after another, so this check and the add below cannot interleave with another call.
+          const r = await nga(t.objectStore(LIBRA).index(INDEKSI_BURIMI).get(prejardhja.burimi) as IDBRequest<RreshtiLiber | undefined>);
+          if (r) { tjeter = rreshtNeLiber(r); return; }
+        }
+        const ekzistuesit = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+        if (teNjejtin) {
+          for (const r of ekzistuesit) {
+            if (!r.skedari || r.lloji !== lloji) continue;
+            const f = await nga(t.objectStore(SKEDARET).get(r.id) as IDBRequest<{ id: string; base64: string } | undefined>);
+            if (f?.base64 === b64) { tjeter = rreshtNeLiber(r); return; }
+          }
+          const qePriste = libriQePretSkedarin(ekzistuesit, lloji, s.emri, teDhenat);
+          if (qePriste) { tjeter = await lidhKopjen(t, qePriste, b64, s.emri, teDhenat); return; }
+        }
+        liber.titulli = titullUnik(liber.titulli, ekzistuesit.map((r) => r.titulli));
+        await nga(t.objectStore(SKEDARET).put({ id, base64: b64 }));
+        await nga(t.objectStore(LIBRA).add(liberNeRresht(liber)));
+      });
+    } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
+    return tjeter ? { liber: tjeter, iRi: false } : { liber, iRi: true };
   }
 
   return {
@@ -174,40 +254,42 @@ export async function hapDepon(): Promise<Depo> {
       try { return await listo(); } catch (e) { throw gabim('Librat nuk u lexuan. Provo përsëri.', e); }
     },
 
-    async shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
-      if (prejardhja) {
-        // Already on the shelf: nothing is stored. (Checked again inside the write transaction below, which settles a race.)
-        let ekziston: RreshtiLiber | undefined;
-        try { ekziston = await transaksion(baza, [LIBRA], 'readonly', (t) => nga(t.objectStore(LIBRA).index(INDEKSI_BURIMI).get(prejardhja.burimi) as IDBRequest<RreshtiLiber | undefined>)); }
-        catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
-        if (ekziston) { const e = rreshtNeLiber(ekziston); return eshtePaSkedar(e) ? vendosBrenda(e.id, s, true) : e; } // a book restored from a backup gets its file now
-      }
-      kontrolloMadhesine(s.madhesia);
-      if (!s.base64) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa base64');
-      const b64 = s.base64;
-      if (madhesiaBase64(b64) > MADHESIA_MAKS_LIBRIT) throw new GabimDepoje(GABIM_SHUME_I_MADH, 'madhesia reale');
-      const lloji = llojiNgaKoka(Uint8Array.from(bajtatENjeBase64(b64, BAJTE_PER_LLOJIN)));
-      if (!lloji) throw new GabimDepoje(GABIM_JO_LIBER);
+    async shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> { return (await shto(s, prejardhja, false)).liber; },
 
-      const id = krijoId();
-      const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, `${SKEDARET}/${id}`, prejardhja) : librinERi(id, s.emri, lloji, `${SKEDARET}/${id}`);
-      let tjeter: RreshtiLiber | undefined;
+    pranoSkedarin(s: SkedarIZgjedhur): Promise<{ liber: Liber; iRi: boolean }> { return shto(s, undefined, true); },
+
+    async ndryshoLibrin(id: Id, e: EmriILibrit): Promise<Liber> {
+      const emri = pastroEmrin(e);
       try {
-        // One transaction: the file and the row go in together or not at all, so no orphan file is left behind.
-        await transaksion(baza, [LIBRA, SKEDARET], 'readwrite', async (t) => {
-          if (prejardhja) {
-            // Write transactions on the books store run one after another, so this check and the add below cannot interleave with another call.
-            tjeter = await nga(t.objectStore(LIBRA).index(INDEKSI_BURIMI).get(prejardhja.burimi) as IDBRequest<RreshtiLiber | undefined>);
-            if (tjeter) return;
-          }
-          const ekzistuesit = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
-          liber.titulli = titullUnik(liber.titulli, ekzistuesit.map((r) => r.titulli));
-          await nga(t.objectStore(SKEDARET).put({ id, base64: b64 }));
-          await nga(t.objectStore(LIBRA).add(liberNeRresht(liber)));
+        return await transaksion(baza, [LIBRA, VAZOT], 'readwrite', async (t) => {
+          const r = await nga(t.objectStore(LIBRA).get(id) as IDBRequest<RreshtiLiber | undefined>);
+          if (!r) throw new GabimDepoje(GABIM_LIBRI_MUNGON, `id=${id}`);
+          const re: RreshtiLiber = { ...r, ...emri };
+          await nga(t.objectStore(LIBRA).put(re));
+          await emertoVazon(t, re);
+          return rreshtNeLiber(re);
         });
-      } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
-      if (tjeter) return rreshtNeLiber(tjeter);
-      return liber;
+      } catch (g) { throw gabim('Titulli nuk u ruajt. Provo përsëri.', g); }
+    },
+
+    async plotesoTitujt(): Promise<number> {
+      try {
+        const { bere, libra } = await transaksion(baza, [LIBRA, CILESIMET], 'readonly', async (t) => ({
+          bere: await nga(t.objectStore(CILESIMET).get(CELESI_TITUJT)), libra: await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>),
+        }));
+        if (bere) return 0;
+        const lexuar = new Map<Id, EmriILexuar>();
+        for (const l of libra.filter(priteTitullin)) {
+          const f = await transaksion(baza, [SKEDARET], 'readonly', (t) => nga(t.objectStore(SKEDARET).get(l.id) as IDBRequest<{ id: string; base64: string } | undefined>));
+          const e = f ? await ngaEpubi(f.base64) : null;
+          if (e) lexuar.set(l.id, { para: l.titulli, ...e });
+        }
+        return await transaksion(baza, [LIBRA, VAZOT, CILESIMET], 'readwrite', async (t) => {
+          const sa = await shkruajEmrat(t, lexuar);
+          await nga(t.objectStore(CILESIMET).put({ celesi: CELESI_TITUJT, vlera: 'po' }));
+          return sa;
+        });
+      } catch (e) { console.warn('titujt nga EPUB-et nuk u plotësuan:', e); return 0; }
     },
 
     async fshiLiber(id: Id): Promise<void> {
@@ -297,10 +379,10 @@ export async function hapDepon(): Promise<Depo> {
         return await transaksion(baza, [LIBRA, IDETE], 'readonly', async (t) => {
           const ideteRr = await nga(t.objectStore(IDETE).getAll() as IDBRequest<RreshtiIde[]>);
           const libra = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
-          const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+          const sipasId = new Map(libra.map((l) => [l.id, l]));
           return renditIdete(ideteRr
             .filter((r) => (f?.liberId === undefined || r.liber_id === f.liberId) && (f?.vendi === undefined || r.vendi === f.vendi))
-            .map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: titujt.get(r.liber_id) ?? null })));
+            .map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: sipasId.get(r.liber_id)?.titulli ?? null, autoriLibrit: sipasId.get(r.liber_id)?.autori ?? null })));
         });
       } catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
     },

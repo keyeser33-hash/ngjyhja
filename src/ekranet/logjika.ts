@@ -83,6 +83,12 @@ export function dataShkurter(kapur: unknown): string {
   return `${d.getDate()} ${MUAJT_E_SHKURTER[d.getMonth()]}`;
 }
 
+/** The same with the year, when it is not this one: "5 dhj 2025". */
+export function dataMeVit(kapur: unknown, tani: Date = new Date()): string {
+  const d = dataShkurter(kapur), viti = d === '' ? 0 : new Date(kapur as string | number).getFullYear();
+  return d === '' || viti === tani.getFullYear() ? d : `${d} ${viti}`;
+}
+
 export type FiltriThesarit = 'te-gjitha' | Vendi;
 
 /** Counts for the chips: the total and each place. */
@@ -99,29 +105,62 @@ export function filtroIdete(idete: readonly IdeNeThesar[], f: FiltriThesarit): I
   return f === 'te-gjitha' ? [...idete] : idete.filter((i) => i.ide.vendi === f);
 }
 
+/** What a search compares: no capitals, no marks on letters ("zemer" finds "Zemër"), one kind of apostrophe, single spaces, and nothing a book
+ *  hides inside its words (a joined "ﬁ" of a PDF, a soft hyphen of an EPUB). */
+export function perKerkim(t: string): string {
+  // The marks that stand for an apostrophe first: NFKD would take ´ apart into a space and an accent.
+  return t.replace(/[\u2018\u2019\u02bc\u2032`\u00b4]/g, '\'').normalize('NFKD').replace(/[\u0300-\u036f\u00ad\u200b-\u200d\ufeff]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+/** Where a sentence is found: in itself, in its note, in the title of its book and in the author's name. A word with an apostrophe stands there
+ *  without it too: on a phone "S’ka" is typed "ska". */
+export function gjurmaEKerkimit(i: IdeNeThesar): string {
+  const g = perKerkim([i.ide.teksti, i.ide.shenimi, i.titulliLibrit, i.autoriLibrit].filter(Boolean).join(' \n '));
+  return g.includes('\'') ? `${g} ${g.replace(/'/g, '')}` : g;
+}
+/** A word with an apostrophe also finds the one typed without it, but only whole: "s'ka" finds "ska", not "maska". */
+function eshteTe(gjurma: string, fjala: string): boolean {
+  if (gjurma.includes(fjala)) return true;
+  const pa = fjala.replace(/'/g, '');
+  return pa !== fjala && pa !== '' && gjurma.split(/[^\p{L}\p{N}]+/u).includes(pa);
+}
+/** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written finds everything. */
+export function kerkoIdete(idete: readonly IdeNeThesar[], gjurmet: readonly string[], pyetja: string): IdeNeThesar[] {
+  const fjalet = perKerkim(pyetja).split(' ').filter(Boolean);
+  return fjalet.length === 0 ? [...idete] : idete.filter((_, j) => fjalet.every((f) => eshteTe(gjurmet[j], f)));
+}
+export function njoftimIKerkimit(sa: number): string { return sa === 0 ? 'Asnjë fjali.' : `${sa} fjali.`; }
+
+/** The message of "Dërgoje": the sentence, then who wrote it and where. Never the reader's own note. */
+export function tekstiPerDergim(i: IdeNeThesar): string {
+  const burimi = [i.autoriLibrit, i.titulliLibrit].map((x) => x?.trim()).filter(Boolean).join(', ');
+  return `«${i.ide.teksti.trim()}»${burimi === '' ? '' : `\n${burimi}`}`;
+}
+
 export const LIBER_I_HEQUR = 'Libër i hequr nga rafti';
 
-/** "titulli · f. 42 · 5 dhj"; the page only for a PDF idea; a removed book reads "Libër i hequr nga rafti". */
-export function nentituIIdese(i: IdeNeThesar): string {
+/** "titulli · f. 42 · 5 dhj"; the page only for a PDF idea; a removed book reads "Libër i hequr nga rafti"; the year when it is not this one. */
+export function nentituIIdese(i: IdeNeThesar, tani?: Date): string {
   const pjeset: string[] = [i.titulliLibrit === null ? LIBER_I_HEQUR : (i.titulliLibrit.trim() || 'Pa titull')];
   if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) pjeset.push(`f. ${i.ide.faqja}`);
-  const d = dataShkurter(i.ide.kapur);
+  const d = dataMeVit(i.ide.kapur, tani);
   if (d) pjeset.push(d);
   return pjeset.join(' · ');
 }
 
 /** Where "Hap te libri" goes, or null when the book is gone or the idea has no place in it. */
-export function vendiPerHapje(i: IdeNeThesar): VendiNeLiber | null {
+export function vendiPerHapje(i: Pick<IdeNeThesar, 'ide' | 'titulliLibrit'>): VendiNeLiber | null {
   if (i.titulliLibrit === null) return null;
   if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) return { faqja: i.ide.faqja };
   if (typeof i.ide.cfi === 'string' && i.ide.cfi) return { cfi: i.ide.cfi };
   return null;
 }
 
-export function tekstiIThesaritBosh(f: FiltriThesarit): string {
+export function tekstiIThesaritBosh(f: FiltriThesarit, pyetja = ''): string {
+  const kerkim = pyetja.trim();
+  if (f === 'te-gjitha' && kerkim !== '') return `Asnjë fjali me «${kerkim}». Kërkimi shikon fjalinë, shënimin, titullin dhe autorin.`;
   if (f === 'te-gjitha') return 'Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton.';
   const emri = f === 'koka' ? 'Koka' : f === 'zemra' ? 'Zemra' : f === 'barku' ? 'Barku' : 'Duart';
-  return `Asnjë ide te ${emri} ende.`;
+  return kerkim === '' ? `Asnjë ide te ${emri} ende.` : `Asnjë fjali me «${kerkim}» te ${emri}.`;
 }
 
 export const KONFIRMIMI_I_IDES = 'Ta heq këtë fjali nga Thesari?';

@@ -39,7 +39,7 @@ Përgatitur më 22 dhjetor 2026. Kërkesat u lexuan atë ditë te faqet e Apple,
 
 **Etiketa e privatësisë te Apple:** "Data Not Collected". Apple quan "mbledhje" dërgimin jashtë telefonit që zhvilluesi ose partnerët e tij ta mbajnë. Fjalët e kërkimit shkojnë drejt te Gutendex dhe Wikisource, vetëm kur njeriu kërkon, dhe zhvilluesi nuk i sheh. Është gjykim yni; përgjigja më e kujdesshme do të ishte "Search History, App Functionality, Not Linked".
 
-**Data safety te Google:** mbledhje po, ndarje jo (dërgimin e nis vetë njeriu, kur kërkon). Lloji: "App activity → In-app search history", sepse Google numëron çdo dërgim jashtë telefonit. Qëllimi: "App functionality". Me dëshirë, jo e detyrueshme. E kriptuar gjatë dërgimit: po (vetëm `https`). Kërkesë për fshirje: jo, sepse zhvilluesi nuk mban asgjë.
+**Data safety te Google:** mbledhje po, ndarje jo (dërgimin e nis vetë njeriu, kur kërkon). Lloji: "App activity → In-app search history", sepse Google numëron çdo dërgim jashtë telefonit. Qëllimi: "App functionality". Me dëshirë, jo e detyrueshme. E kriptuar gjatë dërgimit: po (vetëm `https`). Kërkesë për fshirje: jo, sepse zhvilluesi nuk mban asgjë. Dërgimi i një fjalie ("Dërgoje") nuk shton asgjë këtu: e nis njeriu dhe shkon te aplikacioni që zgjedh ai.
 
 **Mosha te Apple:** çdo pyetje "asnjë", përveç alkoolit, armëve, frikës, temave për të rritur, përmbajtjes seksuale, fjalëve të rënda dhe dhunës: "e rrallë ose e lehtë". Vetë aplikacioni nuk tregon asgjë të tillë, por kërkimi arrin çdo klasik në domen publik. Për përmbajtjen e hapur seksuale dhe dhunën sadiste përgjigja mbetet "asnjë": janë libra me tekst, dhe aplikacioni nuk i nxjerr vetë. Është gjykim yni. Nëse kërkimi i lirë kalon te shfletuesi, përgjigjet rishihen të gjitha. "Unrestricted web access": jo.
 
@@ -72,6 +72,8 @@ Faqja e Project Gutenberg thotë se është për njerëz, jo për programe, dhe 
 Rekomandimi: e para. Shikohet edhe nëse Gutendex, shërbimi i kërkimit, e lejon përdorimin nga një aplikacion i publikuar. Nuk është bërë, sepse ndryshon mënyrën si punon rafti falas.
 
 ## Kufij të njohur
+- "Hap me Ngjyhja" nga një aplikacion tjetër është vetëm te Android (rregulli 123). Te iPhone shtohet me ndërtimin e parë: `CFBundleDocumentTypes` për PDF dhe EPUB te `app.json`, dhe leximi i adresës `file://` që jep iOS, pastaj prova në telefon.
+- Kopja e Google-it nuk i merr skedarët e librave (rregulli 122); ajo e iCloud-it i merr, sepse atje nuk ka kufi 25 MB për aplikacion.
 - Android në tabletë: figura e mbush ekranin në çdo gjerësi, por ekranet e tjera janë punuar për telefon.
 - "iPhone Duo" kërkon pamje të vetat nga prilli 2027 për ndërtimet me iOS 27.1.
 - Asgjë nga këto nuk është provuar në një iPhone të vërtetë: projekti iOS u gjenerua dhe u lexua, por ndërtimi kërkon llogarinë. Leximi i EPUB-it u provua në WebKitGTK 2.52, i njëjti motor si Safari, por në kompjuter.

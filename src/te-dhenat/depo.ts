@@ -2,7 +2,7 @@
 // Both native modules are loaded lazily inside hapDepon: their top-level code throws when the native part is missing.
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type * as FileSystemModuli from 'expo-file-system';
-import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type IdeERe, type IdeNeThesar, type LiberNeRaft, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
+import { GabimDepoje, QELLIMET_DITORE, type RikujtimetESotme, type CilesimetLeximit, type Depo, type EmriILibrit, type IdeERe, type IdeNeThesar, type LiberNeRaft, type PlanIRi, type PlanNeRruge, type PrejardhjaELibrit, type SkedarIZgjedhur } from '../kontrata/depo';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide, Kur, Liber, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
 import {
@@ -22,7 +22,9 @@ import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit } from '../kontrata/kopja';
 import {
   GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, lexoTeHequrit, liberiIVazos, type VazoELexuar, meTeHequrin, ndertoKopjen, paTeHequrin, parePreferencat, planifikoRikthimin,
+  emratERinj, eshteEmriISkedarit, libriQePretSkedarin, meEmrinEVet, pastroEmrin, priteTitullin, type EmriILexuar,
 } from './logjika';
+import { lexoTeDhenatEEpub, type TeDhenatEEpub } from './titulliEpub';
 import * as SQL from './sql';
 
 const DOSJA = 'librat';
@@ -30,6 +32,7 @@ const DOSJA = 'librat';
 const KOHA_MAKS_HAPJES_MS = 15_000;
 type FS = typeof FileSystemModuli;
 type File = FileSystemModuli.File;
+interface KopjaNeDosje { id: Id; shtegu: string; kopja: File; lloji: 'pdf' | 'epub'; }
 let fs: FS; // set by hapDepon before any helper below runs
 
 function dosjaELibrave() { return new fs.Directory(fs.Paths.document, DOSJA); }
@@ -48,6 +51,26 @@ function hiqKopjenENgaCache(uri: string): void {
 /** Removes a file if it is there; never throws (a missing file is fine). Returns false when removal failed for another reason. */
 function hiqSkedarin(f: File): boolean {
   try { if (f.exists) f.delete(); return true; } catch (e) { console.warn('Skedari nuk u hoq', e); return false; }
+}
+
+/** What an EPUB in the app's folder says about itself. Only its few small parts are read, not the book. Never throws. */
+async function ngaEpubi(f: File): Promise<TeDhenatEEpub | null> {
+  try {
+    const dorezi = f.open(fs.FileMode.ReadOnly);
+    try {
+      return await lexoTeDhenatEEpub({ madhesia: dorezi.size ?? 0, lexo: async (nga, sa) => { dorezi.offset = nga; return await dorezi.readBytes(sa); } });
+    } finally { dorezi.close(); }
+  } catch (e) { console.warn('EPUB-i nuk u lexua për titullin', e); return null; }
+}
+
+/** After a restore on a new phone (Google's copy leaves the books out, rule 122) the rows come back and the files do not: those books say so
+ *  at once ("Pa skedar") instead of at the first tap. A failure only leaves it for that tap (lexoSkedarin). */
+async function shenoSkedaretQeMungojne(db: SQLiteDatabase): Promise<void> {
+  try {
+    for (const l of await db.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT)) {
+      if (l.skedari && !skedariNgaShtegu(l.skedari).exists) await db.runAsync(SQL.HIQ_SKEDARIN, [l.id, l.skedari]);
+    }
+  } catch (e) { console.warn('skedarët që mungojnë nuk u shënuan:', e); }
 }
 
 async function migro(db: SQLiteDatabase): Promise<void> {
@@ -83,7 +106,9 @@ export async function hapDepon(): Promise<Depo> {
     await hapur.execAsync(SQL.NDEZ_CELESAT_E_HUAJ);
     await hapur.execAsync(SQL.KOHA_PRITJES);
     await migro(hapur);
-    dosjaELibrave().create({ intermediates: true, idempotent: true });
+    const dosja = dosjaELibrave(), ishte = dosja.exists;
+    dosja.create({ intermediates: true, idempotent: true });
+    if (!ishte) await shenoSkedaretQeMungojne(hapur);
     return hapur;
   })();
   let kohaMbaroi: ReturnType<typeof setTimeout> | undefined;
@@ -117,11 +142,14 @@ export async function hapDepon(): Promise<Depo> {
   }
 
   /** Copies the picked file into the app's folder and finds its kind. The copy is removed again when anything fails or the kind is not a book. */
-  async function kopjoSkedarin(s: SkedarIZgjedhur): Promise<{ id: Id; shtegu: string; kopja: File; lloji: 'pdf' | 'epub' }> {
+  async function kopjoSkedarin(s: SkedarIZgjedhur): Promise<KopjaNeDosje> {
     kontrolloMadhesine(s.madhesia);
     if (!s.uri) throw new GabimDepoje('Ky skedar nuk mund të hapet.', 'SkedarIZgjedhur pa uri');
     const burimi = new fs.File(s.uri);
-    try { kontrolloMadhesine(burimi.size); } catch (e) { if (e instanceof GabimDepoje) throw e; /* size unreadable: the copy is checked below */ }
+    // The size of another app's file is not asked for: finding it may open the whole file, and the interface would stand still meanwhile.
+    if (!s.uri.startsWith('content:')) {
+      try { kontrolloMadhesine(burimi.size); } catch (e) { if (e instanceof GabimDepoje) throw e; /* size unreadable: the copy is checked below */ }
+    }
 
     const id = krijoId();
     const shtegu = `${DOSJA}/${id}.bin`;
@@ -152,6 +180,38 @@ export async function hapDepon(): Promise<Depo> {
     return r ? rreshtNeLiber(r) : null;
   }
 
+  /** What a copy says about itself; a PDF says nothing. */
+  const teDhenatE = async (k: KopjaNeDosje): Promise<TeDhenatEEpub | null> => (k.lloji === 'epub' ? ngaEpubi(k.kopja) : null);
+
+  /** The names read from the EPUBs, written into the shelf and the plan. Returns how many books changed. */
+  async function shkruajEmrat(t: Pick<SQLiteDatabase, 'getAllAsync' | 'runAsync'>, lexuar: ReadonlyMap<Id, EmriILexuar>): Promise<number> {
+    let sa = 0;
+    for (const e of emratERinj(await t.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT), lexuar)) {
+      if ((await t.runAsync(SQL.PLOTESO_LIBRIN, [e.titulli, e.autori, e.id, e.para])).changes === 0) continue;
+      await t.runAsync(SQL.EMERTO_VAZON, [e.titulli, e.autori, e.id, e.id]);
+      sa++;
+    }
+    return sa;
+  }
+
+  /** Gives a copy to a book that has no file; null when the book was removed or got a file first. A book that is still called like its file
+   *  takes the name it carries inside (rule 125): it had no file when plotesoTitujt went over the shelf. On the queue. */
+  async function lidhKopjen(liber: Liber, k: KopjaNeDosje, emriISkedarit: string, teDhenat: TeDhenatEEpub | null): Promise<Liber | null> {
+    try { if ((await baza.runAsync(SQL.VENDOS_SKEDARIN, [k.shtegu, liber.id])).changes === 0) return null; }
+    catch (e) { throw gabim('Skedari nuk u ruajt. Provo përsëri.', e); }
+    const meSkedar: Liber = { ...liber, skedari: k.shtegu };
+    if (!teDhenat || !eshteEmriISkedarit(liber.titulli, emriISkedarit)) return meSkedar;
+    try {
+      let sa = 0;
+      await baza.withExclusiveTransactionAsync(async (t) => {
+        await t.execAsync(SQL.KOHA_PRITJES);
+        await t.execAsync(SQL.PRENO_SHKRIMIN);
+        sa = await shkruajEmrat(t, new Map([[liber.id, { para: liber.titulli, ...teDhenat }]]));
+      });
+      return (sa > 0 && await merrLibrin(liber.id)) || meSkedar;
+    } catch (e) { console.warn('titulli nga EPUB-i nuk u plotësua:', e); return meSkedar; } // the file is in, and that is what was asked for
+  }
+
   /** Attaches a file to a book that has none (vendosSkedarin). With `kthejNeseKaSkedar` (a download of a book already on the shelf) a book that
    *  got its file meanwhile is the answer, not an error. */
   async function vendosBrenda(liberId: Id, s: SkedarIZgjedhur, kthejNeseKaSkedar: boolean): Promise<Liber> {
@@ -162,18 +222,40 @@ export async function hapDepon(): Promise<Depo> {
     if (liber.lloji === 'leter') throw new GabimDepoje(GABIM_LIBRI_NE_LETER, `id=${liberId}`);
     const k = await kopjoSkedarin(s);
     if (k.lloji !== liber.lloji) { hiqSkedarin(k.kopja); throw new GabimDepoje(gabimLlojiTjeter(liber.lloji), `skedari=${k.lloji}`); }
-    let ndryshime: number;
-    try { ndryshime = (await baza.runAsync(SQL.VENDOS_SKEDARIN, [k.shtegu, liberId])).changes; }
-    catch (e) { hiqSkedarin(k.kopja); throw gabim('Skedari nuk u ruajt. Provo përsëri.', e); }
-    if (ndryshime === 0) {
-      // The book was removed, or another call gave it a file first.
-      hiqSkedarin(k.kopja);
-      let tani: Liber | null = null;
-      try { tani = await merrLibrin(liberId); } catch { /* report below */ }
-      if (tani?.skedari && kthejNeseKaSkedar) return tani;
-      throw new GabimDepoje(tani ? GABIM_KA_SKEDAR : GABIM_SKEDARI_PA_LIBER, `id=${liberId}`);
-    }
-    return { ...liber, skedari: k.shtegu };
+    let lidhur: Liber | null;
+    try { lidhur = await lidhKopjen(liber, k, s.emri, liber.burimi ? null : await teDhenatE(k)); }
+    catch (e) { hiqSkedarin(k.kopja); throw e; }
+    if (lidhur) return lidhur;
+    // The book was removed, or another call gave it a file first.
+    hiqSkedarin(k.kopja);
+    let tani: Liber | null = null;
+    try { tani = await merrLibrin(liberId); } catch { /* report below */ }
+    if (tani?.skedari && kthejNeseKaSkedar) return tani;
+    throw new GabimDepoje(tani ? GABIM_KA_SKEDAR : GABIM_SKEDARI_PA_LIBER, `id=${liberId}`);
+  }
+
+  /** The book that has waited for this very file since a restore (libriQePretSkedarin), now with it. null: it is a new book. Never throws. */
+  async function lidhNesePritet(k: KopjaNeDosje, emriISkedarit: string, teDhenat: TeDhenatEEpub | null): Promise<Liber | null> {
+    try {
+      const r = libriQePretSkedarin(await baza.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT), k.lloji, emriISkedarit, teDhenat);
+      return r && await lidhKopjen(rreshtNeLiber(r), k, emriISkedarit, teDhenat);
+    } catch (e) { console.warn('libri që pret skedarin nuk u gjet:', e); return null; }
+  }
+
+  /** The book on the shelf that has these very bytes, or null. A file that cannot be read now is not the same. */
+  async function iNjejti(kopja: File, lloji: 'pdf' | 'epub'): Promise<Liber | null> {
+    try {
+      const madhesia = kopja.size;
+      let gjurma: string | undefined;
+      for (const r of await baza.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT)) {
+        if (!r.skedari || r.lloji !== lloji) continue;
+        const f = skedariNgaShtegu(r.skedari);
+        if (!f.exists || f.size !== madhesia) continue;
+        gjurma ??= await kopja.digest('SHA-256');
+        if (await f.digest('SHA-256') === gjurma) return rreshtNeLiber(r);
+      }
+    } catch (e) { console.warn('skedari nuk u krahasua me raftin:', e); }
+    return null;
   }
 
   async function shtoBrenda(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
@@ -183,9 +265,14 @@ export async function hapDepon(): Promise<Depo> {
       try { ekziston = await gjejNgaBurimi(prejardhja.burimi); } catch (e) { throw gabim('Libri nuk u ruajt. Provo përsëri.', e); }
       if (ekziston) return eshtePaSkedar(ekziston) ? neRadhe(() => vendosBrenda(ekziston.id, s, true)) : ekziston;
     }
-    const { id, shtegu, kopja, lloji } = await kopjoSkedarin(s);
+    const k = await kopjoSkedarin(s);
+    return ruajTeRe(s, k, prejardhja ? null : await teDhenatE(k), prejardhja);
+  }
 
-    const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, shtegu, prejardhja) : librinERi(id, s.emri, lloji, shtegu);
+  /** The row of a new book whose file is already in the app's folder. The copy is removed again when the row does not go in. */
+  async function ruajTeRe(s: SkedarIZgjedhur, { id, shtegu, kopja, lloji }: KopjaNeDosje, teDhenat: TeDhenatEEpub | null, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
+    const liber = prejardhja ? librinERiMePrejardhje(id, s.emri, lloji, shtegu, prejardhja)
+      : meEmrinEVet(librinERi(id, s.emri, lloji, shtegu), teDhenat);
     try {
       liber.titulli = titullUnik(liber.titulli, (await baza.getAllAsync<{ titulli: string }>(SQL.LISTO_TITUJT)).map((x) => x.titulli));
       const r = liberNeRresht(liber);
@@ -220,6 +307,61 @@ export async function hapDepon(): Promise<Depo> {
     async shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber> {
       // The picker's cache copy goes away whether the add succeeds, is refused or fails.
       try { return await shtoBrenda(s, prejardhja); } finally { if (s.uri) hiqKopjenENgaCache(s.uri); }
+    },
+
+    async pranoSkedarin(s: SkedarIZgjedhur): Promise<{ liber: Liber; iRi: boolean }> {
+      try {
+        // The copy is made before the queue: another app may give its file slowly (from the network), and a sentence caught meanwhile must not wait.
+        const k = await kopjoSkedarin(s), teDhenat = await teDhenatE(k);
+        // The rest on the queue: the same file opened twice in a row is one book, not two.
+        return await neRadhe(async () => {
+          const ekzistues = await iNjejti(k.kopja, k.lloji);
+          if (ekzistues) { hiqSkedarin(k.kopja); return { liber: ekzistues, iRi: false }; }
+          const qePriste = await lidhNesePritet(k, s.emri, teDhenat);
+          if (qePriste) return { liber: qePriste, iRi: false };
+          return { liber: await ruajTeRe(s, k, teDhenat), iRi: true };
+        });
+      } finally { if (s.uri) hiqKopjenENgaCache(s.uri); }
+    },
+
+    async ndryshoLibrin(id: Id, e: EmriILibrit): Promise<Liber> {
+      const { titulli, autori } = pastroEmrin(e);
+      return neRadhe(async () => {
+        try {
+          let r: RreshtiLiber | null = null;
+          await baza.withExclusiveTransactionAsync(async (t) => {
+            await t.execAsync(SQL.KOHA_PRITJES);
+            if ((await t.runAsync(SQL.EMERTO_LIBRIN, [titulli, autori, id])).changes === 0) throw new GabimDepoje(GABIM_LIBRI_MUNGON, `id=${id}`);
+            await t.runAsync(SQL.EMERTO_VAZON, [titulli, autori, id, id]);
+            r = await t.getFirstAsync<RreshtiLiber>(SQL.MERR_LIBRIN, [id]);
+          });
+          return rreshtNeLiber(r!);
+        } catch (g) { throw gabim('Titulli nuk u ruajt. Provo përsëri.', g); }
+      });
+    },
+
+    async plotesoTitujt(): Promise<number> {
+      try {
+        // The shelf as it was when this was asked: on the queue, so a name given by hand right after it is seen as one.
+        const libra = await neRadhe(async () => ((await baza.getFirstAsync(SQL.MERR_CILESIMET, [SQL.CELESI_TITUJT])) ? null : baza.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT)));
+        if (libra === null) return 0;
+        const lexuar = new Map<Id, EmriILexuar>();
+        for (const l of libra.filter(priteTitullin)) {
+          const t = await ngaEpubi(skedariNgaShtegu(l.skedari as string));
+          if (t) lexuar.set(l.id, { para: l.titulli, ...t });
+        }
+        // All together at the end, with the mark: a run that is cut short starts again from a shelf it did not touch.
+        return await neRadhe(async () => {
+          let sa = 0;
+          await baza.withExclusiveTransactionAsync(async (t) => {
+            await t.execAsync(SQL.KOHA_PRITJES);
+            await t.execAsync(SQL.PRENO_SHKRIMIN);
+            sa = await shkruajEmrat(t, lexuar);
+            await t.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_TITUJT, 'po']);
+          });
+          return sa;
+        });
+      } catch (e) { console.warn('titujt nga EPUB-et nuk u plotësuan:', e); return 0; }
     },
 
     fshiLiber(id: Id): Promise<void> {
@@ -309,8 +451,8 @@ export async function hapDepon(): Promise<Depo> {
     async listoIdete(f?: { liberId?: Id; vendi?: Vendi }): Promise<IdeNeThesar[]> {
       try {
         const { sql, parametrat } = SQL.listoIdeteSql({ liberId: f?.liberId, vendi: f?.vendi });
-        const rreshtat = await baza.getAllAsync<RreshtiIde & { titulli_librit: string | null }>(sql, parametrat);
-        return renditIdete(rreshtat.map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: r.titulli_librit ?? null })));
+        const rreshtat = await baza.getAllAsync<RreshtiIde & { titulli_librit: string | null; autori_librit: string | null }>(sql, parametrat);
+        return renditIdete(rreshtat.map((r) => ({ ide: rreshtNeIde(r), titulliLibrit: r.titulli_librit ?? null, autoriLibrit: r.autori_librit ?? null })));
       } catch (e) { throw gabim('Idetë nuk u lexuan. Provo përsëri.', e); }
     },
 

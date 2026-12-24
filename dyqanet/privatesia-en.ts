@@ -4,7 +4,7 @@ import type { Botuesi, PjesaEPolitikes, Politika } from '../src/kontrata/private
 
 export const POLICY: Politika = {
   titulli: 'Privacy policy',
-  dataELexueshme: '22 December 2026',
+  dataELexueshme: '24 December 2026',
   hyrja: 'Ngjyhja is an app for reading your own books and keeping the ideas you take from them. It has no accounts, no ads and no tracking.',
   pjeset: [
     {
@@ -20,6 +20,13 @@ export const POLICY: Politika = {
       pas: 'Like any website, they also see your phone’s IP address and the name of the app, and they have their own privacy rules. Your ideas and the books you added yourself are never sent to these sites.',
     },
     {
+      titulli: 'When you send a sentence or open a file',
+      tekstet: [
+        'When you tap “Dërgoje” (Send), the sentence goes to the app you choose. The author and title of the book go with it; your note does not. Text you select inside a book can also be copied or shared from the phone’s own menu. After that, the rules of the app you chose apply.',
+        'When you open a file from another app with Ngjyhja (on Android), a copy of it joins your books on the phone and is not sent anywhere.',
+      ],
+    },
+    {
       titulli: 'Permissions and the daily reminder',
       tekstet: ['The app asks only for permission to show notifications, and only when you turn on the daily reminder. The phone itself shows the notification; no server is involved. You can turn it off at any time in Cilësimet (Settings). The app does not ask for your location, camera, microphone, photos or contacts.'],
     },
@@ -27,7 +34,7 @@ export const POLICY: Politika = {
       titulli: 'Backups',
       tekstet: [
         'A backup is made only when you ask for it, and goes only where you send it. The file is not protected by a password, so keep it somewhere safe.',
-        'Your phone may include the app’s data in its own backup: iCloud on iPhone, your Google account on Android. You control this in the phone’s settings.',
+        'Your phone may include the app’s data in its own backup: iCloud on iPhone, your Google account on Android. The book files are left out of the Google copy. You control this backup in the phone’s settings.',
       ],
     },
     {

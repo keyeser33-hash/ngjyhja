@@ -23,6 +23,7 @@ Plani origjinal me shtatë fazat nuk u gjet në depo (5 dhj 2026). Ky plan ësht
 | Figura e plotë, pjesa 2 | Skena: qëndrimi sipas gjendjes, akulli me bojë të gjallë, unaza e arit për çdo libër, Kremtimi pa avull, trupi i pastër nga afër, versioni 1.7.0 (22 dhj 2026, `docs/DIZAJNI-figura.md`) | e bërë; pret provën në telefon |
 | Ngjyra e shishes | Boja e një libri merr ngjyrën e vendit me më shumë ide; gri kur libri nuk ka ende (1.7.1, rregulli 116) | e bërë (22 dhj 2026) |
 | Leximi para telefonit | PDF-ja kap fjalën nën gisht; ekrani rri ndezur gjatë leximit; teksti i papërfunduar nuk humbet; kthimi te vendi pas një shënimi a ideje dhe lista e kapitujve; libri i parë mëson kapjen (1.8.0, `docs/KONTRATA.md` 117–121) | e bërë (23 dhj 2026); pret provën në telefon |
+| Dera e librave | Kërkim te Thesari dhe "Dërgoje"; kopja e Google-it pa skedarët e librave; "Hap me Ngjyhja" nga një aplikacion tjetër; titulli e autori i vërtetë i librit (1.9.0, `docs/KONTRATA.md` 122–125) | e bërë (24 dhj 2026); pret provën në telefon |
 | 11 | **iPhone**: cilësimet, ikonat, leja e vetme, politika brenda aplikacionit, skena në gjerësinë e telefonit (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; ndërtimi pret llogarinë e pronarit te Apple |
 | 12 | **Dyqanet**: tekstet shqip e anglisht, pamjet, politika, përgjigjet e formularëve (22 dhj 2026, `docs/DYQANET.md`) | përgatitja e bërë; pret pagesat, emrin, kontaktin dhe vendimet e pronarit |
 

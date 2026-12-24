@@ -35,6 +35,13 @@ describe('preferencat', () => {
     expect(parePreferencat('{"kujtesa":{"ndezur":"po","ora":{"ora":8,"minuta":15}},"hapatEPare":"2026-12-06T10:00:00.000Z","kopjaEFundit":"jo"}'))
       .toEqual({ ...PREFERENCAT_BAZE, kujtesa: { ndezur: false, ora: { ora: 8, minuta: 15 } }, hapatEPare: '2026-12-06T10:00:00.000Z', kopjaEFundit: null });
   });
+  test('hapatPresin (rule 123): absent until the first steps are decided, kept by every other change, only true', () => {
+    expect(parePreferencat(null)).not.toHaveProperty('hapatPresin');
+    expect(parePreferencat('{"hapatPresin":"po"}')).not.toHaveProperty('hapatPresin');
+    const pas = bashkoPreferencat(bashkoPreferencat(parePreferencat(null), { hapatPresin: true }), { tingulli: true });
+    expect(parePreferencat(JSON.stringify(pas))).toMatchObject({ hapatPresin: true, tingulli: true });
+    expect(bashkoPreferencat(parePreferencat(null), { tingulli: true })).not.toHaveProperty('hapatPresin');
+  });
   test('kapjaUMesua (rule 119): absent until the first sentence is caught, kept by every other change, only a real time', () => {
     expect(parePreferencat(null)).not.toHaveProperty('kapjaUMesua');
     expect(parePreferencat('{"kapjaUMesua":"dje"}')).not.toHaveProperty('kapjaUMesua');

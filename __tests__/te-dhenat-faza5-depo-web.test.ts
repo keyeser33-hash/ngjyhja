@@ -76,11 +76,11 @@ describe('depo web faza 5: shtoLiber me prejardhje', () => {
     expect(await numroSkedaret()).toBe(1);
   });
 
-  test('without a provenance: file-name title, burimi null, picked files never clash', async () => {
+  test('without a provenance: the title inside the EPUB, burimi null, picked files never clash', async () => {
     const a = await depo.shtoLiber(skedar(EPUB, 'libri_im.epub'));
     const b = await depo.shtoLiber(skedar(EPUB, 'libri_im.epub'));
-    expect(a).toMatchObject({ titulli: 'libri im', autori: null, burimi: null });
-    expect(b.titulli).toBe('libri im (2)');
+    expect(a).toMatchObject({ titulli: 'Shembull EPUB', autori: null, burimi: null });
+    expect(b.titulli).toBe('Shembull EPUB (2)');
     expect(await depo.listoLibrat()).toHaveLength(2);
   });
 

@@ -22,7 +22,7 @@ const vazo = (fusha: KodiFushes, nendarja: string, liberId: string | null, o: { 
   vazo: { id: `v${++n}`, fusha, nendarja, liberId, titulli: o.titulli ?? `Titull ${n}`, autori: null, celesiFalas: o.celesiFalas ?? null, shtuar: '2026-01-01T00:00:00.000Z', mbaruar: o.mbaruar ?? null },
   liberId,
 });
-const ide = (id: string, liberId: string): IdeNeThesar => ({ ide: { id, liberId, vendi: 'koka', teksti: 't', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: null });
+const ide = (id: string, liberId: string): IdeNeThesar => ({ ide: { id, liberId, vendi: 'koka', teksti: 't', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: null, autoriLibrit: null });
 const seanca = (liberId: string, mbaroi: Date): Seanca => ({ id: `s${++n}`, liberId, filloi: mbaroi.toISOString(), mbaroi: mbaroi.toISOString(), sekonda: 600, ngaPerqind: 0, deriPerqind: 0.1, ide: 0 });
 const kuruar = RAFTI_I_KURUAR.map((x) => ({ titulli: x.titulli, librat: [...x.librat] }));
 const meditations = kuruar.flatMap((x) => x.librat).find((l) => l.celesi === 'gutenberg:2680') as LiberFalas;

@@ -41,7 +41,7 @@ const AFATI_I_PERMBAJTJES_MS = 10_000; // the chapters did not come: the sheet s
 type Zgjedhja = { teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes };
 type Njoftimi = { ideId: Id; vendi: Vendi };
 
-export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; onMbyll: () => void }): JSX.Element {
+export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /** A new number: another app opened this same book once more (rule 123). */ hera?: number; onMbyll: () => void }): JSX.Element {
   const { depo, liberId, onMbyll } = p;
   const { top: siper } = useSafeAreaInsets(); // the note sheet sits below the safe area: KeyboardAvoidingView needs that offset on a notched iPhone (lesson 48)
   const [faqjaHtml, setFaqjaHtml] = useState<string | null>(null);
@@ -116,6 +116,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const paAnimRef = useRef(paAnimacion); paAnimRef.current = paAnimacion;
   const zinxhiriCil = useRef<Promise<void>>(Promise.resolve());
   const teRef = useRef(p.te); teRef.current = p.te; // read once per opening, never a reason to reopen the book
+  const teVendiIRuajtur = useRef(false); // opened again by another app: at the saved place, no longer at the sentence it was first opened at
   const dridhjetRef = useRef<boolean | null>(null); // Preferencat.dridhjet, read once per opening; null (not read yet or failed) counts as on
   useEffect(() => {
     let gjalle = true;
@@ -301,9 +302,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       ruajturNeHapje.current = pozRuajtur ? { perqind: pozRuajtur.perqind, faqja: pozRuajtur.faqja } : null;
       setLloji(l);
       setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
-      b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(teRef.current, pozRuajtur, l) };
+      const te = teVendiIRuajtur.current ? undefined : teRef.current;
+      b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(te, pozRuajtur, l) };
       matjaEHapjes.current = { filloi, mb: Math.floor(b64.length * 3 / 4) / 1048576, lloji: l };
-      if (teRef.current && (teRef.current.cfi || teRef.current.faqja)) { // opened at an idea: a jump from the saved place (rule 21)
+      if (te && (te.cfi || te.faqja)) { // opened at an idea: a jump from the saved place (rule 21)
         vendosKthimin(nisKercimin(pozRuajtur));
         pozRef.current = pozRuajtur; ruajtur.current = pozRuajtur ? celesiPozicionit(pozRuajtur) : null;
       }
@@ -321,6 +323,16 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     catch (e) { console.warn('lexuesi: idetë nuk u lexuan:', detajiGabimit(e)); }
   }, [liberId]);
   useEffect(() => { setIdete([]); void rifreskoIdete(); }, [rifreskoIdete, provo]);
+  // The book that is open here was asked for again: an open page stays as it is; the closing card and an error give way to the page, at the place
+  // where the reading stopped. A card whose reading is not stored yet stays when it still cannot be: opening again would forget it.
+  const heraERadhes = useRef(p.hera);
+  useEffect(() => {
+    if (heraERadhes.current === p.hera) return;
+    heraERadhes.current = p.hera;
+    const rihap = () => { teVendiIRuajtur.current = true; setProvo((k) => k + 1); };
+    if (faza === 'gabim' || faza === 'mungon') rihap();
+    else if (karta !== null) void Promise.all([ruaj(0, true), ruajSeancen(true)]).then((x) => { if (gjalleRef.current) { if (x.includes(false)) setPaRuajtur(true); else rihap(); } });
+  }, [p.hera, karta, faza, ruaj, ruajSeancen]);
   useEffect(() => { if (faza !== 'gati') { setIdeteHapur(false); setPermbajtjaHapur(false); } }, [faza]); // the book went away under the list: none of its rows leads anywhere
   useEffect(() => {
     if (faza === 'gati' && lloji === 'epub') host.current?.dergo({ t: 'shenjat', lista: shenjatNgaIdete(idete.map((x) => x.ide)) });

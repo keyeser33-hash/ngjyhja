@@ -34,7 +34,7 @@ export const CILESIMET_BAZE: CilesimetLeximit = { tema: 'krem', madhesiaShkronja
 /** Phase 2. A sentence the reader caught, before it is stored. `faqja` for a PDF, `cfi` (a CFI range) for an EPUB. */
 export interface IdeERe { liberId: Id; vendi: Vendi; teksti: string; faqja: number | null; cfi: string | null; }
 /** An idea with the title of its book; `titulliLibrit` is null when the book was removed from the shelf (the idea stays). */
-export interface IdeNeThesar { ide: Ide; titulliLibrit: string | null; }
+export interface IdeNeThesar { ide: Ide; titulliLibrit: string | null; /** Null also when the book has no author. */ autoriLibrit: string | null; }
 /** Longest caught sentence and longest note, in characters. Longer text is cut, never refused. */
 export const GJATESIA_MAKS_IDES = 1000;
 export const GJATESIA_MAKS_SHENIMIT = 2000;
@@ -58,6 +58,10 @@ export const GJATESIA_MAKS_VEPRIMIT = 200;
  *  name); `autori` trimmed, empty becomes null; `burimi` is the free book's `celesi` (rafti.ts), never empty. */
 export interface PrejardhjaELibrit { titulli: string; autori: string | null; burimi: string; }
 export const GJATESIA_MAKS_TITULLIT = 200;
+export const GJATESIA_MAKS_AUTORIT = 200;
+
+/** 1.9.0. What the reader calls a book: `titulli` never empty, `autori` empty or null for none. */
+export interface EmriILibrit { titulli: string; autori: string | null; }
 
 /** A failure the user can be told about in plain Albanian. `mesazhi` is ready to show; `detaji` is for logs only. */
 export class GabimDepoje extends Error {
@@ -68,12 +72,22 @@ export interface Depo {
   /** Newest reading first, then newest added. */
   listoLibrat(): Promise<LiberNeRaft[]>;
   /** Copies the file into the app's own folder (the original is untouched), detects PDF or EPUB with `llojiNgaKoka` (ndihmese.ts),
-   *  refuses anything else and anything over MADHESIA_MAKS_LIBRIT. The title starts as the file name without its extension.
+   *  refuses anything else and anything over MADHESIA_MAKS_LIBRIT. The title and the author are the ones an EPUB carries inside itself
+   *  (rule 125); a PDF, and an EPUB that says nothing usable, starts with the file name without its extension and no author.
    *  Phase 5: with `prejardhja` (a downloaded book) the title and author come from it and `burimi` is kept with the book; when a book
    *  with the same `burimi` is already on the shelf, that book is returned and nothing is copied (also when two calls race).
    *  Phase 7: except when that book has no file (restored from a backup, `eshtePaSkedar`): the new file is then attached to it, as
    *  `vendosSkedarin` does, and the book is returned with its file. */
   shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber>;
+  /** 1.9.0. A file another app opened with Ngjyhja or sent to it (rule 123): as shtoLiber, except that the very same file (every byte) of a book
+   *  already on the shelf is that book: nothing is stored, and `iRi` is false. */
+  pranoSkedarin(s: SkedarIZgjedhur): Promise<{ liber: Liber; iRi: boolean }>;
+  /** 1.9.0. The reader's own words for the title and the author, whitespace collapsed, trimmed, cut to GJATESIA_MAKS_TITULLIT and
+   *  GJATESIA_MAKS_AUTORIT. An empty title and an unknown book are refused. The book's place in the plan carries the same name (rule 37). */
+  ndryshoLibrin(id: Id, e: EmriILibrit): Promise<Liber>;
+  /** 1.9.0. Once per phone: the EPUBs added before 1.9.0 under the name of their file get the title and the author they carry inside. Only a
+   *  book the reader picked, without an author, whose title is still what it was when it was read. How many changed; never fails. */
+  plotesoTitujt(): Promise<number>;
   /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. Of a finished book the read mark
    *  is remembered (id and time only): its ring of gold stays on the water (rule 114). */
   fshiLiber(id: Id): Promise<void>;

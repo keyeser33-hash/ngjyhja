@@ -34,6 +34,7 @@ export function fjaliaEBojes(vendi: VendiILibrit): string | null {
 /** Said aloud when it worked (rule 84); a failure is said by the message that shows it. */
 export function njoftimIShkarkimitPerseri(titulli: string): string { return `«${titulli}» u shkarkua dhe është gati.`; }
 export function njoftimIZgjedhjesSeSkedarit(titulli: string): string { return `Skedari u shtua te «${titulli}».`; }
+export function njoftimIEmrit(titulli: string): string { return `Titulli u ruajt: «${titulli}».`; }
 export function njoftimIHeqjesNgaRafti(titulli: string): string { return `«${titulli}» u hoq nga rafti.`; }
 
 /** The book in hand: the first of the list (newest reading first) that has been started, is not finished and can be opened. Its index, or

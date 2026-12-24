@@ -38,9 +38,9 @@ describe('te-dhenat idete: pure logic', () => {
   });
   test('renditIdete: newest first, ties by id, input untouched', () => {
     const l: IdeNeThesar[] = [
-      { ide: ide({ id: 'b', kapur: '2026-01-01T00:00:00.000Z' }), titulliLibrit: null },
-      { ide: ide({ id: 'c', kapur: '2026-02-01T00:00:00.000Z' }), titulliLibrit: null },
-      { ide: ide({ id: 'a', kapur: '2026-01-01T00:00:00.000Z' }), titulliLibrit: null },
+      { ide: ide({ id: 'b', kapur: '2026-01-01T00:00:00.000Z' }), titulliLibrit: null, autoriLibrit: null },
+      { ide: ide({ id: 'c', kapur: '2026-02-01T00:00:00.000Z' }), titulliLibrit: null, autoriLibrit: null },
+      { ide: ide({ id: 'a', kapur: '2026-01-01T00:00:00.000Z' }), titulliLibrit: null, autoriLibrit: null },
     ];
     expect(renditIdete(l).map((x) => x.ide.id)).toEqual(['c', 'a', 'b']);
     expect(l.map((x) => x.ide.id)).toEqual(['b', 'c', 'a']);

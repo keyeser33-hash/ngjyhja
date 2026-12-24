@@ -183,7 +183,7 @@ describe('veprimiITrupit: what a second touch on a place of the body opens', () 
 
 describe('trupiIFigures: the reader\'s own sentences in the four places of the body', () => {
   function ide(id: string, vendi: Vendi, teksti: string, kapur: string): IdeNeThesar {
-    return { ide: { id, liberId: 'L1', vendi, teksti, shenimi: null, faqja: null, cfi: null, kapur }, titulliLibrit: 'Meditime' };
+    return { ide: { id, liberId: 'L1', vendi, teksti, shenimi: null, faqja: null, cfi: null, kapur }, titulliLibrit: 'Meditime', autoriLibrit: null };
   }
   function veprim(id: string, veprimi: string, kryer: string | null): PlanNeRruge {
     return { plan: { id, ideId: 'I1', veprimi, afati: null, kryer, siShkoi: null }, ide: null, liberId: 'L1', titulliLibrit: 'Meditime' };

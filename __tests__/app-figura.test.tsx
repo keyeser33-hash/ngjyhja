@@ -27,7 +27,7 @@ let mockVendet: any = {};
 jest.mock('../src/ekranet', () => {
   const bej = (emri: string) => (p: any) => { mockVendet[emri] = p; return null; };
   return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPlani: bej('plani'),
-    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, libriNeDore: () => null };
+    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
 jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}) }));
@@ -47,7 +47,7 @@ function depo(o: any = {}): any {
     merrPreferencat: () => pas(() => ({ ...gj.pref })),
     ndryshoPreferencat: (n: any) => pas(() => ({ ...gj.pref })).then(() => pas(() => { gj.pref = { ...gj.pref, ...n }; if (n.figura) gj.shkrime.push(n.figura); return gj.pref; })), // reads, then writes: two calls, as on the phone
     listoLibrat: () => pas(() => gj.librat), listoVazot: () => pas(() => []), listoPlanet: () => pas(() => gj.planet), listoIdete: () => pas(() => []),
-    rikujtimet: () => pas(() => ({ sot: gj.sot })), listoSeancat: () => pas(() => gj.seancatSot), merrQellimin: () => pas(() => 30),
+    rikujtimet: () => pas(() => ({ sot: gj.sot })), listoSeancat: () => pas(() => gj.seancatSot), merrQellimin: () => pas(() => 30), plotesoTitujt: () => pas(() => 0),
   };
 }
 let degjues: ((s: string) => void)[] = [];
@@ -210,6 +210,46 @@ ueb('the shell and the figure together', () => {
     await ndiz(d); await act(async () => { mockSkena.onGabim(); }); await kalo(1300);
     expect(d.gj.pref.figura.mbaruar).toBe(LIBRI.liber.mbaruar);
     expect(mockDridhjet).toEqual(['kremtim']);
+  });
+
+  test('the first start is a book from another app: the first steps wait behind it, and show when the reader comes to the figure', async () => {
+    const d = depo(); d.gj.pref.hapatEPare = null;
+    await ndiz(d); await gati();
+    expect(mockVendet.hapat).toBeDefined();
+    mockVendet = { mberritja: mockVendet.mberritja };
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(200);
+    expect(mockVendet.lexuesi).toMatchObject({ liberId: 'L1', hera: 1 });
+    expect(mockVendet.hapat).toBeUndefined(); expect(d.gj.pref.hapatEPare).toBeNull();
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(20); // sent once more: the reader hears of it
+    expect(mockVendet.lexuesi.hera).toBe(2);
+    await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(200);
+    expect(mockVendet.hapat).toBeDefined(); expect(d.gj.pref.hapatEPare).toBeNull();
+    // the app ended while the book was open: the steps still belong to this reader, though the shelf is not empty any more
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(200);
+    await act(async () => { rrenja.unmount(); });
+    d.gj.librat = [{ ...LIBRI, liber: { ...LIBRI.liber, mbaruar: null } }];
+    await ndiz(d); await gati();
+    expect(mockVendet.hapat).toBeDefined(); expect(d.gj.pref).toMatchObject({ hapatEPare: null, hapatPresin: true });
+    await act(async () => { rrenja.unmount(); });
+    const iVjeter = depo({ librat: d.gj.librat }); iVjeter.gj.pref.hapatEPare = null; // an older build: books, and no word about the steps
+    await ndiz(iVjeter); await gati(); await kalo(50);
+    expect(mockVendet.hapat).toBeUndefined(); expect(iVjeter.gj.pref.hapatEPare).toEqual(expect.any(String));
+    await act(async () => { rrenja.unmount(); });
+    await ndiz(d); await gati();
+    await act(async () => { mockVendet.hapat.onMbaro(); }); await kalo(20); // closed there: the steps themselves write that they were seen
+    mockVendet.hapat = undefined;
+    await act(async () => { mockVendet.mberritja.onHap('L2'); }); await kalo(200);
+    await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(200);
+    expect(mockVendet.hapat).toBeUndefined();
+  });
+
+  test('another app sends the book that is open at a sentence: the page stays, and hears of it', async () => {
+    await ndiz(depo()); await gati(); await thote({ t: 'hap', cka: 'thesari' }); await kalo(20);
+    await act(async () => { mockVendet.thesari.onHapTe('L1', { cfi: 'k60' }); }); await kalo(20);
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(20);
+    expect(mockVendet.lexuesi).toMatchObject({ liberId: 'L1', te: { cfi: 'k60' }, hera: 1 });
+    await act(async () => { mockVendet.mberritja.onHap('L2'); }); await kalo(20);
+    expect(mockVendet.lexuesi.liberId).toBe('L2'); expect(mockVendet.lexuesi.te).toBeUndefined();
   });
 
   test('with a screen reader the list says today\'s minutes, and that the goal is reached, once', async () => {

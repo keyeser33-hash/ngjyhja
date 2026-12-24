@@ -7,11 +7,12 @@ import {
   GabimDepoje,
   GJATESIA_MAKS_IDES,
   GJATESIA_MAKS_SHENIMIT,
-  GJATESIA_MAKS_TITULLIT,
+  GJATESIA_MAKS_AUTORIT, GJATESIA_MAKS_TITULLIT,
   type PrejardhjaELibrit,
   GJATESIA_MAKS_VEPRIMIT,
   type PlanNeRruge,
   type CilesimetLeximit,
+  type EmriILibrit,
   type IdeNeThesar,
   type IdePerRikujtim,
   type RikujtimetESotme,
@@ -134,6 +135,68 @@ export function librinERiMePrejardhje(id: Id, emri: string, lloji: 'pdf' | 'epub
   return liber;
 }
 
+export const GABIM_TITULLI_BOSH = 'Shkruaj titullin e librit.';
+/** 1.9.0. The reader's own name for a book: one line each, cut at a whole letter; an empty title is refused, an empty author is none. */
+export function pastroEmrin(e: EmriILibrit): EmriILibrit {
+  const rresht = (v: unknown, n: number) => pritNe(typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '', n).trim();
+  const titulli = rresht(e.titulli, GJATESIA_MAKS_TITULLIT);
+  if (titulli === '') throw new GabimDepoje(GABIM_TITULLI_BOSH, 'titulli bosh');
+  return { titulli, autori: rresht(e.autori, GJATESIA_MAKS_AUTORIT) || null };
+}
+/** 1.9.0. A picked file named by what the EPUB says inside itself; what it does not say stays as the file's name gave it. */
+export function meEmrinEVet(l: Liber, t: { titulli: string | null; autori: string | null } | null): Liber {
+  return { ...l, titulli: t?.titulli ?? l.titulli, autori: t?.autori ?? l.autori };
+}
+/** 1.9.0. The books that plotesoTitujt looks into: an EPUB the reader picked, with its file, and with no author yet. */
+export function priteTitullin(r: RreshtiLiber): boolean {
+  return r.lloji === 'epub' && !!r.skedari && (r.burimi ?? null) === null && (r.autori ?? null) === null;
+}
+export interface EmriIRi { id: Id; para: string; titulli: string; autori: string | null; }
+/** What a book says inside itself, and the title it had on the shelf when that was read. */
+export interface EmriILexuar { para: string; titulli: string | null; autori: string | null; }
+/** What changes on the shelf. `libra` is the whole shelf as it is now: a book named by hand meanwhile stays so, and no two titles come out the same. */
+export function emratERinj(libra: readonly RreshtiLiber[], lexuar: ReadonlyMap<Id, EmriILexuar>): EmriIRi[] {
+  const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+  const dalje: EmriIRi[] = [];
+  for (const l of libra) {
+    const t = lexuar.get(l.id);
+    if (!t || t.para !== l.titulli || !priteTitullin(l)) continue;
+    const tjeret = [...titujt].filter(([id]) => id !== l.id).map(([, x]) => x);
+    const titulli = t.titulli === null ? l.titulli : titullUnik(t.titulli, tjeret);
+    if (titulli === l.titulli && t.autori === null) continue;
+    titujt.set(l.id, titulli);
+    dalje.push({ id: l.id, para: l.titulli, titulli, autori: t.autori });
+  }
+  return dalje;
+}
+/** The " (2)" that titullUnik puts after a title. Only on titles from the shelf: in a file's own name it may be the number of the volume. */
+const NUMRI_I_DYTE = / \((?:[2-9]|[1-9]\d)\)$/;
+/** 1.9.0. Is `titulli` letter for letter the name of this file, with or without the "(2)" of the shelf? A book that gets its file back then takes
+ *  the name it carries inside; any other title was given by the reader or by the book itself, and stays. */
+export function eshteEmriISkedarit(titulli: string, emriISkedarit: string): boolean {
+  const emri = pastroTitullin(emriISkedarit);
+  return titulli === emri || titulli.replace(NUMRI_I_DYTE, '') === emri;
+}
+/** Books from before this day were added by an older version, which never looked inside: their title is the name of the file, and "no author" means
+ *  "nobody looked". From 1.9.0 on it means that the book itself does not say. */
+const LEXOHET_BRENDA_NGA: Kur = '2026-12-24T00:00:00.000Z';
+const siEmer = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** 1.9.0. A file from another app may be the one a book on the shelf has been waiting for since a restore ("Pa skedar"): the book that is called
+ *  what this file would be called if it were added now, title and author both. Only when exactly one fits, so of two volumes with one name
+ *  neither is guessed, and only for an EPUB: a PDF says too little about itself, and the wrong pages under someone's sentences are worse than a
+ *  second book. A book that an older version added is known by the name of its file. */
+export function libriQePretSkedarin(libra: readonly RreshtiLiber[], lloji: 'pdf' | 'epub', emriISkedarit: string, t: { titulli: string | null; autori: string | null } | null): RreshtiLiber | null {
+  if (lloji !== 'epub') return null;
+  const ngaSkedari = pastroTitullin(emriISkedarit), titulli = siEmer(t?.titulli ?? ngaSkedari), autori = siEmer(t?.autori);
+  const paSkedar = libra.filter((r) => !r.skedari && r.lloji === 'epub' && (r.burimi ?? null) === null);
+  let qePresin = titulli === siEmer(TITULLI_BOSH) ? [] : paSkedar.filter((r) => siEmer(r.autori) === autori
+    && (siEmer(r.titulli) === titulli || siEmer(r.titulli).replace(NUMRI_I_DYTE, '') === titulli));
+  if (qePresin.length === 0 && ngaSkedari !== TITULLI_BOSH) {
+    qePresin = paSkedar.filter((r) => (r.autori ?? null) === null && r.shtuar < LEXOHET_BRENDA_NGA && eshteEmriISkedarit(r.titulli, emriISkedarit));
+  }
+  return qePresin.length === 1 ? qePresin[0] : null;
+}
+
 export function rreshtNeLiber(r: RreshtiLiber): Liber {
   return {
     id: r.id, titulli: r.titulli, autori: r.autori ?? null, lloji: llojiNgaRreshti(r.lloji), skedari: r.skedari ?? null,
@@ -211,7 +274,7 @@ export interface RreshtiIde {
 export function vendiIVlefshem(v: unknown): v is Vendi { return typeof v === 'string' && (VENDET_E_IDEVE as readonly string[]).includes(v); }
 
 /** Cuts to `n` characters without splitting a surrogate pair. */
-function pritNe(t: string, n: number): string {
+export function pritNe(t: string, n: number): string {
   if (t.length <= n) return t;
   let fund = n;
   const k = t.charCodeAt(fund - 1);
@@ -510,14 +573,15 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
     tingulli: typeof o.tingulli === 'boolean' ? o.tingulli : PREFERENCAT_BAZE.tingulli,
     dridhjet: typeof o.dridhjet === 'boolean' ? o.dridhjet : PREFERENCAT_BAZE.dridhjet,
     figura: pastroFiguren(o.figura),
-    ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }),
+    ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }), ...(o.hapatPresin === true ? { hapatPresin: true } : {}),
   };
 }
 
 /** Applies only the parts given (`kujtesa` as a whole). A time that cannot be read is refused rather than turned into "never". */
 export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
   const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit,
-    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }) };
+    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }),
+    ...(aktuale.hapatPresin || n.hapatPresin ? { hapatPresin: true } : {}) };
   if (n.kujtesa !== undefined) dalje.kujtesa = pastroKujtesen(n.kujtesa);
   for (const celesi of ['hapatEPare', 'kopjaEFundit'] as const) {
     const v = n[celesi];

@@ -134,7 +134,7 @@ export function listoIdeteSql(f: { liberId?: string; vendi?: string }): { sql: s
   if (f.vendi !== undefined) { kushtet.push('i.vendi = ?'); parametrat.push(f.vendi); }
   const ku = kushtet.length ? ` WHERE ${kushtet.join(' AND ')}` : '';
   return {
-    sql: `SELECT i.*, l.titulli AS titulli_librit FROM idete i LEFT JOIN libra l ON l.id = i.liber_id${ku} ORDER BY i.kapur DESC, i.id ASC`,
+    sql: `SELECT i.*, l.titulli AS titulli_librit, l.autori AS autori_librit FROM idete i LEFT JOIN libra l ON l.id = i.liber_id${ku} ORDER BY i.kapur DESC, i.id ASC`,
     parametrat,
   };
 }
@@ -230,3 +230,13 @@ export const HIQ_SKEDARIN = `UPDATE libra SET skedari = NULL WHERE id = ? AND sk
 export const KOHET_E_SEANCAVE = `SELECT mbaroi FROM seancat ORDER BY mbaroi ASC`;
 export const KOHET_E_IDEVE = `SELECT kapur, vendi FROM idete ORDER BY kapur ASC`;
 export const KOHET_E_VEPRIMEVE = `SELECT kryer FROM planet WHERE kryer IS NOT NULL ORDER BY kryer ASC`;
+
+// 1.9.0: the name of a book (rule 125).
+export const EMERTO_LIBRIN = `UPDATE libra SET titulli = ?, autori = ? WHERE id = ?`;
+/** The same for a book of plotesoTitujt: only while its name is still the one that was read. Parameters: titulli, autori, id, the old title. */
+export const PLOTESO_LIBRIN = `UPDATE libra SET titulli = ?, autori = ? WHERE id = ? AND titulli = ? AND autori IS NULL`;
+/** The pot's copy (rule 37), found as in SHENO_TE_LEXUAR_VAZON. Parameters: titulli, autori, book id, book id. */
+export const EMERTO_VAZON = `UPDATE vazot SET titulli = ?, autori = ? WHERE liber_id = ?
+  OR (celesi_falas IS NOT NULL AND celesi_falas = (SELECT burimi FROM libra WHERE id = ?))`;
+/** Set once plotesoTitujt has gone over the shelf of this phone. */
+export const CELESI_TITUJT = 'titujt_e_epub';

@@ -12,14 +12,14 @@ export interface Botuesi { emri: string | null; kontakti: string | null; faqjaEP
 export const BOTUESI: Botuesi = botuesi;
 
 /** Bumped with every change of the text. */
-export const DATA_E_POLITIKES = '2026-12-22';
+export const DATA_E_POLITIKES = '2026-12-24';
 
 /** Every host the app contacts, in the order the policy names them. */
 export const FAQET_E_LIDHURA = ['gutendex.com', 'www.gutenberg.org', 'wikisource.org', 'ws-export.wmcloud.org'] as const;
 
 export const POLITIKA: Politika = {
   titulli: 'Politika e privatësisë',
-  dataELexueshme: '22 dhjetor 2026',
+  dataELexueshme: '24 dhjetor 2026',
   hyrja: 'Ngjyhja është një aplikacion për të lexuar librat e tu dhe për të mbajtur idetë që merr prej tyre. Nuk ka llogari, nuk ka reklama dhe nuk gjurmon askënd.',
   pjeset: [
     {
@@ -35,6 +35,13 @@ export const POLITIKA: Politika = {
       pas: 'Si çdo faqe interneti, ato shohin edhe adresën IP të telefonit dhe emrin e aplikacionit, dhe kanë rregullat e tyre të privatësisë. Këtyre faqeve nuk u dërgohen kurrë idetë e tua dhe librat që ke shtuar vetë.',
     },
     {
+      titulli: 'Kur dërgon një fjali ose hap një skedar',
+      tekstet: [
+        'Kur prek “Dërgoje”, fjalia shkon tek aplikacioni që zgjedh vetë. Bashkë me të shkojnë autori dhe titulli i librit, jo shënimi yt. Edhe teksti që zgjedh brenda një libri mund të kopjohet ose të ndahet nga menyja e vetë telefonit. Pas kësaj vlejnë rregullat e aplikacionit që zgjodhe.',
+        'Kur hap me Ngjyhjen një skedar nga një aplikacion tjetër (te Android-i), një kopje e tij hyn te librat e tu në telefon dhe nuk dërgohet askund.',
+      ],
+    },
+    {
       titulli: 'Lejet dhe kujtesa ditore',
       tekstet: ['Aplikacioni kërkon vetëm lejen e njoftimeve, dhe vetëm kur ti ndez kujtesën ditore. Njoftimin e nxjerr vetë telefoni, pa kaluar nga asnjë server. E fik kur të duash te Cilësimet. Vendndodhja, kamera, mikrofoni, fotografitë dhe kontaktet nuk kërkohen.'],
     },
@@ -42,7 +49,7 @@ export const POLITIKA: Politika = {
       titulli: 'Kopjet rezervë',
       tekstet: [
         'Kopja bëhet vetëm kur e kërkon ti, dhe shkon vetëm aty ku e dërgon ti. Skedari nuk mbrohet me fjalëkalim, ndaj ruaje në një vend të sigurt.',
-        'Vetë telefoni mund t’i përfshijë të dhënat e aplikacionit në kopjen e tij: te iCloud në iPhone, te llogaria Google në Android. Kjo ndizet dhe fiket te cilësimet e telefonit.',
+        'Vetë telefoni mund t’i përfshijë të dhënat e aplikacionit në kopjen e tij: te iCloud në iPhone, te llogaria Google në Android. Te Google nuk shkojnë skedarët e librave. Kjo kopje ndizet dhe fiket te cilësimet e telefonit.',
       ],
     },
     {

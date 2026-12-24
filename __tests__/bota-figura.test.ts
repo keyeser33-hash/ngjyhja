@@ -196,7 +196,7 @@ describe('hapjaNgaFigura: what a touch on the figure opens', () => {
   });
 
   test('a place of the body opens Thesari at that place once it has sentences; an empty place opens nothing; without the body known Thesari says why', () => {
-    const trupi = trupiIFigures([{ ide: { id: 'I1', liberId: 'L1', vendi: 'koka', teksti: 'Heshtja', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: null }], []);
+    const trupi = trupiIFigures([{ ide: { id: 'I1', liberId: 'L1', vendi: 'koka', teksti: 'Heshtja', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-01T10:00:00.000Z' }, titulliLibrit: null, autoriLibrit: null }], []);
     expect(hapjaNgaFigura('koka', figura(), null, trupi)).toEqual({ lloji: 'vend', vendi: { ku: 'thesari', vendi: 'koka' } });
     expect(hapjaNgaFigura('zemra', figura(), null, trupi)).toBeNull();
     expect(hapjaNgaFigura('koka', figura(), null, null)).toEqual({ lloji: 'vend', vendi: { ku: 'thesari', vendi: 'koka' } });

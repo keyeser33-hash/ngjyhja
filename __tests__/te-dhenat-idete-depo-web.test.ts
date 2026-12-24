@@ -37,7 +37,7 @@ describe('depo web: ideas', () => {
     const i = await depo.shtoIde({ liberId: liber.id, vendi: 'zemra', teksti: '  Një   fjali \n e kapur ', faqja: 3, cfi: null });
     expect(i).toMatchObject({ liberId: liber.id, vendi: 'zemra', teksti: 'Një fjali e kapur', shenimi: null, faqja: 3, cfi: null });
     expect(i.id).toBeTruthy();
-    expect(await depo.listoIdete()).toEqual([{ ide: i, titulliLibrit: liber.titulli }]);
+    expect(await depo.listoIdete()).toEqual([{ ide: i, titulliLibrit: liber.titulli, autoriLibrit: liber.autori }]);
   });
 
   test('long text is cut, not refused', async () => {
@@ -90,7 +90,7 @@ describe('depo web: ideas', () => {
     const i = await depo.shtoIde({ liberId: liber.id, vendi: 'barku', teksti: 'mbetet', faqja: null, cfi: null });
     await depo.fshiLiber(liber.id);
     const l = await depo.listoIdete();
-    expect(l).toEqual([{ ide: i, titulliLibrit: null }]);
+    expect(l).toEqual([{ ide: i, titulliLibrit: null, autoriLibrit: null }]);
     expect(await depo.listoIdete({ liberId: liber.id })).toHaveLength(1);
     await gabimiI(depo.shtoIde({ liberId: liber.id, vendi: 'koka', teksti: 'x', faqja: null, cfi: null }));
   });
@@ -156,6 +156,6 @@ describe('depo web: upgrade from a version 1 database', () => {
     expect(await d.merrCilesimet()).toEqual({ tema: 'erret', madhesiaShkronjave: 120, zmadhimiPdf: 150 });
     expect(await d.listoIdete()).toEqual([]);
     const i = await d.shtoIde({ liberId: 'v1', vendi: 'koka', teksti: 'pas përmirësimit', faqja: 5, cfi: null });
-    expect(await d.listoIdete({ liberId: 'v1' })).toEqual([{ ide: i, titulliLibrit: 'Libri i vjetër' }]);
+    expect(await d.listoIdete({ liberId: 'v1' })).toEqual([{ ide: i, titulliLibrit: 'Libri i vjetër', autoriLibrit: null }]);
   });
 });
