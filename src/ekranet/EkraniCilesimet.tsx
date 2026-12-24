@@ -18,7 +18,7 @@ import { ListaEGabimeve } from './ListaEGabimeve';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
   KUJTESA_GABIM, TITULLI_I_FIGURES, rreshtatEFigures,
-  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
+  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, kopjaDuhetPyetur, kopjaPasRikthimit, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from './logjikaECilesimeve';
 import { perdorCilesimet, type PlanifikimiIKujteses } from './perdorCilesimet';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
@@ -143,11 +143,17 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
       const vlera = await zgjidhKopjen();
       if (vlera === null) { if (gjalle.current) setKopja({ lloji: 'bosh' }); return; }
       const permbledhja = await depo.rikthe(vlera);
+      let eSkedarit: Kur | null = null; // the file is a copy too (rule 128)
+      try {
+        const [idete, prefs] = await Promise.all([depo.listoIdete(), depo.merrPreferencat()]);
+        eSkedarit = kopjaPasRikthimit(vlera, idete, prefs.kopjaEFundit, new Date());
+      } catch (e) { console.warn('data e kopjes pas rikthimit', e); }
       // Restored ideas, finished books and returns are old news: the figure takes the present as seen and plays nothing for them.
-      await depo.ndryshoPreferencat({ figura: null }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
+      await depo.ndryshoPreferencat({ figura: null, ...(eSkedarit === null ? {} : { kopjaEFundit: eSkedarit }) }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
       // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
       riplanifiko();
       if (!gjalle.current) return;
+      if (eSkedarit !== null) setKopjaEFundit(eSkedarit);
       setKopja({ lloji: 'rikthyer', permbledhja });
       thuaj(rreshtatERikthimit(permbledhja).join(' '));
     } catch (e) {

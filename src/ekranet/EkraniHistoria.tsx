@@ -40,11 +40,13 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void; /** Opened
       const tani = new Date();
       // Every session, not a window: the history lists months back to the first one, and a cut month would show a smaller time (rule 40).
       // Pots only add the books that were read and later removed from the shelf; without them the rest of the history still opens.
-      const [seancat, librat, idete, veprime, vazot, planet] = await Promise.all([
+      const [seancat, librat, idete, veprime, vazot, planet, gjurmet] = await Promise.all([
         depo.listoSeancat(NGA_FILLIMI), depo.listoLibrat(), depo.listoIdete(), depo.numeroPlanetEKryera(),
         depo.listoVazot().catch((e: unknown): VazoNeFushe[] => { console.warn('vazot nuk u lexuan', e); return []; }),
         // Only for the names of removed books: without them they stay unnamed, and the history still opens.
         depo.listoPlanet().catch((e: unknown): PlanNeRruge[] => { console.warn('veprimet nuk u lexuan', e); return []; }),
+        // The finished books as the figure's rings count them, also those taken off the shelf.
+        depo.merrGjurmetELeximit().catch((e: unknown): null => { console.warn('gjurmët nuk u lexuan', e); return null; }),
       ]);
       if (!gjalle.current || k !== nr.current) return;
       const libra: Liber[] = librat.map((x) => x.liber);
@@ -54,8 +56,8 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void; /** Opened
         javet: javetEHistorise(seancat, tani),
         muajt: muajtEHistorise(seancat, libra, ide, vazot, emratEHequr([
           ...planet, ...idete.map((x) => ({ liberId: x.ide.liberId, titulliLibrit: x.titulliLibrit })),
-        ])),
-        numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani, vazot),
+        ]), gjurmet?.mbaruarTeHequr),
+        numrat: numratEHistorise(seancat, libra, ide.length, veprime, tani, vazot, gjurmet?.mbaruar.length ?? null),
       });
       thuaj(HISTORIA_U_HAP);
     } catch (e) {

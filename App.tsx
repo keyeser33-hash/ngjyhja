@@ -72,14 +72,15 @@ function Ardhja({ nga, children }: { nga: Drejtimi; children: ReactNode }) {
 function filliminISotem(tani: Date): string { return new Date(tani.getFullYear(), tani.getMonth(), tani.getDate()).toISOString(); }
 
 export default function App() {
+  const nisja = useRef({ lexuar: false }).current; // outside the guard, so that "Provo përsëri" does not open the file of the start again
   return (
     <SafeAreaProvider>
-      <Mburoja vendi="aplikacioni" onGabim={shenoGabimin} rezerva={(provo) => <AplikacioniRa onProvo={provo} />}><Guaska /></Mburoja>
+      <Mburoja vendi="aplikacioni" onGabim={shenoGabimin} rezerva={(provo) => <AplikacioniRa onProvo={provo} />}><Guaska nisja={nisja} /></Mburoja>
     </SafeAreaProvider>
   );
 }
 
-function Guaska() {
+function Guaska({ nisja }: { nisja: { lexuar: boolean } }) {
   // Phase 9: Literata before the first screen (it is in the app, so this is quick); a failure falls back to the phone's fonts.
   const [shkronjatGati, gabimShkronjash] = useFonts(SHKRONJAT);
   useEffect(() => { if (gabimShkronjash) console.warn('shkronjat', gabimShkronjash); }, [gabimShkronjash]);
@@ -298,7 +299,7 @@ function Guaska() {
       }
       const bere = planet.flatMap((x) => (x.plan.kryer && x.plan.kryer <= deriTani ? [{ kur: x.plan.kryer, teksti: x.plan.veprimi }] : [])).sort((a, b) => (a.kur < b.kur ? 1 : a.kur > b.kur ? -1 : 0));
       ngjarjaId.current += 1;
-      vendosNgjarjen({ id: ngjarjaId.current, cfare: n, pas: k.pas, k, rreshti: rreshtiICastit(n, bere.slice(0, k.veprimeTeReja).map((x) => x.teksti), k.para.pikat.length === 0) });
+      vendosNgjarjen({ id: ngjarjaId.current, cfare: n, pas: k.pas, k, rreshti: rreshtiICastit(n, bere.slice(0, k.veprimeTeReja).map((x) => x.teksti), pare?.ide === 0 && pare.veprime === 0) });
     };
     lexo().catch((e: unknown) => console.warn('figura', e)); // the figure keeps its last state
     return () => { gjalle = false; };
@@ -451,7 +452,7 @@ function Guaska() {
         </>
       )}
       <Mburoja vendi="mberritja" onGabim={shenoGabimin} rezerva={() => null}>
-        <MberritjaELibrit depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={hapNgaJashte} />
+        <MberritjaELibrit nisja={nisja} depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={hapNgaJashte} />
       </Mburoja>
     </View>
   );

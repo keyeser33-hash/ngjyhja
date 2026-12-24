@@ -45,6 +45,9 @@ export const HUMBJA_E_RE_MS = 60_000;
 
 /** From one falling drop to the next: the light over the head lets one go, it falls to the crown, and the next one gathers. */
 export const HAPI_I_PIKAVE_MS = 900;
+/** The same when a drop to Duart is among those that fall: its way down both arms is the longest, and the scene remembers only three drops on
+ *  their way, so with the short step the fourth would put out the first one before it reaches the hands. */
+export const HAPI_ME_DUART_MS = 1500;
 /** A Kremtim comes after the last drop has reached its place. */
 export const PAS_PIKAVE_MS = 1600;
 
@@ -475,7 +478,7 @@ const TRUPI_URES = String.raw`
       if (meAr) { ari = false; }
       i++;
       // A drop that is seen falling takes its time; one that nobody can see (no motion wanted, the light covered) is in the body at once.
-      if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, __HAPI__); }
+      if (window.__ngjyhjaUra.pika && window.__ngjyhjaUra.pika(r, bjer)) { ra = true; setTimeout(tjetra, bien.toUpperCase().indexOf('D') >= 0 ? __HAPIDUART__ : __HAPI__); }
       else { bjer(); tjetra(); }
     }
     nis();
@@ -581,5 +584,5 @@ export function skriptiIFillimit(f: FillimiISkenes, neFaqe: boolean): string {
 
 /** The whole bridge as one script string for injection (native injectedJavaScriptBeforeContentLoaded, or a script element in the iframe). */
 export function ndertoSkriptinURes(): string {
-  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)).replace('__UNAZAT__', String(UNAZAT_MAKS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
+  return TRUPI_URES.replace('__LISTA__', () => LISTA).replace('__KREMTIMI__', String(SEKONDA_KREMTIMI)).replace(/__FRYMEZIMI__/g, String(SEKONDA_FRYMEZIMI)).replace('__PASPIKAVE__', String(PAS_PIKAVE_MS)).replace('__HAPIDUART__', String(HAPI_ME_DUART_MS)).replace('__HAPI__', String(HAPI_I_PIKAVE_MS)).replace('__HUMBJA__', String(HUMBJA_E_RE_MS)).replace('__UNAZAT__', String(UNAZAT_MAKS)) + skriptiIMendimeve(jsonSigurt) + '\ntrue;';
 }

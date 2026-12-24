@@ -170,7 +170,7 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       if (mbetur.sot.length > 0) setIdete({ lloji: 'gati', r: mbetur });
       const tani = mbetur.sot.length > 0 ? mbetur : await ngarkoIdete(); // the next date may have changed
       // The button stays where it is while the sentence over it changes.
-      thuaj([mesuar ? E_MESOVE : null, tani && njoftimiIDites(tani, porcioniRef.current, new Date())].filter(Boolean).join(' '));
+      thuaj([mesuar ? E_MESOVE : PERGJIGJJA_U_RUAJT, `${ZHBEJ}: butoni poshtë.`, tani && njoftimiIDites(tani, porcioniRef.current, new Date())].filter(Boolean).join(' '));
     } catch (e) {
       console.warn('ruajRikujtimin dështoi', e);
       if (gjalle.current) setGabimiIRikujtimit(GABIM_RIKUJTIMI);

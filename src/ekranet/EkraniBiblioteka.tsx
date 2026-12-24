@@ -79,7 +79,8 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   const ngarkimi = useRef(0);
   /** Set synchronously, so a second tap before the next render does nothing. */
   const shtimiRef = useRef(false);
-  const hiqjaRef = useRef(false);
+  const hiqjaRef = useRef<Id | null>(null); // the book that is being taken off
+  const shkarkohetRef = useRef<Id | null>(null); // the book in hand of the download of all
   const vendosjaRef = useRef(false);
 
   useEffect(() => {
@@ -146,17 +147,17 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   }, [depo, ngarko]);
 
   const hiq = useCallback(async (l: LiberNeRaft) => {
-    if (hiqjaRef.current) return;
-    hiqjaRef.current = true;
+    if (hiqjaRef.current !== null || shkarkohetRef.current === l.liber.id) return;
+    hiqjaRef.current = l.liber.id;
     setDukeHequr(true);
     setMesazhi(null); setLajmi(null);
     try {
       await depo.fshiLiber(l.liber.id);
-      if (gjalle.current) { setVeprimi(null); thuaj(njoftimIHeqjesNgaRafti(l.liber.titulli)); await ngarko(false); }
+      if (gjalle.current) { setVeprimi(null); setPerfundimi(null); thuaj(njoftimIHeqjesNgaRafti(l.liber.titulli)); await ngarko(false); }
     } catch (e) {
       if (gjalle.current) { setVeprimi(null); setMesazhi(tekstiGabimit(e, MESAZHET.gabimHeqjeje)); }
     } finally {
-      hiqjaRef.current = false;
+      hiqjaRef.current = null;
       if (gjalle.current) setDukeHequr(false);
     }
   }, [depo, ngarko]);
@@ -214,6 +215,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
         if (!gjalle.current) return;
         const emri = emriNdryshe(l.liber, neSkedar, skedari.emri);
         setVeprimi(null);
+        setPerfundimi(null); // what did not come before is told by the shelf itself
         setDyshimi(emri === null ? null : { liberId: l.liber.id, emri });
         thuaj(njoftimIZgjedhjesSeSkedarit(l.liber.titulli));
         setSkedariZene(null); // the question above must not look busy while the shelf is read
@@ -242,6 +244,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       // Closed during the download: the file may have been attached anyway, so the shelf is read again either way.
       if (ac.signal.aborted) { await ngarko(false); return; }
       setVeprimi(null);
+      setPerfundimi(null);
       thuaj(njoftimIShkarkimitPerseri(l.liber.titulli));
       await ngarko(false);
     } catch (e) {
@@ -265,11 +268,13 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     try {
       const r = await shkarkoNjeNgaNje(per, {
         hapi: (i, l) => {
+          shkarkohetRef.current = l.id;
           if (!gjalle.current) return;
           setRadha({ id: l.id, i, n: per.length, titulli: l.titulli, ndalet: false });
           thuaj(`Po shkarkohet ${hapiIShkarkimit(i, per.length)}: «${l.titulli}».`);
         },
-        ende: async (l) => (await depo.listoLibrat()).some((x) => x.liber.id === l.id && mundetTeShkarkohetPerseri(x.liber)),
+        // Taken off the shelf, or being taken off right now: bringing its file would bring the book back.
+        ende: async (l) => hiqjaRef.current !== l.id && (await depo.listoLibrat()).some((x) => x.liber.id === l.id && mundetTeShkarkohetPerseri(x.liber)),
         shkarko: (l) => rafti.shkarkoPerseri(l, ac.signal),
         pas: async () => { if (gjalle.current) await ngarko(false); },
       }, ac.signal);
@@ -280,6 +285,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       await ngarko(false);
     } finally {
       if (radhaAbort.current === ac) radhaAbort.current = null;
+      shkarkohetRef.current = null;
       skedariRef.current = false;
       if (gjalle.current) setRadha(null);
     }
@@ -533,7 +539,7 @@ function FletaELibrit(p: { /** An own book: its file may be changed. */ vetjak: 
         <Pyetja tekst={konfirmimiIHeqjes(titulli, p.kaVend)} />
         <Cifti>
           <Butoni tekst="Anulo" onPress={p.onMbrapaNgaKonfirmimi} caktivizuar={p.zene} />
-          <Butoni tekst={p.zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={p.onHiq} zene={p.zene} />
+          <Butoni tekst={p.zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={p.onHiq} zene={p.zene} caktivizuar={p.radha === 'ky'} />
         </Cifti>
       </Fleta>
     );

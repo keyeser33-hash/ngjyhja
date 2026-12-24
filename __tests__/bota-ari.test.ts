@@ -18,9 +18,9 @@ describe('ariIFigures: the stone, the rings and the seams in words', () => {
   test('the stone at every step says what it is and what comes next', () => {
     expect(guri(pika(9)).rreshti).toBe('Guri yt: ende ujë. Kristali vjen me pikën e 17-të, edhe 8.');
     expect(guri([]).teksti).toBe('Ende ujë. Kristali vjen me pikën e 17-të, edhe 17.');
-    expect(guri(pika(19)).rreshti).toBe('Guri yt: kristal. Ngjyra vjen me pikën e 24-t, edhe 5.');
+    expect(guri(pika(19)).rreshti).toBe('Guri yt: kristal. Ngjyra vjen pas 24 pikave, kur njëri vend merr kryet: edhe 5.');
     expect(guri(barazi(28)).rreshti).toBe('Guri yt: kristal. Ngjyra vjen kur njëri vend merr kryet.');
-    expect(guri(pika(30)).rreshti).toBe('Guri yt: rubin. Diamanti vjen me pikën e 44-t, edhe 14.');
+    expect(guri(pika(30)).rreshti).toBe('Guri yt: rubin. Diamanti vjen pas 44 pikave, kur katër vendet barazohen: edhe 14.');
     expect(guri(pika(50, 'duart')).rreshti).toBe('Guri yt: smerald. Diamanti vjen kur katër vendet barazohen; më pak bojë ka te Koka.');
     expect(guri(barazi(44)).rreshti).toBe('Guri yt: diamant. Të katër vendet arritën ekuilibrin.');
     expect(guri(pika(9)).ku).toBe('sot');
@@ -38,6 +38,9 @@ describe('ariIFigures: the stone, the rings and the seams in words', () => {
     expect(unaza(1).rreshti).toBe('1 unazë ari: 1 libër që mbarove.');
     expect(unaza(3).rreshti).toBe('3 unaza ari: 3 libra që mbarove.');
     expect(unaza(3).ku).toBe('historia');
+    expect(unaza(39).rreshti).toBe('39 unaza ari: 39 libra që mbarove.');
+    // the scene stops at 40 rings: how many books there are is then not said
+    expect(unaza(40)).toMatchObject({ rreshti: '40 unaza ari: çdo unazë është një libër që mbarove.', titulli: '40 unaza ari', teksti: 'Çdo unazë është një libër që mbarove.' });
   });
 
   test('the seam is named only when there is one', () => {

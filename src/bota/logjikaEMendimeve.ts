@@ -2,6 +2,7 @@
 // in the sky, what lives in each place of the body, and what a touch on any of them opens. No React, no scene: unit testable.
 import { PIKA_PER_DIAMANTIN, PIKA_PER_KRISTALIN, PIKA_PER_NGJYREN, guriNgaPikat } from '../kontrata/boja';
 import type { IdeNeThesar, PlanNeRruge } from '../kontrata/depo';
+import { UNAZAT_MAKS } from '../kontrata/figura';
 import type { GjendjaBaze, NgjarjaEFigures } from '../kontrata/figura';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL } from '../kontrata/mesazhet';
 import type { EmriIMendimit, FjaliaNeQiell, HapjaNgaFigura, Mendimi, Vendi, VendiITrupit } from '../kontrata/mesazhet';
@@ -153,19 +154,19 @@ export interface AriIFigures { guri: FjalaEArit; unaza: FjalaEArit; damari: Fjal
 const EMRI_I_GURIT: Record<Vendi, string> = { koka: 'safir', zemra: 'rubin', barku: 'topaz', duart: 'smerald' };
 const EMRI: Record<Vendi, string> = { koka: 'Koka', zemra: 'Zemra', barku: 'Barku', duart: 'Duart' };
 
-/** The stone under the water and what it needs next, from the scene's own rule (boja.ts). */
+/** The stone under the water and what it needs next, from the scene's own rule (boja.ts). Only the crystal comes by number alone; the colour and
+ *  the diamond also ask for a balance, so their lines never promise a drop. */
 function fjaliaEGurit(pikat: readonly Vendi[]): string {
   const n = pikat.length, g = guriNgaPikat(pikat);
-  const vjen = (cka: string, me: number, nr: string) => `${cka} vjen me pikën e ${nr}, edhe ${me - n}.`;
   const diamanti = () => {
-    if (n < PIKA_PER_DIAMANTIN) return vjen('Diamanti', PIKA_PER_DIAMANTIN, `${PIKA_PER_DIAMANTIN}-t`);
+    if (n < PIKA_PER_DIAMANTIN) return `Diamanti vjen pas ${PIKA_PER_DIAMANTIN} pikave, kur katër vendet barazohen: edhe ${PIKA_PER_DIAMANTIN - n}.`;
     const sa = (v: Vendi) => pikat.filter((x) => x === v).length;
     const pak = VENDET.map((v) => v.vendi).reduce((a, b) => (sa(b) < sa(a) ? b : a));
     return `Diamanti vjen kur katër vendet barazohen; më pak bojë ka te ${EMRI[pak]}.`;
   };
   switch (g.lloji) {
-    case 'pa': return `Ende ujë. ${vjen('Kristali', PIKA_PER_KRISTALIN, `${PIKA_PER_KRISTALIN}-të`)}`;
-    case 'kristal': return `Kristal. ${n < PIKA_PER_NGJYREN ? vjen('Ngjyra', PIKA_PER_NGJYREN, `${PIKA_PER_NGJYREN}-t`) : 'Ngjyra vjen kur njëri vend merr kryet.'}`;
+    case 'pa': return `Ende ujë. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të, edhe ${PIKA_PER_KRISTALIN - n}.`;
+    case 'kristal': return `Kristal. ${n < PIKA_PER_NGJYREN ? `Ngjyra vjen pas ${PIKA_PER_NGJYREN} pikave, kur njëri vend merr kryet: edhe ${PIKA_PER_NGJYREN - n}.` : 'Ngjyra vjen kur njëri vend merr kryet.'}`;
     case 'ngjyre': return `${EMRI_I_GURIT[g.vendi].replace(/^./, (c) => c.toUpperCase())}. ${diamanti()}`;
     case 'diamant': return 'Diamant. Të katër vendet arritën ekuilibrin.';
   }
@@ -175,12 +176,13 @@ function fjaliaEGurit(pikat: readonly Vendi[]): string {
 export function ariIFigures(f: { pikat: readonly Vendi[]; unaza: number; damare: number } | null, pikat?: readonly Vendi[] | null): AriIFigures | null {
   if (!f) return null;
   const guri = fjaliaEGurit(pikat ?? f.pikat);
-  const n = f.unaza, unazat = `${n} ${n === 1 ? 'unazë' : 'unaza'} ari`, librat = `${sa(n, 'libër', 'libra')} që mbarove.`;
+  const n = f.unaza, unazat = `${n} ${n === 1 ? 'unazë' : 'unaza'} ari`, librat = n >= UNAZAT_MAKS ? 'Çdo unazë është një libër që mbarove.' : `${sa(n, 'libër', 'libra')} që mbarove.`;
+  const rreshtiIUnazave = `${unazat}: ${librat.charAt(0).toLowerCase()}${librat.slice(1)}`; // the scene stops at 40 rings, the books do not
   const PA_UNAZA = 'Çdo libër që mbaron lë një unazë ari mbi ujë.';
   return {
     // The line goes on after the colon, so its first word is small; a stone's own name keeps the same shape.
     guri: { rreshti: `Guri yt: ${guri.charAt(0).toLowerCase()}${guri.slice(1)}`, titulli: 'Guri yt', teksti: guri, ku: 'sot' },
-    unaza: n > 0 ? { rreshti: `${unazat}: ${librat}`, titulli: unazat, teksti: librat, ku: 'historia' } : { rreshti: PA_UNAZA, titulli: 'Unazat e arit', teksti: PA_UNAZA, ku: 'historia' },
+    unaza: n > 0 ? { rreshti: rreshtiIUnazave, titulli: unazat, teksti: librat, ku: 'historia' } : { rreshti: PA_UNAZA, titulli: 'Unazat e arit', teksti: PA_UNAZA, ku: 'historia' },
     damari: f.damare > 0 ? { rreshti: 'Damari i artë: u ktheve pas një pauze.', titulli: 'Damari i artë', teksti: 'U ktheve pas një pauze.', ku: 'historia' } : null,
   };
 }

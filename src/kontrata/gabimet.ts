@@ -15,14 +15,22 @@ export interface RegjistriIGabimeve {
 }
 
 /** An error as it may be kept: what is said about the code, never what the reader read or wrote. Everything between quotation marks goes (a
- *  sentence, a title), and so do addresses and paths of files (their names are titles too). */
+ *  sentence, a title), and so does everything from where an address or a path of a file begins: its name is a title too, and it may hold spaces,
+ *  apostrophes and brackets. One plain word between single quotes stays, because it is the name of a property. `detaji` is what the system said
+ *  under a sentence of our own (GabimDepoje). */
 export function pastroMesazhin(e: unknown): string {
   let t: string;
-  try { t = e instanceof Error ? `${e.name}: ${e.message}` : String(e); } catch { t = 'gabim pa tekst'; }
+  try {
+    t = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    const d = (e as { detaji?: unknown } | null | undefined)?.detaji;
+    if (typeof d === 'string' && d) t += ` (${d})`;
+  } catch { t = 'gabim pa tekst'; }
   return t.slice(0, 2000)
     .replace(/[«"“”„][^«»"“”„]*(?:[»"“”]|$)/g, '«…»')
-    .replace(/\b(?:file|content|https?|blob|data):\S*/gi, '<adresë>')
-    .replace(/(?:\/[^\s/:,;)]+){2,}\/?/g, '<shteg>')
+    .replace(/‘[^‘’]*(?:’|$)|‹[^‹›]*(?:›|$)/g, '«…»')
+    .replace(/\b(?:file|content|https?|blob|data):\S[\s\S]*$/i, '<adresë>')
+    .replace(/(?:\/[^\s/:,;)]+){2}[\s\S]*$/, '<shteg>')
+    .replace(/(^|[\s([:=])'(.*?)'(?![\p{L}\p{N}])/gsu, (m, para: string, brenda: string) => (/[^\w$.()[\]-]/.test(brenda) ? `${para}«…»` : m))
     .replace(/\s+/g, ' ').trim().slice(0, 200) || 'gabim pa tekst';
 }
 

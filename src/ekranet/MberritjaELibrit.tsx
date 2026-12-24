@@ -18,13 +18,15 @@ const PRITJA_MS = 350;
 /** A file that another app opens with Ngjyhja (rule 123): it goes on the shelf, or is found there, and opens. It shows itself over any place,
  *  also over an open book, and only while there is something to say. Lives as long as the shell, so an address that arrives before the store is
  *  open waits here. */
-export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not open. */ gabimiIRaftit: string | null; onProvoRaftin: () => void; onHap: (liberId: Id) => void }): JSX.Element | null {
+export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not open. */ gabimiIRaftit: string | null; onProvoRaftin: () => void; onHap: (liberId: Id) => void;
+  /** Whether the address the app started with was taken already; kept outside, because this may be mounted a second time in one start. */ nisja?: { lexuar: boolean } }): JSX.Element | null {
   const { depo, gabimiIRaftit } = p;
   const [skedari, setSkedari] = useState<SkedarIZgjedhur | null>(null);
   const [gabimi, setGabimi] = useState<{ mesazhi: string; ndihme: boolean } | null>(null);
   const [dukshem, setDukshem] = useState(false);
   const onHap = useRef(p.onHap);
   onHap.current = p.onHap;
+  const nisja = useRef(p.nisja);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
@@ -32,7 +34,7 @@ export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not o
     const merr = (url: string | null | undefined) => { const s = skedariNgaLidhja(url); if (gjalle && s) { erdhi = true; setGabimi(null); setSkedari(s); } };
     const d = Linking.addEventListener('url', (e) => merr(e.url));
     // The address the app started with. One that arrived meanwhile is newer (and may be this very one).
-    Linking.getInitialURL().then((url) => { if (!erdhi) merr(url); }, (e: unknown) => console.warn('getInitialURL', e));
+    if (!nisja.current?.lexuar) Linking.getInitialURL().then((url) => { if (nisja.current) nisja.current.lexuar = true; if (!erdhi) merr(url); }, (e: unknown) => console.warn('getInitialURL', e));
     return () => { gjalle = false; d.remove(); };
   }, []);
 

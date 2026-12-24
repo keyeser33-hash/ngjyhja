@@ -1,6 +1,7 @@
 // Rule 139: an error of the drawing closes only its own place, and what is written down about it holds nothing the reader read or wrote.
 import React, { act } from 'react';
 import { Platform, Text } from 'react-native';
+import { GabimDepoje } from '../src/kontrata/depo';
 import { pastroMesazhin, rrugaEGabimit } from '../src/kontrata/gabimet';
 import { Mburoja } from '../src/kontrata/pamja';
 
@@ -12,7 +13,20 @@ describe('what is kept of an error', () => {
     expect(pastroMesazhin(new Error('ENOENT: no such file, open \'/data/user/0/app/files/librat/Dashuria.pdf\''))).not.toMatch(/Dashuria|librat/);
     expect(pastroMesazhin(new Error('Libri «Meditime» nuk u hap'))).toBe('Error: Libri «…» nuk u hap');
     expect(pastroMesazhin(new Error('u ndërpre "në mes të fjalisë sime'))).not.toMatch(/fjalisë/);
-    expect(pastroMesazhin(new Error('content://com.whatsapp.provider.media/item/Ditari im.pdf'))).not.toMatch(/whatsapp|Ditari/);
+    expect(pastroMesazhin(new Error('content://com.whatsapp.provider.media/item/Ditari im.pdf'))).not.toMatch(/whatsapp|Ditari|im\.pdf/);
+  });
+  test('a name of a file goes whole, also with spaces, an apostrophe or a bracket in it', () => {
+    const m = (t: string) => pastroMesazhin(new Error(t));
+    expect(m("open '/storage/emulated/0/Download/Mjeshtri dhe Margarita.epub'")).not.toMatch(/Mjeshtri|Margarita|Download/);
+    expect(m("open /storage/emulated/0/S'ka diell (1967) sot.epub: jo")).not.toMatch(/diell|1967|sot/);
+    expect(m('file:///data/user/0/a/Era me mbi male.pdf mungon')).not.toMatch(/Era|male/);
+    expect(m('Libri ‘Kush e solli’ dhe ‹Doruntinën› u hap')).toBe('Error: Libri «…» dhe «…» u hap');
+    expect(m("Unexpected token in 'S'ka ditë pa diell' at 3")).toBe('Error: Unexpected token in «…» at 3');
+    expect(m("Can't read 'titulli', don't ask")).toBe("Error: Can't read 'titulli', don't ask");
+  });
+  test('what the system said under a sentence of our own is kept too, cleaned the same way', () => {
+    const e = new GabimDepoje('Rafti nuk u hap.', 'Error code 11: database disk image is malformed, open /data/user/0/app/files/SQLite/ngjyhja.db');
+    expect(pastroMesazhin(e)).toMatch(/Rafti nuk u hap\. \(Error code 11: database disk image is malformed, open <shteg>/);
   });
   test('the part that helps stays: which value was missing, and where in the code', () => {
     const e = new TypeError("Cannot read property 'titulli' of undefined");

@@ -97,6 +97,13 @@ ueb('the shell and the figure together', () => {
     expect(lloji('ngjarja')).toHaveLength(1);
   });
 
+  test('the very first reading with many sentences: they are still told where they went, though the figure plays only the last ones', async () => {
+    const idete = Array.from({ length: 7 }, (_, k) => ide(`2026-12-22T08:2${k}:00.000Z`));
+    await ndiz(depo({ seancat: ['2026-12-22T08:30:00.000Z'], idete, pare: { ...PARE, ide: 0 } })); await gati(); await kalo(1200);
+    await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(100);
+    expect(mockThene).toContain('Fjalitë e tua u bënë pika te figura.');
+  });
+
   test('the page starts again before it could show the event: the next page shows it', async () => {
     await ndiz(depo(ME_IDE)); await gati(); await kalo(1200);
     await act(async () => { mockSkena.onRinis(); });

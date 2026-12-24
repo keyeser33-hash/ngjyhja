@@ -1,6 +1,6 @@
 // The in-page bridge run for real in jsdom against a stand-in for the scene's DOM (the scene's controls: #mood, #sound, and #own, its form for an
 // idea of one's own, which lets a drop fall).
-import { CELESAT, HAPI_I_PIKAVE_MS, PAS_PIKAVE_MS, ndertoSkriptinURes, skriptiIFillimit } from '../src/bota/ura';
+import { CELESAT, HAPI_I_PIKAVE_MS, HAPI_ME_DUART_MS, PAS_PIKAVE_MS, ndertoSkriptinURes, skriptiIFillimit } from '../src/bota/ura';
 import type { FillimiISkenes } from '../src/bota/ura';
 import { BIE_MS } from '../src/bota/uraMendimet';
 import { SEKONDA_FRYMEZIMI } from '../src/kontrata/figura';
@@ -207,6 +207,16 @@ describe('the bridge in a page', () => {
     jest.advanceTimersByTime(11000);
     expect(gjendja()).toBe('today');
     expect(llojet('rinis')).toEqual([]);
+  });
+
+  test('with a drop to Duart among them the ideas fall slower: its way is the longest, and the scene remembers only three on their way', () => {
+    nisMe({}, true, { pikat: ['koka'], baza: 'qetesi', damare: 0, unaza: 0 });
+    meDrite();
+    merr({ ...NGJARJA, bien: 'DZ', avull: true, v: 'idea', p: 'KDZ' });
+    jest.advanceTimersByTime(HAPI_ME_DUART_MS - 1);
+    expect(rane).toEqual(['D']);
+    jest.advanceTimersByTime(1);
+    expect(rane).toEqual(['D', 'Z']);
   });
 
   test('back after a pause: the figure stands in ice, the first drop melts it and lays one seam, and nothing starts again', () => {

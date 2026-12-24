@@ -1,7 +1,7 @@
 // Pure logic of the settings screen and the first steps (phase 7): no React, no I/O. Tested in __tests__/ekranet-cilesimet.test.ts and ekranet-hapat.test.ts.
 import { oraSiTekst, type GjendjaEKujteses, type OraEKujteses, type Preferencat } from '../kontrata/aplikacioni';
 import type { PermbledhjaERikthimit } from '../kontrata/kopja';
-import type { Kur } from '../kontrata/modeli';
+import type { Id, Kur } from '../kontrata/modeli';
 import { dataShkurter } from './logjika';
 
 /** "1 libër" / "3 libra". Albanian nouns differ only for one; the count is whole. */
@@ -50,6 +50,16 @@ export function tekstiIKopjesSeFundit(kur: Kur | null): string {
   if (!kur) return 'Ende pa kopje';
   const d = dataShkurter(kur);
   return d === '' ? 'Ende pa kopje' : `Kopja e fundit: ${d}`;
+}
+
+/** The file that was just restored is itself a copy of what it brought: its date counts as the last copy, but only when every sentence on this phone
+ *  is in it or was caught after it (two phones joined into one have sentences that no copy holds), and never an older date than the stored one. */
+export function kopjaPasRikthimit(vlera: unknown, idete: readonly { ide: { id: Id; kapur: Kur } }[], eRuajtur: Kur | null, tani: Date): Kur | null {
+  const k = (typeof vlera === 'object' && vlera !== null ? vlera : {}) as { krijuar?: unknown; idete?: unknown };
+  const t = typeof k.krijuar === 'string' ? Date.parse(k.krijuar) : NaN;
+  if (!Number.isFinite(t) || t > tani.getTime() || Date.parse(eRuajtur ?? '') >= t) return null;
+  const neSkedar = new Set((Array.isArray(k.idete) ? k.idete : []).map((x: unknown) => (typeof x === 'object' && x !== null ? (x as { id?: unknown }).id : null)));
+  return idete.every(({ ide }) => neSkedar.has(ide.id) || Date.parse(ide.kapur) > t) ? new Date(t).toISOString() : null;
 }
 
 /** "Çdo ditë në 20:00. Kur e ke arritur qëllimin e ditës, s'të kujton." */

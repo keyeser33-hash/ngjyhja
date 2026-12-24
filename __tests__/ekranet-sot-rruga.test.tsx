@@ -72,6 +72,7 @@ ueb('1.10.0', () => {
     await vizato(sot(d));
     await prek('E mbaj mend');
     expect(sheh('Përgjigjja u ruajt.')).toBe(true);
+    expect(mockThene.at(-1)).toMatch(/^Përgjigjja u ruajt\. Zhbëj: butoni poshtë\. /); // one announcement, so that nothing cuts it
     await prek(ZHBEJ);
     expect(d.shkrime[1]).toEqual(ide(0).rikujtim);
     expect(sheh('Fjalia 0.')).toBe(true);
