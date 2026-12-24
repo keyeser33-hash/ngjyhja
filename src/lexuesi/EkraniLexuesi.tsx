@@ -4,24 +4,30 @@ import type { Id, Pozicioni, Seanca } from '../kontrata/modeli';
 import { CILESIMET_BAZE, GJATESIA_MAKS_SHENIMIT, GabimDepoje, type CilesimetLeximit, type Depo, type IdeNeThesar, type TemaLeximit } from '../kontrata/depo';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import type { Vendi } from '../kontrata/mesazhet';
+import { DRAFTI_U_KTHYE, hiqDraftin, kaloDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import { GABIM_JO_LIBER, VENDET, ditaVendore, paProvoPerseri, shkallaPerFjalen } from '../kontrata/ndihmese';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
 import { shenoLibrin } from '../kontrata/matjet';
-import { ButonIkone, Butoni, Cifti, Gabimi, Ikona, Njoftimi as Lajmerimi, PikaEBojes, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cifti, Gabimi, Ikona, Njoftimi as Lajmerimi, PikaEBojes, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { dridh } from '../kontrata/dridhja';
 import { thuaj, useTheksi, useThene } from '../kontrata/zeri';
 import { Host } from './Host';
 import { NjoftimiIKapjes, PilulaEKapjes } from './Kapja';
+import { ButoniIKthimit, KeshillaEKapjes, hynNeDyRreshta } from './Poshte';
+import { FletaEPermbajtjes } from './FletaEPermbajtjes';
 import type { HostiLexuesit } from './host.types';
+import { nisKercimin, pasVendit, tekstiIKthimit, type Kthimi } from './kthimi';
+import { rreshtatEPermbajtjes, type RreshtiIPermbajtjes } from './permbajtja';
+import { krijoEkraninZgjuar } from './zgjuar';
 import {
-  AFATI_NJOFTIMIT_MS, AFATI_NJOFTIMIT_ME_ZE_MS, AFATI_RUAJTJES_MS, tekstiBojes, tekstiISkajit, tekstiNjoftimit, VONESA_E_NJOFTIMIT_MS, vendiIKercimit, GABIM_AFATI, GABIM_KAPJA, GABIM_LEXIMI, LEXIMI_U_RUAJT, GABIM_SHENIMI, GABIM_ZHBERJA, GABIM_ZHVENDOSJA, NJOFTIMI_LARTESIA_FILLESTARE, PILULA, vendiIPilules, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, pengesaPaSkedar, TEMAT,
+  AFATI_NJOFTIMIT_MS, AFATI_NJOFTIMIT_ME_ZE_MS, AFATI_RUAJTJES_MS, tekstiBojes, tekstiISkajit, tekstiNjoftimit, VONESA_E_NJOFTIMIT_MS, vendiIKercimit, GABIM_AFATI, GABIM_KAPJA, GABIM_LEXIMI, LEXIMI_U_RUAJT, GABIM_SHENIMI, GABIM_ZHBERJA, GABIM_ZHVENDOSJA, NJOFTIMI_LARTESIA_FILLESTARE, KESHILLA_LARTESIA_FILLESTARE, PILULA, vendiIKeshilles, vendiIPilules, GABIM_DEPOJA, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FAQJA, GABIM_JO_NE_RAFT, GABIM_LEXUESI_MBYLLUR, pengesaPaSkedar, TEMAT,
   SEANCA_KARTA_MIN_SEKONDA, UDHETIMI_BOSH, aktivitet, krijoIdSeance, ndertoSeancen, nisSeancen, plan, sekondatAktive, sfond, tekstetESeances, udhetimiPasPozicionit,
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64, cilaMbyllet, mesazhiShko, ngjyraEVendit, shenjatNgaIdete, tekstiNumritTeIdeve, vendiIHapjes,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
-  duhetDridhur, cilesimetEHapjes, cilesimetPasNdryshimit, nisTani, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
-  type KutiaEZgjedhjes, type LlojiSkedarit, type MesazhNgaFaqja, type Akumulatori, type NgjyratTemes, type UdhetimiISeances, type VendiIHapjes,
+  type PjesaQeMbyllet, duhetDridhur, cilesimetEHapjes, cilesimetPasNdryshimit, nisTani, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
+  type KutiaEZgjedhjes, type LlojiSkedarit, type MesazhNgaFaqja, type MesazhPerFaqen, type Akumulatori, type NgjyratTemes, type UdhetimiISeances, type VendiIHapjes,
 } from './logjika';
 import { ngarkoFaqen } from './skedaret';
 
@@ -29,6 +35,7 @@ type Faza = 'ngarkim' | 'gati' | 'mungon' | 'gabim';
 type PozMesazh = Extract<MesazhNgaFaqja, { t: 'pozicioni' }>;
 const AFATI_MS = 30_000; // longest silence while waiting for the reader page, or for the book to open (restarted on every sign of progress)
 const AFATI_MAKS_MS = 180_000; // overall ceiling for opening, however much progress there is
+const AFATI_I_PERMBAJTJES_MS = 10_000; // the chapters did not come: the sheet says so instead of waiting on
 
 /** `kuti`: where the sentence sits in the reading area (concept 6); without it the pill waits at the bottom of the area. */
 type Zgjedhja = { teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes };
@@ -73,6 +80,22 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const [shenimiId, setShenimiId] = useState<Id | null>(null); // the note sheet is open for this idea
   const [shenimiTeksti, setShenimiTeksti] = useState('');
   const [gabimiShenimit, setGabimiShenimit] = useState<string | null>(null);
+  const [draftKthyer, setDraftKthyer] = useState(false); // the note opened with words that were never saved
+  // rule 117: the place the reader left with a jump, and the list of chapters. The ref is the truth (messages arrive between renders).
+  const [kthimi, setKthimi] = useState<Kthimi | null>(null);
+  const kthimiRef = useRef<Kthimi | null>(null);
+  const vendosKthimin = useCallback((k: Kthimi | null) => { kthimiRef.current = k; setKthimi(k); }, []);
+  const [permbajtjaHapur, setPermbajtjaHapur] = useState(false);
+  const [kapitujt, setKapitujt] = useState<RreshtiIPermbajtjes[] | null>(null); // null: asked for, not here yet
+  // rule 119: how a sentence is caught, shown in the book until the first one is caught or the advice is closed
+  const [keshilla, setKeshilla] = useState(false);
+  const [lartesiaKeshilles, setLartesiaKeshilles] = useState<number>(KESHILLA_LARTESIA_FILLESTARE);
+  // The first advice stands in a strip of its own under the page, never on the text. When a sentence is selected or caught it leaves and the
+  // strip stays, so the book is not laid out again under the finger; it goes when the advice is closed by hand, or with the book.
+  // Empty, it also gives the header the line it takes for "1 ide": the book keeps the height it had beside the advice.
+  const [rripi, setRripi] = useState(false);
+  const [lartesiaRripit, setLartesiaRripit] = useState(0);
+  const [lartesiaELibrit, setLartesiaELibrit] = useState<number | null>(null);
   const [paRuajtur, setPaRuajtur] = useState(false); // the card says that the reading was not stored
   const [karta, setKarta] = useState<{ koha: string; rruga: string; ide: string | null } | null>(null); // phase 3: the closing card of the session
 
@@ -96,17 +119,19 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   const dridhjetRef = useRef<boolean | null>(null); // Preferencat.dridhjet, read once per opening; null (not read yet or failed) counts as on
   useEffect(() => {
     let gjalle = true;
-    void Promise.resolve().then(() => depo.merrPreferencat()).then((pr) => { if (gjalle) dridhjetRef.current = pr.dridhjet; }).catch((e: unknown) => console.warn('lexuesi: preferencat nuk u lexuan, dridhja mbetet e ndezur:', detajiGabimit(e)));
+    void Promise.resolve().then(() => depo.merrPreferencat()).then(async (pr) => {
+      if (!gjalle) return;
+      dridhjetRef.current = pr.dridhjet;
+      if (pr.kapjaUMesua === undefined && (await depo.listoIdete()).length === 0 && gjalle) { setKeshilla(true); setRripi(true); }
+    }).catch((e: unknown) => console.warn('lexuesi: preferencat nuk u lexuan, dridhja mbetet e ndezur:', detajiGabimit(e)));
     return () => { gjalle = false; };
   }, [depo, liberId]);
   const kapjaRef = useRef(false); // a capture, an undo or a note save is running: a second tap does nothing (lesson 18)
   const njoftimiAfati = useRef<ReturnType<typeof setTimeout> | null>(null);
   const njoftimiKoha = useRef(0); // when the notice appeared: its buttons ignore taps in the first moments (a double tap on a place must not hit "Zhbëj")
   const gjalleRef = useRef(true); useEffect(() => { gjalleRef.current = true; return () => { gjalleRef.current = false; }; }, []);
-  // A jump (opening at an idea with `te`, or a tap in the book's idea list) is not a reading step (rule 21): the place it lands on is
-  // never saved. `kercim` holds the landing place key ('' = not reported yet); the first real move ends the jump and saving resumes.
   const ngaButoni = useRef(false); // the page is being turned with one of the two buttons
-  const kercim = useRef<string | null>(null);
+  const [zgjuar] = useState(() => krijoEkraninZgjuar()); // the screen stays on while someone reads
   // ---- reading session (phase 3): see logjika.ts. `seanca` is null until the book has opened.
   const seanca = useRef<{ id: string; filloi: number; ak: Akumulatori } | null>(null);
   const udhetimi = useRef<UdhetimiISeances>(UDHETIMI_BOSH);
@@ -155,7 +180,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     const rreshti = ndertoSeancen({ id: se.id, liberId, filloi: se.filloi, mbaroi: tani, sekonda: sekondatAktive(se.ak, tani), udhetimi: udhetimi.current, ide: ideNeSeance.current });
     return shkruajSeancen(rreshti).then((ok) => { if (!ok && dalje) seancaPaRuajtur.current = rreshti; return ok; });
   }, [liberId, shkruajSeancen]);
-  const aktivitetiTani = useCallback(() => { const se = seanca.current; if (se) se.ak = aktivitet(se.ak, Date.now()); }, []);
+  const aktivitetiTani = useCallback(() => { const se = seanca.current; if (se) se.ak = aktivitet(se.ak, Date.now()); zgjuar.shenje(); }, [zgjuar]);
 
   const fshiAfatin = useCallback(() => {
     if (afatiRef.current !== null) { clearTimeout(afatiRef.current); afatiRef.current = null; }
@@ -191,27 +216,44 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     return () => a.remove();
   }, [ruaj, ruajSeancen]);
 
-  // ---- Android back (rule 15): one thing at a time: the note sheet, the ideas sheet, the capture bar, the "Aa" panel. Listener only while one is open.
+  // ---- how long the notice after a capture stays
+  const nisAfatinENjoftimit = useCallback(() => {
+    if (njoftimiAfati.current !== null) clearTimeout(njoftimiAfati.current);
+    njoftimiAfati.current = setTimeout(() => { njoftimiAfati.current = null; setNjoftimi(null); setPilulaPas(null); setGabimiNjoftimit(null); }, meLexuesRef.current ? AFATI_NJOFTIMIT_ME_ZE_MS : AFATI_NJOFTIMIT_MS);
+  }, []);
+  /** The note sheet went away: the notice it held back runs its time from now, and a second tap on the way out does not reach its buttons. */
+  const rinisNjoftimin = useCallback(() => { njoftimiKoha.current = Date.now(); nisAfatinENjoftimit(); }, [nisAfatinENjoftimit]);
+
+  const kartaHapur = karta !== null;
+  // The screen stays on only over an open book that is in front; the closing card is not reading.
+  useEffect(() => {
+    if (faza !== 'gati' || kartaHapur) return undefined;
+    if (AppState.currentState !== 'background' && AppState.currentState !== 'inactive') zgjuar.nis();
+    const a = AppState.addEventListener('change', (s) => { if (s === 'active') zgjuar.nis(); else zgjuar.ndalo(); });
+    return () => { a.remove(); zgjuar.ndalo(); };
+  }, [faza, kartaHapur, zgjuar]);
+
+  // ---- Android back (rule 15): one thing at a time: the note sheet, the ideas or contents sheet, the capture bar, the "Aa" panel. Listener only while one is open.
   const shiritiHapur = zgj !== null || (pilulaPas !== null && njoftimi !== null);
-  const mbyllPjesen = useCallback((c: 'shenimi' | 'idete' | 'shiriti' | 'paneli') => {
-    if (c === 'shenimi') { setShenimiId(null); setGabimiShenimit(null); }
+  const mbyllPjesen = useCallback((c: PjesaQeMbyllet) => {
+    if (c === 'shenimi') { setShenimiId(null); setGabimiShenimit(null); rinisNjoftimin(); }
     else if (c === 'idete') setIdeteHapur(false);
+    else if (c === 'permbajtja') setPermbajtjaHapur(false);
     else if (c === 'shiriti') { setZgj(null); setPilulaPas(null); setGabimiKapjes(null); host.current?.dergo({ t: 'pastroZgjedhjen' }); }
     else setPaneliHapur(false);
-  }, []);
-  const kartaHapur = karta !== null;
-  const perpara = kartaHapur || ideteHapur || shenimiId !== null; // something stands over the whole page
-  const ndonjeHapur = shenimiId !== null || ideteHapur || shiritiHapur || paneliHapur || kartaHapur;
+  }, [rinisNjoftimin]);
+  const perpara = kartaHapur || ideteHapur || permbajtjaHapur || shenimiId !== null; // something stands over the whole page
+  const ndonjeHapur = shenimiId !== null || ideteHapur || permbajtjaHapur || shiritiHapur || paneliHapur || kartaHapur;
   useEffect(() => {
     if (!ndonjeHapur || Platform.OS === 'web') return undefined; // the web build has no hardware back button
     const a = BackHandler.addEventListener('hardwareBackPress', () => {
       if (kartaRef.current) { onMbyll(); return true; } // the closing card: back closes the reader
-      const c = cilaMbyllet({ shenimi: shenimiId !== null, idete: ideteHapur, shiriti: shiritiHapur, paneli: paneliHapur });
+      const c = cilaMbyllet({ shenimi: shenimiId !== null, idete: ideteHapur, permbajtja: permbajtjaHapur, shiriti: shiritiHapur, paneli: paneliHapur });
       if (!c) return false;
       mbyllPjesen(c); return true;
     });
     return () => a.remove();
-  }, [ndonjeHapur, shenimiId, ideteHapur, shiritiHapur, paneliHapur, mbyllPjesen, onMbyll]);
+  }, [ndonjeHapur, shenimiId, ideteHapur, permbajtjaHapur, shiritiHapur, paneliHapur, mbyllPjesen, onMbyll]);
 
   // ---- load: the book, its saved place, the look, the file
   useEffect(() => {
@@ -229,6 +271,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       gatiRef.current = false; faqjaPergjigjur.current = false; pozRef.current = null; ruajtur.current = null; kaPozicionTeRuajtur.current = false; vendiIFaqes.current = '';
       b64Ref.current = null; setHostiNdez(false); setGabimi(null); setFaza('ngarkim'); setPoz(null); setPaneliHapur(false); setTitulli(''); setLloji(null);
       setZgj(null); setNjoftimi(null); setGabimiKapjes(null); setPilulaPas(null); setGabimiNjoftimit(null); setIdeteHapur(false); setShenimiId(null); kapjaRef.current = false;
+      vendosKthimin(null); setPermbajtjaHapur(false); setKapitujt(null);
       let html: string;
       try { html = faqjaHtml ?? await ngarkoFaqen(); } catch (e) { return deshtim(e, GABIM_FAQJA); }
       if (!gjalle) return;
@@ -260,13 +303,16 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
       b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(teRef.current, pozRuajtur, l) };
       matjaEHapjes.current = { filloi, mb: Math.floor(b64.length * 3 / 4) / 1048576, lloji: l };
-      kercim.current = teRef.current && (teRef.current.cfi || teRef.current.faqja) ? '' : null;
+      if (teRef.current && (teRef.current.cfi || teRef.current.faqja)) { // opened at an idea: a jump from the saved place (rule 21)
+        vendosKthimin(nisKercimin(pozRuajtur));
+        pozRef.current = pozRuajtur; ruajtur.current = pozRuajtur ? celesiPozicionit(pozRuajtur) : null;
+      }
       kufiriHapjes.current = Date.now() + AFATI_MAKS_MS; setHostiNdez(true); filloAfatin();
     })().catch((e) => deshtim(e));
     return () => { gjalle = false; };
     // faqjaHtml is read once on purpose: it never changes after the first load
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [depo, liberId, provo, filloAfatin, fshiAfatin, shkruajSeancen]);
+  }, [depo, liberId, provo, filloAfatin, fshiAfatin, shkruajSeancen, vendosKthimin]);
 
   // ---- ideas of this book: the count, the list and (EPUB) the highlights
   const rifreskoIdete = useCallback(async () => {
@@ -275,7 +321,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     catch (e) { console.warn('lexuesi: idetë nuk u lexuan:', detajiGabimit(e)); }
   }, [liberId]);
   useEffect(() => { setIdete([]); void rifreskoIdete(); }, [rifreskoIdete, provo]);
-  useEffect(() => { if (faza !== 'gati') setIdeteHapur(false); }, [faza]); // the book went away under the list: none of its rows leads anywhere
+  useEffect(() => { if (faza !== 'gati') { setIdeteHapur(false); setPermbajtjaHapur(false); } }, [faza]); // the book went away under the list: none of its rows leads anywhere
   useEffect(() => {
     if (faza === 'gati' && lloji === 'epub') host.current?.dergo({ t: 'shenjat', lista: shenjatNgaIdete(idete.map((x) => x.ide)) });
   }, [faza, lloji, idete]);
@@ -315,21 +361,22 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         setPilulaPas(null); setZgj((z) => (z && z.kuti ? { teksti: z.teksti, faqja: z.faqja, cfi: z.cfi } : z));
       }
       vendiIFaqes.current = vendiTani;
-      if (kercim.current !== null) {
-        const vk = vendiIKercimit(pz);
-        if (kercim.current === '' || kercim.current === vk || m.fillestar) {
-          // still where the jump landed (also the exact percent arriving later): shown, never saved
-          kercim.current = vk; pozRef.current = pz; ruajtur.current = celesiPozicionit(pz);
-          udhetimi.current = udhetimiPasPozicionit(udhetimi.current, m, ruajturNeHapje.current, false); return; // a jump landing is not reading: it never sets where the session ended
-        }
-        kercim.current = null; // the user moved on from the idea: this is reading again
+      if (m.fillestar && kthimiRef.current === null) {
+        // the page marked this as the place the book opened at (also when it fell back to the start): it is not a reading step and must not overwrite a saved place
+        pozRef.current = pz;
+        udhetimi.current = udhetimiPasPozicionit(udhetimi.current, m, ruajturNeHapje.current, true);
+        if (ruajHapjenFillestare(kaPozicionTeRuajtur.current, m)) { kaPozicionTeRuajtur.current = true; ruaj(0, true); } // no saved place yet: the opening place is saved once, so the shelf shows the book as started
+        else ruajtur.current = celesiPozicionit(pz);
+        return;
       }
+      // Until a jump has become reading (rule 117), `pozRef` stays the place the reader left: that is what every save writes, and where the
+      // session ended.
+      const r = pasVendit(kthimiRef.current, pozRef.current, { pz, fillestar: m.fillestar, kercim: m.kercim });
+      vendosKthimin(r.kthimi);
+      if (m.kercim) thuaj([vendiPerShirit(m), r.kthimi?.vendi ? `${tekstiIKthimit(r.kthimi.vendi, m.perqind)}: butoni poshtë` : ''].filter(Boolean).join('. '));
+      udhetimi.current = udhetimiPasPozicionit(udhetimi.current, m, ruajturNeHapje.current, r.lexim);
+      if (!r.lexim) return;
       pozRef.current = pz;
-      udhetimi.current = udhetimiPasPozicionit(udhetimi.current, m, ruajturNeHapje.current, true);
-      if (m.fillestar) {
-        if (ruajHapjenFillestare(kaPozicionTeRuajtur.current, m)) { kaPozicionTeRuajtur.current = true; ruaj(0, true); return; } // no saved place yet: the opening place is saved once, so the shelf shows the book as started
-        ruajtur.current = celesiPozicionit(pz); return;
-      } // the page marked this as the place the book opened at (also when it fell back to the start): it is not a reading step and must not overwrite a saved place
       kohaNdryshimit.current = Date.now();
       planifikoRuajtjen();
     } else if (m.t === 'zgjedhja') {
@@ -341,6 +388,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     } else if (m.t === 'rrotulloi') {
       setPilulaPas(null); // the page scrolled: the pill after a capture no longer stands by its sentence
       aktivitetiTani(); // and someone is there
+    } else if (m.t === 'prekje') {
+      aktivitetiTani();
+    } else if (m.t === 'permbajtja') {
+      setKapitujt(rreshtatEPermbajtjes(m.lista, m.tani));
     } else if (m.t === 'skaj') {
       ngaButoni.current = false; thuaj(tekstiISkajit(m.drejt)); // no page that way
     } else if (m.t === 'ecuria') {
@@ -351,7 +402,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       console.warn('lexuesi:', m.mesazhi);
       ruaj(0, true); ruajSeancen(true); fshiAfatin(); gatiRef.current = false; setHostiNdez(false); setGabimi(mesazhiGabimit(m.mesazhi)); setFaza('gabim');
     }
-  }, [dergoPamjen, filloAfatin, fshiAfatin, liberId, planifikoRuajtjen, ruaj, aktivitetiTani, ruajSeancen]);
+  }, [dergoPamjen, filloAfatin, fshiAfatin, liberId, planifikoRuajtjen, ruaj, aktivitetiTani, ruajSeancen, vendosKthimin]);
 
   const onGabimHost = useCallback((mbyllur: boolean, detaji: string) => {
     console.warn('lexuesi: host:', detaji);
@@ -375,8 +426,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     njoftimiKoha.current = Date.now();
     setNjoftimi(n); setGabimiNjoftimit(null);
     thuaj([tekstiNjoftimit(n.vendi), tekstiBojes(n.vendi)].filter(Boolean).join('. '));
-    njoftimiAfati.current = setTimeout(() => { njoftimiAfati.current = null; setNjoftimi(null); setPilulaPas(null); setGabimiNjoftimit(null); }, meLexuesRef.current ? AFATI_NJOFTIMIT_ME_ZE_MS : AFATI_NJOFTIMIT_MS);
-  }, []);
+    nisAfatinENjoftimit();
+  }, [nisAfatinENjoftimit]);
   const prekjeEHershme = () => Date.now() - njoftimiKoha.current < VONESA_E_NJOFTIMIT_MS;
   const kap = async (vendi: Vendi) => {
     const z = zgjRef.current;
@@ -397,6 +448,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     if (duhetDridhur(dridhjetRef.current)) void dridh('kapje'); // only after the store succeeded, never on undo or failure
     zgjRef.current = null; setZgj(null); setGabimiKapjes(null);
     host.current?.dergo({ t: 'pastroZgjedhjen' });
+    mesuaKapjen();
     setPilulaPas(z); // the pill stays by the sentence, now showing where the idea went
     tregoNjoftimin({ ideId: ide.id, vendi });
     kapjaRef.current = false;
@@ -426,6 +478,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       if (gjalleRef.current) setGabimiKapjes(GABIM_ZHVENDOSJA);
       kapjaRef.current = false; await rifreskoIdete(); return;
     }
+    kaloDraftin('shenimi', n.ideId, ere.id);
     if (shenimi) { try { await depoRef.current.ndryshoShenimin(ere.id, shenimi); } catch (e) { console.warn('lexuesi: shënimi nuk erdhi te vendi i ri:', detajiGabimit(e)); } }
     kapjaRef.current = false;
     if (!gjalleRef.current) return;
@@ -441,6 +494,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     kapjaRef.current = true;
     try {
       await depoRef.current.fshiIde(n.ideId);
+      hiqDraftin('shenimi', n.ideId);
       ideNeSeance.current = Math.max(0, ideNeSeance.current - 1);
       fshiNjoftimin();
     } catch (e) {
@@ -450,16 +504,21 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     kapjaRef.current = false;
     await rifreskoIdete();
   };
+  const shenimiIRuajtur = (id: Id) => idete.find((x) => x.ide.id === id)?.ide.shenimi ?? null;
   const hapShenimin = () => {
     if (!njoftimi || prekjeEHershme()) return;
-    setShenimiTeksti(idete.find((x) => x.ide.id === njoftimi.ideId)?.ide.shenimi ?? ''); setGabimiShenimit(null); setShenimiId(njoftimi.ideId);
+    const d = merrDraftin('shenimi', njoftimi.ideId);
+    // the notice waits under the sheet, so whoever closes the sheet by mistake still finds "Shënim" there
+    if (njoftimiAfati.current !== null) { clearTimeout(njoftimiAfati.current); njoftimiAfati.current = null; }
+    setShenimiTeksti(d?.teksti ?? shenimiIRuajtur(njoftimi.ideId) ?? ''); setDraftKthyer(d !== null); setGabimiShenimit(null); setShenimiId(njoftimi.ideId);
   };
   const ruajShenimin = async () => {
     if (shenimiId === null || kapjaRef.current) return;
     kapjaRef.current = true;
     try {
       await depoRef.current.ndryshoShenimin(shenimiId, shenimiTeksti);
-      setShenimiId(null); setGabimiShenimit(null);
+      hiqDraftin('shenimi', shenimiId);
+      mbyllPjesen('shenimi');
     } catch (e) {
       console.warn('lexuesi: shënimi nuk u ruajt:', detajiGabimit(e));
       setGabimiShenimit(GABIM_SHENIMI);
@@ -471,9 +530,45 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     const m = mesazhiShko(i.ide);
     setIdeteHapur(false);
     if (!m) return;
-    ruaj(0, true); // the place the reader was at is saved first; the jump itself is not (rule 21)
-    kercim.current = '';
+    ruaj(0, true); // the place the reader was at is saved first; the jump itself is not (rules 21 and 117)
     host.current?.dergo(m);
+  };
+
+  // ---- the chapters, and the way back (rule 117)
+  const hapPermbajtjen = () => {
+    if (faza !== 'gati') return;
+    if (shiritiHapur) mbyllPjesen('shiriti');
+    setPaneliHapur(false); setKapitujt(null); setPermbajtjaHapur(true);
+    host.current?.dergo({ t: 'permbajtja' }); // asked every time: the chapter on the screen is another one now
+  };
+  useEffect(() => {
+    if (!permbajtjaHapur || kapitujt !== null) return undefined;
+    const t = setTimeout(() => setKapitujt([]), AFATI_I_PERMBAJTJES_MS);
+    return () => clearTimeout(t);
+  }, [permbajtjaHapur, kapitujt]);
+  const shko = (m: Extract<MesazhPerFaqen, { t: 'shko' }>) => {
+    setPermbajtjaHapur(false);
+    ruaj(0, true);
+    host.current?.dergo(m);
+  };
+  const kthehu = () => {
+    const v = kthimiRef.current?.vendi, m = v ? mesazhiShko(v, 'kthim') : null;
+    if (m) host.current?.dergo(m); else vendosKthimin(null);
+  };
+  /** "Qëndro këtu": the page on the screen is the place now. */
+  const qendro = () => {
+    const k = kthimiRef.current;
+    vendosKthimin(null);
+    if (!k || !poz) return;
+    const pz = pozicioniNgaMesazhi(liberId, poz);
+    pozRef.current = pz; udhetimi.current = udhetimiPasPozicionit(udhetimi.current, poz, ruajturNeHapje.current, true);
+    aktivitetiTani(); void ruaj(0, true);
+  };
+  /** The first caught sentence, or the advice closed by hand: it is not shown again, in any book. */
+  const mesuaKapjen = () => {
+    if (!keshilla) return;
+    setKeshilla(false);
+    void nisTani(() => depoRef.current.ndryshoPreferencat({ kapjaUMesua: new Date().toISOString() })).catch((e: unknown) => console.warn('lexuesi: këshilla nuk u shënua:', detajiGabimit(e)));
   };
 
   // ---- actions
@@ -494,7 +589,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     if (se && sekonda >= SEANCA_KARTA_MIN_SEKONDA) {
       se.ak = sfond(se.ak, tani); // time stops while the card is open
       perfundimi([vendiRuajtur, ruajSeancen(true)]); // saved once, when the card appears; "Mbyll librin" does not save again
-      setPaneliHapur(false); setIdeteHapur(false); setShenimiId(null);
+      setPaneliHapur(false); setIdeteHapur(false); setPermbajtjaHapur(false); setShenimiId(null);
       setKarta(tekstetESeances({ sekonda, lloji: llojiRef.current, udhetimi: udhetimi.current, ide: ideNeSeance.current }));
       return;
     }
@@ -519,6 +614,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
   // concept 6: the pill stands by the selected sentence, or (after a capture) by the sentence just caught
   const pilula = zgj ?? (njoftimi !== null ? pilulaPas : null);
   const vendiPilules = vendiIPilules({ kuti: pilula?.kuti, gjeresia: masa.w, lartesia: masa.h, lartesiaPilules, rezervaPoshte: lartesiaNjoftimit + 2 * HAPESIRA.s });
+  const siperKeshilles = gati && zgj !== null && keshilla && !paneliHapur ? vendiIKeshilles({ kuti: zgj.kuti, lartesia: masa.h, pilula: vendiPilules, lartesiaPilules, lartesiaKeshilles }) : null;
+  const fjaliaDuket = keshilla && (gati || faza === 'ngarkim') && zgj === null && njoftimi === null && !paneliHapur; // nothing else stands at the bottom of the page
+  const kthehet = gati && kthimi?.vendi ? kthimi.vendi : null;
+  // The way back shares the row with "Aa" while it stands; on a phone too narrow for both, "Aa" waits.
+  const tekstiKthimit = kthehet ? tekstiIKthimit(kthehet, poz?.perqind ?? null) : '';
+  const vendiPerAa = hynNeDyRreshta(tekstiKthimit, gjeresia - 2 * HAPESIRA.m - 3 * (PREKJA_MIN + HAPESIRA.s), Math.min(SHKALLA_MAKS, fontScale));
 
   return (
     <View style={st.rrenja} testID="ekrani-lexuesi">
@@ -526,10 +627,25 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       <View style={st.faqjaELibrit} collapsable={false} importantForAccessibility={perpara ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={perpara}>
       <View style={st.krye}>
         {/* The title's least room grows with the text: "Mbaro" goes under it before a word of the title breaks. */}
-        <View style={[st.titulliKuti, { flexBasis: 96 * Math.min(SHKALLA_MAKS, Math.max(1, fontScale)) }]}>
+        {/* The whole of it opens the chapters; the line under the title is the button for the eye and for the screen reader. */}
+        <Pressable accessible={false} focusable={false} disabled={!gati} onPress={hapPermbajtjen} style={[st.titulliKuti, { flexBasis: 96 * Math.min(SHKALLA_MAKS, Math.max(1, fontScale)) }]}>
           <Text ref={titulliRef} style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={2} accessibilityRole="header" testID="titulli">{titulli}</Text>
-          {vendi !== '' && <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLabel={`Vendi: ${vendi}`} testID="vendi">{vendi}</Text>}
-        </View>
+          {gati ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={['Përmbajtja', vendi !== '' ? `Vendi: ${vendi}` : ''].filter(Boolean).join('. ')} accessibilityState={{ expanded: permbajtjaHapur }} testID="btn-permbajtja"
+              onPress={hapPermbajtjen} style={({ pressed }) => [st.vendiRreshti, pressed && SHTYPUR]}>
+              {vendi !== '' && (
+                <View style={st.vendiPjesa}>
+                  <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS} testID="vendi">{vendi}</Text>
+                  <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS}>·</Text>
+                </View>
+              )}
+              <View style={st.vendiPjesa}>
+                <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS}>Përmbajtja</Text>
+                <Ikona emri="poshte" madhesia={12} ngjyra={n.zbehte} />
+              </View>
+            </Pressable>
+          ) : vendi !== '' && <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLabel={`Vendi: ${vendi}`} testID="vendi">{vendi}</Text>}
+        </Pressable>
         {gati && idete.length > 0 && (
           <Pressable accessibilityRole="button" accessibilityLabel={`Idetë e këtij libri: ${tekstiNumritTeIdeve(idete.length)}`} testID="btn-idete"
             onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={({ pressed }) => [st.butoniQete, pressed && SHTYPUR]}>
@@ -542,8 +658,18 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
       </View>
 
       <View style={st.lexuesi} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setMasa((m) => (m.w === w && m.h === h ? m : { w, h })); }}>
-        {faqjaHtml !== null && hostiNdez && (faza === 'ngarkim' || faza === 'gati') && (
-          <Host key={provo} ref={host} html={faqjaHtml} fonu={n.fonu} onMesazh={onMesazh} onGabim={onGabimHost} />
+        <View style={rripi && !fjaliaDuket && lartesiaELibrit !== null ? { flexGrow: 1, flexShrink: 1, flexBasis: lartesiaELibrit, minHeight: 0 } : st.lexuesi} testID="zona-librit"
+          onLayout={(e) => { if (fjaliaDuket) setLartesiaELibrit(e.nativeEvent.layout.height); }}>
+          {faqjaHtml !== null && hostiNdez && (faza === 'ngarkim' || faza === 'gati') && (
+            <Host key={provo} ref={host} html={faqjaHtml} fonu={n.fonu} onMesazh={onMesazh} onGabim={onGabimHost} />
+          )}
+        </View>
+        {rripi && (
+          <View style={fjaliaDuket ? { minHeight: lartesiaRripit } : { flexGrow: 0, flexShrink: 1e5, flexBasis: lartesiaRripit, minHeight: 0 }} testID="rripi"
+            importantForAccessibility={gati ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!gati}
+            onLayout={(e) => { const h = Math.ceil(e.nativeEvent.layout.height); setLartesiaRripit((x) => Math.max(x, h)); }}>
+            {fjaliaDuket && <KeshillaEKapjes hapi="fjalia" erret={cil.tema === 'erret'} onMbyll={() => { setRripi(false); mesuaKapjen(); }} />}
+          </View>
         )}
         {faza === 'ngarkim' && (
           <View style={st.mbulese} testID="gjendje-ngarkim">
@@ -582,6 +708,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
           <NjoftimiIKapjes vendi={njoftimi.vendi} gabimi={gabimiNjoftimit} erret={cil.tema === 'erret'} onZhbej={() => { void zhbej(); }}
             onLartesia={(h) => setLartesiaNjoftimit(Math.max(NJOFTIMI_LARTESIA_FILLESTARE, Math.ceil(h)))} />
         )}
+        {siperKeshilles !== null && <KeshillaEKapjes hapi="vendi" erret={cil.tema === 'erret'} top={siperKeshilles} onLartesia={(h) => setLartesiaKeshilles(Math.ceil(h))} />}
         {gati && pilula !== null && (
           <PilulaEKapjes vendi={vendiPilules} kapurTe={zgj !== null ? null : (njoftimi?.vendi ?? null)} gabimi={gabimiKapjes} erret={cil.tema === 'erret'}
             onVendi={(v) => { void (zgj !== null ? kap(v) : kalo(v)); }} onMbyll={hiqZgjedhjen} onShenim={hapShenimin}
@@ -613,17 +740,18 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
 
       <View style={st.fundi}>
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja e mëparshme" testID="btn-mbrapa" disabled={!gati} accessibilityState={{ disabled: !gati }}
-          onPress={() => kthe('mbrapa')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          onPress={() => kthe('mbrapa')} style={({ pressed }) => [st.butoniFaqes, kthehet && st.butoniFaqesNgushte, !gati && st.joAktiv, pressed && SHTYPUR]}>
           <Ikona emri="mbrapa" madhesia={18} ngjyra={n.teksti} />
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Mbrapa</Text>
+          {!kthehet && <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Mbrapa</Text>}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Pamja e faqes" accessibilityState={{ expanded: paneliHapur, disabled: !gati }} testID="btn-aa"
+        {(!kthehet || vendiPerAa || paneliHapur) && <Pressable accessibilityRole="button" accessibilityLabel="Pamja e faqes" accessibilityState={{ expanded: paneliHapur, disabled: !gati }} testID="btn-aa"
           disabled={!gati} onPress={() => { if (!paneliHapur && shiritiHapur) mbyllPjesen('shiriti'); setPaneliHapur((v) => !v); }} style={({ pressed }) => [st.butoniAa, paneliHapur && st.aktive, !gati && st.joAktiv, pressed && SHTYPUR]}>
           <Text style={[st.tekstAa, paneliHapur && st.tekstAktive]} maxFontSizeMultiplier={SHKALLA_MAKS}>Aa</Text>
-        </Pressable>
+        </Pressable>}
+        {kthehet && <ButoniIKthimit tekst={tekstiKthimit} fonu={n.teksti} ngjyra={n.fonu} onKthehu={kthehu} onQendro={qendro} />}
         <Pressable accessibilityRole="button" accessibilityLabel="Faqja tjetër" testID="btn-para" disabled={!gati} accessibilityState={{ disabled: !gati }}
-          onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, !gati && st.joAktiv, pressed && SHTYPUR]}>
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Para</Text>
+          onPress={() => kthe('para')} style={({ pressed }) => [st.butoniFaqes, kthehet && st.butoniFaqesNgushte, !gati && st.joAktiv, pressed && SHTYPUR]}>
+          {!kthehet && <Text style={st.tekstButoni} maxFontSizeMultiplier={shkallaEFaqes}>Para</Text>}
           <Ikona emri="para" madhesia={18} ngjyra={n.teksti} />
         </Pressable>
       </View>
@@ -657,17 +785,23 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
         </View>
       )}
 
+      {permbajtjaHapur && (
+        <FletaEPermbajtjes rreshtat={kapitujt} lloji={llojiAktual} faqeGjithsej={poz?.faqeGjithsej ?? null} vendi={vendi} siper={siper}
+          onKapitulli={(nr) => shko({ t: 'shko', si: 'shko', kapitulli: nr })} onNumri={shko} onMbyll={() => setPermbajtjaHapur(false)} />
+      )}
+
       {shenimiId !== null && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit" accessibilityViewIsModal onAccessibilityEscape={() => mbyllPjesen('shenimi')}>
+        <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={siper} style={st.mbuleseFletes} testID="fleta-shenimit" accessibilityViewIsModal onAccessibilityEscape={() => mbyllPjesen('shenimi')}>
           <Pressable accessibilityRole="button" accessibilityLabel="Mbyll shënimin" accessible={false} importantForAccessibility="no" style={st.perde} onPress={() => mbyllPjesen('shenimi')} />
           <HyrjaPoshte style={st.fleta}>
             <ScrollView style={st.lista} contentContainerStyle={st.fletaPerbrenda} keyboardShouldPersistTaps="handled" bounces={false}>
               <Text style={st.titulliFletes} accessibilityRole="header">Shënim</Text>
-              <TextInput value={shenimiTeksti} onChangeText={setShenimiTeksti} multiline maxLength={GJATESIA_MAKS_SHENIMIT} autoFocus
+              <TextInput value={shenimiTeksti} onChangeText={(t) => { setShenimiTeksti(t); mbajDraftin('shenimi', shenimiId, { teksti: t }, shenimiIRuajtur(shenimiId)); }} multiline maxLength={GJATESIA_MAKS_SHENIMIT} autoFocus
                 accessibilityLabel="Shënimi" placeholder="Shkruaj një shënim" placeholderTextColor={NGJYRA.vijeZbehte} style={[faqja.fusheTeksti, st.fusha]} testID="fusha-shenimit" />
+              {draftKthyer && gabimiShenimit === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
               {gabimiShenimit !== null && <View testID="gabim-shenimit"><Lajmerimi tekst={gabimiShenimit} /></View>}
               <Cifti>
-                <Butoni tekst="Anulo" testID="btn-anulo-shenimin" onPress={() => mbyllPjesen('shenimi')} />
+                <Butoni tekst="Anulo" testID="btn-anulo-shenimin" onPress={() => { hiqDraftin('shenimi', shenimiId); mbyllPjesen('shenimi'); }} />
                 <Butoni tekst="Ruaj" lloji="kryesor" testID="btn-ruaj-shenimin" onPress={() => { void ruajShenimin(); }} />
               </Cifti>
             </ScrollView>
@@ -755,9 +889,11 @@ function stilet(n: NgjyratTemes, tema: TemaLeximit) {
     rrenja: { flex: 1, backgroundColor: n.fonu },
     faqjaELibrit: { flex: 1 },
     krye: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, gap: HAPESIRA.s, minHeight: PREKJA_MIN + HAPESIRA.s },
-    titulliKuti: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    titulliKuti: { flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: PREKJA_MIN, justifyContent: 'center' },
     titulli: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p },
     vendi: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s },
+    vendiRreshti: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignSelf: 'flex-start', columnGap: HAPESIRA.xs },
+    vendiPjesa: { flexDirection: 'row', alignItems: 'center', columnGap: HAPESIRA.xs },
     lexuesi: { flex: 1 },
     mbulese: { ...StyleSheet.absoluteFill as object, backgroundColor: n.fonu, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.l, padding: HAPESIRA.xl },
     flete: { width: '100%', alignSelf: 'center', maxWidth: PERMBAJTJA_MAKS, gap: HAPESIRA.l },
@@ -771,6 +907,7 @@ function stilet(n: NgjyratTemes, tema: TemaLeximit) {
     tekstButoni: { color: n.teksti, fontSize: SHKRONJA.madhesi.m, textAlign: 'center', flexShrink: 1 },
     fundi: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.m, paddingVertical: HAPESIRA.s, borderTopWidth: 1, borderTopColor: n.vija },
     butoniFaqes: { ...butoni, flex: 1, paddingHorizontal: HAPESIRA.s },
+    butoniFaqesNgushte: { flex: 0, width: PREKJA_MIN, paddingHorizontal: 0 },
     butoniAa: { ...butoniDytesor, paddingHorizontal: HAPESIRA.s },
     tekstAa: { color: n.teksti, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.p },
     aktive: { backgroundColor: n.teksti, borderColor: n.teksti },

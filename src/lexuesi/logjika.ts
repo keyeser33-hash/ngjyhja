@@ -13,22 +13,32 @@ export { GABIM_JO_LIBER, GABIM_SHUME_I_MADH };
 
 export type LlojiSkedarit = 'pdf' | 'epub';
 
+/** Why the book moved without a page turn (rule 117): a look at something (a note, an idea), a move (a chapter, a page, a link that is not a
+ *  note), or the way back to the place that was left. */
+export type LlojiIKercimit = 'shiko' | 'shko' | 'kthim';
+/** One line of the book's own list of chapters. `niveli` 0 is the outermost; `faqja` only for a PDF. */
+export interface Kapitulli { titulli: string; niveli: number; faqja: number | null }
+
 /** Page -> app. */
 export type MesazhNgaFaqja =
   | { t: 'faqja_gati' }
   | { t: 'gati'; lloji: LlojiSkedarit; faqeGjithsej: number | null }
-  | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true }
+  | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true; /** The first report after a jump. */ kercim?: LlojiIKercimit }
   /** `kuti` (concept 6): where the selection sits in the reading area, when the page could measure it. Sent again while a PDF scrolls. */
   | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes }
   /** The selection became empty (main document or any EPUB content document). */
   | { t: 'zgjedhja_hiqet' }
   /** Concept 6: a PDF page scrolled with nothing selected; whatever stood next to a sentence no longer does. */
   | { t: 'rrotulloi' }
+  /** The finger touched the page and turned nothing (yet): someone is reading. At most every ten seconds. */
+  | { t: 'prekje' }
   /** A page turn found no page that way: the book begins or ends here. */
   | { t: 'skaj'; drejt: 'para' | 'mbrapa' }
   | { t: 'gabim'; mesazhi: string }
   /** A late, non-fatal problem inside the open book: the screen only logs it. */
   | { t: 'shenim'; mesazhi: string }
+  /** The answer to `permbajtja`: the chapters as the book lists them, and which one is on the screen (null: before the first, or none). */
+  | { t: 'permbajtja'; lista: Kapitulli[]; tani: number | null }
   /** The page is still working on the book (parsing): the screen restarts its open timer. */
   | { t: 'ecuria' };
 
@@ -38,7 +48,10 @@ export type MesazhPerFaqen =
   /** `nga.perqind` (EPUB): the saved percent, so the page can line its first estimate up with it until the exact map is built. */
   | { t: 'hap'; lloji: LlojiSkedarit; nga?: VendiIHapjes }
   | { t: 'faqja'; drejt: 'para' | 'mbrapa' }
-  | { t: 'shko'; faqja?: number; cfi?: string }
+  /** A jump: to a page (PDF), a place, a chapter by its number in the last `permbajtja`, or a share of an EPUB. */
+  | { t: 'shko'; si: LlojiIKercimit; faqja?: number; cfi?: string; kapitulli?: number; perqind?: number }
+  /** Send the chapters. */
+  | { t: 'permbajtja' }
   /** Clear the selection everywhere (main document and every EPUB content document). */
   | { t: 'pastroZgjedhjen' }
   /** EPUB only: replace every highlight this page added before with these (a CFI range each, colour of the place). Ignored for PDF. */
@@ -71,6 +84,14 @@ export function kutiaNga(v: unknown): KutiaEZgjedhjes | null {
   return { x, y, w, h };
 }
 
+const KAPITUJ_MAKS = 2000;
+function kapitulliNga(v: unknown): Kapitulli | null {
+  if (!isObj(v) || typeof v.t !== 'string') return null;
+  const titulli = v.t.replace(/\s+/g, ' ').trim().slice(0, 200), niveli = numriOseNull(v.n), faqja = numriOseNull(v.f);
+  if (!titulli) return null;
+  return { titulli, niveli: niveli === null ? 0 : Math.min(4, Math.max(0, Math.floor(niveli))), faqja: faqja !== null && faqja >= 1 ? Math.floor(faqja) : null };
+}
+
 /** Collapse whitespace, trim, cap the length. */
 export function pastroZgjedhjen(teksti: string): string {
   const t = teksti.replace(/\s+/g, ' ').trim();
@@ -91,7 +112,8 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
     case 'pozicioni': {
       const perqind = numriOseNull(m.perqind);
       if (!lloji || perqind === null) return null;
-      return { t: 'pozicioni', lloji, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), perqind: kufizo01(perqind), faqeGjithsej: numriOseNull(m.faqeGjithsej), ...(m.fillestar === true ? { fillestar: true as const } : {}) };
+      return { t: 'pozicioni', lloji, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), perqind: kufizo01(perqind), faqeGjithsej: numriOseNull(m.faqeGjithsej), ...(m.fillestar === true ? { fillestar: true as const } : {}),
+        ...(m.kercim === 'shiko' || m.kercim === 'shko' || m.kercim === 'kthim' ? { kercim: m.kercim } : {}) };
     }
     case 'zgjedhja': {
       if (typeof m.teksti !== 'string') return null;
@@ -101,9 +123,17 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
     }
     case 'zgjedhja_hiqet': return { t: 'zgjedhja_hiqet' };
     case 'rrotulloi': return { t: 'rrotulloi' };
+    case 'prekje': return { t: 'prekje' };
     case 'skaj': return m.drejt === 'para' || m.drejt === 'mbrapa' ? { t: 'skaj', drejt: m.drejt } : null;
     case 'gabim': return { t: 'gabim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Gabim i panjohur' };
     case 'shenim': return { t: 'shenim', mesazhi: typeof m.mesazhi === 'string' ? m.mesazhi : 'Shënim i panjohur' };
+    case 'permbajtja': {
+      // every line keeps its number, which is how the app names a chapter to the page: a line that cannot be used makes the list unusable
+      const lista = Array.isArray(m.lista) ? m.lista.slice(0, KAPITUJ_MAKS).map(kapitulliNga) : [];
+      const tani = numriOseNull(m.tani);
+      if (lista.some((k) => k === null)) return { t: 'permbajtja', lista: [], tani: null };
+      return { t: 'permbajtja', lista: lista as Kapitulli[], tani: tani !== null && Number.isInteger(tani) && tani >= 0 && tani < lista.length ? tani : null };
+    }
     case 'ecuria': return { t: 'ecuria' };
     default: return null;
   }
@@ -453,6 +483,18 @@ export function vendiIPilules(p: { kuti: KutiaEZgjedhjes | null | undefined; gje
   return fund;
 }
 
+/** Until it has been measured. */
+export const KESHILLA_LARTESIA_FILLESTARE = 110;
+/** Where the advice about the four places goes while a sentence is selected (rule 119): the distance from the top of the reading area; at the
+ *  bottom, else at the top. Null where it would cover the sentence, its handles or the pill: then the pill alone stays. */
+export function vendiIKeshilles(p: { kuti: KutiaEZgjedhjes | null | undefined; lartesia: number; pilula: Pick<VendiIPilules, 'top'>; lartesiaPilules: number; lartesiaKeshilles: number }): number | null {
+  const h = p.lartesiaKeshilles, k = p.kuti;
+  const zene: [number, number][] = [[p.pilula.top, p.pilula.top + p.lartesiaPilules]];
+  if (k) zene.push([k.y, k.y + k.h + PILULA.poshte]);
+  const lire = (top: number) => top >= HAPESIRA.s && top + h <= p.lartesia - HAPESIRA.s && zene.every(([a, b]) => top + h + HAPESIRA.xs <= a || b + HAPESIRA.xs <= top);
+  return [p.lartesia - HAPESIRA.s - h, HAPESIRA.s].find(lire) ?? null;
+}
+
 /** Colour of a place for the highlight and the edge of a card. */
 export function ngjyraEVendit(v: Vendi): string {
   return NGJYRA_E_VENDIT[v] ?? NGJYRA.boje;
@@ -468,20 +510,21 @@ export function shenjatNgaIdete(idete: ReadonlyArray<Pick<Ide, 'id' | 'vendi' | 
   return jashte;
 }
 
-/** What the "back" button closes first. One at a time: the note sheet, the ideas sheet, the capture bar, the "Aa" panel. Null when none is open (the shell takes the step). */
-export type PjesaQeMbyllet = 'shenimi' | 'idete' | 'shiriti' | 'paneli';
-export function cilaMbyllet(s: { shenimi: boolean; idete: boolean; shiriti: boolean; paneli: boolean }): PjesaQeMbyllet | null {
+/** What the "back" button closes first. One at a time: the note sheet, the ideas or the contents sheet, the capture bar, the "Aa" panel. Null when none is open (the shell takes the step). */
+export type PjesaQeMbyllet = 'shenimi' | 'idete' | 'permbajtja' | 'shiriti' | 'paneli';
+export function cilaMbyllet(s: { shenimi: boolean; idete: boolean; permbajtja?: boolean; shiriti: boolean; paneli: boolean }): PjesaQeMbyllet | null {
   if (s.shenimi) return 'shenimi';
   if (s.idete) return 'idete';
+  if (s.permbajtja) return 'permbajtja';
   if (s.shiriti) return 'shiriti';
   if (s.paneli) return 'paneli';
   return null;
 }
 
-/** Where a tap on an idea goes: the 'shko' message for its page (PDF) or CFI (EPUB), or null when it has no usable place. */
-export function mesazhiShko(i: Pick<Ide, 'faqja' | 'cfi'>): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
-  if (typeof i.faqja === 'number' && Number.isFinite(i.faqja) && i.faqja >= 1) return { t: 'shko', faqja: Math.floor(i.faqja) };
-  if (typeof i.cfi === 'string' && i.cfi.length > 0) return { t: 'shko', cfi: i.cfi };
+/** Where a tap on an idea goes, or the way back: the 'shko' message for a page (PDF) or CFI (EPUB), or null when there is no usable place. */
+export function mesazhiShko(i: Pick<Ide, 'faqja' | 'cfi'>, si: LlojiIKercimit = 'shiko'): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
+  if (typeof i.faqja === 'number' && Number.isFinite(i.faqja) && i.faqja >= 1) return { t: 'shko', si, faqja: Math.floor(i.faqja) };
+  if (typeof i.cfi === 'string' && i.cfi.length > 0) return { t: 'shko', si, cfi: i.cfi };
   return null;
 }
 

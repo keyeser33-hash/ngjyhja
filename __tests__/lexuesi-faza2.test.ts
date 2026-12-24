@@ -61,8 +61,8 @@ describe('cilaMbyllet', () => {
 
 describe('mesazhiShko', () => {
   test('page for PDF, CFI for EPUB, null without a place', () => {
-    expect(mesazhiShko({ faqja: 7, cfi: null })).toEqual({ t: 'shko', faqja: 7 });
-    expect(mesazhiShko({ faqja: null, cfi: 'epubcfi(/6/2)' })).toEqual({ t: 'shko', cfi: 'epubcfi(/6/2)' });
+    expect(mesazhiShko({ faqja: 7, cfi: null })).toEqual({ t: 'shko', si: 'shiko', faqja: 7 });
+    expect(mesazhiShko({ faqja: null, cfi: 'epubcfi(/6/2)' })).toEqual({ t: 'shko', si: 'shiko', cfi: 'epubcfi(/6/2)' });
     expect(mesazhiShko({ faqja: null, cfi: null })).toBeNull();
     expect(mesazhiShko({ faqja: 0, cfi: '' })).toBeNull();
   });

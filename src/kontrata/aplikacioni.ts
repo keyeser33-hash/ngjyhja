@@ -4,7 +4,7 @@ import type { Kur } from './modeli';
 import type { FiguraEPare } from './figura';
 
 /** Must equal `version` in app.json and package.json (a test checks it). Shown under Cilësimet → Rreth. */
-export const VERSIONI_I_APLIKACIONIT = '1.7.1';
+export const VERSIONI_I_APLIKACIONIT = '1.8.0';
 
 /** A local time of day on the phone. `ora` 0..23, `minuta` 0..59. */
 export interface OraEKujteses { ora: number; minuta: number; }
@@ -15,7 +15,8 @@ export const HAPI_I_ORES_MINUTA = 15;
 /** Preferences of the app (not of the reading page). `hapatEPare`: when the first steps were finished or skipped; null = never.
  *  `kopjaEFundit`: when the last backup file was made; null = never.
  *  Phase 8: `tingulli`: the figure's sound (off until the user turns it on); `dridhjet`: a light vibration when catching a sentence
- *  and when the figure celebrates a finished book (on); `figura`: what the figure last showed, null = never (figura.ts). */
+ *  and when the figure celebrates a finished book (on); `figura`: what the figure last showed, null = never (figura.ts).
+ *  1.8.0: `kapjaUMesua`: when the first sentence was caught, or the advice about it closed (rule 119); absent = the reader still shows it. */
 export interface Preferencat {
   kujtesa: { ndezur: boolean; ora: OraEKujteses };
   hapatEPare: Kur | null;
@@ -23,6 +24,7 @@ export interface Preferencat {
   tingulli: boolean;
   dridhjet: boolean;
   figura: FiguraEPare | null;
+  kapjaUMesua?: Kur;
 }
 export const PREFERENCAT_BAZE: Preferencat = {
   kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null,

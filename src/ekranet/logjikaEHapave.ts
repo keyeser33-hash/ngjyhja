@@ -17,7 +17,7 @@ export const TITULLI_I_LISTES = 'Vendet janë një listë.';
 export const VENDET_ME_ZE = 'Te ekrani i parë vendet janë një listë: libri, Rruga, Biblioteka, Thesari dhe Cilësimet. Fjalitë që kap i gjen te Thesari.';
 
 export const TEKSTET_E_HAPAVE: Record<1 | 2, string> = {
-  1: 'Çdo fjali që kap gjatë leximit lëshon bojë në trupin e saj: Koka (qetësia), Zemra (bukuria), Barku (disiplina), Duart (çfarë zbaton). Me muaj, figura bëhet portreti i mendjes sate.',
+  1: 'Kur një fjali e librit të prek, mbaje shtypur dhe zgjidh ku jeton: Koka (qetësia), Zemra (bukuria), Barku (disiplina), Duart (çfarë zbaton). Aty bie një pikë bojë. Me muaj, figura bëhet portreti i mendjes sate.',
   2: 'Rrëshqit lart mbi figurë, ose prek dritën e vogël mbi kokë. Rrëshqit gjatë, mbaje gishtin një çast dhe lëshoje: hapet libri që po lexon. Prek trupin dhe dalin fjalitë që ke kapur.',
 };
 
