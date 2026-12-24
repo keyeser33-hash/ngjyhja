@@ -189,7 +189,7 @@ export function suiteEFazes8(emri: string, n: Ndertuesi, vendosPreferencat: (dep
         await depo.shenoTeLexuar(a.id, NJE);
         await depo.fshiLiber(a.id);
         const b = await falas();
-        expect([b.id === a.id, await mbaruar()]).toEqual([false, [NJE]]); // not read again yet: the first reading is still true
+        expect([b.id === a.id, await mbaruar()]).toEqual([true, [NJE]]); // the same id, though it left no sentence; not read again yet: the first reading is still true
         await depo.shenoTeLexuar(b.id, DY);
         expect(await mbaruar()).toEqual([DY]);
         const tjeter = await n.hap();

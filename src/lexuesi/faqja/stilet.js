@@ -34,15 +34,24 @@
     var a = pjesa(e, ku), b = nj === 'rem' ? pjesa(e * DHJETE, ku) : a;
     return a === 1 ? BAZA : 'calc(' + BAZA + '*' + (a === b ? a : '(' + a + ' + ' + dyShifra(b - a) + '*var(--ngj-rem,0))') + ')';
   }
+  function numeronMeDhjete(v, rrenje) { return /^(62\.5%|0?\.625r?em)$/.test(v) || (rrenje === 'html' && v === '10px'); }
+  function ndryshon(v) { return !/^(|1em|100%|inherit)$/.test(v); }
+  function trupi(v, rrenje) { return numeronMeDhjete(v, rrenje) ? 'calc(' + BAZA + '*' + DHJETE + ')' : 'initial'; }
   /** The page's own size is ours, but a book that counts in tens of pixels sizes everything else by it: that much of it is remembered. */
   function madhesiaRrenjes(st, rrenje, v, perparesia) {
-    var dhjete = /^(62\.5%|0?\.625r?em)$/.test(v) || (rrenje === 'html' && v === '10px');
-    if (rrenje === 'html') st.setProperty('--ngj-rem', dhjete ? '1' : '0', perparesia);
-    if (rrenje === 'html' || !/^(1em|100%|inherit)$/.test(v)) st.setProperty('--ngj-trupi', dhjete ? 'calc(' + BAZA + '*' + DHJETE + ')' : 'initial', perparesia);
+    if (rrenje === 'html') st.setProperty('--ngj-rem', numeronMeDhjete(v, rrenje) ? '1' : '0', perparesia);
+    if (rrenje === 'html' || ndryshon(v)) st.setProperty('--ngj-trupi', trupi(v, rrenje), perparesia);
   }
+  /** A box the book keeps from the eye, for those who listen: put aside, and one dot large or cut to nothing. */
+  function eFshehur(st) {
+    function pike(p) { var g = gjatesia(st.getPropertyValue(p)); return !!g && (g.n === 0 || (g.px !== null && g.px <= 1)); }
+    return /^(absolute|fixed)$/.test(st.getPropertyValue('position')) && ((pike('width') && pike('height')) || /inset\((50|100)%\)/.test(st.getPropertyValue('clip-path')) ||
+      /^rect\(([01])(px)?([,\s]+\1(px)?){3}\)$/.test(st.getPropertyValue('clip')));
+  }
+  var FSHEHUR = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', 'clip-path': 'inset(50%)' };
   /** `rrenje`: 'html' or 'body' when the rule is about the page itself, whose margins are ours; otherwise empty. */
   function pastroStilin(st, rrenje) {
-    var emrat = [];
+    var emrat = [], fshehur = !rrenje && eFshehur(st);
     for (var i = 0; i < st.length; i++) emrat.push(st[i]);
     emrat.forEach(function (p) {
       if (p.indexOf('--') === 0) return;
@@ -79,20 +88,33 @@
       if ((p === 'text-wrap' || p === 'text-wrap-mode') && vl === 'nowrap') { hiq(); return; }
       if (p === 'display' && rrenje && vl !== 'none') hiq();
     });
+    if (fshehur) { st.removeProperty('min-height'); Object.keys(FSHEHUR).forEach(function (p) { st.setProperty(p, FSHEHUR[p], 'important'); }); }
   }
   // A sheet does not know its elements, so what depends on them is said in a second rule, right after the book's own: [which elements, what].
   // `para`: what the book said, read before it was cleaned.
   var BLLOQE = 'div,section,article,blockquote,p,pre,ul,ol,dl,table,figure,aside,header,footer,main,nav';
-  var VENDET = { titull: 'h1,h2,h3,h4,h5,h6,h1 *,h2 *,h3 *,h4 *,h5 *,h6 *', kod: 'pre,code,kbd,samp,tt' };
+  var VENDET = { titull: 'h1,h2,h3,h4,h5,h6,h1 *,h2 *,h3 *,h4 *,h5 *,h6 *', kod: 'pre,code,kbd,samp,tt,sup,sub,small,sup *,sub *,small *' }; // `kod`: what is smaller than the text by itself
   function siIshte(st) {
     var foto = st.getPropertyValue('background-image'), ngjyra = st.getPropertyValue('background-color');
-    return { madhesia: st.getPropertyValue('font-size').trim().toLowerCase(), sfond: /url\(|gradient\(/.test(foto) || !/^(|none|transparent|initial|inherit|unset|revert|white|rgb\(255, 255, 255\)|rgba\(.*, 0\))$/.test(ngjyra) };
+    return { madhesia: st.getPropertyValue('font-size').trim().toLowerCase(), lartesia: st.getPropertyValue('max-height'), sfond: /url\(|gradient\(/.test(foto) || !/^(|none|transparent|initial|inherit|unset|revert|white|rgb\(255, 255, 255\)|rgba\(.*, 0\))$/.test(ngjyra) };
+  }
+  var GJATE = 'data-ngj-gjate';
+  /** Marks the boxes that could be taller than a page (about ten lines of the largest letters, or a picture inside), before the sheets are read. */
+  function shenoTeGjatat(kapitulli) {
+    [].forEach.call(kapitulli.querySelectorAll(BLLOQE), function (e) {
+      if (e.textContent.length + 20 * e.querySelectorAll('br,p,div,li,tr,h1,h2,h3,h4,h5,h6').length > 250 || e.querySelector('img,svg,video')) e.setAttribute(GJATE, '');
+    });
   }
   function shtesat(st, para) {
     var x = [];
     function shto(p, elementet, vlera) { x.push([elementet, vlera + (st.getPropertyPriority(p) ? '!important' : '')]); }
-    // a box set as one letter of a line is never split between pages: a poem longer than the screen would lose its last lines
-    if (/^(-webkit-)?inline-/.test(st.getPropertyValue('display'))) shto('display', BLLOQE, 'display:block');
+    // a box set as one letter of a line is never split between pages: a poem longer than the screen would lose its last lines. A short one
+    // stays as the book has it (shenoTeGjatat).
+    if (/^(-webkit-)?inline-/.test(st.getPropertyValue('display'))) shto('display', ':is(' + BLLOQE + ')[' + GJATE + ']', 'display:block');
+    // the least height of a small picture: epub.js and TONAT say theirs with !important; '90vh' where the book lets a picture be large again
+    if (para.lartesia) x.push(['img,svg,video', 'max-height:' + (st.getPropertyValue('max-height') || '90vh') + '!important']);
+    // the size of the page's text, said through a class of <body>
+    if (ndryshon(para.madhesia)) shto('font-size', 'body', '--ngj-trupi:' + trupi(para.madhesia));
     // a line between two scenes that the book draws with a background, which is ours: drawn as a line
     if (para.sfond && /^(|none|hidden)$/.test(st.getPropertyValue('border-top-style'))) shto('border-top-style', 'hr', 'border-top:1px solid');
     if (madhesia(para.madhesia) === BAZA) Object.keys(VENDET).forEach(function (ku) {
@@ -191,6 +213,7 @@
   function pastroKapitullin(kryesori, kapitulli, rruga, lexo, kujtesa) {
     var scratch = kryesori.createElement('div');
     var te = function (s) { return [].slice.call(kapitulli.querySelectorAll(s)); };
+    shenoTeGjatat(kapitulli);
     te('style').forEach(function (s) { s.textContent = pastroCss(kryesori, s.textContent); });
     te('[style]').forEach(function (e) {
       scratch.setAttribute('style', e.getAttribute('style'));
@@ -201,7 +224,7 @@
     });
     // Many old books keep their poems in <pre>, and a poem in typewriter letters is not our page. Code, tables and drawings made of signs stay.
     te('pre').forEach(function (e) {
-      if (e.querySelector('code,samp,kbd,tt') || /\S {3,}\S|[|+][-=]{2,}|[\u2500-\u257f]/.test(e.textContent)) return;
+      if (e.querySelector('code,samp,kbd,tt') || /(^|[\s_-])(program(listing)?|screen|source(code)?|code|listing|highlight)([\s_-]|$)/i.test(e.className) || /\S {3,}\S|[|+][-=]{2,}|[\u2500-\u257f]/.test(e.textContent)) return;
       e.style.fontFamily = 'inherit'; e.style.fontSize = 'inherit';
     });
     te('[align]').forEach(function (e) {

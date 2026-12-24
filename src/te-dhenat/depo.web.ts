@@ -12,7 +12,7 @@ import {
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet, seancatNga,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
   GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, planNeRresht, renditPlanet, type RreshtiPlan,
-  GABIM_FJALIA_BOSHE, GABIM_PA_VEND_UEB, emriILidhjes, eshteKuotaEPlote, gjejTeHequrin, lexoTitujtEHequr, ringjall, sipasIdse, titujtNePerdorim, titulliIHequrNga,
+  GABIM_FJALIA_BOSHE, GABIM_PA_VEND_UEB, emriILidhjes, eshteKuotaEPlote, gjejTeHequrin, idEMbaruar, lexoTitujtEHequr, ringjall, sipasIdse, titujtNePerdorim, titulliIHequrNga,
 } from './logjika';
 import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { MADHESIA_MAKS_LIBRIT } from '../kontrata/depo';
@@ -287,6 +287,9 @@ export async function hapDepon(): Promise<Depo> {
         if (iHequr) {
           iRuajtur = { ...ringjall(liber, iHequr), skedari: `${SKEDARET}/${iHequr.id}` }; // the browser keeps a file under its book's id
           await ruajTitujt(t, titujt.filter((x) => x.id !== iHequr.id));
+        } else if (prejardhja) {
+          const id = idEMbaruar(lexoTeHequrit(await tekstiITeHequrve(t)), prejardhja.burimi, (x) => ekzistuesit.some((l) => l.id === x));
+          if (id) iRuajtur = { ...liber, id, skedari: `${SKEDARET}/${id}` };
         }
         iRuajtur.titulli = titullUnik(iRuajtur.titulli, ekzistuesit.map((r) => r.titulli));
         await nga(t.objectStore(SKEDARET).put({ id: iRuajtur.id, base64: b64 }));

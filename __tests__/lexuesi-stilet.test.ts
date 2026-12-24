@@ -54,18 +54,43 @@ test('a poem kept in <pre> takes our letters; code, tables and drawings made of 
   expect(p[0].style.fontSize).toBe('inherit');
 });
 
+test('a listing keeps its letters also without <code>', async () => {
+  const b = await trupi('<pre class="programlisting">if (a) b();</pre><pre class="poem">Vargu i parë</pre><pre class="screenplay">Skena</pre>');
+  expect([...b.querySelectorAll('pre')].map((x: any) => x.style.fontFamily)).toEqual(['', 'inherit', 'inherit']);
+});
+
+const FSHEHUR = { position: 'absolute !important', width: '1px !important', height: '1px !important', overflow: 'hidden !important' };
+const sipasVetive = (r: string) => Object.fromEntries(/{(.*)}/.exec(r)![1].split(';').map((x) => x.split(': ').map((y) => y.trim())).filter((x) => x.length === 2));
 describe('kutitë që nuk ndahen dot në faqe', () => {
   test('a poem or box set inline-block is a block, so it goes on on the next page; a drop cap, a label and a picture stay in the line', async () => {
     const css = await flete('.poem{display:inline-block;text-align:left} p.a, .b{display:inline-table !important} .c{display:flex}');
-    expect(css).toMatch(/:is\(\.poem\):where\(div,[^)]*\bp,[^)]*\){display:block}/);
-    expect(css).toMatch(/:is\(p\.a\):where\([^)]*\),:is\(\.b\):where\([^)]*\){display:block!important}/);
+    expect(css).toMatch(/:is\(\.poem\):where\(:is\(div,[^)]*\bp,[^)]*\)\[data-ngj-gjate\]\){display:block}/);
+    expect(css).toMatch(/:is\(p\.a\):where\(:is\([^)]*\)\[[^)]*\),:is\(\.b\):where\(:is\([^)]*\)\[[^)]*\){display:block!important}/);
     expect(css).not.toContain(':is(.c)');
-    expect(/:where\(([^)]*)\)/.exec(css)![1].split(',')).toEqual(expect.not.arrayContaining(['span', 'img', 'a']));
-    const b = await trupi('<div style="display:inline-block">v</div><p><span style="display:inline-block">A</span></p>');
+    expect(/:where\(:is\(([^)]*)\)/.exec(css)![1].split(',')).toEqual(expect.not.arrayContaining(['span', 'img', 'a']));
+    const b = await trupi(`<div style="display:inline-block">${'varg<br/>'.repeat(12)}</div><p><span style="display:inline-block">A</span></p>`);
     expect([b.querySelector('div').style.display, b.querySelector('span').style.display]).toEqual(['block', 'inline-block']);
   });
+  test('a short box stays where the book put it: a verse of two lines in the middle, a number beside its text', async () => {
+    const b = await trupi('<div class="q"><div style="display:inline-block">He that sells what isn\'t hisn,<br/>Must buy it back or go to prison.</div></div><p style="display:inline-block"><img src="a.png"/></p>');
+    expect(b.querySelector('.q > div').style.display).toBe('inline-block');
+    expect(b.querySelector('p').style.display).toBe('block'); // a picture may be taller than the page
+  });
+  test('a title kept from the eye stays so: it takes no page of its own', async () => {
+    const css = await flete('.a{clip:rect(0 0 0 0);height:1px;overflow:hidden;position:absolute;white-space:nowrap;width:1px} .b{position:absolute;left:0;width:1px;height:20px} .c{width:1px;height:1px} .d{position:fixed;clip:rect(1px,1px,1px,1px)}');
+    const [a, b, c, d] = css.trim().split('\n');
+    expect(sipasVetive(a)).toMatchObject(FSHEHUR); expect(a).not.toContain('min-height');
+    expect(b).not.toContain('position'); expect(c).not.toContain('position');
+    expect(sipasVetive(d)).toMatchObject(FSHEHUR);
+    expect((await trupi('<h1 style="position:absolute;width:1px;height:1px;overflow:hidden">T</h1>')).querySelector('h1').style.position).toBe('absolute');
+  });
+  test('a small picture stays small, and one the book lets grow again is large', async () => {
+    const css = await flete('img.o{max-height:30px!important} img.o.madhe{max-height:none}');
+    expect(css).toContain(':is(img.o):where(img,svg,video){max-height:30px!important}');
+    expect(css).toContain(':is(img.o.madhe):where(img,svg,video){max-height:90vh!important}');
+  });
   test('a fixed height becomes the least height of a box of text; pictures, lines, empty spaces and tables keep theirs', async () => {
-    expect(await flete('.t{height:100px !important;max-height:60px !important} .u{height:900px}')).toBe('.t{height: 100px; max-height: 60px; min-height: 100px !important;}\n');
+    expect(await flete('.t{height:100px !important;max-height:60px !important} .u{height:900px}')).toMatch(/^\.t{height: 100px; max-height: 60px; min-height: 100px !important;}\n:is\(\.t\):where\(img,[^\n]*\n$/);
     const r = await pastro('<html><head></head><body><div id="t">a</div><p id="p">b<img/><span id="s">c</span></p><hr/><div id="bosh"></div><table><tbody><tr><td>d</td></tr></tbody></table></body></html>', {});
     const [, kush] = /}(:not\(.*\)){height:auto!important;max-height:none!important}/.exec(r.css)!;
     expect([...r.kapitulli.body.querySelectorAll('*')].filter((e: any) => e.matches(kush)).map((e: any) => e.id)).toEqual(['t', 'p', 's']);
@@ -111,7 +136,9 @@ describe('madhësia e shkronjave', () => {
     expect(css).toContain('.c{font-size: var(--ngj-baza,1rem);}');
     expect(css).toMatch(/:is\(\.c\):where\(h1,[^)]*h6 \*\){font-size:calc\(var\(--ngj-baza,1rem\)\*1\.17\)}/);
     expect(css).toMatch(/:is\(pre\):where\(pre,code,[^)]*\){font-size:calc\(var\(--ngj-baza,1rem\)\*0\.75\)}/);
-    expect(css.match(/:where/g)).toHaveLength(2); // never smaller than the text in a title, never larger in code
+    expect(css.match(/:where\((h1|pre),/g)).toHaveLength(2); // never smaller than the text in a title, never larger in code
+    // a note's number and <small> are smaller by themselves, and stay so
+    expect(await flete('sup{font-size:10pt}')).toMatch(/:is\(sup\):where\(pre,[^)]*,sup,sub,small,sup \*[^)]*\){font-size:calc\(var\(--ngj-baza,1rem\)\*0\.83\)}/);
     const b = await trupi('<h2><span style="font-size:14pt">T</span></h2><p><span style="font-size:14pt">t</span></p>');
     expect([...b.querySelectorAll('span')].map((e: any) => e.style.fontSize)).toEqual([M('1.17'), 'var(--ngj-baza,1rem)']);
   });
@@ -121,6 +148,10 @@ describe('madhësia e shkronjave', () => {
     expect(css).toContain(`p{font-size: ${M('(1.6 + -0.6*var(--ngj-rem,0))')};}`);
     expect(await flete('body{font-size:62.5%}')).toBe(`body{--ngj-trupi: ${M('0.625')};}\n`);
     expect(await flete('body{font-size:12px}')).toBe('body{--ngj-trupi: initial;}\n');
+    // the size of the page's text said through a class of <body>, or taken back by a rule for everything
+    expect(await flete('.tekst{font-size:1.6rem}')).toContain(':is(.tekst):where(body){--ngj-trupi:initial}');
+    expect(await flete('.tekst{font-size:.625em}')).toContain(`:is(.tekst):where(body){--ngj-trupi:${M('0.625')}}`);
+    expect(await flete('*{font-size:100%}')).not.toContain('--ngj-trupi');
     expect(await flete('html{font-size:16px}')).toBe('html{--ngj-rem: 0; --ngj-trupi: initial;}\n');
     expect(await flete('body{font-size:1em}')).toBe('');
   });

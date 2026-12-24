@@ -171,6 +171,55 @@ export function suiteETeHequrve(kush: string, n: NdertuesiIHequrve): void {
       expect(new Map((await depo.listoIdete()).map((x) => [x.ide.teksti, x.titulliLibrit]))).toEqual(new Map([['a1', 'a'], ['b1', 'b'], ['b2', 'b']]));
     });
 
+    test('a free book finished without a sentence comes back with its old id: its time, its ring and its name are one book', async () => {
+      const falas = (d: Depo) => d.shtoLiber(n.skedar(PDF('v'), 'x.pdf'), { titulli: 'Alice', autori: null, burimi: 'gutenberg:11' });
+      const a = await falas(depo);
+      await depo.ruajSeancen({ id: 's1', ngaPerqind: 0, deriPerqind: 1, ide: 0, liberId: a.id, filloi: '2026-12-24T08:00:00.000Z', mbaroi: '2026-12-24T09:00:00.000Z', sekonda: 3600 });
+      await depo.shenoTeLexuar(a.id, KUR);
+      const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR)));
+      await depo.fshiLiber(a.id);
+      const re = await falas(depo);
+      expect(re).toMatchObject({ id: a.id, titulli: 'Alice', mbaruar: null });
+      expect((await depo.listoLibrat()).map((x) => x.liber.id)).toEqual([a.id]);
+      expect((await depo.listoSeancat('1970-01-01T00:00:00.000Z')).map((x) => x.liberId)).toEqual([a.id]);
+      expect((await depo.merrGjurmetELeximit()).mbaruar).toEqual([KUR]);
+      // the same through a backup of another phone, where the book has another id
+      await depo.fshiLiber(a.id);
+      kopja.libra[0].id = 'tjeter'; kopja.pozicionet = []; kopja.seancat = kopja.seancat.map((x: object) => ({ ...x, id: 's-tjeter', liberId: 'tjeter' }));
+      await depo.rikthe(kopja);
+      expect((await depo.listoLibrat()).map((x) => x.liber.id)).toEqual([a.id]);
+      expect((await depo.merrGjurmetELeximit()).mbaruar).toEqual([KUR]);
+    });
+
+    test('a restore gives an old sentence without a name its book back, though a newer removed copy of it has a name here', async () => {
+      const falas = () => depo.shtoLiber(n.skedar(PDF('v'), 'x.pdf'), { titulli: 'Meditations', autori: 'Marcus', burimi: 'gutenberg:2680' });
+      const b = await falas();
+      await depo.shtoIde({ liberId: b.id, vendi: 'koka', teksti: 'E vjetër.', faqja: 1, cfi: null });
+      const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR)));
+      depo = await n.hap();
+      await depo.rikthe({ ...kopja, libra: [], titujtEHequr: undefined }); // as 1.9.0 left it: the sentence, and no word of its book
+      const a = await falas();
+      await depo.shtoIde({ liberId: a.id, vendi: 'koka', teksti: 'E re.', faqja: 1, cfi: null });
+      await depo.fshiLiber(a.id);
+      expect(a.id).not.toBe(b.id);
+      await depo.rikthe(kopja);
+      expect((await depo.listoIdete()).map((i) => [i.ide.teksti, i.titulliLibrit, !!i.hequr]).sort()).toEqual([['E re.', 'Meditations', true], ['E vjetër.', 'Meditations', false]]);
+    });
+
+    test('a book that comes back from a backup keeps the name it was given here', async () => {
+      for (const burimi of [undefined, 'gutenberg:2680']) {
+        depo = await n.hap();
+        const liber = await depo.shtoLiber(n.skedar(PDF('a'), 'scan 001.pdf'), burimi ? { titulli: 'Meditations', autori: 'Marcus', burimi } : undefined);
+        await depo.shtoIde({ liberId: liber.id, vendi: 'koka', teksti: 'x', faqja: 1, cfi: null });
+        const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR))); // made before the name was changed
+        await depo.ndryshoLibrin(liber.id, { titulli: 'Meditime', autori: 'Mark Aureli' });
+        await depo.fshiLiber(liber.id);
+        await depo.rikthe(kopja);
+        expect((await depo.listoLibrat())[0].liber).toMatchObject({ id: liber.id, titulli: 'Meditime', autori: 'Mark Aureli' });
+        expect((await depo.listoIdete())[0]).toMatchObject({ titulliLibrit: 'Meditime', autoriLibrit: 'Mark Aureli' });
+      }
+    });
+
     test('ndryshoIden: only the text and the place change', async () => {
       const l = await depo.shtoLiber(n.skedar(PDF(), 'a.pdf'));
       const ide = await depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'Gabim.', faqja: 3, cfi: null });

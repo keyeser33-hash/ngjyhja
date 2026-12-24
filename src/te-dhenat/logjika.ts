@@ -805,7 +805,7 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   /** backup book id -> the id of the book here that stands for it */
   const hartaId = new Map<string, string>();
   const harta = (id: string): string => hartaId.get(id) ?? id;
-  const titujtKetu = g.titujtEHequr ?? [];
+  const titujtKetu = g.titujtEHequr ?? [], lidhurKetu = new Set(g.lidhjet ?? []);
 
   for (const x of kopja.libra) {
     const l = leroLiber(x);
@@ -813,9 +813,12 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     if (libraId.has(l.id)) { hartaId.set(l.id, l.id); continue; }
     const njejti = l.burimi ? sipasBurimit.get(l.burimi) : undefined;
     if (njejti !== undefined) { hartaId.set(l.id, njejti); continue; }
-    // A free book that was removed here comes back as itself, with its old id (rule 127), as when it is downloaded again.
-    const id = (l.burimi ? titujtKetu.find((t) => t.burimi === l.burimi && !libraId.has(t.id))?.id : undefined) ?? l.id;
-    plan.libra.push({ ...l, id });
+    // A book that was removed here comes back as itself, with its old id and the name it has here (rule 127), as when it is added again. The file's
+    // own id wins when something on this phone still points at it: a restore moves no row that is here already (rule 42).
+    const falas = l.burimi && !lidhurKetu.has(l.id) ? l.burimi : null;
+    const emri = titujtKetu.find((t) => t.id === l.id) ?? (falas ? titujtKetu.find((t) => t.burimi === falas && !libraId.has(t.id)) : undefined);
+    const id = emri?.id ?? (falas ? idEMbaruar(g.tehequrit, falas, (x) => libraId.has(x)) : null) ?? l.id;
+    plan.libra.push({ ...l, id, ...(emri ? { titulli: emri.titulli, autori: emri.autori } : {}) });
     libraId.add(id); hartaId.set(l.id, id);
     if (l.burimi) sipasBurimit.set(l.burimi, id);
     p.libra++;
@@ -999,6 +1002,12 @@ export function sipasIdse(titujt: readonly TitulliIHequr[]): Map<string, Titulli
 export function gjejTeHequrin(titujt: readonly TitulliIHequr[], i: { burimi?: string; gjurma?: string; lloji: 'pdf' | 'epub' }, libra: readonly RreshtiLiber[]): TitulliIHequr | null {
   return titujt.find((t) => !libra.some((l) => l.id === t.id || (!!t.burimi && l.burimi === t.burimi))
     && (i.burimi ? t.burimi === i.burimi : !!i.gjurma && t.gjurma === i.gjurma && t.lloji === i.lloji)) ?? null;
+}
+
+/** The old id of a free book that was finished here and removed without a sentence or an action, so that no name of it was kept: its reading time and
+ *  its ring still know it (rule 127). An entry that only the plan had has the key itself for an id, and that is no book's id. */
+export function idEMbaruar(tehequrit: readonly LiberIHequr[], burimi: string | undefined, neRaft: (id: string) => boolean): string | null {
+  return (burimi && tehequrit.find((l) => l.burimi === burimi && l.id !== burimi && !neRaft(l.id))?.id) || null;
 }
 
 /** The new book as the old one: its id and the name it had. It starts from the beginning, unfinished; the file keeps its own name on disk. */

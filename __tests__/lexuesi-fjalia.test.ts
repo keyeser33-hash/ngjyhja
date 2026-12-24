@@ -22,6 +22,9 @@ describe('ku mbaron një fjali', () => {
     // words cut short, some of them only before a number
     ['Autori e thotë këtë në f. 23 dhe në kap. 3 të librit, më dt. 12 mars, shih fig. 4.', 1],
     ['I took her to wife, Sept. 1, 1730, and Rev. William Lee saw Capt. Smith, Messrs. Brown and No. 5, e.g. Gen. Lee.', 1],
+    ['Shih kap. III të librit. Pastaj ik.', 2],
+    ['See vols. IV and V, and ch. I of the book. He said no. I had to go.', 3],
+    ['Kjo ishte art. Vëllai i tij u zemërua. Ai tha no. Lëre fare!', 4],
     ['Was it so? No. He left at once. He came in Dec. He left in May.', 5],
     ['Ajo ishte një vepër art. Ai ra në hon. Mori një gen. Pastaj iku, etj. Fund.', 5],
   ])('%s', (s, sa) => { expect(fjalite(s)).toHaveLength(sa); });

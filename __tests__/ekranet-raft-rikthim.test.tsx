@@ -119,22 +119,40 @@ ueb('in the page', () => {
     expect(sheh('Kopja e fundit: 20 dhj')).toBe(true);
   });
 
-  test('"Provo përsëri" of the whole app does not open the file of the start a second time; a new file still comes', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android' as any);
-    let degjuesi: any = null;
-    jest.spyOn(Linking, 'addEventListener').mockImplementation(((_: string, f: any) => { degjuesi = f; return { remove() {} }; }) as any);
+  describe('a file from another app, and "Provo përsëri" of the whole app (the piece is mounted again)', () => {
     const adresa = (n: number) => `ngjyhja://hap-me?uri=${encodeURIComponent(`content://x/${n}`)}&emri=a.epub`;
-    const fillimi = jest.spyOn(Linking, 'getInitialURL').mockImplementation(async () => adresa(1));
-    const pranuar: string[] = [];
-    const depo = { pranoSkedarin: async (s: any) => { pranuar.push(s.uri); return { liber: { id: 'L' } }; } };
-    const { MberritjaELibrit } = require('../src/ekranet/MberritjaELibrit');
-    const nisja = { lexuar: false };
-    const e = (k: string) => <MberritjaELibrit key={k} nisja={nisja} depo={depo} gabimiIRaftit={null} onProvoRaftin={() => undefined} onHap={() => undefined} />;
-    await vizato(e('1'));
-    expect(pranuar).toHaveLength(1);
-    await vizato(e('2'));
-    expect(pranuar).toHaveLength(1); expect(fillimi).toHaveBeenCalledTimes(1);
-    await act(async () => { degjuesi({ url: adresa(2) }); }); await kalo();
-    expect(pranuar).toHaveLength(2);
+    let degjuesi: any, fillimi: string | null, pranuar: string[], hapur: number, nisja: { marre: string | null }, depo: any;
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android' as any);
+      jest.spyOn(Linking, 'addEventListener').mockImplementation(((_: string, f: any) => { degjuesi = f; return { remove() {} }; }) as any);
+      jest.spyOn(Linking, 'getInitialURL').mockImplementation(async () => fillimi);
+      fillimi = adresa(1); pranuar = []; hapur = 0; nisja = { marre: null };
+      depo = { pranoSkedarin: async (s: any) => { pranuar.push(s.uri); return { liber: { id: 'L' } }; } };
+    });
+    const e = (k: string, d: any = depo) => { const { MberritjaELibrit } = require('../src/ekranet/MberritjaELibrit'); return <MberritjaELibrit key={k} nisja={nisja} depo={d} gabimiIRaftit={null} onProvoRaftin={() => undefined} onHap={() => { hapur++; }} />; };
+    const vjen = async (n: number) => { fillimi = adresa(n); await act(async () => { degjuesi({ url: adresa(n) }); }); await kalo(); }; // Android remembers the newest
+
+    test('what was opened is not opened again; a new file still comes, and is not opened again either', async () => {
+      await vizato(e('1')); await vizato(e('2'));
+      expect(pranuar).toEqual(['content://x/1']);
+      await vjen(2); await vizato(e('3'));
+      expect(pranuar).toEqual(['content://x/1', 'content://x/2']); expect(hapur).toBe(2);
+      await vjen(2); // chosen once more in the other app
+      expect(hapur).toBe(3);
+    });
+    test('what never reached the shelf is taken: the shelf had not opened yet, or the file came while the app was down', async () => {
+      await vizato(e('1', null)); await vizato(e('2'));
+      expect(pranuar).toEqual(['content://x/1']);
+      fillimi = adresa(5); await vizato(e('3'));
+      expect(pranuar).toEqual(['content://x/1', 'content://x/5']); expect(hapur).toBe(2);
+    });
+    test('an older file that answers late does not cover the newer one', async () => {
+      const presin: ((x: any) => void)[] = [];
+      depo = { pranoSkedarin: (s: any) => { pranuar.push(s.uri); return new Promise((z) => { presin.push(z); }); } };
+      await vizato(e('1', depo)); await vjen(2);
+      await act(async () => { presin[1]({ liber: { id: 'L2' } }); }); await kalo();
+      await act(async () => { presin[0]({ liber: { id: 'L1' } }); }); await kalo();
+      expect(nisja.marre).toBe('content://x/2');
+    });
   });
 });

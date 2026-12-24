@@ -14,7 +14,7 @@ import {
   GABIM_IDEJA_PA_RIKUJTIM, GABIM_QELLIMI, llogaritRikujtimet, pareQellimin, pastroRikujtimin, qellimIVlefshem, rreshtNeSeance, seancaNeRresht, seancaRuhet,
   GABIM_VAZO_LIBRI_MUNGON, GABIM_VAZO_MUNGON, kohaELexuar, kontrolloVendinEVazos, renditVazot, rreshtNeVazo, vazoERe, type RreshtiVazo,
   GABIM_PLANI_IDEJA_MUNGON, GABIM_VEPRIMI_BOSH, GABIM_VEPRIMI_MUNGON, pastroKohen, pastroVeprimin, renditPlanet, type RreshtiPlan,
-  GABIM_FJALIA_BOSHE, VENDI_PER_NJE_SHKRIM, emriILidhjes, eshtePaVend, gjejTeHequrin, lexoTitujtEHequr, mesazhiPaVend, ringjall, sipasIdse, titujtNePerdorim, titulliIHequrNga,
+  GABIM_FJALIA_BOSHE, VENDI_PER_NJE_SHKRIM, emriILidhjes, eshtePaVend, gjejTeHequrin, idEMbaruar, lexoTitujtEHequr, mesazhiPaVend, ringjall, sipasIdse, titujtNePerdorim, titulliIHequrNga,
 } from './logjika';
 import type { KodiFushes, Vazo, VazoERe, VazoNeFushe } from '../kontrata/plani';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, llojiNgaKoka } from '../kontrata/ndihmese';
@@ -365,6 +365,7 @@ export async function hapDepon(): Promise<Depo> {
       const titujt = await titujtNga(baza);
       const iHequr = gjejTeHequrin(titujt, { burimi: prejardhja?.burimi, gjurma, lloji }, libra);
       if (iHequr) liber = ringjall(liber, iHequr);
+      else if (prejardhja) liber.id = idEMbaruar(lexoTeHequrit(await tekstiITeHequrve(baza)), prejardhja.burimi, (x) => libra.some((l) => l.id === x)) ?? liber.id;
       liber.titulli = titullUnik(liber.titulli, libra.map((x) => x.titulli));
       const r = liberNeRresht(liber);
       const vlerat = [r.id, r.titulli, r.autori, r.lloji, r.skedari, r.faqe_gjithsej, r.shtuar, r.mbaruar];

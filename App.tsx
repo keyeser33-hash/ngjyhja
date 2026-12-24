@@ -72,7 +72,7 @@ function Ardhja({ nga, children }: { nga: Drejtimi; children: ReactNode }) {
 function filliminISotem(tani: Date): string { return new Date(tani.getFullYear(), tani.getMonth(), tani.getDate()).toISOString(); }
 
 export default function App() {
-  const nisja = useRef({ lexuar: false }).current; // outside the guard, so that "Provo përsëri" does not open the file of the start again
+  const nisja = useRef<{ marre: string | null }>({ marre: null }).current; // outside the guard, so that "Provo përsëri" does not open the same file again
   return (
     <SafeAreaProvider>
       <Mburoja vendi="aplikacioni" onGabim={shenoGabimin} rezerva={(provo) => <AplikacioniRa onProvo={provo} />}><Guaska nisja={nisja} /></Mburoja>
@@ -80,7 +80,7 @@ export default function App() {
   );
 }
 
-function Guaska({ nisja }: { nisja: { lexuar: boolean } }) {
+function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   // Phase 9: Literata before the first screen (it is in the app, so this is quick); a failure falls back to the phone's fonts.
   const [shkronjatGati, gabimShkronjash] = useFonts(SHKRONJAT);
   useEffect(() => { if (gabimShkronjash) console.warn('shkronjat', gabimShkronjash); }, [gabimShkronjash]);
