@@ -1,7 +1,7 @@
 // Three screens of 1.9.0 as the reader meets them, with a stand-in for the store: a file from another app (rule 123), the search and "Dërgoje" in
 // Thesari (rule 124), the title in the reader's own words (rule 125).
 import React, { act } from 'react';
-import { AccessibilityInfo, Linking, Platform, Share } from 'react-native';
+import { AccessibilityInfo, BackHandler, Keyboard, Linking, Platform, Share } from 'react-native';
 import { GabimDepoje } from '../src/kontrata/depo';
 import { GABIM_JO_LIBER } from '../src/kontrata/ndihmese';
 
@@ -143,6 +143,22 @@ ueb('1.9.0', () => {
       expect(kutia.querySelector('input')).toBeNull(); expect(kutia.textContent).toContain('Zemra ka arsyet');
       expect(vendet.at(-1)).toEqual([null, '']);
     });
+    test('a sheet opened from the search: the keyboard goes first', async () => {
+      await vizato(ekrani());
+      await prek(KERKO); await shkruaj(KERKO, 'frasheri');
+      const ul = jest.spyOn(Keyboard, 'dismiss');
+      await prek('Veprime për fjalinë');
+      expect(ul).toHaveBeenCalledTimes(1); expect(kutia.textContent).toContain('Ktheje në veprim');
+    });
+    test('another search and another place start at the first sentence', async () => {
+      const { FlatList } = require('react-native');
+      const shko = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => undefined);
+      await vizato(ekrani());
+      await prek(KERKO); shko.mockClear();
+      await shkruaj(KERKO, 'pascal'); expect(shko.mock.calls).toEqual([[{ offset: 0, animated: false }]]);
+      await shkruaj(KERKO, 'pascal '); expect(shko).toHaveBeenCalledTimes(1); // the same words
+      await prek('Filtri Zemra, 1'); expect(shko).toHaveBeenCalledTimes(2);
+    });
     test('back from a book: the same place and the same search, without the keyboard', async () => {
       await vizato(ekrani({ vendi: 'koka', kerkimi: 'pascal' }));
       expect((me(KERKO) as HTMLInputElement).value).toBe('pascal');
@@ -200,11 +216,52 @@ ueb('1.9.0', () => {
       await vizato(null); await vizato(fleta(depo));
       expect((me('Autori i librit') as HTMLInputElement).value).toBe(''); expect(kutia.textContent).not.toContain('nuk është ruajtur');
     });
+    test('an emptied title beside a new author: the author is kept, the title is the stored one', async () => {
+      await vizato(fleta(depo));
+      await shkruaj('Autori i librit', 'Kadare'); await shkruaj('Titulli i librit', '');
+      await vizato(null); await vizato(fleta(depo));
+      expect([(me('Titulli i librit') as HTMLInputElement).value, (me('Autori i librit') as HTMLInputElement).value]).toEqual(['libri_final (2)', 'Kadare']);
+    });
+    test('Android back: free for the screen, which closes the sheet, but swallowed while it saves', async () => {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+      try {
+        let mbrapa: any = null, hequr = 0;
+        jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((_: string, f: any) => { mbrapa = f; return { remove: () => { hequr++; } }; }) as any);
+        const v = vonese();
+        await vizato(fleta({ ndryshoLibrin: () => v.p }));
+        expect(mbrapa()).toBe(false);
+        await shkruaj('Titulli i librit', 'I ri'); await prek('Ruaj');
+        expect(mbrapa()).toBe(true);
+        v.hidh(new Error('x')); await kalo();
+        expect(mbrapa()).toBe(false); expect(kutia.textContent).toContain('Titulli nuk u ruajt.');
+        await vizato(null); expect(hequr).toBe(1);
+      } finally { Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' }); }
+    });
     test('a failure keeps the sheet and the words', async () => {
       await vizato(fleta({ ndryshoLibrin: async () => { throw new Error('x'); } }));
       await shkruaj('Titulli i librit', 'I ri'); await prek('Ruaj');
       expect(kutia.textContent).toContain('Titulli nuk u ruajt. Provo përsëri.'); expect((me('Titulli i librit') as HTMLInputElement).value).toBe('I ri');
       expect(ruajtur).toEqual([]);
+    });
+  });
+
+  describe('Biblioteka', () => {
+    const liber = (titulli: string, autori: string | null = null): any => ({ liber: { id: 'B', titulli, autori, lloji: 'epub', skedari: 'x', faqeGjithsej: null, shtuar: '2026-12-20T10:00:00.000Z', mbaruar: null, burimi: null }, pozicioni: null });
+    test('books that got their real names meanwhile: the open page shows them, without the waiting sign, and so does an open sheet', async () => {
+      const { EkraniBiblioteka } = require('../src/ekranet/EkraniBiblioteka');
+      let librat = [liber('marcus aurelius (z lib.org)')], here = 0;
+      const depo = { listoLibrat: async () => { here++; return librat; }, listoVazot: async () => [], vendetELibrave: async () => new Map() };
+      const e = (zgjimi: number) => <EkraniBiblioteka depo={depo} rafti={{}} onHap={() => undefined} onMbrapa={() => undefined} onRaftiFalas={() => undefined} onPlani={() => undefined} zgjimi={zgjimi} />;
+      await vizato(e(3));
+      expect(here).toBe(1); expect(kutia.textContent).toContain('marcus aurelius');
+      const veprime = [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].map((x) => x.getAttribute('aria-label')!).find((x) => /^Veprime/.test(x))!;
+      await prek(veprime);
+      librat = [liber('Meditime', 'Mark Aureli')];
+      await vizato(e(4));
+      expect(here).toBe(2); expect(kutia.textContent).not.toContain('marcus aurelius');
+      await prek('Ndrysho titullin ose autorin e librit «Meditime»');
+      expect([(me('Titulli i librit') as HTMLInputElement).value, (me('Autori i librit') as HTMLInputElement).value]).toEqual(['Meditime', 'Mark Aureli']);
+      await vizato(e(4)); expect(here).toBe(2);
     });
   });
 });

@@ -22,7 +22,7 @@ LEXO LIBRAT E TU
 KAP ATË QË TË PREK
 • Një prekje dhe fjalia ruhet, pa e lënë faqen.
 • Idetë kthehen pas 1, 7, 30 dhe 90 ditësh, që të mos harrohen.
-• Një fjalë mjafton për ta gjetur përsëri një fjali, dhe një prekje për ta dërguar.
+• Një fjalë mjafton për të gjetur përsëri një fjali, dhe mund t’ia dërgosh kujt të duash.
 • Nga një ide bëhet një veprim, me afat nëse do.
 
 SHIH RRUGËN TËNDE

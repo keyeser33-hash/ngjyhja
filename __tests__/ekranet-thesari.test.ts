@@ -69,6 +69,13 @@ describe('search in Thesari (rule 124)', () => {
     expect(gjej('pascal')).toEqual(['a']);
     expect(gjej("s'i njeh")).toEqual(['a']);
   });
+  test('an apostrophe, whichever mark stands for it, or none', () => {
+    const a = [ide({ id: 'a', teksti: 'S’ka fjalë për t´i thënë.' }), ide({ id: 'b', teksti: 'Ç’kemi o l`ami' }), ide({ id: 'c', teksti: 'Tim atë' })];
+    const g = (p: string) => kerkoIdete(a, a.map(gjurmaEKerkimit), p).map((i) => i.ide.id);
+    for (const p of ['ska', "s'ka", 's’ka', 'S´ka', "t'i", 't’i']) expect([p, g(p)]).toEqual([p, ['a']]);
+    for (const p of ['ckemi', "ç'kemi", 'lami']) expect([p, g(p)]).toEqual([p, ['b']]);
+    expect(perKerkim('t´i  t`i t′i')).toBe("t'i t'i t'i");
+  });
   test('every word counts, in any order and from anywhere; a part of a word is enough', () => {
     expect(gjej('naim nder')).toEqual(['b']);
     expect(gjej('  nder   naim ')).toEqual(['b']);

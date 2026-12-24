@@ -153,6 +153,57 @@ export function suiteETitujve(kush: string, n: NdertuesiITitujve): void {
       expect((await gabimi(depo.pranoSkedarin(n.skedar(tekst('thjesht tekst '.repeat(9)), 'a.epub')))).mesazhi).toMatch(/PDF|EPUB/);
       expect(await n.skedaretERuajtur()).toBe(1);
     });
+    describe('after a restore the books wait for their files', () => {
+      /** The shelf as a backup brings it back: the rows, no files. */
+      const rikthyer = async (librat: (d: Depo) => Promise<unknown>) => {
+        const para = await n.hap();
+        await librat(para);
+        const k = klono(await para.eksporto(TANI));
+        const d = await n.hap();
+        await d.rikthe(k);
+        return d;
+      };
+      const rafti = async (d: Depo) => (await d.listoLibrat()).map((x) => [x.liber.titulli, x.liber.autori, x.liber.skedari !== null]).sort();
+      test('an EPUB with the same title and author inside goes to its book, whatever the file is called', async () => {
+        const d = await rikthyer((p) => p.shtoLiber(n.skedar(epub(), 'a.epub')));
+        const l = (await d.listoLibrat())[0].liber;
+        const r = await d.pranoSkedarin(n.skedar(epub('tjetër botim'), 'DOC-20261224-WA0007.epub'));
+        expect(r).toMatchObject({ iRi: false, liber: { id: l.id, titulli: 'Meditime', autori: 'Mark Aureli' } });
+        expect(await rafti(d)).toEqual([['Meditime', 'Mark Aureli', true]]);
+        expect(await n.skedaretERuajtur()).toBe(1);
+        // it has its file now: the next one is another book
+        expect((await d.pranoSkedarin(n.skedar(epub('i tretë'), 'b.epub'))).iRi).toBe(true);
+      });
+      test('a book that still has the name of its file is found by it, and takes its real name, in the plan too', async () => {
+        const d = await rikthyer(async (p) => {
+          const l = await p.shtoLiber(n.skedar(epub(), 'x.epub'));
+          await p.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+          await n.siMeParePerpara(l.id, 'marcus aurelius meditations (z lib.org)');
+        });
+        expect((await d.pranoSkedarin(n.skedar(epub(), 'Marcus-Aurelius_meditations (z-lib.org).epub'))).iRi).toBe(false);
+        expect(await rafti(d)).toEqual([['Meditime', 'Mark Aureli', true]]);
+        expect((await d.listoVazot())[0].vazo).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli' });
+      });
+      test('two that fit, another author, a PDF, a paper book: a new book, and nobody else\'s file is touched', async () => {
+        const dy = await rikthyer(async (p) => { for (const k of ['1', '2']) await p.ndryshoLibrin((await p.shtoLiber(n.skedar(epub(k), 'a.epub'))).id, { titulli: 'Meditime', autori: 'Mark Aureli' }); });
+        expect((await dy.pranoSkedarin(n.skedar(epub(), 'a.epub'))).iRi).toBe(true);
+        expect((await rafti(dy)).filter((x) => x[2])).toHaveLength(1);
+        const tjeter = await rikthyer(async (p) => { await p.ndryshoLibrin((await p.shtoLiber(n.skedar(epub(), 'a.epub'))).id, { titulli: 'Meditime', autori: 'Dikush Tjetër' }); await p.shtoLiber(n.skedar(PDF(), 'raport.pdf')); });
+        expect((await tjeter.pranoSkedarin(n.skedar(epub(), 'a.epub'))).iRi).toBe(true);
+        expect((await tjeter.pranoSkedarin(n.skedar(PDF(), 'raport.pdf'))).iRi).toBe(true);
+        expect((await rafti(tjeter)).filter((x) => !x[2])).toEqual([['Meditime', 'Dikush Tjetër', false], ['raport', null, false]]);
+      });
+      test('the file picked by hand gives the real name as well, but only to a book still called like its file', async () => {
+        const d = await rikthyer(async (p) => {
+          await n.siMeParePerpara((await p.shtoLiber(n.skedar(epub('1'), 'x.epub'))).id, 'libri im (2)');
+          await n.siMeParePerpara((await p.shtoLiber(n.skedar(epub('2'), 'y.epub'))).id, 'Emri që i dhashë vetë');
+        });
+        const id = async (t: string) => (await d.listoLibrat()).find((x) => x.liber.titulli === t)!.liber.id;
+        expect(await d.vendosSkedarin(await id('libri im (2)'), n.skedar(epub('1'), 'Libri_im.epub'))).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli' });
+        expect(await d.vendosSkedarin(await id('Emri që i dhashë vetë'), n.skedar(epub('2'), 'libri-im.epub'))).toMatchObject({ titulli: 'Emri që i dhashë vetë', autori: null });
+        expect(await rafti(d)).toEqual([['Emri që i dhashë vetë', null, true], ['Meditime', 'Mark Aureli', true]]);
+      });
+    });
     test('the picker still adds the same file again, as before', async () => {
       await depo.shtoLiber(n.skedar(epub(), 'a.epub'));
       expect((await depo.shtoLiber(n.skedar(epub(), 'a.epub'))).titulli).toBe('Meditime (2)');

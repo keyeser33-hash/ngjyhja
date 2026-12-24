@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { BackHandler, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
+import { BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { FlatListInstance, LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
-import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, Shpjegim, faqja, useFletaEVendit } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { FletaEVeprimit } from './FletaEVeprimit';
@@ -66,6 +67,12 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   const [kerkimi, setKerkimi] = useState<string | null>(p.kerkimi ?? null);
   const pyetja = kerkimi ?? '', kerkimHapur = kerkimi !== null;
   useEffect(() => { onVendi?.(filtri === 'te-gjitha' ? null : filtri, pyetja.trim()); }, [filtri, pyetja, onVendi]);
+  // Another search or another place starts at its first sentence, not where the last list was left.
+  const listaRef = useRef<FlatListInstance>(null);
+  const kerkuar = pyetja.trim();
+  useEffect(() => { listaRef.current?.scrollToOffset({ offset: 0, animated: false }); }, [kerkuar, filtri]);
+  const { top } = useSafeAreaInsets();
+  const siper = useFletaEVendit()?.kreu ?? top; // KeyboardAvoidingView measures from its parent, not from the top of the screen (lesson 48)
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
   /** Set synchronously (lesson 18): a second tap before the next render does nothing. */
@@ -173,7 +180,8 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
     });
   };
 
-  const hapVeprimet = useCallback((i: IdeNeThesar) => { setMesazhi(null); setGabimiIFletes(null); setFleta({ lloji: 'veprime', ide: i.ide }); }, []);
+  // The search may still hold the keyboard, and a sheet that opens under it would not know that it is there.
+  const hapVeprimet = useCallback((i: IdeNeThesar) => { Keyboard.dismiss(); setMesazhi(null); setGabimiIFletes(null); setFleta({ lloji: 'veprime', ide: i.ide }); }, []);
   const hapShenimin = (ide: Ide) => {
     const d = merrDraftin('shenimi', ide.id);
     setShenimi(d?.teksti ?? ide.shenimi ?? ''); setDraftKthyer(d !== null); setGabimiIFletes(null); setFleta({ lloji: 'shenim', ide });
@@ -193,7 +201,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
             <View style={s.fushaEKerkimit}>
               <TextInput
                 value={pyetja} onChangeText={setKerkimi} maxLength={KERKIMI_MAKS} placeholder="Kërko një fjali" placeholderTextColor={NGJYRA.vijeZbehte} accessibilityLabel={KERKO}
-                autoFocus={p.kerkimi === undefined} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={s.tekstiIKerkimit}
+                autoFocus={pyetja === ''} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={s.tekstiIKerkimit}
               />
               <ButonIkone ikona="mbyll" etiketa="Mbyll kërkimin" onPress={() => setKerkimi(null)} pafund ngjyra={NGJYRA.vijeZbehte} />
             </View>
@@ -202,7 +210,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Thesari…" sa={5} /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_NGARKIMI} onProvo={() => void ngarko(true)} neQender />}
         {pjesaPas && (
-          <ScrollView ref={filtratRef} horizontal showsHorizontalScrollIndicator={false} style={s.filtratRrjedha} contentContainerStyle={s.filtrat} accessibilityRole="tablist">
+          <ScrollView ref={filtratRef} horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={s.filtratRrjedha} contentContainerStyle={s.filtrat} accessibilityRole="tablist">
             {FILTRAT.map(({ f, emri }) => (
               <View key={f} onLayout={f === p.vendi ? teFiltri : undefined}>
                 <Cipa roli="tab" tekst={`${emri} · ${numrat[f]}`} etiketa={`Filtri ${emri}, ${numrat[f]}`} zgjedhur={f === filtri} onPress={() => setFiltri(f)} boja={f === 'te-gjitha' ? undefined : NGJYRA_E_VENDIT[f]} />
@@ -211,12 +219,14 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
           </ScrollView>
         )}
         {gjendja.lloji === 'gati' && mesazhi !== null && <View style={s.mesazh}><Njoftimi tekst={mesazhi} /></View>}
-        {gjendja.lloji === 'gati' && (gjendja.idete.length === 0 ? (
+        {/* Android: the window keeps its height under the keyboard (lesson 157). Always here, so it hears the keyboard come. */}
+        {gjendja.lloji === 'gati' && <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} keyboardVerticalOffset={siper} style={s.nenKerkimin}>{gjendja.idete.length === 0 ? (
           <Bosh titulli={BOSH_THESARI.titulli} teksti={BOSH_THESARI.teksti} veprimi={{ etiketa: BOSH_THESARI.veprimi, onPress: onBiblioteka }} />
         ) : listaESiperfaqes.length === 0 ? (
           <View style={s.qender}><Text style={s.asgje}>{tekstiIThesaritBosh(filtri, pyetja)}</Text></View>
         ) : (
           <FlatList
+            ref={listaRef}
             data={listaESiperfaqes}
             keyExtractor={(i) => i.ide.id}
             contentContainerStyle={s.lista}
@@ -228,7 +238,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
             ItemSeparatorComponent={Vija}
             renderItem={({ item, index }) => <Fjalia i={item} pare={index === 0 && !poKerkon} onVeprime={hapVeprimet} />}
           />
-        ))}
+        )}</KeyboardAvoidingView>}
       </View>
       {fleta !== null && (
         <Fleta onMbyll={mbyllFleten} titulli={fleta.ide.teksti} rreshtaMaks={fleta.lloji === 'veprime' ? 3 : 2} tastiera>
@@ -324,6 +334,7 @@ const s = StyleSheet.create({
   filtratRrjedha: { flexGrow: 0, flexShrink: 0, width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center' },
   filtrat: { gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.xs, paddingBottom: HAPESIRA.m },
   mesazh: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },
+  nenKerkimin: { flex: 1 },
   qender: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: HAPESIRA.xl, paddingBottom: HAPESIRA.xxl * 3 },
   asgje: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, textAlign: 'center' },
   lista: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.xxl * 2 },

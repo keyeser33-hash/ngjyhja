@@ -55,7 +55,10 @@ internal object HapMe {
 
   /** The name the other app shows for the file. Only for a title: the copy never takes it as a path. */
   private fun emri(c: Context, u: Uri): String? = try {
-    c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    c.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+      val kolona = it.getColumnIndex(OpenableColumns.DISPLAY_NAME) // some apps answer with their own columns, whatever was asked for
+      if (kolona >= 0 && it.moveToFirst()) it.getString(kolona) else null
+    }
   } catch (e: Exception) {
     null
   }

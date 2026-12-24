@@ -108,11 +108,14 @@ export function filtroIdete(idete: readonly IdeNeThesar[], f: FiltriThesarit): I
 /** What a search compares: no capitals, no marks on letters ("zemer" finds "Zemër"), one kind of apostrophe, single spaces, and nothing a book
  *  hides inside its words (a joined "ﬁ" of a PDF, a soft hyphen of an EPUB). */
 export function perKerkim(t: string): string {
-  return t.normalize('NFKD').replace(/[\u0300-\u036f\u00ad\u200b-\u200d\ufeff]/g, '').replace(/[\u2018\u2019\u02bc`\u00b4]/g, '\'').toLowerCase().replace(/\s+/g, ' ').trim();
+  // The marks that stand for an apostrophe first: NFKD would take ´ apart into a space and an accent.
+  return t.replace(/[\u2018\u2019\u02bc\u2032`\u00b4]/g, '\'').normalize('NFKD').replace(/[\u0300-\u036f\u00ad\u200b-\u200d\ufeff]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
-/** Where a sentence is found: in itself, in its note, in the title of its book and in the author's name. */
+/** Where a sentence is found: in itself, in its note, in the title of its book and in the author's name. A word with an apostrophe stands there
+ *  without it too: on a phone "S’ka" is typed "ska". */
 export function gjurmaEKerkimit(i: IdeNeThesar): string {
-  return perKerkim([i.ide.teksti, i.ide.shenimi, i.titulliLibrit, i.autoriLibrit].filter(Boolean).join(' \n '));
+  const g = perKerkim([i.ide.teksti, i.ide.shenimi, i.titulliLibrit, i.autoriLibrit].filter(Boolean).join(' \n '));
+  return g.includes('\'') ? `${g} ${g.replace(/'/g, '')}` : g;
 }
 /** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written finds everything. */
 export function kerkoIdete(idete: readonly IdeNeThesar[], gjurmet: readonly string[], pyetja: string): IdeNeThesar[] {

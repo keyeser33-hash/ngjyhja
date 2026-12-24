@@ -41,8 +41,8 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void }): JSX.Element {
-  const { depo, rafti, onHap, onMbrapa, onRaftiFalas, onPlani } = p;
+export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void; /** A new number: the shelf is read again, without a sign. */ zgjimi?: number }): JSX.Element {
+  const { depo, rafti, onHap, onMbrapa, onRaftiFalas, onPlani, zgjimi } = p;
   const { width: gjeresiaEEkranit, fontScale } = useWindowDimensions();
   const width = Math.min(gjeresiaEEkranit, PERMBAJTJA_MAKS);
   const levizjaEReduktuar = useLevizjaEReduktuar();
@@ -97,6 +97,13 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   }, [depo]);
 
   useEffect(() => { void ngarko(true); }, [ngarko]);
+  // The shelf changed or a day passed while this page is open (the first start of 1.9.0 gives older books their real titles).
+  const zgjimiILexuar = useRef(zgjimi);
+  useEffect(() => {
+    if (zgjimiILexuar.current === zgjimi) return;
+    zgjimiILexuar.current = zgjimi;
+    void ngarko(false);
+  }, [zgjimi, ngarko]);
 
   const shto = useCallback(async () => {
     if (shtimiRef.current) return;
@@ -251,6 +258,8 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     return ndajNeRreshta(neRaft, kolonat);
   }, [libra, neDore, kolonat, vendiI]);
   const hapVeprimet = useCallback((l: LiberNeRaft) => { setGabimiSkedarit(null); setVeprimi({ liber: l, hapi: 'veprime' }); }, []);
+  /** The book of the open sheet, as the shelf has it now (its name may have changed meanwhile). */
+  const iHapur = veprimi === null ? null : libra?.find((x) => x.liber.id === veprimi.liber.liber.id) ?? veprimi.liber;
 
   const tePlani = <Rresht ikona="plani" titulli="Plani i zhvillimit" vlera="7 fusha" shigjete onPress={onPlani} etiketa="Plani i zhvillimit. 7 fusha." />;
   const teLibraFalas = <Rresht ikona="libri" titulli="Libra falas" nentitulli="Gutenberg dhe Wikisource" shigjete onPress={onRaftiFalas} etiketa="Libra falas. Gutenberg dhe Wikisource." />;
@@ -311,39 +320,39 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           </View>
         )}
       </View>
-      {veprimi !== null && (veprimi.hapi === 'veprime' || veprimi.hapi === 'konfirmo') && (
+      {veprimi !== null && iHapur !== null && (veprimi.hapi === 'veprime' || veprimi.hapi === 'konfirmo') && (
         <FletaELibrit
-          veprimi={veprimi}
-          vendi={vendiI(veprimi.liber)}
+          veprimi={{ ...veprimi, liber: iHapur }}
+          vendi={vendiI(iHapur)}
           zene={dukeHequr}
-          etiketaEFushes={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id))}
-          etiketaPerLexues={etiketaEVeprimitTeFusha(vazoELibrit(vazot, veprimi.liber.liber.id), true)}
-          kaVend={vazoELibrit(vazot, veprimi.liber.liber.id) !== undefined}
-          paSkedar={eshtePaSkedar(veprimi.liber.liber)}
-          mundShkarkim={mundetTeShkarkohetPerseri(veprimi.liber.liber)}
+          etiketaEFushes={etiketaEVeprimitTeFusha(vazoELibrit(vazot, iHapur.liber.id))}
+          etiketaPerLexues={etiketaEVeprimitTeFusha(vazoELibrit(vazot, iHapur.liber.id), true)}
+          kaVend={vazoELibrit(vazot, iHapur.liber.id) !== undefined}
+          paSkedar={eshtePaSkedar(iHapur.liber)}
+          mundShkarkim={mundetTeShkarkohetPerseri(iHapur.liber)}
           skedariZene={skedariZene}
           gabimiSkedarit={gabimiSkedarit}
-          onZgjidhSkedarin={() => void zgjidhSkedarin(veprimi.liber)}
-          onShkarkoPerseri={() => void shkarkoPerseri(veprimi.liber)}
+          onZgjidhSkedarin={() => void zgjidhSkedarin(iHapur)}
+          onShkarkoPerseri={() => void shkarkoPerseri(iHapur)}
           onMbyll={mbyllFleten}
-          onFusha={() => { setGabimiFushes(null); setVeprimi({ liber: veprimi.liber, hapi: 'fusha' }); }}
-          onEmri={() => setVeprimi({ liber: veprimi.liber, hapi: 'emri' })}
-          onKonfirmo={() => setVeprimi({ liber: veprimi.liber, hapi: 'konfirmo' })}
-          onMbrapaNgaKonfirmimi={() => setVeprimi({ liber: veprimi.liber, hapi: 'veprime' })}
-          onHiq={() => void hiq(veprimi.liber)}
+          onFusha={() => { setGabimiFushes(null); setVeprimi({ liber: iHapur, hapi: 'fusha' }); }}
+          onEmri={() => setVeprimi({ liber: iHapur, hapi: 'emri' })}
+          onKonfirmo={() => setVeprimi({ liber: iHapur, hapi: 'konfirmo' })}
+          onMbrapaNgaKonfirmimi={() => setVeprimi({ liber: iHapur, hapi: 'veprime' })}
+          onHiq={() => void hiq(iHapur)}
         />
       )}
-      {veprimi !== null && veprimi.hapi === 'emri' && (
-        <FletaEEmrit depo={depo} liber={veprimi.liber.liber} onMbyll={() => setVeprimi(null)} onRuajtur={(l) => { thuaj(njoftimIEmrit(l.titulli)); if (gjalle.current) { setVeprimi(null); void ngarko(false); } }} />
+      {veprimi !== null && iHapur !== null && veprimi.hapi === 'emri' && (
+        <FletaEEmrit depo={depo} liber={iHapur.liber} onMbyll={() => setVeprimi(null)} onRuajtur={(l) => { thuaj(njoftimIEmrit(l.titulli)); if (gjalle.current) { setVeprimi(null); setLajmi(null); void ngarko(false); } }} />
       )}
-      {veprimi !== null && veprimi.hapi === 'fusha' && (
+      {veprimi !== null && iHapur !== null && veprimi.hapi === 'fusha' && (
         <FletaEFushes
-          titulli={veprimi.liber.liber.titulli}
-          aktuale={(() => { const v = vazoELibrit(vazot, veprimi.liber.liber.id); return v ? { fusha: v.vazo.fusha, nendarja: v.vazo.nendarja } : null; })()}
+          titulli={iHapur.liber.titulli}
+          aktuale={(() => { const v = vazoELibrit(vazot, iHapur.liber.id); return v ? { fusha: v.vazo.fusha, nendarja: v.vazo.nendarja } : null; })()}
           zene={dukeVendosur}
           gabimi={gabimiFushes}
           onMbyll={() => { if (!vendosjaRef.current) setVeprimi(null); }}
-          onZgjidh={(fusha, nendarja) => void vendos(veprimi.liber, fusha, nendarja)}
+          onZgjidh={(fusha, nendarja) => void vendos(iHapur, fusha, nendarja)}
         />
       )}
     </View>

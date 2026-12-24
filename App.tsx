@@ -165,9 +165,12 @@ function Guaska() {
     });
     return () => a.remove();
   }, [depo, riplanifiko]);
-  // Someone who opens a place from the figure while the first steps show has found the way alone: the steps count as seen.
+  // Someone who opens a place from the figure while the first steps show has found the way alone: the steps count as seen. A book that another
+  // app opened was not that way: the steps wait behind it and show when the reader comes to the figure.
+  const ngaJashte = useRef(false);
   useEffect(() => {
-    if (vendi.ku === 'bota' || !hapatShfaqur || !depo) return;
+    if (vendi.ku !== 'lexim') ngaJashte.current = false;
+    if (vendi.ku === 'bota' || ngaJashte.current || !hapatShfaqur || !depo) return;
     vendosHapatShfaqur(false);
     depo.ndryshoPreferencat({ hapatEPare: new Date().toISOString() }).catch((e: unknown) => console.warn('hapatEPare', e));
   }, [vendi, hapatShfaqur, depo]);
@@ -298,6 +301,9 @@ function Guaska() {
     });
   }, []);
   const vazhdoLibrin = useCallback((liberId: Id) => hapLibrin(liberId), [hapLibrin]);
+  /** Counts the books that other apps open: the reader that already shows this one leaves its closing card or its error for the page. */
+  const [hera, vendosHeren] = useState(0);
+  const hapNgaJashte = useCallback((liberId: Id) => { ngaJashte.current = true; vendosHeren((h) => h + 1); hapLibrin(liberId); }, [hapLibrin]);
   const hapRaftinFalas = useCallback(() => vendosVendin({ ku: 'rafti' }), []);
   const hapPlanin = useCallback(() => vendosVendin({ ku: 'plani' }), []);
   const hapFushen = useCallback((fusha: KodiFushes) => vendosVendin({ ku: 'fusha', fusha }), []);
@@ -367,13 +373,13 @@ function Guaska() {
   else if (vendi.ku === 'rruga') vendiTani = <EkraniRruga depo={depo} sot={sot} sotPret={rikujtimet.length} onSot={hapSot} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') vendiTani = <EkraniSot depo={depo} pikat={figura?.pikat ?? null} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} mbrapaTe={vendi.nga ? 'Rruga' : undefined} />;
   else if (vendi.ku === 'thesari') vendiTani = <EkraniThesari depo={depo} vendi={vendi.vendi} kerkimi={vendi.kerkimi} onVendi={shenoThesarin} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'biblioteka' && rafti) vendiTani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka' && rafti) vendiTani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} zgjimi={zgjimi} />;
   else if (vendi.ku === 'rafti' && rafti) vendiTani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'plani' && rafti) vendiTani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'fusha' && rafti) vendiTani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'historia') vendiTani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} onHapatEPare={rihapHapat} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} onMbyll={mbrapa} />;
+  else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} hera={hera} onMbyll={mbrapa} />;
   const celesiIVendit = vendi.ku === 'fusha' ? `fusha|${vendi.fusha}` : vendi.ku === 'lexim' ? `lexim|${vendi.liberId}` : vendi.ku === 'thesari' ? `thesari|${vendi.vendi ?? ''}` : vendi.ku;
   const neLexim = vendi.ku === 'lexim';
   const figuraEArritshme = neBoteTani && !meHapat; // while the first steps or a sheet show, only they speak to the screen reader
@@ -404,7 +410,7 @@ function Guaska() {
           </FletaEVendit>
         </>
       )}
-      <MberritjaELibrit depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={vazhdoLibrin} />
+      <MberritjaELibrit depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={hapNgaJashte} />
     </View>
   );
 }

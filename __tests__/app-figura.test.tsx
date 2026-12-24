@@ -212,6 +212,25 @@ ueb('the shell and the figure together', () => {
     expect(mockDridhjet).toEqual(['kremtim']);
   });
 
+  test('the first start is a book from another app: the first steps wait behind it, and show when the reader comes to the figure', async () => {
+    const d = depo(); d.gj.pref.hapatEPare = null;
+    await ndiz(d); await gati();
+    expect(mockVendet.hapat).toBeDefined();
+    mockVendet = { mberritja: mockVendet.mberritja };
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(200);
+    expect(mockVendet.lexuesi).toMatchObject({ liberId: 'L1', hera: 1 });
+    expect(mockVendet.hapat).toBeUndefined(); expect(d.gj.pref.hapatEPare).toBeNull();
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(20); // sent once more: the reader hears of it
+    expect(mockVendet.lexuesi.hera).toBe(2);
+    await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(200);
+    expect(mockVendet.hapat).toBeDefined(); expect(d.gj.pref.hapatEPare).toBeNull();
+    await act(async () => { mockVendet.hapat.onMbaro(); }); await kalo(20); // closed there: the steps themselves write that they were seen
+    mockVendet.hapat = undefined;
+    await act(async () => { mockVendet.mberritja.onHap('L2'); }); await kalo(200);
+    await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(200);
+    expect(mockVendet.hapat).toBeUndefined();
+  });
+
   test('with a screen reader the list says today\'s minutes, and that the goal is reached, once', async () => {
     mockLexues = true;
     const seance = (min: number) => [{ id: 's', liberId: 'L', filloi: '2026-12-22T07:00:00.000Z', mbaroi: '2026-12-22T08:00:00.000Z', sekonda: min * 60 }];

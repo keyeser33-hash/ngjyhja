@@ -37,7 +37,7 @@ export const POLITIKA: Politika = {
     {
       titulli: 'Kur dërgon një fjali ose hap një skedar',
       tekstet: [
-        'Një fjali del nga aplikacioni vetëm kur prek “Dërgoje” dhe zgjedh vetë aplikacionin ku shkon. Bashkë me të shkojnë autori dhe titulli i librit, jo shënimi yt. Pas kësaj vlejnë rregullat e aplikacionit që zgjodhe.',
+        'Kur prek “Dërgoje”, fjalia shkon tek aplikacioni që zgjedh vetë. Bashkë me të shkojnë autori dhe titulli i librit, jo shënimi yt. Edhe teksti që zgjedh brenda një libri mund të kopjohet ose të ndahet nga menyja e vetë telefonit. Pas kësaj vlejnë rregullat e aplikacionit që zgjodhe.',
         'Kur hap me Ngjyhjen një skedar nga një aplikacion tjetër (te Android-i), një kopje e tij hyn te librat e tu në telefon dhe nuk dërgohet askund.',
       ],
     },

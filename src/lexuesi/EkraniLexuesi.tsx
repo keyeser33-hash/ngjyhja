@@ -41,7 +41,7 @@ const AFATI_I_PERMBAJTJES_MS = 10_000; // the chapters did not come: the sheet s
 type Zgjedhja = { teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes };
 type Njoftimi = { ideId: Id; vendi: Vendi };
 
-export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; onMbyll: () => void }): JSX.Element {
+export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /** A new number: another app opened this same book once more (rule 123). */ hera?: number; onMbyll: () => void }): JSX.Element {
   const { depo, liberId, onMbyll } = p;
   const { top: siper } = useSafeAreaInsets(); // the note sheet sits below the safe area: KeyboardAvoidingView needs that offset on a notched iPhone (lesson 48)
   const [faqjaHtml, setFaqjaHtml] = useState<string | null>(null);
@@ -321,6 +321,13 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; o
     catch (e) { console.warn('lexuesi: idetë nuk u lexuan:', detajiGabimit(e)); }
   }, [liberId]);
   useEffect(() => { setIdete([]); void rifreskoIdete(); }, [rifreskoIdete, provo]);
+  // The book that is open here was asked for again: an open page stays as it is; the closing card and an error give way to the page.
+  const heraERadhes = useRef(p.hera);
+  useEffect(() => {
+    if (heraERadhes.current === p.hera) return;
+    heraERadhes.current = p.hera;
+    if (karta !== null || faza === 'gabim' || faza === 'mungon') setProvo((k) => k + 1);
+  }, [p.hera, karta, faza]);
   useEffect(() => { if (faza !== 'gati') { setIdeteHapur(false); setPermbajtjaHapur(false); } }, [faza]); // the book went away under the list: none of its rows leads anywhere
   useEffect(() => {
     if (faza === 'gati' && lloji === 'epub') host.current?.dergo({ t: 'shenjat', lista: shenjatNgaIdete(idete.map((x) => x.ide)) });

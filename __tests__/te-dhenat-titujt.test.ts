@@ -17,6 +17,9 @@ const nese = DatabaseSync ? describe : describe.skip;
 const mockSkedaret = new Map<string, Uint8Array>();
 let mockDosja = { eshte: false };
 const mockGjurmet = { sa: 0, prish: false };
+/** The sizes that were asked for, and a copy that waits (another app that gives its file slowly). */
+const mockMadhesite: string[] = [];
+const mockPritja: { kopja: Promise<void> | null } = { kopja: null };
 let mockDb: Db;
 const mockUri = (a: unknown, b?: string): string => {
   const baza = typeof a === 'string' ? a : (a as { uri: string }).uri;
@@ -31,9 +34,9 @@ jest.mock('expo-file-system', () => {
     uri: string;
     constructor(a: unknown, b?: string) { this.uri = mockUri(a, b); }
     get exists() { return mockSkedaret.has(this.uri); }
-    get size() { return mockSkedaret.get(this.uri)?.length ?? 0; }
+    get size() { mockMadhesite.push(this.uri); return mockSkedaret.get(this.uri)?.length ?? 0; }
     delete() { mockSkedaret.delete(this.uri); }
-    async copy(d: File) { const b = mockSkedaret.get(this.uri); if (!b) throw new Error('mungon'); mockSkedaret.set(d.uri, b); }
+    async copy(d: File) { if (this.uri.startsWith('content:')) await mockPritja.kopja; const b = mockSkedaret.get(this.uri); if (!b) throw new Error('mungon'); mockSkedaret.set(d.uri, b); }
     async digest(a: string) { if (a !== 'SHA-256' || mockGjurmet.prish) throw new Error('digest'); mockGjurmet.sa++; return mockGjurma(mockSkedaret.get(this.uri)!); }
     open() {
       const b = mockSkedaret.get(this.uri)!;
@@ -60,7 +63,7 @@ nese('depo e telefonit, 1.9.0', () => {
     async siMeParePerpara(id, titulli) { mockDb.prepare('UPDATE libra SET titulli = ?, autori = NULL WHERE id = ?').run(titulli, id); mockDb.prepare('DELETE FROM cilesimet').run(); },
     skedaretERuajtur: async () => ruajtur().length,
   };
-  beforeEach(() => { mockGjurmet.sa = 0; mockGjurmet.prish = false; });
+  beforeEach(() => { mockGjurmet.sa = 0; mockGjurmet.prish = false; mockMadhesite.length = 0; mockPritja.kopja = null; });
   afterEach(() => { while (bazat.length) bazat.pop()!.close(); });
   suiteETitujve('telefoni', ndertuesi);
 
@@ -79,6 +82,19 @@ nese('depo e telefonit, 1.9.0', () => {
       expect((await depo.pranoSkedarin({ emri: '../../databases/x.epub', madhesia: null, uri: 'content://com.whatsapp.provider.media/item/7' })).iRi).toBe(true);
       expect(mockSkedaret.has('content://com.whatsapp.provider.media/item/7')).toBe(true);
       expect(ruajtur().every((u) => /^file:\/\/\/doc\/librat\/[0-9a-f-]{36}\.bin$/.test(u))).toBe(true);
+    });
+    test('a file that comes slowly keeps nothing else waiting, and its size is asked only of the copy', async () => {
+      const depo = await ndertuesi.hap();
+      const l = await depo.shtoLiber(skedar(epub(), 'a.epub'));
+      mockMadhesite.length = 0;
+      let lesho = () => undefined as void;
+      mockPritja.kopja = new Promise<void>((z) => { lesho = z; });
+      mockSkedaret.set('content://drive/9', epub('nga rrjeti'));
+      const pritje = depo.pranoSkedarin({ emri: 'z.epub', madhesia: null, uri: 'content://drive/9' });
+      expect((await depo.ndryshoLibrin(l.id, { titulli: 'Emri im', autori: null })).titulli).toBe('Emri im'); // goes through the same queue
+      lesho();
+      expect((await pritje).iRi).toBe(true);
+      expect(mockMadhesite.filter((u) => u.startsWith('content:'))).toEqual([]);
     });
     test('the content is compared only among books of the same size; when it cannot be, the book is added', async () => {
       const depo = await ndertuesi.hap();

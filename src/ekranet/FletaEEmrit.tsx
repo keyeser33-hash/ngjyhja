@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { TextInputInstance } from 'react-native';
 import { GJATESIA_MAKS_AUTORIT, GJATESIA_MAKS_TITULLIT, GabimDepoje, type Depo } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
@@ -10,8 +10,8 @@ import { HAPESIRA, NGJYRA } from '../kontrata/tema';
 export const GABIM_EMRI = 'Titulli nuk u ruajt. Provo përsëri.';
 export const TITULLI_BOSH = 'Shkruaj titullin e librit.';
 
-/** The name of a book in the reader's own words (rule 125): two fields, the title and the author. The screen owns Android back and hides the
- *  page behind it. `onRuajtur` gets the book as it is stored now. */
+/** The name of a book in the reader's own words (rule 125): two fields, the title and the author. The screen closes it on Android back
+ *  (while it saves, back does nothing) and hides the page behind it. `onRuajtur` gets the book as it is stored now. */
 export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; onRuajtur: (l: Liber) => void }): JSX.Element {
   const { depo, liber } = p;
   const autoriTani = liber.autori ?? '';
@@ -24,10 +24,17 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
   const gjalle = useRef(true);
   const tjetri = useRef<TextInputInstance>(null);
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
+  // Asked before the screen's own listener, which would close the sheet: a failed save must still find it open.
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const ab = BackHandler.addEventListener('hardwareBackPress', () => zeneRef.current);
+    return () => ab.remove();
+  }, []);
 
   const shkruaj = (t: string, a: string) => {
     setTitulli(t); setAutori(a); setGabimi(null);
-    mbajDraftin('emri', liber.id, { teksti: t, autori: a }, a === autoriTani ? liber.titulli : null);
+    // An emptied title is no draft, but the author beside it may be: then the title that is stored stands for it.
+    mbajDraftin('emri', liber.id, { teksti: t.trim() === '' ? liber.titulli : t, autori: a }, a === autoriTani ? liber.titulli : null);
   };
   const ruaj = async () => {
     if (zeneRef.current) return;

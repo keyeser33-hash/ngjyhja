@@ -22,7 +22,7 @@ export const POLICY: Politika = {
     {
       titulli: 'When you send a sentence or open a file',
       tekstet: [
-        'A sentence leaves the app only when you tap “Dërgoje” (Send) and choose the app it goes to. The author and title of the book go with it; your note does not. After that, the rules of the app you chose apply.',
+        'When you tap “Dërgoje” (Send), the sentence goes to the app you choose. The author and title of the book go with it; your note does not. Text you select inside a book can also be copied or shared from the phone’s own menu. After that, the rules of the app you chose apply.',
         'When you open a file from another app with Ngjyhja (on Android), a copy of it joins your books on the phone and is not sent anywhere.',
       ],
     },

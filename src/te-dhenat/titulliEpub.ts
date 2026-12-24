@@ -89,22 +89,25 @@ function atributi(a: string, emri: string): string | null {
 const PA_KUPTIM = /^(?:unknown|untitled|no title|title|\[?no data\]?|n\/a|none|null|pa titull|document|dokument|microsoft word\b.*|.*\.(?:epub|pdf|docx?|odt|rtf|txt|x?html?|indd))$/i;
 const AUTOR_PA_KUPTIM = /^(?:unknown(?: author)?|author|autori?|\[?no data\]?|n\/a|none|null|user|admin(?:istrator)?|calibre)$/i;
 
+/** Stands where a letter could not be read (an OPF that is not UTF-8): the name of the file is better than such a title. */
+const E_PALEXUAR = '\ufffd';
+
 export function teDhenatNgaPaketa(opf: string): TeDhenatEEpub {
   const meta = (elementet(paKomente(opf), 'metadata')[0]?.brenda ?? '').slice(0, PERSHKRIMI_MAKS);
   // EPUB 3 says apart what a title or a name is: <meta refines="#t1" property="title-type">main</meta>.
-  const rafinimet = new Map(elementet(meta, 'meta').map((m) => [`${atributi(m.atributet, 'refines')}|${atributi(m.atributet, 'property')}`, rresht(m.brenda).toLowerCase()]));
-  const rafinimi = (e: Elementi, cila: string) => { const id = atributi(e.atributet, 'id'); return id ? rafinimet.get(`#${id}|${cila}`) : undefined; };
+  const rafinimet = elementet(meta, 'meta').map((m) => ({ e: atributi(m.atributet, 'refines'), cila: atributi(m.atributet, 'property'), vlera: rresht(m.brenda).toLowerCase() }));
+  const rafinimi = (e: Elementi, cila: string) => { const id = atributi(e.atributet, 'id'); return id ? rafinimet.filter((r) => r.e === `#${id}` && r.cila === cila).map((r) => r.vlera) : []; };
 
-  const titujt = elementet(meta, 'title').map((t) => ({ teksti: rresht(t.brenda), lloji: rafinimi(t, 'title-type') })).filter((t) => t.teksti !== '');
+  const titujt = elementet(meta, 'title').map((t) => ({ teksti: rresht(t.brenda), lloji: rafinimi(t, 'title-type')[0] })).filter((t) => t.teksti !== '');
   const titulli = (titujt.find((t) => t.lloji === 'main') ?? titujt[0])?.teksti ?? '';
   const autoret: string[] = [];
   for (const c of elementet(meta, 'creator')) {
-    const roli = (atributi(c.atributet, 'role') ?? rafinimi(c, 'role') ?? 'aut').toLowerCase();
-    const emri = roli === 'aut' ? rresht(c.brenda) : '';
-    if (emri !== '' && !AUTOR_PA_KUPTIM.test(emri) && !autoret.includes(emri)) autoret.push(emri);
+    const rolet = [atributi(c.atributet, 'role')?.toLowerCase() ?? '', ...rafinimi(c, 'role')].filter(Boolean); // one person may have written and drawn it
+    const emri = rolet.length === 0 || rolet.includes('aut') ? rresht(c.brenda) : '';
+    if (emri !== '' && !emri.includes(E_PALEXUAR) && !AUTOR_PA_KUPTIM.test(emri) && !autoret.includes(emri)) autoret.push(emri);
   }
   return {
-    titulli: titulli === '' || PA_KUPTIM.test(titulli) ? null : pritNe(titulli, GJATESIA_MAKS_TITULLIT).trim(),
+    titulli: titulli === '' || titulli.includes(E_PALEXUAR) || PA_KUPTIM.test(titulli) ? null : pritNe(titulli, GJATESIA_MAKS_TITULLIT).trim(),
     autori: autoret.length === 0 ? null : pritNe(autoret.slice(0, AUTORE_MAKS).join(', '), GJATESIA_MAKS_AUTORIT).trim(),
   };
 }

@@ -169,6 +169,26 @@ export function emratERinj(libra: readonly RreshtiLiber[], lexuar: ReadonlyMap<I
   }
   return dalje;
 }
+const siEmer = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** 1.9.0. Is `titulli` only the name of this file, with or without the "(2)" of a second one? A book that gets its file back then takes the name
+ *  it carries inside; any other title was given by the reader or by the book itself, and stays. */
+export function eshteEmriISkedarit(titulli: string, emriISkedarit: string): boolean {
+  const paNumer = (t: string) => siEmer(t).replace(/ \(\d+\)$/, '');
+  return paNumer(titulli) === paNumer(pastroTitullin(emriISkedarit));
+}
+/** 1.9.0. A file from another app may be the one a book on the shelf has been waiting for since a restore ("Pa skedar"). Only when exactly one
+ *  book fits, and only for an EPUB: by the title and the author it carries inside, or, for a book that never had an author, by the name of the
+ *  file. A PDF says too little about itself: the wrong pages under someone's sentences are worse than a second book. */
+export function libriQePretSkedarin(libra: readonly RreshtiLiber[], lloji: 'pdf' | 'epub', emriISkedarit: string, t: { titulli: string | null; autori: string | null } | null): RreshtiLiber | null {
+  if (lloji !== 'epub') return null;
+  const ngaSkedari = siEmer(pastroTitullin(emriISkedarit));
+  const qePresin = libra.filter((r) => {
+    if (r.skedari || r.lloji !== 'epub' || (r.burimi ?? null) !== null) return false;
+    if ((r.autori ?? null) === null) return siEmer(r.titulli) === ngaSkedari;
+    return !!t?.titulli && !!t.autori && siEmer(r.titulli) === siEmer(t.titulli) && siEmer(r.autori) === siEmer(t.autori);
+  });
+  return qePresin.length === 1 ? qePresin[0] : null;
+}
 
 export function rreshtNeLiber(r: RreshtiLiber): Liber {
   return {
