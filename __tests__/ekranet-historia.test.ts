@@ -180,6 +180,12 @@ describe('Historia: a book taken off the shelf keeps its name (rule 126)', () =>
     expect(muajtEHistorise([], [li('kthyer', 'Prapë këtu')], [], [vazo])[0].mbaruar).toHaveLength(1);
     expect(muajtEHistorise([], [li('kthyer', 'Prapë këtu', new Date(2026, 11, 20, 9))], [], [vazo])[0].mbaruar.map(rreshtiIMbaruar)).toEqual(['Prapë këtu · E mbarove më 20 dhj']);
   });
+  test('a free book that an older version brought back under another id is one book, in one row', () => {
+    const l = { ...li('re', 'Alice'), burimi: 'gutenberg:11' };
+    const [m] = muajtEHistorise([se(2026, 12, 3, 600, 'vjeter'), se(2026, 12, 4, 300, 're')], [l], [], [], new Map(), [{ id: 'vjeter', kur: new Date(2026, 11, 4, 9).toISOString(), burimi: 'gutenberg:11' }]);
+    expect(m.libra.map((x) => [x.titulli, x.eHequr, x.sekonda])).toEqual([['Alice', false, 900]]);
+    expect(m.mbaruar.map(rreshtiIMbaruar)).toEqual(['Alice · E mbarove më 4 dhj']);
+  });
   test('the shelf\'s own title wins while the book is there', () => {
     const [m] = muajtEHistorise([seancat[0]], [li('ikur', 'I riu')], [], [], new Map([['ikur', 'I vjetri']]));
     expect(m.libra[0]).toMatchObject({ titulli: 'I riu', eHequr: false });

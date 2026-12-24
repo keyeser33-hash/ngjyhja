@@ -22,7 +22,7 @@ import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit, type TitulliIHequr } from '../kontrata/kopja';
 import {
   GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, lexoTeHequrit, liberiIVazos, meTeHequrin, ndertoKopjen, paTeHequrin, parePreferencat, planifikoRikthimin,
-  emratERinj, eshteEmriISkedarit, libriQePretSkedarin, meEmrinEVet, pastroEmrin, priteTitullin, type EmriILexuar,
+  emratERinj, eshteEmriISkedarit, libriQePretSkedarin, qePretGjurmen, meEmrinEVet, pastroEmrin, priteTitullin, type EmriILexuar,
 } from './logjika';
 import { lexoTeDhenatEEpub, type TeDhenatEEpub } from './titulliEpub';
 
@@ -145,8 +145,8 @@ async function lidhjet(t: IDBTransaction): Promise<string[]> {
 async function pastroTitujt(t: IDBTransaction): Promise<void> {
   const titujt = await titujtNga(t);
   if (titujt.length === 0) return;
-  const libra = await nga(t.objectStore(LIBRA).getAllKeys());
-  const mbeten = titujtNePerdorim(titujt, new Set(await lidhjet(t)), new Set(libra as string[]));
+  const libra = await nga(t.objectStore(LIBRA).getAll() as IDBRequest<RreshtiLiber[]>);
+  const mbeten = titujtNePerdorim(titujt, new Set(await lidhjet(t)), new Set(libra.filter((r) => r.skedari).map((r) => r.id)));
   if (mbeten.length !== titujt.length) await ruajTitujt(t, mbeten);
 }
 
@@ -278,7 +278,7 @@ export async function hapDepon(): Promise<Depo> {
             const f = await nga(t.objectStore(SKEDARET).get(r.id) as IDBRequest<{ id: string; base64: string } | undefined>);
             if (f?.base64 === b64) { tjeter = rreshtNeLiber(r); return; }
           }
-          const qePriste = libriQePretSkedarin(ekzistuesit, lloji, s.emri, teDhenat);
+          const qePriste = qePretGjurmen(await titujtNga(t), ekzistuesit, lloji, gjurma) ?? libriQePretSkedarin(ekzistuesit, lloji, s.emri, teDhenat);
           if (qePriste) { tjeter = await lidhKopjen(t, qePriste, b64, s.emri, teDhenat); return; }
         }
         // A removed book that left work here comes back with its id and name (rule 127).

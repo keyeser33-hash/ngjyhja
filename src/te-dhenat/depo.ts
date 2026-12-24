@@ -23,7 +23,7 @@ import type { GjurmetELeximit } from '../kontrata/figura';
 import { eshtePaSkedar, type KopjaRezerve, type PermbledhjaERikthimit, type TitulliIHequr } from '../kontrata/kopja';
 import {
   GABIM_KA_SKEDAR, GABIM_LIBRI_NE_LETER, GABIM_PA_SKEDAR, GABIM_SKEDARI_PA_LIBER, bashkoPreferencat, gjurmetNgaKolonat, gabimLlojiTjeter, kontrolloKopjen, lexoTeHequrit, liberiIVazos, type VazoELexuar, meTeHequrin, ndertoKopjen, paTeHequrin, parePreferencat, planifikoRikthimin,
-  emratERinj, eshteEmriISkedarit, libriQePretSkedarin, meEmrinEVet, pastroEmrin, priteTitullin, type EmriILexuar,
+  emratERinj, eshteEmriISkedarit, libriQePretSkedarin, qePretGjurmen, meEmrinEVet, pastroEmrin, priteTitullin, type EmriILexuar,
 } from './logjika';
 import { lexoTeDhenatEEpub, type TeDhenatEEpub } from './titulliEpub';
 import * as SQL from './sql';
@@ -145,7 +145,7 @@ async function pastroTitujt(t: Pick<SQLiteDatabase, 'getFirstAsync' | 'getAllAsy
   const titujt = await titujtNga(t);
   if (titujt.length === 0) return;
   const perdorur = new Set((await t.getAllAsync<{ liber_id: string }>(SQL.LIDHJET_E_LIBRAVE)).map((r) => r.liber_id));
-  const libra = new Set((await t.getAllAsync<{ id: string }>(SQL.LISTO_LIBRAT_ID_BURIMI)).map((r) => r.id));
+  const libra = new Set((await t.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT)).filter((r) => r.skedari).map((r) => r.id));
   const mbeten = titujtNePerdorim(titujt, perdorur, libra);
   if (mbeten.length !== titujt.length) await ruajTitujt(t, mbeten);
 }
@@ -313,9 +313,10 @@ export async function hapDepon(): Promise<Depo> {
   }
 
   /** The book that has waited for this very file since a restore (libriQePretSkedarin), now with it. null: it is a new book. Never throws. */
-  async function lidhNesePritet(k: KopjaNeDosje, emriISkedarit: string, teDhenat: TeDhenatEEpub | null): Promise<Liber | null> {
+  async function lidhNesePritet(k: KopjaNeDosje, emriISkedarit: string, teDhenat: TeDhenatEEpub | null, gjurma?: string): Promise<Liber | null> {
     try {
-      const r = libriQePretSkedarin(await baza.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT), k.lloji, emriISkedarit, teDhenat);
+      const libra = await baza.getAllAsync<RreshtiLiber>(SQL.LISTO_LIBRAT);
+      const r = qePretGjurmen(await titujtNga(baza), libra, k.lloji, gjurma) ?? libriQePretSkedarin(libra, k.lloji, emriISkedarit, teDhenat);
       return r && await lidhKopjen(rreshtNeLiber(r), k, emriISkedarit, teDhenat);
     } catch (e) { console.warn('libri që pret skedarin nuk u gjet:', e); return null; }
   }
@@ -413,7 +414,7 @@ export async function hapDepon(): Promise<Depo> {
         return await neRadhe(async () => {
           const ekzistues = await iNjejti(k.kopja, k.lloji);
           if (ekzistues) { hiqSkedarin(k.kopja); return { liber: ekzistues, iRi: false }; }
-          const qePriste = await lidhNesePritet(k, s.emri, teDhenat);
+          const qePriste = await lidhNesePritet(k, s.emri, teDhenat, gjurma);
           if (qePriste) return { liber: qePriste, iRi: false };
           return { liber: await ruajTeRe(s, k, teDhenat, undefined, gjurma), iRi: true };
         });

@@ -32,7 +32,7 @@
     var e = FONT_EMRAT[v] || (g && nj !== 'ex' && nj !== 'ch' && g.px !== null ? g.px / 16 : null);
     if (e === null) return null;
     var a = pjesa(e, ku), b = nj === 'rem' ? pjesa(e * DHJETE, ku) : a;
-    return a === 1 ? BAZA : 'calc(' + BAZA + '*' + (a === b ? a : '(' + a + ' + ' + dyShifra(b - a) + '*var(--ngj-rem,0))') + ')';
+    return a === 1 && (b === 1 || ku !== 'kod') ? BAZA : 'calc(' + BAZA + '*' + (a === b ? a : '(' + a + ' + ' + dyShifra(b - a) + '*var(--ngj-rem,0))') + ')';
   }
   function numeronMeDhjete(v, rrenje) { return /^(62\.5%|0?\.625r?em)$/.test(v) || (rrenje === 'html' && v === '10px'); }
   function ndryshon(v) { return !/^(|1em|100%|inherit)$/.test(v); }
@@ -99,10 +99,13 @@
     return { madhesia: st.getPropertyValue('font-size').trim().toLowerCase(), lartesia: st.getPropertyValue('max-height'), sfond: /url\(|gradient\(/.test(foto) || !/^(|none|transparent|initial|inherit|unset|revert|white|rgb\(255, 255, 255\)|rgba\(.*, 0\))$/.test(ngjyra) };
   }
   var GJATE = 'data-ngj-gjate';
-  /** Marks the boxes that could be taller than a page (about ten lines of the largest letters, or a picture inside), before the sheets are read. */
+  /** Marks the boxes that could be taller than a page, before the sheets are read: measured in the browser, 130 letters in half the width of a small
+   *  phone, at the largest letters, still fit; a line of its own counts as twenty. A picture may be of any height. */
   function shenoTeGjatat(kapitulli) {
     [].forEach.call(kapitulli.querySelectorAll(BLLOQE), function (e) {
-      if (e.textContent.length + 20 * e.querySelectorAll('br,p,div,li,tr,h1,h2,h3,h4,h5,h6').length > 250 || e.querySelector('img,svg,video')) e.setAttribute(GJATE, '');
+      var pre = e.localName === 'pre' ? [e] : [].slice.call(e.querySelectorAll('pre'));
+      var rreshta = pre.reduce(function (n, x) { return n + x.textContent.split('\n').length - 1; }, e.querySelectorAll('br,p,div,li,dt,dd,tr,h1,h2,h3,h4,h5,h6').length);
+      if (e.textContent.replace(/\s+/g, ' ').length + 20 * rreshta > 130 || e.querySelector('img,svg,video')) e.setAttribute(GJATE, '');
     });
   }
   function shtesat(st, para) {
@@ -111,8 +114,9 @@
     // a box set as one letter of a line is never split between pages: a poem longer than the screen would lose its last lines. A short one
     // stays as the book has it (shenoTeGjatat).
     if (/^(-webkit-)?inline-/.test(st.getPropertyValue('display'))) shto('display', ':is(' + BLLOQE + ')[' + GJATE + ']', 'display:block');
-    // the least height of a small picture: epub.js and TONAT say theirs with !important; '90vh' where the book lets a picture be large again
-    if (para.lartesia) x.push(['img,svg,video', 'max-height:' + (st.getPropertyValue('max-height') || '90vh') + '!important']);
+    // the height of a small picture: epub.js and TONAT say theirs with !important. Where the book lets a picture be large again, epub.js's own
+    // limit (.95 of the page without its 40px), or the line under a tall picture would go to the next page
+    if (para.lartesia) x.push(['img,svg,video', 'max-height:' + (st.getPropertyValue('max-height') || 'calc(95vh - 38px)') + '!important']);
     // the size of the page's text, said through a class of <body>
     if (ndryshon(para.madhesia)) shto('font-size', 'body', '--ngj-trupi:' + trupi(para.madhesia));
     // a line between two scenes that the book draws with a background, which is ours: drawn as a line

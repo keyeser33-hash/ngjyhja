@@ -220,6 +220,24 @@ export function suiteETeHequrve(kush: string, n: NdertuesiIHequrve): void {
       }
     });
 
+    test('after a restore the same file finds its book whatever it is called now, EPUB or PDF, also when a sentence was removed meanwhile', async () => {
+      for (const [skedari, emriF] of [[bejEpub(emri('Meditations', 'Marcus Aurelius')), 'm.epub'], [PDF('a'), 'scan 001.pdf']] as const) {
+        depo = await n.hap();
+        const { liber } = await depo.pranoSkedarin(n.skedar(skedari, emriF));
+        const ide = (teksti: string) => depo.shtoIde({ liberId: liber.id, vendi: 'koka' as const, teksti, faqja: 1, cfi: null });
+        await ide('x'); const e2 = await ide('y');
+        const kopja = JSON.parse(JSON.stringify(await depo.eksporto(KUR)));
+        await depo.ndryshoLibrin(liber.id, { titulli: 'Meditime', autori: 'Mark Aureli' });
+        await depo.fshiLiber(liber.id);
+        await depo.rikthe(kopja);
+        await depo.fshiIde(e2.id);
+        expect(await depo.pranoSkedarin(n.skedar(emriF === 'm.epub' ? bejEpub(emri('Tjetër', 'Dikush')) : PDF('b'), 'tjeter.' + emriF.slice(-4)))).toMatchObject({ iRi: true }); // other bytes: another book
+        expect(await depo.pranoSkedarin(n.skedar(skedari, 'x' + emriF))).toMatchObject({ iRi: false, liber: { id: liber.id, titulli: 'Meditime', autori: 'Mark Aureli' } });
+        expect(await depo.listoLibrat()).toHaveLength(2);
+        expect((await depo.listoLibrat()).every((x) => x.liber.skedari)).toBe(true);
+      }
+    });
+
     test('ndryshoIden: only the text and the place change', async () => {
       const l = await depo.shtoLiber(n.skedar(PDF(), 'a.pdf'));
       const ide = await depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'Gabim.', faqja: 3, cfi: null });

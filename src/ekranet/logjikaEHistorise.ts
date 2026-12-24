@@ -127,6 +127,9 @@ export function emratEHequr(rreshtat: readonly { liberId: Id | null; titulliLibr
 /** Months newest first. A month shows when it has a session or a finished book. Ideas count by the month they were caught, per book. */
 export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[], vazot: readonly VazoNeFushe[] = [], emrat: ReadonlyMap<Id, string> = new Map(), teHequr: NonNullable<GjurmetELeximit['mbaruarTeHequr']> = []): MuajNeHistori[] {
   const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+  // A free book removed and downloaded again by an older version stands here under another id.
+  const njejti = new Map(teHequr.flatMap((h) => { const l = h.burimi && !titujt.has(h.id) ? libra.find((x) => x.burimi === h.burimi) : undefined; return l ? [[h.id, l.id] as const] : []; }));
+  const idja = (id: Id): Id => njejti.get(id) ?? id;
   // A removed book's sessions take the title of the pot that still holds it (the pot keeps its own copy of the title).
   const titujtEVazove = new Map<string, string>();
   for (const v of vazot) for (const id of [v.vazo.liberId, v.liberId]) if (id !== null && !titujtEVazove.has(id)) titujtEVazove.set(id, v.vazo.titulli);
@@ -136,7 +139,7 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
     const d = dataE(s.mbaroi);
     if (d === null) continue;
     const sek = merr(celesiIMuajit(d)).sek;
-    sek.set(s.liberId, (sek.get(s.liberId) ?? 0) + sekondaE(s));
+    sek.set(idja(s.liberId), (sek.get(idja(s.liberId)) ?? 0) + sekondaE(s));
   }
   for (const l of libra) {
     const d = dataE(l.mbaruar);
@@ -151,13 +154,13 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
   for (const { id, kur } of teHequr) {
     const d = dataE(kur);
     if (d === null) continue;
-    merr(celesiIMuajit(d)).mbaruar.push({ liberId: id, titulli: (titujt.get(id) ?? emrat.get(id) ?? titujtEVazove.get(id))?.trim() || LIBER_I_HEQUR, data: dataShkurter(kur) });
+    merr(celesiIMuajit(d)).mbaruar.push({ liberId: id, titulli: (titujt.get(idja(id)) ?? emrat.get(id) ?? titujtEVazove.get(id))?.trim() || LIBER_I_HEQUR, data: dataShkurter(kur) });
   }
   const ide = new Map<string, number>(); // "month|book" -> ideas caught
   for (const i of idete) {
     const d = dataE(i.kapur);
     if (d === null) continue;
-    const k = `${celesiIMuajit(d)}|${i.liberId}`;
+    const k = `${celesiIMuajit(d)}|${idja(i.liberId)}`;
     ide.set(k, (ide.get(k) ?? 0) + 1);
   }
   return [...muaj.keys()].sort().reverse().map((celesi) => {

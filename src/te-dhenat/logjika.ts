@@ -891,7 +891,7 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   if (teRinj.length) plan.tehequrit = [...g.tehequrit, ...teRinj];
   // Names: a book that is on the shelf now needs none; one from the file is taken only for a book that has rows here and no name yet.
   const perdorur = new Set([...(g.lidhjet ?? []), ...plan.idete.map((r) => r.liber_id), ...plan.planet.map((r) => r.liber_id)]);
-  const mbeten = titujtKetu.filter((t) => !libraId.has(t.id));
+  const mbeten = titujtKetu.filter((t) => !libraId.has(t.id) || !!t.gjurma);
   const teMarre = nga.titujt.filter((t) => !libraId.has(t.id) && harta(t.id) === t.id && perdorur.has(t.id) && !mbeten.some((x) => x.id === t.id));
   if (teMarre.length || mbeten.length !== titujtKetu.length) plan.titujtEHequr = [...mbeten, ...teMarre];
   return plan;
@@ -951,7 +951,7 @@ export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly {
   const shto = (lista: readonly LiberIHequr[]) => lista.filter((l) => !libratEMbaruar.some((x) => iNjejtiLiber(x, l)) && !!libratEMbaruar.push(l));
   const teHequr = shto(tehequrit), tePlanit = vazot.flatMap((v) => liberiIVazos(v) ?? []);
   const ngaPlani = shto(tePlanit).map((l) => l.mbaruar);
-  const mbaruarTeHequr = teHequr.filter((l) => !tePlanit.some((x) => iNjejtiLiber(x, l))).map((l) => ({ id: l.id, kur: l.mbaruar })).sort((a, b) => krahaso(a.kur, b.kur));
+  const mbaruarTeHequr = teHequr.filter((l) => !tePlanit.some((x) => iNjejtiLiber(x, l))).map((l) => ({ id: l.id, kur: l.mbaruar, ...(l.burimi ? { burimi: l.burimi } : {}) })).sort((a, b) => krahaso(a.kur, b.kur));
   return { seancat: rendit(seancat), idete: ide.sort((a, b) => krahaso(a.kur, b.kur)), veprimet: rendit(veprimet),
     mbaruar: rendit(libratEMbaruar.map((l) => l.mbaruar)), ...(ngaPlani.length ? { ngaPlani } : {}), ...(mbaruarTeHequr.length ? { mbaruarTeHequr } : {}) };
 }
@@ -1002,6 +1002,11 @@ export function sipasIdse(titujt: readonly TitulliIHequr[]): Map<string, Titulli
 export function gjejTeHequrin(titujt: readonly TitulliIHequr[], i: { burimi?: string; gjurma?: string; lloji: 'pdf' | 'epub' }, libra: readonly RreshtiLiber[]): TitulliIHequr | null {
   return titujt.find((t) => !libra.some((l) => l.id === t.id || (!!t.burimi && l.burimi === t.burimi))
     && (i.burimi ? t.burimi === i.burimi : !!i.gjurma && t.gjurma === i.gjurma && t.lloji === i.lloji)) ?? null;
+}
+
+/** The book without a file that had these very bytes on this phone. */
+export function qePretGjurmen(titujt: readonly TitulliIHequr[], libra: readonly RreshtiLiber[], lloji: 'pdf' | 'epub', gjurma: string | undefined): RreshtiLiber | null {
+  return (gjurma && libra.find((l) => !l.skedari && l.lloji === lloji && titujt.some((t) => t.id === l.id && t.gjurma === gjurma))) || null;
 }
 
 /** The old id of a free book that was finished here and removed without a sentence or an action, so that no name of it was kept: its reading time and

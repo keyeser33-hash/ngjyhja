@@ -33,9 +33,11 @@
     if (!fjala) return true;
     var w = fjala[1];
     if (SHKURTIMET.indexOf(w.toLowerCase()) >= 0 || TITUJT.indexOf(w) >= 0) return false;
-    // a Roman number too (kap. IV); a lone "I" only after words that do not end a sentence themselves ("He said no. I had to go.")
+    // a Roman number too (kap. IV); a lone "I" only after words that do not end a sentence themselves ("He said no. I had to go."),
+    // and after the verb "kap" only when no other word goes on ("Mezi e kap. I hedh një sy.", but "kap. I të librit")
     var nr = /^[^\p{L}\p{N}]*(?:\d|([IVXLC]+)(?![\p{L}\p{N}]))/u.exec(pas);
-    if (nr && PARA_NUMRIT.indexOf(w.toLowerCase()) >= 0 && (nr[1] !== 'I' || /^(ch|chap|vols|nos|pp|faq|kap)$/i.test(w))) return false;
+    if (nr && PARA_NUMRIT.indexOf(w.toLowerCase()) >= 0 && (nr[1] !== 'I' || /^(ch|chap|vols|nos|pp|faq)$/i.test(w)
+      || (/^kap$/i.test(w) && !/^[^\p{L}\p{N}]*I\s+(?!(?:i|e|të|së|dhe|ose|deri|nga|në|f|fq|faq|nr)(?!\p{L}))\p{Ll}/u.test(pas)))) return false;
     if (/^\p{Lu}$/u.test(w) || /^(\p{Lu}\.)+\p{Lu}$/u.test(w)) return false; // initials: M. Kadare, J. F. K.
     if (/^\d{1,3}$/.test(w) && p.length === w.length + 1) return false; // the number of a list item: "1. Hapi"
     return true;

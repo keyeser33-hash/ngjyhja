@@ -75,6 +75,9 @@ describe('kutitë që nuk ndahen dot në faqe', () => {
     const b = await trupi('<div class="q"><div style="display:inline-block">He that sells what isn\'t hisn,<br/>Must buy it back or go to prison.</div></div><p style="display:inline-block"><img src="a.png"/></p>');
     expect(b.querySelector('.q > div').style.display).toBe('inline-block');
     expect(b.querySelector('p').style.display).toBe('block'); // a picture may be taller than the page
+    // what counts: the words, not the spaces of the file; and the lines of a <pre>
+    const c = await trupi(`<div style="display:inline-block">${'\n        '.repeat(30)}Dy fjalë</div><pre style="display:inline-block">${'a\n'.repeat(12)}</pre><p style="display:inline-block">${'fjalë '.repeat(23)}</p>`);
+    expect(['div', 'pre', 'p'].map((x) => c.querySelector(x).style.display)).toEqual(['inline-block', 'block', 'block']);
   });
   test('a title kept from the eye stays so: it takes no page of its own', async () => {
     const css = await flete('.a{clip:rect(0 0 0 0);height:1px;overflow:hidden;position:absolute;white-space:nowrap;width:1px} .b{position:absolute;left:0;width:1px;height:20px} .c{width:1px;height:1px} .d{position:fixed;clip:rect(1px,1px,1px,1px)}');
@@ -87,7 +90,7 @@ describe('kutitë që nuk ndahen dot në faqe', () => {
   test('a small picture stays small, and one the book lets grow again is large', async () => {
     const css = await flete('img.o{max-height:30px!important} img.o.madhe{max-height:none}');
     expect(css).toContain(':is(img.o):where(img,svg,video){max-height:30px!important}');
-    expect(css).toContain(':is(img.o.madhe):where(img,svg,video){max-height:90vh!important}');
+    expect(css).toContain(':is(img.o.madhe):where(img,svg,video){max-height:calc(95vh - 38px)!important}');
   });
   test('a fixed height becomes the least height of a box of text; pictures, lines, empty spaces and tables keep theirs', async () => {
     expect(await flete('.t{height:100px !important;max-height:60px !important} .u{height:900px}')).toMatch(/^\.t{height: 100px; max-height: 60px; min-height: 100px !important;}\n:is\(\.t\):where\(img,[^\n]*\n$/);
@@ -139,6 +142,8 @@ describe('madhësia e shkronjave', () => {
     expect(css.match(/:where\((h1|pre),/g)).toHaveLength(2); // never smaller than the text in a title, never larger in code
     // a note's number and <small> are smaller by themselves, and stay so
     expect(await flete('sup{font-size:10pt}')).toMatch(/:is\(sup\):where\(pre,[^)]*,sup,sub,small,sup \*[^)]*\){font-size:calc\(var\(--ngj-baza,1rem\)\*0\.83\)}/);
+    // also where 1rem is ten pixels: 1.2rem beside a text of 1.6rem, but 1rem of a plain page is the text's own size
+    expect(await flete('sup{font-size:1.2rem}')).toMatch(/:is\(sup\):where\(pre,[^)]*\){font-size:calc\(var\(--ngj-baza,1rem\)\*\(1 \+ -0\.25\*var\(--ngj-rem,0\)\)\)}/);
     const b = await trupi('<h2><span style="font-size:14pt">T</span></h2><p><span style="font-size:14pt">t</span></p>');
     expect([...b.querySelectorAll('span')].map((e: any) => e.style.fontSize)).toEqual([M('1.17'), 'var(--ngj-baza,1rem)']);
   });
