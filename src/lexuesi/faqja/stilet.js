@@ -106,6 +106,11 @@
       pastroStilin(scratch.style, /^(html|body)$/i.test(e.localName));
       if (scratch.style.cssText) e.setAttribute('style', scratch.style.cssText); else e.removeAttribute('style');
     });
+    // Many old books keep their poems in <pre>, and a poem in typewriter letters is not our page. Code, tables and drawings made of signs stay.
+    te('pre').forEach(function (e) {
+      if (e.querySelector('code,samp,kbd,tt') || /\S {3,}\S|[|+][-=]{2,}|[\u2500-\u257f]/.test(e.textContent)) return;
+      e.style.fontFamily = 'inherit'; e.style.fontSize = 'inherit';
+    });
     te('[align]').forEach(function (e) { if (!/^(center|right)$/i.test(e.getAttribute('align'))) e.removeAttribute('align'); });
     te('font,[bgcolor],[text],[link]').forEach(function (e) {
       ['color', 'face', 'size', 'bgcolor', 'text', 'link', 'vlink', 'alink'].forEach(function (a) { e.removeAttribute(a); });

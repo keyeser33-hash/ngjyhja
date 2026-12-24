@@ -43,3 +43,10 @@ test('styles written on an element are cleaned too, and a sheet that cannot be r
   expect(p.getAttribute('style')).toBe('font-style: italic;');
   expect(p.hasAttribute('align')).toBe(false);
 });
+
+test('a poem kept in <pre> takes our letters; code, tables and drawings made of signs keep theirs', async () => {
+  const r = await pastro('<html><head></head><body><pre>A line in long array,\n     the musical clank</pre><pre><code>if (a) b();</code></pre><pre>Emri     Mosha\nAna      9</pre><pre>+---+\n| a |</pre></body></html>', {});
+  const p = [...r.kapitulli.querySelectorAll('pre')] as any[];
+  expect(p.map((x) => x.style.fontFamily)).toEqual(['inherit', '', '', '']);
+  expect(p[0].style.fontSize).toBe('inherit');
+});
