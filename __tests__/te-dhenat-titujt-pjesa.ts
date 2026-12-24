@@ -174,34 +174,57 @@ export function suiteETitujve(kush: string, n: NdertuesiITitujve): void {
         // it has its file now: the next one is another book
         expect((await d.pranoSkedarin(n.skedar(epub('i tretë'), 'b.epub'))).iRi).toBe(true);
       });
-      test('a book that still has the name of its file is found by it, and takes its real name, in the plan too', async () => {
+      const hyn = async (d: Depo, b: Uint8Array, e: string) => { const r = await d.pranoSkedarin(n.skedar(b, e)); return [r.iRi, r.liber.titulli]; };
+      test('what an EPUB does not say about itself, its file says: without a title, without an author, without both', async () => {
+        const librat: [Uint8Array, string, string][] = [[bejEpub(emri('', 'Mark Aureli')), 'medi_time.epub', 'medi time'], [bejEpub(emri('Prilli i thyer')), 'kadare-prilli.epub', 'Prilli i thyer'], [bejEpub(''), 'pa_gje.epub', 'pa gje']];
+        const d = await rikthyer(async (p) => { for (const [b, e] of librat) await p.shtoLiber(n.skedar(b, e)); });
+        for (const [b, e, titulli] of librat) expect(await hyn(d, b, e)).toEqual([false, titulli]);
+        expect(await d.listoLibrat()).toHaveLength(3);
+      });
+      test('two volumes with one name: neither is guessed; the second book of a pair is found by the title without its "(2)"', async () => {
+        const d = await rikthyer(async (p) => { for (const k of ['v1', 'v2']) await p.shtoLiber(n.skedar(epub(k), `${k}.epub`)); });
+        expect(await rafti(d)).toEqual([['Meditime (2)', 'Mark Aureli', false], ['Meditime', 'Mark Aureli', false]]);
+        expect(await hyn(d, epub('v2'), 'v2.epub')).toEqual([true, 'Meditime (3)']);
+        const c = await rikthyer(async (p) => { await p.shtoLiber(n.skedar(PDF(), 'Meditime.pdf')); await p.shtoLiber(n.skedar(epub(), 'a.epub')); });
+        expect(await hyn(c, epub(), 'a.epub')).toEqual([false, 'Meditime (2)']);
+        // a number that the publisher wrote is part of the name
+        const v = (k: number) => bejEpub(emri(`Lufta (${k})`, 'Tolstoi'));
+        const l = await rikthyer((p) => p.shtoLiber(n.skedar(v(3), 'l3.epub')));
+        expect(await hyn(l, v(2), 'l2.epub')).toEqual([true, 'Lufta (2)']);
+      });
+      test('a file that says it is another book, or says nothing at all, is a new book', async () => {
         const d = await rikthyer(async (p) => {
-          const l = await p.shtoLiber(n.skedar(epub(), 'x.epub'));
-          await p.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
-          await n.siMeParePerpara(l.id, 'marcus aurelius meditations (z lib.org)');
+          const l = await p.shtoLiber(n.skedar(bejEpub(emri('Poezi')), 'Poezi.epub'));
+          await p.shtoIde({ liberId: l.id, vendi: 'zemra', teksti: 'Fjali.', faqja: null, cfi: 'c' });
+          await p.shtoLiber(n.skedar(bejEpub(''), ''));
         });
-        expect((await d.pranoSkedarin(n.skedar(epub(), 'Marcus-Aurelius_meditations (z-lib.org).epub'))).iRi).toBe(false);
-        expect(await rafti(d)).toEqual([['Meditime', 'Mark Aureli', true]]);
+        expect(await hyn(d, bejEpub(emri('Poezi të zgjedhura', 'Dritëro Agolli')), 'Poezi.epub')).toEqual([true, 'Poezi të zgjedhura']);
+        expect(await hyn(d, bejEpub(emri('Poezi', 'Dritëro Agolli')), 'Poezi.epub')).toEqual([true, 'Poezi (2)']);
+        expect(await hyn(d, bejEpub('', 'tjetër'), '')).toEqual([true, 'Libër pa titull (2)']);
+        expect((await d.listoIdete()).map((x) => [x.titulliLibrit, x.autoriLibrit])).toEqual([['Poezi', null]]);
+      });
+      test('another author, a PDF: a new book, and nobody else\'s file is touched', async () => {
+        const d = await rikthyer(async (p) => { await p.ndryshoLibrin((await p.shtoLiber(n.skedar(epub(), 'a.epub'))).id, { titulli: 'Meditime', autori: 'Dikush Tjetër' }); await p.shtoLiber(n.skedar(PDF(), 'raport.pdf')); });
+        expect((await hyn(d, epub(), 'a.epub'))[0]).toBe(true);
+        expect((await hyn(d, PDF(), 'raport.pdf'))[0]).toBe(true);
+        expect((await rafti(d)).filter((x) => !x[2])).toEqual([['Meditime', 'Dikush Tjetër', false], ['raport', null, false]]);
+      });
+      test('the file picked by hand gives the real name as well, in the plan too, but only to a book still called like its file, letter for letter', async () => {
+        const TITUJT = ['libri im (2)', 'Emri që i dhashë vetë', 'Prilli i thyer', 'Duna (1965)'];
+        const d = await rikthyer(async (p) => {
+          for (const [i, titulli] of TITUJT.entries()) {
+            const l = await p.shtoLiber(n.skedar(epub(`${i}`), `${i}.epub`));
+            if (i === 0) await p.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+            await n.siMeParePerpara(l.id, titulli);
+          }
+        });
+        const id = async (x: string) => (await d.listoLibrat()).find((y) => y.liber.titulli === x)!.liber.id;
+        const skedaret = ['libri_im.epub', 'libri-im.epub', 'prilli-i-thyer.epub', 'Duna.epub'];
+        for (const [i, titulli] of TITUJT.entries()) {
+          expect(await d.vendosSkedarin(await id(titulli), n.skedar(epub(`${i}`), skedaret[i]))).toMatchObject(i === 0 ? { titulli: 'Meditime', autori: 'Mark Aureli' } : { titulli, autori: null });
+        }
+        expect(await rafti(d)).toEqual([['Duna (1965)', null, true], ['Emri që i dhashë vetë', null, true], ['Meditime', 'Mark Aureli', true], ['Prilli i thyer', null, true]]);
         expect((await d.listoVazot())[0].vazo).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli' });
-      });
-      test('two that fit, another author, a PDF, a paper book: a new book, and nobody else\'s file is touched', async () => {
-        const dy = await rikthyer(async (p) => { for (const k of ['1', '2']) await p.ndryshoLibrin((await p.shtoLiber(n.skedar(epub(k), 'a.epub'))).id, { titulli: 'Meditime', autori: 'Mark Aureli' }); });
-        expect((await dy.pranoSkedarin(n.skedar(epub(), 'a.epub'))).iRi).toBe(true);
-        expect((await rafti(dy)).filter((x) => x[2])).toHaveLength(1);
-        const tjeter = await rikthyer(async (p) => { await p.ndryshoLibrin((await p.shtoLiber(n.skedar(epub(), 'a.epub'))).id, { titulli: 'Meditime', autori: 'Dikush Tjetër' }); await p.shtoLiber(n.skedar(PDF(), 'raport.pdf')); });
-        expect((await tjeter.pranoSkedarin(n.skedar(epub(), 'a.epub'))).iRi).toBe(true);
-        expect((await tjeter.pranoSkedarin(n.skedar(PDF(), 'raport.pdf'))).iRi).toBe(true);
-        expect((await rafti(tjeter)).filter((x) => !x[2])).toEqual([['Meditime', 'Dikush Tjetër', false], ['raport', null, false]]);
-      });
-      test('the file picked by hand gives the real name as well, but only to a book still called like its file', async () => {
-        const d = await rikthyer(async (p) => {
-          await n.siMeParePerpara((await p.shtoLiber(n.skedar(epub('1'), 'x.epub'))).id, 'libri im (2)');
-          await n.siMeParePerpara((await p.shtoLiber(n.skedar(epub('2'), 'y.epub'))).id, 'Emri që i dhashë vetë');
-        });
-        const id = async (t: string) => (await d.listoLibrat()).find((x) => x.liber.titulli === t)!.liber.id;
-        expect(await d.vendosSkedarin(await id('libri im (2)'), n.skedar(epub('1'), 'Libri_im.epub'))).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli' });
-        expect(await d.vendosSkedarin(await id('Emri që i dhashë vetë'), n.skedar(epub('2'), 'libri-im.epub'))).toMatchObject({ titulli: 'Emri që i dhashë vetë', autori: null });
-        expect(await rafti(d)).toEqual([['Emri që i dhashë vetë', null, true], ['Meditime', 'Mark Aureli', true]]);
       });
     });
     test('the picker still adds the same file again, as before', async () => {

@@ -179,16 +179,19 @@ function Guaska() {
     if (ishteNeLexim.current) { ishteNeLexim.current = false; void riplanifiko(); }
   }, [vendi, riplanifiko]);
 
-  // First steps: shown on an empty shelf when they were never seen. Someone who already has books (an older build) is not shown them:
-  // they are marked as seen without a sound. Settings can open them again.
+  // First steps: shown on an empty shelf when they were never seen, and from then on until they are (the app may end while a first book from
+  // another app is open). Someone who already has books (an older build) is not shown them: they are marked as seen without a sound.
+  // Settings can open them again.
   useEffect(() => {
     if (!depo) return;
     let gjalle = true;
     Promise.all([depo.merrPreferencat(), depo.listoLibrat()]).then(
       ([p, l]) => {
         if (!gjalle || p.hapatEPare) return;
-        if (l.length === 0) vendosHapatShfaqur(true);
-        else depo.ndryshoPreferencat({ hapatEPare: new Date().toISOString() }).catch((e: unknown) => console.warn('hapatEPare', e));
+        if (l.length === 0 || p.hapatPresin) {
+          vendosHapatShfaqur(true);
+          if (!p.hapatPresin) depo.ndryshoPreferencat({ hapatPresin: true }).catch((e: unknown) => console.warn('hapatPresin', e));
+        } else depo.ndryshoPreferencat({ hapatEPare: new Date().toISOString() }).catch((e: unknown) => console.warn('hapatEPare', e));
       },
       (e: unknown) => console.warn('hapat e para', e), // without an answer the figure simply shows, as before
     );
@@ -297,6 +300,7 @@ function Guaska() {
       // Back in Thesari after the book the same sentences show, whatever it was opened with: the place chosen there and the search.
       if (v.ku === 'thesari') ngaErdha.current = { ku: 'thesari', ...neThesar.current };
       else if (v.ku !== 'lexim') ngaErdha.current = v;
+      else if (!te && v.liberId === liberId) return v; // another app sent the book that is open: the page stays, also one opened at a sentence
       return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId };
     });
   }, []);

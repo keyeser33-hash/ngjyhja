@@ -16,7 +16,9 @@ export const HAPI_I_ORES_MINUTA = 15;
  *  `kopjaEFundit`: when the last backup file was made; null = never.
  *  Phase 8: `tingulli`: the figure's sound (off until the user turns it on); `dridhjet`: a light vibration when catching a sentence
  *  and when the figure celebrates a finished book (on); `figura`: what the figure last showed, null = never (figura.ts).
- *  1.8.0: `kapjaUMesua`: when the first sentence was caught, or the advice about it closed (rule 119); absent = the reader still shows it. */
+ *  1.8.0: `kapjaUMesua`: when the first sentence was caught, or the advice about it closed (rule 119); absent = the reader still shows it.
+ *  1.9.0: `hapatPresin`: the first steps belong to this reader and were not seen yet (a book from another app may stand before them, rule 123).
+ *  Without it a shelf with books means an older build, whose reader needs no first steps. */
 export interface Preferencat {
   kujtesa: { ndezur: boolean; ora: OraEKujteses };
   hapatEPare: Kur | null;
@@ -25,6 +27,7 @@ export interface Preferencat {
   dridhjet: boolean;
   figura: FiguraEPare | null;
   kapjaUMesua?: Kur;
+  hapatPresin?: true;
 }
 export const PREFERENCAT_BAZE: Preferencat = {
   kujtesa: { ndezur: false, ora: ORA_BAZE_E_KUJTESES }, hapatEPare: null, kopjaEFundit: null, tingulli: false, dridhjet: true, figura: null,

@@ -75,6 +75,11 @@ describe('search in Thesari (rule 124)', () => {
     for (const p of ['ska', "s'ka", 's’ka', 'S´ka', "t'i", 't’i']) expect([p, g(p)]).toEqual([p, ['a']]);
     for (const p of ['ckemi', "ç'kemi", 'lami']) expect([p, g(p)]).toEqual([p, ['b']]);
     expect(perKerkim('t´i  t`i t′i')).toBe("t'i t'i t'i");
+    // and the other way: the words typed without it, found with it, but only as whole words
+    const b = [ide({ id: 'n', teksti: 'X', shenimi: 'ska kohe, ceshte kjo' }), ide({ id: 'm', teksti: 'Maska e lashtë' })];
+    const h = (p: string) => kerkoIdete(b, b.map(gjurmaEKerkimit), p).map((i) => i.ide.id);
+    for (const p of ["s'ka", 'S’ka kohe', "ç'është"]) expect([p, h(p)]).toEqual([p, ['n']]);
+    expect(h("'")).toEqual([]);
   });
   test('every word counts, in any order and from anywhere; a part of a word is enough', () => {
     expect(gjej('naim nder')).toEqual(['b']);

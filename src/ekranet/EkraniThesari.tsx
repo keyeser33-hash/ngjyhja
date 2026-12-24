@@ -190,7 +190,10 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
 
   return (
     <View style={faqja.ekrani}>
-      <View
+      {/* Android: the window keeps its height under the keyboard (lesson 157). Around the whole page: a view that starts lower than its parent
+          can be asked for more room than it has (lesson 167). */}
+      <KeyboardAvoidingView
+        behavior="padding" enabled={Platform.OS === 'android'} keyboardVerticalOffset={siper}
         style={faqja.pjesaKryesore}
         importantForAccessibility={fletaHapur ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={fletaHapur}
@@ -219,11 +222,10 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
           </ScrollView>
         )}
         {gjendja.lloji === 'gati' && mesazhi !== null && <View style={s.mesazh}><Njoftimi tekst={mesazhi} /></View>}
-        {/* Android: the window keeps its height under the keyboard (lesson 157). Always here, so it hears the keyboard come. */}
-        {gjendja.lloji === 'gati' && <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} keyboardVerticalOffset={siper} style={s.nenKerkimin}>{gjendja.idete.length === 0 ? (
+        {gjendja.lloji === 'gati' && (gjendja.idete.length === 0 ? (
           <Bosh titulli={BOSH_THESARI.titulli} teksti={BOSH_THESARI.teksti} veprimi={{ etiketa: BOSH_THESARI.veprimi, onPress: onBiblioteka }} />
         ) : listaESiperfaqes.length === 0 ? (
-          <View style={s.qender}><Text style={s.asgje}>{tekstiIThesaritBosh(filtri, pyetja)}</Text></View>
+          <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={[s.qender, kerkimHapur && s.qenderNenKerkim]}><Text style={s.asgje}>{tekstiIThesaritBosh(filtri, pyetja)}</Text></ScrollView>
         ) : (
           <FlatList
             ref={listaRef}
@@ -238,8 +240,8 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
             ItemSeparatorComponent={Vija}
             renderItem={({ item, index }) => <Fjalia i={item} pare={index === 0 && !poKerkon} onVeprime={hapVeprimet} />}
           />
-        )}</KeyboardAvoidingView>}
-      </View>
+        ))}
+      </KeyboardAvoidingView>
       {fleta !== null && (
         <Fleta onMbyll={mbyllFleten} titulli={fleta.ide.teksti} rreshtaMaks={fleta.lloji === 'veprime' ? 3 : 2} tastiera>
           {fleta.lloji === 'veprime' && (
@@ -334,8 +336,9 @@ const s = StyleSheet.create({
   filtratRrjedha: { flexGrow: 0, flexShrink: 0, width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center' },
   filtrat: { gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.xs, paddingBottom: HAPESIRA.m },
   mesazh: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },
-  nenKerkimin: { flex: 1 },
-  qender: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: HAPESIRA.xl, paddingBottom: HAPESIRA.xxl * 3 },
+  qender: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: HAPESIRA.xl, paddingBottom: HAPESIRA.xxl * 3 },
+  /** Under the search the keyboard takes the lower half: the message stands right below the filters. */
+  qenderNenKerkim: { justifyContent: 'flex-start', paddingBottom: HAPESIRA.l },
   asgje: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, textAlign: 'center' },
   lista: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.xxl * 2 },
   vija: { height: 1, backgroundColor: NGJYRA.ndarese },

@@ -222,6 +222,14 @@ ueb('1.9.0', () => {
       await vizato(null); await vizato(fleta(depo));
       expect([(me('Titulli i librit') as HTMLInputElement).value, (me('Autori i librit') as HTMLInputElement).value]).toEqual(['libri_final (2)', 'Kadare']);
     });
+    test('the real title arrives while the sheet is open: a field nobody touched follows it, and is not written over', async () => {
+      await vizato(fleta(depo));
+      await shkruaj('Titulli i librit', 'Gjenerali');
+      await vizato(fleta(depo, { ...LIBRI, titulli: 'Gjenerali i ushtrisë së vdekur', autori: 'Ismail Kadare' }));
+      expect([(me('Titulli i librit') as HTMLInputElement).value, (me('Autori i librit') as HTMLInputElement).value]).toEqual(['Gjenerali', 'Ismail Kadare']);
+      await prek('Ruaj');
+      expect(thirrje).toEqual([['L', { titulli: 'Gjenerali', autori: 'Ismail Kadare' }]]);
+    });
     test('Android back: free for the screen, which closes the sheet, but swallowed while it saves', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
       try {

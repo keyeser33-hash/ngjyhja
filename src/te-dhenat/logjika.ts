@@ -169,24 +169,25 @@ export function emratERinj(libra: readonly RreshtiLiber[], lexuar: ReadonlyMap<I
   }
   return dalje;
 }
-const siEmer = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-/** 1.9.0. Is `titulli` only the name of this file, with or without the "(2)" of a second one? A book that gets its file back then takes the name
- *  it carries inside; any other title was given by the reader or by the book itself, and stays. */
+/** The " (2)" that titullUnik puts after a title. Only on titles from the shelf: in a file's own name it may be the number of the volume. */
+const NUMRI_I_DYTE = / \((?:[2-9]|[1-9]\d)\)$/;
+/** 1.9.0. Is `titulli` letter for letter the name of this file, with or without the "(2)" of the shelf? A book that gets its file back then takes
+ *  the name it carries inside; any other title was given by the reader or by the book itself, and stays. */
 export function eshteEmriISkedarit(titulli: string, emriISkedarit: string): boolean {
-  const paNumer = (t: string) => siEmer(t).replace(/ \(\d+\)$/, '');
-  return paNumer(titulli) === paNumer(pastroTitullin(emriISkedarit));
+  const emri = pastroTitullin(emriISkedarit);
+  return titulli === emri || titulli.replace(NUMRI_I_DYTE, '') === emri;
 }
-/** 1.9.0. A file from another app may be the one a book on the shelf has been waiting for since a restore ("Pa skedar"). Only when exactly one
- *  book fits, and only for an EPUB: by the title and the author it carries inside, or, for a book that never had an author, by the name of the
- *  file. A PDF says too little about itself: the wrong pages under someone's sentences are worse than a second book. */
+const siEmer = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** 1.9.0. A file from another app may be the one a book on the shelf has been waiting for since a restore ("Pa skedar"): the book that is called
+ *  what this file would be called if it were added now, title and author both. Only when exactly one fits, so of two volumes with one name
+ *  neither is guessed, and only for an EPUB: a PDF says too little about itself, and the wrong pages under someone's sentences are worse than a
+ *  second book. */
 export function libriQePretSkedarin(libra: readonly RreshtiLiber[], lloji: 'pdf' | 'epub', emriISkedarit: string, t: { titulli: string | null; autori: string | null } | null): RreshtiLiber | null {
   if (lloji !== 'epub') return null;
-  const ngaSkedari = siEmer(pastroTitullin(emriISkedarit));
-  const qePresin = libra.filter((r) => {
-    if (r.skedari || r.lloji !== 'epub' || (r.burimi ?? null) !== null) return false;
-    if ((r.autori ?? null) === null) return siEmer(r.titulli) === ngaSkedari;
-    return !!t?.titulli && !!t.autori && siEmer(r.titulli) === siEmer(t.titulli) && siEmer(r.autori) === siEmer(t.autori);
-  });
+  const titulli = siEmer(t?.titulli ?? pastroTitullin(emriISkedarit)), autori = siEmer(t?.autori);
+  if (titulli === siEmer(TITULLI_BOSH)) return null;
+  const qePresin = libra.filter((r) => !r.skedari && r.lloji === 'epub' && (r.burimi ?? null) === null && siEmer(r.autori) === autori
+    && (siEmer(r.titulli) === titulli || siEmer(r.titulli).replace(NUMRI_I_DYTE, '') === titulli));
   return qePresin.length === 1 ? qePresin[0] : null;
 }
 
@@ -566,14 +567,15 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
     tingulli: typeof o.tingulli === 'boolean' ? o.tingulli : PREFERENCAT_BAZE.tingulli,
     dridhjet: typeof o.dridhjet === 'boolean' ? o.dridhjet : PREFERENCAT_BAZE.dridhjet,
     figura: pastroFiguren(o.figura),
-    ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }),
+    ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }), ...(o.hapatPresin === true ? { hapatPresin: true } : {}),
   };
 }
 
 /** Applies only the parts given (`kujtesa` as a whole). A time that cannot be read is refused rather than turned into "never". */
 export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
   const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit,
-    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }) };
+    tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }),
+    ...(aktuale.hapatPresin || n.hapatPresin ? { hapatPresin: true } : {}) };
   if (n.kujtesa !== undefined) dalje.kujtesa = pastroKujtesen(n.kujtesa);
   for (const celesi of ['hapatEPare', 'kopjaEFundit'] as const) {
     const v = n[celesi];

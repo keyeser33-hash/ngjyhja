@@ -117,10 +117,16 @@ export function gjurmaEKerkimit(i: IdeNeThesar): string {
   const g = perKerkim([i.ide.teksti, i.ide.shenimi, i.titulliLibrit, i.autoriLibrit].filter(Boolean).join(' \n '));
   return g.includes('\'') ? `${g} ${g.replace(/'/g, '')}` : g;
 }
+/** A word with an apostrophe also finds the one typed without it, but only whole: "s'ka" finds "ska", not "maska". */
+function eshteTe(gjurma: string, fjala: string): boolean {
+  if (gjurma.includes(fjala)) return true;
+  const pa = fjala.replace(/'/g, '');
+  return pa !== fjala && pa !== '' && gjurma.split(/[^\p{L}\p{N}]+/u).includes(pa);
+}
 /** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written finds everything. */
 export function kerkoIdete(idete: readonly IdeNeThesar[], gjurmet: readonly string[], pyetja: string): IdeNeThesar[] {
   const fjalet = perKerkim(pyetja).split(' ').filter(Boolean);
-  return fjalet.length === 0 ? [...idete] : idete.filter((_, j) => fjalet.every((f) => gjurmet[j].includes(f)));
+  return fjalet.length === 0 ? [...idete] : idete.filter((_, j) => fjalet.every((f) => eshteTe(gjurmet[j], f)));
 }
 export function njoftimIKerkimit(sa: number): string { return sa === 0 ? 'Asnjë fjali.' : `${sa} fjali.`; }
 

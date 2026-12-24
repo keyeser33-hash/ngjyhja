@@ -224,11 +224,32 @@ ueb('the shell and the figure together', () => {
     expect(mockVendet.lexuesi.hera).toBe(2);
     await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(200);
     expect(mockVendet.hapat).toBeDefined(); expect(d.gj.pref.hapatEPare).toBeNull();
+    // the app ended while the book was open: the steps still belong to this reader, though the shelf is not empty any more
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(200);
+    await act(async () => { rrenja.unmount(); });
+    d.gj.librat = [{ ...LIBRI, liber: { ...LIBRI.liber, mbaruar: null } }];
+    await ndiz(d); await gati();
+    expect(mockVendet.hapat).toBeDefined(); expect(d.gj.pref).toMatchObject({ hapatEPare: null, hapatPresin: true });
+    await act(async () => { rrenja.unmount(); });
+    const iVjeter = depo({ librat: d.gj.librat }); iVjeter.gj.pref.hapatEPare = null; // an older build: books, and no word about the steps
+    await ndiz(iVjeter); await gati(); await kalo(50);
+    expect(mockVendet.hapat).toBeUndefined(); expect(iVjeter.gj.pref.hapatEPare).toEqual(expect.any(String));
+    await act(async () => { rrenja.unmount(); });
+    await ndiz(d); await gati();
     await act(async () => { mockVendet.hapat.onMbaro(); }); await kalo(20); // closed there: the steps themselves write that they were seen
     mockVendet.hapat = undefined;
     await act(async () => { mockVendet.mberritja.onHap('L2'); }); await kalo(200);
     await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(200);
     expect(mockVendet.hapat).toBeUndefined();
+  });
+
+  test('another app sends the book that is open at a sentence: the page stays, and hears of it', async () => {
+    await ndiz(depo()); await gati(); await thote({ t: 'hap', cka: 'thesari' }); await kalo(20);
+    await act(async () => { mockVendet.thesari.onHapTe('L1', { cfi: 'k60' }); }); await kalo(20);
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(20);
+    expect(mockVendet.lexuesi).toMatchObject({ liberId: 'L1', te: { cfi: 'k60' }, hera: 1 });
+    await act(async () => { mockVendet.mberritja.onHap('L2'); }); await kalo(20);
+    expect(mockVendet.lexuesi.liberId).toBe('L2'); expect(mockVendet.lexuesi.te).toBeUndefined();
   });
 
   test('with a screen reader the list says today\'s minutes, and that the goal is reached, once', async () => {

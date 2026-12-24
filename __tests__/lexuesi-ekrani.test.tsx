@@ -276,4 +276,24 @@ ueb('ekrani i leximit', () => {
     await act(async () => { mockHost.onGabim(); }); await kalo(); expect(gjej('btn-provo')).not.toBeNull();
     await hera(3); expect(gjej('btn-provo')).toBeNull(); expect(lexime).toHaveBeenCalledTimes(2);
   });
+
+  test('sent again over the card of a book opened at a sentence: at the place where they stopped; a reading that is not stored keeps its card', async () => {
+    const te = { cfi: 'k60' };
+    const d = await hap(depo({ poz: POZ }), te);
+    const { EkraniLexuesi } = require('../src/lexuesi/EkraniLexuesi');
+    const hera = async (n: number) => { await act(async () => { rrenja.render(<EkraniLexuesi depo={d} liberId="L" te={te} hera={n} onMbyll={() => undefined} />); }); await kalo(60); };
+    await thote(vendi('k60', 0.6, { fillestar: true })); await thote(vendi('k65', 0.65)); await thote(vendi('k70', 0.7));
+    for (let i = 0; i < 6; i++) { await thote({ t: 'prekje' }); await kalo(20_000); }
+    await thote(vendi('k80', 0.8));
+    const { ruajPozicionin } = d;
+    d.ruajPozicionin = async () => { throw new Error('plot'); };
+    await prek('btn-mbaro');
+    await hera(1);
+    expect(gjej('karta-seances')).not.toBeNull(); expect(kutia.textContent).toContain('Leximi nuk u ruajt');
+    d.ruajPozicionin = ruajPozicionin;
+    await hera(2);
+    expect(gjej('karta-seances')).toBeNull(); expect(d.gj.poz.cfi).toBe('k80');
+    await thote({ t: 'faqja_gati' });
+    expect(mockDergesat.at(-1)).toMatchObject({ t: 'hap', nga: { cfi: 'k80' } });
+  });
 });
