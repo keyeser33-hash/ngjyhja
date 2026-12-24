@@ -25,7 +25,7 @@ export const POLITIKA: Politika = {
     {
       titulli: 'Çfarë ruhet dhe ku',
       tekstet: ['Gjithçka ruhet në telefonin tënd, brenda aplikacionit:'],
-      pikat: ['librat që shton dhe faqja ku ke mbetur', 'idetë, shënimet dhe veprimet që shkruan', 'koha e leximit, qëllimi i ditës dhe plani', 'cilësimet'],
+      pikat: ['librat që shton dhe faqja ku ke mbetur', 'idetë, shënimet dhe veprimet që shkruan', 'koha e leximit, qëllimi i ditës dhe plani', 'cilësimet', '20 gabimet e fundit të vetë aplikacionit: kur dhe ku ndodhën, pa fjalitë dhe titujt e tu'],
       pas: 'Aplikacioni nuk ka server. Zhvilluesi nuk i merr dhe nuk i sheh dot këto të dhëna, prandaj as nuk ia jep kujt.',
     },
     {
@@ -39,6 +39,7 @@ export const POLITIKA: Politika = {
       tekstet: [
         'Kur prek “Dërgoje”, fjalia shkon tek aplikacioni që zgjedh vetë. Bashkë me të shkojnë autori dhe titulli i librit, jo shënimi yt. Edhe teksti që zgjedh brenda një libri mund të kopjohet ose të ndahet nga menyja e vetë telefonit. Pas kësaj vlejnë rregullat e aplikacionit që zgjodhe.',
         'Kur hap me Ngjyhjen një skedar nga një aplikacion tjetër (te Android-i), një kopje e tij hyn te librat e tu në telefon dhe nuk dërgohet askund.',
+        'Lista e gabimeve, te fundi i Cilësimeve, del nga telefoni vetëm kur prek “Dërgo listën”.',
       ],
     },
     {
@@ -48,14 +49,15 @@ export const POLITIKA: Politika = {
     {
       titulli: 'Kopjet rezervë',
       tekstet: [
-        'Kopja bëhet vetëm kur e kërkon ti, dhe shkon vetëm aty ku e dërgon ti. Skedari nuk mbrohet me fjalëkalim, ndaj ruaje në një vend të sigurt.',
+        'Kopja bëhet vetëm kur e kërkon ti, dhe shkon vetëm aty ku e dërgon ti. Skedari nuk mbrohet me fjalëkalim, ndaj ruaje në një vend të sigurt. E njëjta gjë vlen për skedarin e të dhënave që mund të ruash kur rafti nuk hapet.',
+        'Kur një version i ri ndryshon mënyrën si ruhen të dhënat, aplikacioni mban brenda vetes një kopje të atyre që ishin, më së shumti 30 ditë, pastaj e fshin vetë.',
         'Vetë telefoni mund t’i përfshijë të dhënat e aplikacionit në kopjen e tij: te iCloud në iPhone, te llogaria Google në Android. Te Google nuk shkojnë skedarët e librave. Kjo kopje ndizet dhe fiket te cilësimet e telefonit.',
       ],
     },
     {
       titulli: 'Sa kohë mbahen të dhënat dhe si fshihen',
       tekstet: [
-        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Nëse e kishe mbaruar, mbetet edhe koha kur e mbarove, pa titullin, për unazën e tij te figura (te librat falas edhe numri i librit te rafti falas). Koha e leximit dhe koha e mbarimit nuk fshihen veçmas: ikin bashkë me aplikacionin.',
+        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Bashkë me idetë dhe veprimet mbeten titulli dhe autori i librit, dhe një gjurmë e skedarit të tij që e njeh nëse e shton përsëri; ikin kur heq të fundit prej tyre. Nëse e kishe mbaruar, mbetet edhe koha kur e mbarove, për unazën e tij te figura (te librat falas edhe numri i librit te rafti falas). Koha e leximit dhe koha e mbarimit nuk fshihen veçmas: ikin bashkë me aplikacionin.',
         'Kur heq aplikacionin nga telefoni, fshihet gjithçka që mbante. Kopjet që ke ruajtur diku tjetër mbeten aty derisa t’i fshish vetë. Kopjen që mund të ketë bërë vetë telefoni e fshin te cilësimet e iCloud ose të llogarisë Google.',
       ],
     },

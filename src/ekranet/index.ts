@@ -12,3 +12,5 @@ export { MberritjaELibrit } from './MberritjaELibrit';
 export { Bosh } from './Bosh';
 export { Koka } from './Koka';
 export { libriNeDore } from './logjikaEBibliotekes';
+export { ndajSkedarin } from './kopja';
+export { ruajNjeKopje } from './ruajNjeKopje';

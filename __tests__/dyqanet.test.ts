@@ -76,7 +76,8 @@ describe('politika e privatësisë', () => {
 
   test('i përmend të gjitha faqet që kontakton kodi, dhe asnjë tjetër', () => {
     const src = (readdirSync(join(RRENJA, 'src'), { recursive: true }) as string[]).filter((f) => /\.(tsx?|jsx?|html)$/.test(f)).map((f) => join('src', f));
-    const kodi = [...src, 'App.tsx'].map((f) => readFileSync(join(RRENJA, f), 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, '');
+    const kodi = [...src, 'App.tsx'].map((f) => readFileSync(join(RRENJA, f), 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, '')
+      .replaceAll("createElementNS('http://www.w3.org/1999/xhtml'", ''); // the name of a language, not a page that is asked for anything
     const ne = new Set([...kodi.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]).filter((h) => !h.endsWith('.invalid'))); // .invalid: the made-up base address of the pages inside the app
     expect([...ne].sort()).toEqual([...FAQET_E_LIDHURA].sort());
     for (const p of [POLITIKA, POLICY]) {

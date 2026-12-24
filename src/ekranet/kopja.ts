@@ -1,7 +1,7 @@
 // Phones: the backup is written to a cache file and handed to the system share sheet (Drive, email, Files). The app uploads nothing itself.
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import { GabimDepoje } from '../kontrata/depo';
+import { GabimDepoje, type SkedarPerNdarje } from '../kontrata/depo';
 import { MADHESIA_MAKS_KOPJES, emriISkedaritTeKopjes, type KopjaRezerve } from '../kontrata/kopja';
 import { MESAZHI_I_FSHEHTE_KOPJES } from './logjikaECilesimeve';
 
@@ -22,16 +22,26 @@ function pastroKopjetEVjetra(): void {
   } catch (e) { console.warn('Cache nuk u listua', e); }
 }
 
-/** Writes the backup to a cache file and opens the share sheet. Resolves when the sheet closes (also when it was dismissed: the caller asks). */
-export async function ndajKopjen(k: KopjaRezerve): Promise<void> {
-  // Loaded here, not at the top of the file: a build without the module still starts (lesson 17).
-  let Sharing: typeof import('expo-sharing');
+/** The system's share sheet, or a plain refusal. Loaded here, not at the top of the file: a build without the module still starts (lesson 17). */
+async function merrFleten(): Promise<typeof import('expo-sharing')> {
   try {
-    Sharing = require('expo-sharing') as typeof import('expo-sharing');
+    const Sharing = require('expo-sharing') as typeof import('expo-sharing');
     if (!(await Sharing.isAvailableAsync())) throw new Error('fleta e ndarjes nuk ekziston');
+    return Sharing;
   } catch (e) {
     throw new GabimDepoje(PA_FLETE, e instanceof Error ? e.message : String(e));
   }
+}
+
+/** The phone's share list for a file that is already in the cache (the database file of rule 138). */
+export async function ndajSkedarin(s: SkedarPerNdarje): Promise<void> {
+  const Sharing = await merrFleten();
+  await Sharing.shareAsync(s.uri, { mimeType: s.mime, dialogTitle: s.emri });
+}
+
+/** Writes the backup to a cache file and opens the share sheet. Resolves when the sheet closes (also when it was dismissed: the caller asks). */
+export async function ndajKopjen(k: KopjaRezerve): Promise<void> {
+  const Sharing = await merrFleten();
   pastroKopjetEVjetra();
   const skedari = new File(Paths.cache, emriISkedaritTeKopjes(new Date()));
   skedari.create({ overwrite: true });

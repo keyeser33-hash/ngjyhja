@@ -297,3 +297,105 @@ ueb('ekrani i leximit', () => {
     expect(mockDergesat.at(-1)).toMatchObject({ t: 'hap', nga: { cfi: 'k80' } });
   });
 });
+
+ueb('1.10.0: gjithë fjalia, prit anët, pika te figura, telefoni plot', () => {
+  beforeEach(() => jest.useFakeTimers({ now: new Date(TANI) }));
+  afterEach(async () => { await act(async () => { rrenja.unmount(); }); kutia.remove(); jest.useRealTimers(); });
+  const pjese = { ...zgjedhja, teksti: 'Drita', fjalia: true };
+  const plot = 'Telefoni është plot. Liro 20 MB dhe provo përsëri.';
+  const gabimi = () => { const { GabimDepoje } = require('../src/kontrata/depo'); return new GabimDepoje(plot); };
+
+  test('a selection shorter than its sentence offers "Gjithë fjalinë"; the page is asked, and the whole sentence is what gets caught', async () => {
+    const d = depo();
+    await hap(d);
+    await thote(zgjedhja);
+    expect(gjej('btn-gjithe-fjalia')).toBeNull();
+    await thote(pjese);
+    await prek('btn-gjithe-fjalia');
+    expect(mockDergesat).toContainEqual({ t: 'gjithFjalia' });
+    await thote({ ...zgjedhja, teksti: 'Drita që lë ndezur.', cfi: 'gjithe' });
+    expect(gjej('btn-gjithe-fjalia')).toBeNull();
+    expect(mockThene).toContain('U zgjodh e gjithë fjalia.');
+    await prek('kap-zemra');
+    expect(d.gj.idete).toEqual([expect.objectContaining({ teksti: 'Drita që lë ndezur.', cfi: 'gjithe', vendi: 'zemra' })]);
+    expect(gjej('btn-gjithe-fjalia')).toBeNull(); // the pill after a capture has no such choice
+  });
+  test('a sentence that goes on to the next page is said to', async () => {
+    await hap(depo({ lloji: 'pdf' }));
+    await thote({ ...pjese, cfi: null, faqja: 3, vazhdon: 'pas' });
+    expect(gjej('vazhdon-fjalia')!.textContent).toBe('Vazhdon te faqja tjetër, merret e tëra.');
+  });
+  test('"Prit anët" is offered for a PDF only, is sent to the page and stored, and off leaves nothing behind', async () => {
+    const d = depo({ lloji: 'pdf' });
+    const ruajtje: any[] = []; d.ruajCilesimet = async (c: any) => { ruajtje.push(c); };
+    await hap(d);
+    await prek('btn-aa');
+    const celesi = () => gjej('paneli-pamjes')!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => { celesi().click(); }); await kalo();
+    expect(ruajtje.at(-1).pritAnet).toBe(true);
+    expect(mockDergesat.filter((m) => m.t === 'pamja').at(-1).pritAnet).toBe(true);
+    await prek('rreshti-prit-anet'); // the name toggles it too
+    expect(ruajtje.at(-1)).not.toHaveProperty('pritAnet');
+  });
+  test('an EPUB has no "Prit anët"', async () => {
+    await hap(depo());
+    await prek('btn-aa');
+    expect(gjej('paneli-pamjes')!.textContent).not.toContain('Prit anët');
+  });
+
+  async function deriTeKarta(d: any, kap: number, onFigura?: () => void, onMbyll: () => void = () => undefined, ms = 70_000) {
+    mockDergesat.length = 0; mockThene.length = 0;
+    const { EkraniLexuesi } = require('../src/lexuesi/EkraniLexuesi'), { createRoot } = require('react-dom/client');
+    kutia = document.body.appendChild(document.createElement('div'));
+    rrenja = createRoot(kutia);
+    await act(async () => { rrenja.render(<EkraniLexuesi depo={d} liberId="L" onMbyll={onMbyll} onFigura={onFigura} />); });
+    await kalo(60);
+    await thote({ t: 'faqja_gati' });
+    await thote({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
+    for (let i = 0; i < kap; i++) { await thote({ ...zgjedhja, cfi: `z${i}` }); await prek('kap-zemra'); }
+    await act(async () => { jest.advanceTimersByTime(ms); });
+    await thote(vendi('b', 0.2));
+    await prek('btn-mbaro');
+  }
+  test.each([[1, 'Shiko pikën te figura'], [2, 'Shiko pikat te figura']])('after %i caught the closing card leads to the figure, once, with the reading saved once', async (sa, tekst) => {
+    const d = depo(), onFigura = jest.fn(), onMbyll = jest.fn();
+    await deriTeKarta(d, sa, onFigura, onMbyll);
+    expect(gjej('btn-shiko-piken')!.textContent).toBe(tekst);
+    await prek('btn-shiko-piken'); await prek('btn-shiko-piken'); await prek('btn-kthehu-seance');
+    expect(onFigura).toHaveBeenCalledTimes(1);
+    expect(onMbyll).not.toHaveBeenCalled();
+    expect(d.gj.seancat).toHaveLength(1);
+  });
+  test('the very first caught sentence has its card also after a short reading; later ones do not', async () => {
+    const onMbyll = jest.fn();
+    await deriTeKarta(depo(), 1, () => undefined, onMbyll, 5_000);
+    expect(gjej('seanca-koha')!.textContent).toBe('Lexove nën 1 min');
+    expect(gjej('btn-shiko-piken')).not.toBeNull();
+    await act(async () => { rrenja.unmount(); }); kutia.remove();
+    const d = depo();
+    d.merrPreferencat = async () => ({ kapjaUMesua: '2026-12-01T10:00:00.000Z' });
+    await deriTeKarta(d, 1, () => undefined, onMbyll, 5_000);
+    expect(gjej('seanca-koha')).toBeNull();
+    expect(onMbyll).toHaveBeenCalledTimes(1);
+  });
+  test('no second button with nothing caught, or when the book was opened from the figure', async () => {
+    await deriTeKarta(depo(), 0, () => undefined);
+    expect(gjej('btn-shiko-piken')).toBeNull();
+    await act(async () => { rrenja.unmount(); }); kutia.remove();
+    await deriTeKarta(depo(), 1);
+    expect(gjej('btn-shiko-piken')).toBeNull();
+  });
+  test('a full phone is said in the store\'s words: a capture, and the reading on the closing card', async () => {
+    const d = depo();
+    d.shtoIde = async () => { throw gabimi(); };
+    d.ruajSeancen = async () => { throw gabimi(); };
+    await hap(d);
+    await thote(zgjedhja);
+    await prek('kap-zemra');
+    expect(gjej('gabim-kapjes')!.textContent).toBe(plot);
+    await act(async () => { jest.advanceTimersByTime(70_000); });
+    await thote(vendi('b', 0.2));
+    await prek('btn-mbaro');
+    expect(gjej('karta-seances')!.textContent).toContain('Liro 20 MB');
+  });
+});

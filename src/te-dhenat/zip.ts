@@ -1,4 +1,4 @@
-// One small file out of a ZIP (an EPUB is one), read in pieces: the book itself is never loaded whole. Pure code, no package: the phone's
+// One small file out of a ZIP (an EPUB is one), read in pieces (and, at the end, the writer of the data file's ZIP): the book itself is never loaded whole. Pure code, no package: the phone's
 // JavaScript has no way to open a ZIP. Everything here may meet a damaged or hostile file, so every size is checked and every failure throws.
 
 /** Bytes `nga` .. `nga + sa` of the file (fewer at its end). */
@@ -167,5 +167,39 @@ export function shfryj(b: Uint8Array, plote: number): Uint8Array {
     }
   }
   if (ku !== plote) throw gabim('më pak se sa premton');
+  return dalje;
+}
+
+// ---- Writing (rule 138): a ZIP that only stores, so that the database can leave the phone as one file.
+
+const TABELA_CRC = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+export function crc32(b: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < b.length; i++) c = TABELA_CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** A ZIP without compression. Names are plain ASCII; `kur` is written as the local time of the entries. */
+export function ndertoZip(skedaret: readonly { emri: string; bajtat: Uint8Array }[], kur: Date): Uint8Array {
+  const ora = (kur.getHours() << 11) | (kur.getMinutes() << 5) | (kur.getSeconds() >> 1);
+  const data = (Math.max(0, kur.getFullYear() - 1980) << 9) | ((kur.getMonth() + 1) << 5) | kur.getDate();
+  const hyrjet = skedaret.map((s) => ({ emri: Uint8Array.from(s.emri, (c) => c.charCodeAt(0) & 0x7f), bajtat: s.bajtat, crc: crc32(s.bajtat), ku: 0 }));
+  const gjithsej = hyrjet.reduce((n, h) => n + 30 + 46 + 2 * h.emri.length + h.bajtat.length, FUNDI_MIN);
+  const dalje = new Uint8Array(gjithsej), v = new DataView(dalje.buffer);
+  let i = 0;
+  const n16 = (x: number) => { v.setUint16(i, x, true); i += 2; };
+  const n32 = (x: number) => { v.setUint32(i, x, true); i += 4; };
+  const shto = (b: Uint8Array) => { dalje.set(b, i); i += b.length; };
+  /** The fields a local header and a line of the contents share: version, flags, stored, time, date, CRC, both sizes, name length. */
+  const koka = (h: (typeof hyrjet)[number]) => { n16(20); n16(0); n16(0); n16(ora); n16(data); n32(h.crc); n32(h.bajtat.length); n32(h.bajtat.length); n16(h.emri.length); };
+  for (const h of hyrjet) { h.ku = i; n32(0x04034b50); koka(h); n16(0); shto(h.emri); shto(h.bajtat); }
+  const lista = i;
+  for (const h of hyrjet) { n32(0x02014b50); n16(20); koka(h); n16(0); n16(0); n16(0); n16(0); n32(0); n32(h.ku); shto(h.emri); }
+  const fundi = i;
+  n32(0x06054b50); n16(0); n16(0); n16(hyrjet.length); n16(hyrjet.length); n32(fundi - lista); n32(lista); n16(0);
   return dalje;
 }

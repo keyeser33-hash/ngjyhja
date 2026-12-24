@@ -1,9 +1,10 @@
-// What the app counts on inside the scene's own file since its second edit with the owner's yes (22 Dec 2026, rules 3 and 110 to 115): the rings of
-// the books, the posture of each state, and that the names and the light follow a bowed head. The scene itself is looked at in a browser.
+// What the app counts on inside the scene's own file since its edits with the owner's yes (22 and 24 Dec 2026, rules 3, 110 to 115 and 143): the
+// rings of the books, the posture of each state, ink that only grows, and that the names and the light follow a bowed head. The scene itself is looked at in a browser.
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { CELESAT } from '../src/bota/ura';
-import { UNAZAT_MAKS } from '../src/kontrata/figura';
+import { PIKAT_MAKS } from '../src/kontrata/boja';
+import { PIKA_QE_BIEN, UNAZAT_MAKS } from '../src/kontrata/figura';
 
 const SKENA = readFileSync(join(__dirname, '..', 'assets', 'skena', 'ngjyhja-bota.html'), 'utf8');
 const nje = (r: RegExp): RegExpExecArray => { const m = r.exec(SKENA); if (!m) throw new Error(`not in the scene: ${r}`); return m; };
@@ -77,11 +78,30 @@ test('a moment that turns the figure by itself brings it back to face the reader
   }
 });
 
-test('every turn by a finger goes through `turnBy`, and the first ideas are strong from the first moment', () => {
+test('every turn by a finger goes through `turnBy`', () => {
   expect(SKENA).not.toMatch(/cam\.yaw \+= (?:dx|dyaw|cam\.vy)/);
   expect(SKENA.match(/turnBy\(/g)).toHaveLength(4); // itself, the figure, the whole screen, and what is left of the swing
-  // the scene opens with its own sample ideas and the bridge takes them away: the strength is set where the body is drawn, not on the first frame
-  expect(nje(/function rebuild\(liveTail\) \{[\s\S]*?\n\}/)[0]).toMatch(/settled\.push[\s\S]*inkE = inkGoal\(\);/);
+});
+
+describe('the ink only grows (rule 143)', () => {
+  type Pika = { x: number; col: number[] };
+  const regjioni = (pts: number[][]) => ({ pts, j: [0, 0, 0], rad: 0.05, an: [1, 1, 1], a: [1, 0.5, 0.2], tau: 2 });
+  const { spec, specs } = Function('REG', 'rng', `${nje(/function spec\(reg, seed, side\) \{[\s\S]*?\n\}/)[0]}\n${nje(/const specs = .*;/)[0]}\nreturn { spec, specs };`)(
+    { K: regjioni([[0, 1, 0]]), D: regjioni([[-0.34, 0.18, 0.3], [0.34, 0.18, 0.3]]) }, () => () => 0.5) as { spec: (r: string, s: number, ana?: number) => Pika; specs: (r: string, s: number) => Pika[] };
+  test('a drop keeps the strength it came with: the first are the strongest, and nothing that comes later enters into it', () => {
+    const forca = Array.from({ length: 60 }, (_, i) => spec('K', 1000 + i).col[0]);
+    expect(forca[0]).toBeCloseTo(5); // two and a half times a plain drop
+    for (let i = 1; i < 60; i++) expect(forca[i]).toBeLessThan(forca[i - 1]);
+    expect(forca[59]).toBeCloseTo(2, 3);
+    expect(SKENA).not.toMatch(/inkGoal|uInk1/); // one strength for all the ink is what paled the older ideas
+  });
+  test('a drop of the hands colours both of them, any other place gets one', () => {
+    expect(specs('D', 1003).map((p) => Math.sign(p.x))).toEqual([-1, 1]);
+    expect(specs('K', 1003)).toHaveLength(1);
+  });
+  test('sixty drops and the ones that still fall fit in the scene, also when all of them belong to the hands', () => {
+    expect(Number(nje(/MAXD = (\d+)/)[1])).toBeGreaterThanOrEqual(2 * (PIKAT_MAKS + PIKA_QE_BIEN));
+  });
 });
 
 test('the scene still reads as one program: a name used twice would leave the reader without a figure', () => {
@@ -94,7 +114,7 @@ test('every piece is connected: a rebuild of the scene that loses one of them fa
   expect(nje(/function project\(p\) \{[\s\S]*?\n\}/)[0]).toContain('p = bowed(p);'); // names, thoughts and the light over the head
   expect(SKENA).toMatch(/\$\('#books'\)\.addEventListener\('change', e => setBooks\(e\.target\.value\)\)/);
   expect(nje(/function setMood\(m, seconds\) \{[\s\S]*?\n\}/)[0]).toMatch(/m === 'done'[\s\S]*ringT = 0/);
-  for (const u of ["F('uNod', md.nod)", "F('uRings', ringY[0], ringY[1], ringY[2])", "F('uBooks', bookE", "F('uInk1', 1 + inkE)"]) expect(SKENA).toContain(u);
+  for (const u of ["F('uNod', md.nod)", "F('uRings', ringY[0], ringY[1], ringY[2])", "F('uBooks', bookE"]) expect(SKENA).toContain(u);
   const glsl = nje(/float goldR\(vec3 p[\s\S]*?<\/script>/)[0];
   expect(glsl.match(/goldR\(/g)).toHaveLength(3); // itself, the open water, and the snow that covers it
   expect(nje(/vec3 rest\(vec3 o\)\{[\s\S]*?\n\}/)[0]).toContain('uNod');

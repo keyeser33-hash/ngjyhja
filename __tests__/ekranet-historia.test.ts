@@ -2,7 +2,7 @@ import type { Ide, Liber, Seanca } from '../src/kontrata/modeli';
 import type { VazoNeFushe } from '../src/kontrata/plani';
 import { JAVE_NE_HISTORI } from '../src/kontrata/plani';
 import {
-  dataNeGjinore, emriIMuajit, etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, muajtEHistorise, numratEHistorise,
+  dataNeGjinore, emratEHequr, emriIMuajit, etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, muajtEHistorise, numratEHistorise,
   permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat,
 } from '../src/ekranet/logjikaEHistorise';
 
@@ -160,5 +160,18 @@ describe('Historia: top numbers', () => {
   test('month starts on the local first, not UTC', () => {
     const r = numratEHistorise([se(2026, 11, 30, 6000, 'l1', 23), se(2026, 12, 1, 600, 'l1', 0)], [], 0, 0, SOT);
     expect(r.keteMuaj).toBe(10);
+  });
+});
+
+describe('Historia: a book taken off the shelf keeps its name (rule 126)', () => {
+  const seancat = [se(2026, 12, 3, 600, 'ikur'), se(2026, 12, 3, 300, 'pa-emer')];
+  test('the name comes from its sentences or actions; without one it stays unnamed', () => {
+    const emrat = emratEHequr([{ liberId: 'ikur', titulliLibrit: 'Meditime' }, { liberId: 'pa-emer', titulliLibrit: null }, { liberId: null, titulliLibrit: 'x' }]);
+    const [m] = muajtEHistorise(seancat, [], [], [], emrat);
+    expect(m.libra.map((l) => [l.titulli, l.eHequr])).toEqual([['Meditime', true], ['Libër i hequr nga rafti', true]]);
+  });
+  test('the shelf\'s own title wins while the book is there', () => {
+    const [m] = muajtEHistorise([seancat[0]], [li('ikur', 'I riu')], [], [], new Map([['ikur', 'I vjetri']]));
+    expect(m.libra[0]).toMatchObject({ titulli: 'I riu', eHequr: false });
   });
 });

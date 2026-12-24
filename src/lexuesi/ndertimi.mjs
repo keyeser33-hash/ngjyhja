@@ -42,7 +42,7 @@ const paGjurma = lexo('src/lexuesi/faqja/faqja.html')
   .replace('/*PDFWORKER*/', () => pa(puntori))
   .replace('/*JSZIP*/', () => pa(jszip))
   .replace('/*EPUBJS*/', () => pa(epub))
-  .replace('/*FAQJA*/', () => pa(lexo('src/lexuesi/faqja/faqja.js')))
+  .replace('/*FAQJA*/', () => pa(['fjalia', 'anet', 'stilet', 'faqja'].map((e) => lexo(`src/lexuesi/faqja/${e}.js`)).join('\n')))
   .replace(/\r\n?/g, '\n'); // as the browser reads it, or the hashes would not match
 
 // Only these scripts may run, each named by its hash. A script inside a book has no hash here, so it is refused (faqja.js, renderTo).

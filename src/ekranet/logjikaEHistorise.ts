@@ -1,7 +1,7 @@
 // Pure logic for the reading-history screen (phase 6). No React, no native modules.
 // Time comes from stored sessions, attributed to the local day the session ended (rules 24, 40).
 // Minutes are always whole and rounded down; nothing is rounded up.
-import type { Ide, Liber, Seanca } from '../kontrata/modeli';
+import type { Id, Ide, Liber, Seanca } from '../kontrata/modeli';
 import { JAVE_NE_HISTORI, type VazoNeFushe } from '../kontrata/plani';
 import { ditaVendore } from '../kontrata/ndihmese';
 import { LIBER_I_HEQUR, MUAJT_E_SHKURTER, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
@@ -116,8 +116,15 @@ export interface LiberNeMuaj { liberId: string; titulli: string; eHequr: boolean
 export interface MbaruarNeMuaj { liberId: string; titulli: string; data: string; }
 export interface MuajNeHistori { celesi: string; emri: string; sekonda: number; libra: LiberNeMuaj[]; mbaruar: MbaruarNeMuaj[]; }
 
+/** The names of books taken off the shelf, as their sentences and actions still keep them (rule 126). `null`: no name was kept. */
+export function emratEHequr(rreshtat: readonly { liberId: Id | null; titulliLibrit: string | null }[]): Map<Id, string> {
+  const m = new Map<Id, string>();
+  for (const x of rreshtat) if (x.liberId !== null && x.titulliLibrit !== null) m.set(x.liberId, x.titulliLibrit);
+  return m;
+}
+
 /** Months newest first. A month shows when it has a session or a finished book. Ideas count by the month they were caught, per book. */
-export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[], vazot: readonly VazoNeFushe[] = []): MuajNeHistori[] {
+export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], idete: readonly Ide[], vazot: readonly VazoNeFushe[] = [], emrat: ReadonlyMap<Id, string> = new Map()): MuajNeHistori[] {
   const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
   // A removed book's sessions take the title of the pot that still holds it (the pot keeps its own copy of the title).
   const titujtEVazove = new Map<string, string>();
@@ -149,7 +156,7 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
   return [...muaj.keys()].sort().reverse().map((celesi) => {
     const m = muaj.get(celesi)!;
     const lista: LiberNeMuaj[] = [...m.sek.entries()].map(([liberId, sekonda]) => {
-      const t = titujt.get(liberId) ?? titujtEVazove.get(liberId);
+      const t = titujt.get(liberId) ?? emrat.get(liberId) ?? titujtEVazove.get(liberId);
       return { liberId, titulli: t === undefined ? LIBER_I_HEQUR : (t.trim() || 'Pa titull'), eHequr: !titujt.has(liberId), sekonda, ide: ide.get(`${celesi}|${liberId}`) ?? 0 };
     }).sort((a, b) => b.sekonda - a.sekonda || a.titulli.localeCompare(b.titulli));
     const mbaruar = [...m.mbaruar].sort((a, b) => a.titulli.localeCompare(b.titulli));

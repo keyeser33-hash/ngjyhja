@@ -4,7 +4,8 @@ import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
-import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Pyetja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
+import { useDitaERe } from '../kontrata/dita';
+import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Pyetja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
@@ -14,6 +15,7 @@ import {
   FJALIA_U_HOQ, GABIM_RRUGA, KONFIRMIMI_I_VEPRIMIT, guraEVeprimeve, mbrapaNeRruge, mbushjaEGurit, permbledhjaERruges,
   tekstiIAfatit, tekstiIGurit, tekstiISotPret, tekstiQellimit, vendiPerVeprim, type FletaERruges, type Guri,
 } from './logjika';
+import { PER_KETE_JAVE, mePrekjen, renditGurat, veprimetEJaves, type Preket } from './logjikaERruges';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; lista: PlanNeRruge[] };
 
@@ -48,6 +50,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   const [eVjeter, setEVjeter] = useState(false);
   const [tani, setTani] = useState(() => new Date());
   const [gabimiIFletes, setGabimiIFletes] = useState<string | null>(null);
+  const [preket, setPreket] = useState<Preket>(() => new Map());
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
   const zeneRef = useRef(false); // set synchronously (lesson 18)
@@ -80,6 +83,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   }, [depo]);
 
   useEffect(() => { void ngarko(true); }, [ngarko]);
+  useDitaERe(() => setPreket(new Map())); // what was done yesterday no longer stands in "Për këtë javë"
 
   const mbyllFleten = useCallback(() => {
     if (zeneRef.current) return;
@@ -112,6 +116,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
     try {
       await depo.shenoKryer(pl.id, taniKryer ? new Date().toISOString() : null);
       if (!gjalle.current) return;
+      setPreket((x) => mePrekjen(x, pl.id, taniKryer));
       await ngarko(false);
       // Open "Si shkoi?" only if the user has not opened another sheet while the write was slow.
       if (gjalle.current && taniKryer && fletaRef.current === null) teSiShkoi(pl);
@@ -164,7 +169,8 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
   }, [depo, ngarko]);
 
   const lista = gjendja.lloji === 'gati' ? gjendja.lista : null;
-  const gurat = useMemo(() => guraEVeprimeve(lista ?? []), [lista]);
+  const gurat = useMemo(() => renditGurat(guraEVeprimeve(lista ?? []), preket), [lista, preket]);
+  const javes = useMemo(() => veprimetEJaves(lista ?? [], tani, preket), [lista, tani, preket]);
   const hapur = zgjedhur === undefined ? gurat[0]?.celesi ?? null : zgjedhur;
   const mbyllEdit = useCallback(() => setFleta(null), []);
   const rifresko = useCallback(() => { void ngarko(false); }, [ngarko]);
@@ -174,6 +180,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
       <Rresht ikona="sot" titulli="Sot" nentitulli={tekstiISotPret(p.sotPret)} vlera={p.sot && tekstiQellimit(p.sot.minuta, p.sot.qellimi)} shigjete onPress={p.onSot} />
     </Grupi>
   );
+  const teVeprimet = (pn: PlanNeRruge) => { setMesazhi(null); setFleta({ lloji: 'veprime', p: pn }); };
   const titulliIFletes = fleta === null ? undefined : fleta.lloji === 'sishkoi' ? 'Si shkoi?' : fleta.p.plan.veprimi;
 
   return (
@@ -191,6 +198,13 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
         {gjendja.lloji === 'gati' && gjendja.lista.length > 0 && (
           <ScrollView contentContainerStyle={[faqja.permbajtja, s.rruga]}>
             {rreshtiISotem}
+            {javes.length > 0 && (
+              <View style={s.java}>
+                <Seksion titulli={PER_KETE_JAVE}>
+                  <View>{javes.map((pn) => <Veprimi key={pn.plan.id} pn={pn} tani={tani} zene={zene} onKryer={(pl) => void shenoKryer(pl)} onVeprime={teVeprimet} />)}</View>
+                </Seksion>
+              </View>
+            )}
             <Text style={[faqja.vogel, s.permbledhja]} accessibilityLiveRegion="polite">{permbledhjaERruges(gjendja.lista)}</Text>
             {gurat.map((g, k) => (
               <GuriNeShteg
@@ -203,7 +217,7 @@ export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeL
                 zene={zene}
                 onPrek={() => setZgjedhur(hapur === g.celesi ? null : g.celesi)}
                 onKryer={(pl) => void shenoKryer(pl)}
-                onVeprime={(pn) => { setMesazhi(null); setFleta({ lloji: 'veprime', p: pn }); }}
+                onVeprime={teVeprimet}
               />
             ))}
           </ScrollView>
@@ -346,6 +360,7 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
 const s = StyleSheet.create({
   rruga: { gap: 0 },
   sot: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.l },
+  java: { paddingTop: HAPESIRA.xl },
   permbledhja: { paddingVertical: HAPESIRA.xl },
   guriRresht: { flexDirection: 'row', gap: HAPESIRA.l },
   shtegu: { width: GURI, alignItems: 'center' },

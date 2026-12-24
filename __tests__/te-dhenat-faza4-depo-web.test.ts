@@ -120,17 +120,17 @@ describe('depo web faza 4: actions', () => {
     expect(await depo.listoPlanet()).toEqual([{ plan: p, ide: null, liberId: liber.id, titulliLibrit: liber.titulli }]);
   });
 
-  test('removing the idea then the book: title null, liberId kept', async () => {
+  test('removing the idea then the book: the name stays with the action (rule 126), liberId kept', async () => {
     const p = await depo.shtoPlan({ ideId: idea.id, veprimi: 'a', afati: null });
     await depo.fshiIde(idea.id);
     await depo.fshiLiber(liber.id);
-    expect(await depo.listoPlanet()).toEqual([{ plan: p, ide: null, liberId: liber.id, titulliLibrit: null }]);
+    expect(await depo.listoPlanet()).toEqual([{ plan: p, ide: null, liberId: liber.id, titulliLibrit: liber.titulli, hequr: true }]);
   });
 
-  test('removing the book keeps the action and the idea; the title is null, liberId kept', async () => {
+  test('removing the book keeps the action and the idea; the name stays (rule 126), liberId kept', async () => {
     const p = await depo.shtoPlan({ ideId: idea.id, veprimi: 'a', afati: null });
     await depo.fshiLiber(liber.id);
-    expect(await depo.listoPlanet()).toEqual([{ plan: p, ide: idea, liberId: liber.id, titulliLibrit: null }]);
+    expect(await depo.listoPlanet()).toEqual([{ plan: p, ide: idea, liberId: liber.id, titulliLibrit: liber.titulli, hequr: true }]);
   });
 });
 

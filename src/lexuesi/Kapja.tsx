@@ -9,16 +9,20 @@ import { useHyrja } from '../kontrata/levizja';
 import { Ikona } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { useThene } from '../kontrata/zeri';
-import { PILULA, etiketaEVendit, ngjyraEVendit, tekstiBojes, tekstiNjoftimit, type VendiIPilules } from './logjika';
+import { PILULA, etiketaEVendit, ngjyraEVendit, tekstiBojes, tekstiIVazhdimit, tekstiNjoftimit, type Vazhdimi, type VendiIPilules } from './logjika';
 
 /** The pill. `kapurTe` null: the sentence is still to be caught (four places and "Mbyll"). Otherwise the idea was caught there: that
  *  place is marked, any other place moves the idea, and the fifth button adds a note. */
 export function PilulaEKapjes(p: {
   vendi: VendiIPilules; kapurTe: Vendi | null; gabimi: string | null; erret: boolean;
   onVendi: (v: Vendi) => void; onMbyll: () => void; onShenim: () => void; onLartesia: (h: number) => void;
+  /** Rule 132: the selection is shorter than its sentence. */
+  onGjitheFjalia?: () => void; /** The sentence is partly on another PDF page. */ vazhdon?: Vazhdimi;
 }): JSX.Element {
   const hyrja = useHyrja(p.vendi.ana === 'siper' ? 'poshte' : 'lart');
   useThene(p.gabimi);
+  const vazhdimi = p.kapurTe === null && p.vazhdon ? tekstiIVazhdimit(p.vazhdon) : null;
+  useThene(vazhdimi);
   // Five equal columns: on a narrow phone the longest label sets how far all five may grow, or it would be cut to "Shën…".
   const kolona = (useWindowDimensions().width - 2 * (PILULA.anesia + HAPESIRA.s + 1)) / (VENDET.length + 1);
   const shkalla = Math.min(SHKALLA_MAKS, shkallaPerFjalen('Shënim', SHKRONJA.madhesi.xs, kolona));
@@ -56,6 +60,12 @@ export function PilulaEKapjes(p: {
           </Pressable>
         )}
       </View>
+      {p.kapurTe === null && p.onGjitheFjalia && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Gjithë fjalinë" testID="btn-gjithe-fjalia" onPress={p.onGjitheFjalia} style={({ pressed }) => [st.fjalia, pressed && SHTYPUR]}>
+          <Text style={st.tekstiFjalise} maxFontSizeMultiplier={SHKALLA_MAKS}>Gjithë fjalinë</Text>
+        </Pressable>
+      )}
+      {vazhdimi !== null && <Text style={st.vazhdimi} testID="vazhdon-fjalia">{vazhdimi}</Text>}
       {p.gabimi !== null && <Text style={st.gabimi} testID="gabim-kapjes">{p.gabimi}</Text>}
     </Animated.View>
   );
@@ -129,6 +139,9 @@ const st = StyleSheet.create({
   pika: { width: 22, height: 22, borderRadius: RREZE.rreth },
   emri: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.xs },
   emriZgjedhur: { fontWeight: '600' },
+  fjalia: { alignSelf: 'stretch', minHeight: PREKJA_MIN, paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle, alignItems: 'center', justifyContent: 'center' },
+  tekstiFjalise: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '500', textAlign: 'center' },
+  vazhdimi: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.xs, textAlign: 'center', paddingHorizontal: HAPESIRA.s },
   gabimi: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', paddingHorizontal: HAPESIRA.s, paddingBottom: HAPESIRA.xs },
   njoftimi: {
     position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, bottom: HAPESIRA.s, minHeight: 76, backgroundColor: NGJYRA.nate, borderRadius: RREZE.l,

@@ -28,7 +28,9 @@ import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, ty
 import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
 import { DAMARET_MAKS, type FiguraEPare, type GjurmetELeximit } from '../kontrata/figura';
 import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
-import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberIHequr, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje } from '../kontrata/kopja';
+import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberIHequr, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje, type TitulliIHequr } from '../kontrata/kopja';
+import { porcioniIVlefshem } from '../kontrata/porcioni';
+import { GABIME_MAKS, pastroMesazhin, rrugaEGabimit, type GabimIShenuar, type RegjistriIGabimeve } from '../kontrata/gabimet';
 
 export const TITULLI_BOSH = 'Libër pa titull';
 export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
@@ -241,8 +243,9 @@ export function kufizoCilesimet(c: Partial<CilesimetLeximit> | null | undefined)
   const tema = c && TEMAT.includes(c.tema as TemaLeximit) ? (c.tema as TemaLeximit) : CILESIMET_BAZE.tema;
   const zmadhimiPdf = kufizoHapin(c?.zmadhimiPdf, KUFIJTE_E_ZMADHIMIT, CILESIMET_BAZE.zmadhimiPdf);
   // Letters never chosen are not stored as a size: what the phone asked for that day must not stay for good.
-  if (c?.paZgjedhur === true) return { tema, madhesiaShkronjave: CILESIMET_BAZE.madhesiaShkronjave, zmadhimiPdf, paZgjedhur: true };
-  return { tema, madhesiaShkronjave: kufizoHapin(c?.madhesiaShkronjave, KUFIJTE_E_SHKRONJAVE, CILESIMET_BAZE.madhesiaShkronjave), zmadhimiPdf };
+  const anet = c?.pritAnet === true ? { pritAnet: true as const } : {};
+  if (c?.paZgjedhur === true) return { tema, madhesiaShkronjave: CILESIMET_BAZE.madhesiaShkronjave, zmadhimiPdf, ...anet, paZgjedhur: true };
+  return { tema, madhesiaShkronjave: kufizoHapin(c?.madhesiaShkronjave, KUFIJTE_E_SHKRONJAVE, CILESIMET_BAZE.madhesiaShkronjave), zmadhimiPdf, ...anet };
 }
 
 /** Reads the stored settings text; anything missing or damaged gives the defaults. */
@@ -265,6 +268,8 @@ export const GABIM_IDE_BOSHE = 'Fjalia nuk u kap. Provo përsëri.';
 export const GABIM_LIBRI_MUNGON = 'Ky libër nuk është më në raft.';
 export const GABIM_VENDI = 'Vendi nuk njihet. Provo përsëri.';
 export const GABIM_IDEJA_MUNGON = 'Kjo ide nuk është më këtu.';
+/** 1.10.0: the reader is editing, so nothing was "caught" (GABIM_IDE_BOSHE). */
+export const GABIM_FJALIA_BOSHE = 'Shkruaj fjalinë.';
 
 export interface RreshtiIde {
   id: string; liber_id: string; vendi: string; teksti: string; shenimi: string | null;
@@ -351,7 +356,7 @@ export interface RreshtiSeance {
   id: string; liber_id: string; filloi: string; mbaroi: string; sekonda: number; nga_perqind: number; deri_perqind: number; ide: number;
 }
 /** An idea row joined with its book title and its review row (null when it has none). */
-export interface IdeMeRikujtim { ide: Ide; titulliLibrit: string | null; rikujtim: RreshtiRikujtim | null; }
+export interface IdeMeRikujtim { ide: Ide; titulliLibrit: string | null; hequr?: true; rikujtim: RreshtiRikujtim | null; }
 
 /** Whole number in lo..hi; not a finite number -> lo. */
 function numerIKufizuar(v: unknown, lo: number, hi: number): number {
@@ -385,7 +390,7 @@ export function llogaritRikujtimet(rreshtat: readonly IdeMeRikujtim[], tani: Kur
     const rikujtim = r.rikujtim ? rreshtNeRikujtim(r.rikujtim) : rikujtimiFillestar(r.ide.id, r.ide.kapur);
     if (rikujtim.radhaTjeter === null) continue; // learnt
     const ms = Date.parse(rikujtim.radhaTjeter);
-    if (!Number.isFinite(ms) || ditaVendore(rikujtim.radhaTjeter) <= diteSot) sot.push({ ide: r.ide, titulliLibrit: r.titulliLibrit, rikujtim });
+    if (!Number.isFinite(ms) || ditaVendore(rikujtim.radhaTjeter) <= diteSot) sot.push({ ide: r.ide, titulliLibrit: r.titulliLibrit, ...(r.hequr ? { hequr: true as const } : {}), rikujtim });
     else if (ms < tjetraMs) { tjetraMs = ms; tjetra = rikujtim.radhaTjeter; }
   }
   sot.sort((a, b) => {
@@ -442,7 +447,7 @@ export interface RreshtiPlan {
   id: string; ide_id: string; liber_id: string; veprimi: string; afati: string | null; kryer: string | null; si_shkoi: string | null; krijuar: string;
 }
 /** An action row joined with its idea row (null when gone) and the title of the book stored on the row (null when the book is gone). */
-export interface PlanMeIde { rreshti: RreshtiPlan; ide: Ide | null; titulliLibrit: string | null; }
+export interface PlanMeIde { rreshti: RreshtiPlan; ide: Ide | null; titulliLibrit: string | null; hequr?: true; }
 
 /** An action text: whitespace runs become one space, trimmed, cut to GJATESIA_MAKS_VEPRIMIT. Not a string -> ''. */
 export function pastroVeprimin(t: unknown): string {
@@ -465,7 +470,7 @@ export function renditPlanet(lista: readonly PlanMeIde[]): PlanNeRruge[] {
       if (a.rreshti.krijuar !== b.rreshti.krijuar) return a.rreshti.krijuar < b.rreshti.krijuar ? 1 : -1;
       return a.rreshti.id < b.rreshti.id ? -1 : a.rreshti.id > b.rreshti.id ? 1 : 0;
     })
-    .map((x) => ({ plan: rreshtNePlan(x.rreshti), ide: x.ide, liberId: x.rreshti.liber_id, titulliLibrit: x.titulliLibrit }));
+    .map((x) => ({ plan: rreshtNePlan(x.rreshti), ide: x.ide, liberId: x.rreshti.liber_id, titulliLibrit: x.titulliLibrit, ...(x.hequr ? { hequr: true as const } : {}) }));
 }
 
 // ---- Phase 6: pots (vazot) in the development plan. A pot has no foreign key to the books: it outlives its book (rule 37).
@@ -562,6 +567,12 @@ export function pastroFiguren(x: unknown): FiguraEPare | null {
     ...(kur === undefined ? {} : { kur: kur as Kur }), ...(baza === undefined ? {} : { baza }), ...(parakohe ? { parakohe } : {}) };
 }
 
+/** 1.10.0: each only when it is what it says; otherwise absent. */
+function pjeset1100(kopjaMeVone: unknown, porcioni: unknown): Pick<Preferencat, 'kopjaMeVone' | 'porcioni'> {
+  const k = kohaValide(kopjaMeVone), p = porcioniIVlefshem(porcioni);
+  return { ...(k === null ? {} : { kopjaMeVone: k }), ...(p ? { porcioni: p } : {}) };
+}
+
 /** Reads the stored preferences text. Every part that is missing or not valid falls back to PREFERENCAT_BAZE on its own; a time through `oraEVlefshme`. */
 export function parePreferencat(tekst: string | null | undefined): Preferencat {
   let o: Record<string, unknown> = {};
@@ -574,6 +585,7 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
     dridhjet: typeof o.dridhjet === 'boolean' ? o.dridhjet : PREFERENCAT_BAZE.dridhjet,
     figura: pastroFiguren(o.figura),
     ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }), ...(o.hapatPresin === true ? { hapatPresin: true } : {}),
+    ...pjeset1100(o.kopjaMeVone, o.porcioni),
   };
 }
 
@@ -581,7 +593,16 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
 export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
   const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit,
     tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }),
-    ...(aktuale.hapatPresin || n.hapatPresin ? { hapatPresin: true } : {}) };
+    ...(aktuale.hapatPresin || n.hapatPresin ? { hapatPresin: true } : {}), ...pjeset1100(aktuale.kopjaMeVone, aktuale.porcioni) };
+  if (n.kopjaMeVone !== undefined) {
+    if (kohaValide(n.kopjaMeVone) === null) throw new GabimDepoje(GABIM_PREFERENCA, `kopjaMeVone=${String(n.kopjaMeVone)}`);
+    dalje.kopjaMeVone = n.kopjaMeVone;
+  }
+  if (n.porcioni !== undefined) {
+    const p = porcioniIVlefshem(n.porcioni);
+    if (!p) throw new GabimDepoje(GABIM_PREFERENCA, 'porcioni');
+    dalje.porcioni = p;
+  }
   if (n.kujtesa !== undefined) dalje.kujtesa = pastroKujtesen(n.kujtesa);
   for (const celesi of ['hapatEPare', 'kopjaEFundit'] as const) {
     const v = n[celesi];
@@ -623,7 +644,7 @@ export function gabimLlojiTjeter(lloji: 'pdf' | 'epub'): string {
 }
 
 const TABELAT_E_KOPJES = ['libra', 'pozicionet', 'idete', 'rikujtimet', 'seancat', 'planet', 'vazot'] as const;
-export type RreshtatEKopjes = Record<(typeof TABELAT_E_KOPJES)[number], unknown[]> & { tehequrit?: unknown };
+export type RreshtatEKopjes = Record<(typeof TABELAT_E_KOPJES)[number], unknown[]> & { tehequrit?: unknown; titujtEHequr?: unknown };
 
 /** The envelope of a backup: an object of our kind with the seven lists. A newer version is refused first (it may keep its lists elsewhere). */
 export function kontrolloKopjen(k: unknown): RreshtatEKopjes {
@@ -635,6 +656,7 @@ export function kontrolloKopjen(k: unknown): RreshtatEKopjes {
 
 export interface RreshtatPerEksport {
   tehequrit: LiberIHequr[];
+  titujtEHequr?: TitulliIHequr[];
   libra: RreshtiLiber[]; pozicionet: RreshtiPozicion[]; idete: RreshtiIde[]; rikujtimet: RreshtiRikujtim[];
   seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
 }
@@ -642,6 +664,8 @@ const sipasId = <T>(f: (x: T) => string) => (a: T, b: T): number => (f(a) < f(b)
 
 /** The backup file's content from the stored rows: books without `skedari`, every list in a fixed order (by id). */
 export function ndertoKopjen(kur: Kur, r: RreshtatPerEksport): KopjaRezerve {
+  const perdorur = new Set([...r.idete, ...r.planet].map((x) => x.liber_id));
+  const titujt = titujtNePerdorim(r.titujtEHequr ?? [], perdorur, new Set(r.libra.map((l) => l.id)));
   return {
     lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: kur, aplikacioni: VERSIONI_I_APLIKACIONIT,
     libra: r.libra.map((x): LiberNeKopje => {
@@ -655,6 +679,7 @@ export function ndertoKopjen(kur: Kur, r: RreshtatPerEksport): KopjaRezerve {
     planet: r.planet.map((x): PlanNeKopje => ({ plan: rreshtNePlan(x), liberId: x.liber_id, krijuar: x.krijuar })).sort(sipasId((p) => p.plan.id)),
     vazot: r.vazot.map(rreshtNeVazo).sort(sipasId((v) => v.id)),
     ...(r.tehequrit.length ? { tehequrit: [...r.tehequrit].sort(sipasId((l) => l.id)) } : {}),
+    ...(titujt.length ? { titujtEHequr: [...titujt].sort(sipasId((l) => l.id)) } : {}),
   };
 }
 
@@ -672,6 +697,9 @@ export interface GjendjaERikthimit {
   /** `[id, liberId, celesiFalas]` of every pot. */
   vazot: Iterable<readonly [string, string | null, string | null]>;
   tehequrit: LiberIHequr[];
+  /** 1.10.0: the names kept on this phone, and the book ids its ideas and actions point to. */
+  titujtEHequr?: TitulliIHequr[];
+  lidhjet?: Iterable<string>;
 }
 /** What to add, as rows ready for the INSERT statements, and what it adds up to. */
 export interface PlaniIRikthimit {
@@ -679,6 +707,8 @@ export interface PlaniIRikthimit {
   seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
   /** The whole list to keep from now on, or null when it stays as it is. */
   tehequrit: LiberIHequr[] | null;
+  /** The same for the names of removed books. */
+  titujtEHequr: TitulliIHequr[] | null;
   permbledhja: PermbledhjaERikthimit;
 }
 
@@ -760,7 +790,7 @@ function leroVazo(x: unknown): RreshtiVazo | null {
  *  left out without a count (the parent was never on this phone). Pure: the caller writes the rows in one transaction. */
 export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit): PlaniIRikthimit {
   const plan: PlaniIRikthimit = {
-    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [], tehequrit: null,
+    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [], tehequrit: null, titujtEHequr: null,
     permbledhja: { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0 },
   };
   const p = plan.permbledhja;
@@ -787,6 +817,16 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     if (l.burimi) sipasBurimit.set(l.burimi, l.id);
     p.libra++;
     if (l.lloji !== 'leter') p.libraPaSkedar++;
+  }
+  // A removed book's name from the file (rule 126). When its free book stands here under another id (or its name is kept here under one), the
+  // rows follow that id, as the rows of `libra` do.
+  const titujtKetu = g.titujtEHequr ?? [];
+  const nga = pastroTitujtEHequr(kopja.titujtEHequr);
+  p.teAnashkaluara += nga.demtuar;
+  for (const t of nga.titujt) {
+    if (libraId.has(t.id) || hartaId.has(t.id) || !t.burimi) continue;
+    const tjeter = sipasBurimit.get(t.burimi) ?? titujtKetu.find((x) => x.burimi === t.burimi)?.id;
+    if (tjeter !== undefined && tjeter !== t.id) hartaId.set(t.id, tjeter);
   }
   for (const x of kopja.pozicionet) {
     const r = leroPozicion(x);
@@ -842,6 +882,11 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   // A book that stands on this phone's shelf says for itself whether it was read (rule 114).
   const teRinj = pastroTeHequrit(kopja.tehequrit).filter((l) => !g.tehequrit.some((x) => iNjejtiLiber(x, l)) && !neTelefon.some((x) => iNjejtiLiber(x, l)));
   if (teRinj.length) plan.tehequrit = [...g.tehequrit, ...teRinj];
+  // Names: a book that is on the shelf now needs none; one from the file is taken only for a book that has rows here and no name yet.
+  const perdorur = new Set([...(g.lidhjet ?? []), ...plan.idete.map((r) => r.liber_id), ...plan.planet.map((r) => r.liber_id)]);
+  const mbeten = titujtKetu.filter((t) => !libraId.has(t.id));
+  const teMarre = nga.titujt.filter((t) => !libraId.has(t.id) && harta(t.id) === t.id && perdorur.has(t.id) && !mbeten.some((x) => x.id === t.id));
+  if (teMarre.length || mbeten.length !== titujtKetu.length) plan.titujtEHequr = [...mbeten, ...teMarre];
   return plan;
 }
 
@@ -900,4 +945,138 @@ export function gjurmetNgaKolonat(seancat: readonly unknown[], idete: readonly {
   const ngaPlani = shto(vazot.flatMap((v) => liberiIVazos(v) ?? [])).map((l) => l.mbaruar);
   return { seancat: rendit(seancat), idete: ide.sort((a, b) => krahaso(a.kur, b.kur)), veprimet: rendit(veprimet),
     mbaruar: rendit(libratEMbaruar.map((l) => l.mbaruar)), ...(ngaPlani.length ? { ngaPlani } : {}) };
+}
+
+// ---- 1.10.0: the names of removed books (rules 126 and 127)
+
+const GJURMA_E_VLEFSHME = /^[0-9a-f]{64}$/;
+
+/** The kept names, from a backup or from the stored text. A damaged entry is passed over and counted; each book counts once. */
+export function pastroTitujtEHequr(x: unknown): { titujt: TitulliIHequr[]; demtuar: number } {
+  const titujt: TitulliIHequr[] = [], idet = new Set<string>();
+  let demtuar = 0;
+  for (const t of Array.isArray(x) ? x : []) {
+    const o = eshteObjekt(t) ? t : {};
+    const titulli = pastroTitullinEVazos(o.titulli), autori = tekstOpsional(o.autori), burimi = tekstOpsional(o.burimi), gjurma = tekstOpsional(o.gjurma);
+    if (!idEVlefshme(o.id) || titulli === '' || autori === DAMAGED || burimi === DAMAGED || gjurma === DAMAGED
+      || (gjurma !== null && !GJURMA_E_VLEFSHME.test(gjurma)) || (o.lloji !== 'pdf' && o.lloji !== 'epub' && o.lloji !== 'leter')) { demtuar++; continue; }
+    if (idet.has(o.id)) continue;
+    idet.add(o.id);
+    titujt.push({ id: o.id, titulli, autori: tekstOseNull(autori), lloji: o.lloji, ...(burimi ? { burimi } : {}), ...(gjurma ? { gjurma } : {}) });
+  }
+  return { titujt, demtuar };
+}
+export function lexoTitujtEHequr(tekst: string | null | undefined): TitulliIHequr[] {
+  if (typeof tekst !== 'string') return [];
+  try { return pastroTitujtEHequr(JSON.parse(tekst)).titujt; } catch { return []; }
+}
+
+export function titulliIHequrNga(r: RreshtiLiber, gjurma?: string): TitulliIHequr {
+  return { id: r.id, titulli: r.titulli, autori: r.autori ?? null, lloji: llojiNgaRreshti(r.lloji), ...(r.burimi ? { burimi: r.burimi } : {}), ...(gjurma ? { gjurma } : {}) };
+}
+
+/** Only the names that are still needed: the book has a sentence or an action here and is not on the shelf. */
+export function titujtNePerdorim(titujt: readonly TitulliIHequr[], perdorur: ReadonlySet<string>, neRaft: ReadonlySet<string>): TitulliIHequr[] {
+  return titujt.filter((t) => perdorur.has(t.id) && !neRaft.has(t.id));
+}
+
+/** The book a row points to, as the screens say it: from the shelf, else from the kept name (`hequr`), else nameless as before 1.10.0. */
+export function emriILidhjes(liberId: string, neRaft: { titulli: string | null | undefined; autori?: string | null }, titujt: ReadonlyMap<string, TitulliIHequr>): { titulliLibrit: string | null; autoriLibrit: string | null; hequr?: true } {
+  if (typeof neRaft.titulli === 'string') return { titulliLibrit: neRaft.titulli, autoriLibrit: neRaft.autori ?? null };
+  const t = titujt.get(liberId);
+  return t ? { titulliLibrit: t.titulli, autoriLibrit: t.autori, hequr: true } : { titulliLibrit: null, autoriLibrit: null };
+}
+export function sipasIdse(titujt: readonly TitulliIHequr[]): Map<string, TitulliIHequr> { return new Map(titujt.map((t) => [t.id, t])); }
+
+/** The removed book that this new copy is (rule 127): a download by its key, a picked file by its very bytes. Never one whose id or free book
+ *  is on the shelf already. */
+export function gjejTeHequrin(titujt: readonly TitulliIHequr[], i: { burimi?: string; gjurma?: string; lloji: 'pdf' | 'epub' }, libra: readonly RreshtiLiber[]): TitulliIHequr | null {
+  return titujt.find((t) => !libra.some((l) => l.id === t.id || (!!t.burimi && l.burimi === t.burimi))
+    && (i.burimi ? t.burimi === i.burimi : !!i.gjurma && t.gjurma === i.gjurma && t.lloji === i.lloji)) ?? null;
+}
+
+/** The new book as the old one: its id and the name it had. It starts from the beginning, unfinished; the file keeps its own name on disk. */
+export function ringjall(liber: Liber, t: TitulliIHequr): Liber {
+  return { ...liber, id: t.id, titulli: t.titulli, autori: t.autori, burimi: t.burimi ?? liber.burimi ?? null };
+}
+
+// ---- 1.10.0: a full phone or browser (rule 142)
+
+export const GABIM_PA_VEND_UEB = "S'ka vend në shfletues. Hiq një libër dhe provo përsëri.";
+/** What a write of the database needs at the least: below this, a failed write is the lack of room. */
+export const VENDI_PER_NJE_SHKRIM = 1024 * 1024;
+const MB = 1024 * 1024;
+
+/** "S'ka vend në telefon. Liro rreth N MB ...": N is what is missing, rounded up to tens, at least 30. */
+export function mesazhiPaVend(nevojitet: number, lire: number | null): string {
+  const mungon = lire === null ? 0 : Math.max(0, nevojitet - lire);
+  return `S'ka vend në telefon. Liro rreth ${Math.max(30, Math.ceil(mungon / MB / 10) * 10)} MB dhe provo përsëri.`;
+}
+const PA_VEND = /ENOSPC|SQLITE_FULL|no space left|disk is full|out of space|not enough (free )?(disk )?space|NSFileWriteOutOfSpace/i;
+/** Did this fail for lack of room? By what the error says, or because less is free than was needed. */
+export function eshtePaVend(e: unknown, nevojitet: number, lire: number | null): boolean {
+  if (lire !== null && lire < nevojitet) return true;
+  return PA_VEND.test(e instanceof GabimDepoje ? e.detaji ?? '' : e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+}
+export function eshteKuotaEPlote(e: unknown): boolean {
+  return /quota/i.test(e instanceof GabimDepoje ? e.detaji ?? '' : e instanceof Error || (typeof e === 'object' && e !== null) ? `${(e as Error).name}: ${(e as Error).message}` : String(e));
+}
+
+// ---- 1.10.0: the errors the app caught (rule 139)
+
+const prejTekstit = (x: unknown): string => (typeof x === 'string' ? x : '');
+
+/** The stored list; anything damaged is left out. Never throws. */
+export function pareGabimet(tekst: string | null | undefined): GabimIShenuar[] {
+  let v: unknown;
+  try { v = JSON.parse(tekst ?? ''); } catch { return []; }
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x): GabimIShenuar[] => {
+    if (!eshteObjekt(x) || kohaValide(x.kur) === null || typeof x.mesazhi !== 'string') return [];
+    return [{
+      kur: x.kur as Kur, vendi: prejTekstit(x.vendi), mesazhi: x.mesazhi, versioni: prejTekstit(x.versioni),
+      rruga: Array.isArray(x.rruga) ? x.rruga.filter((r): r is string => typeof r === 'string') : [],
+      sa: Number.isInteger(x.sa) && (x.sa as number) > 0 ? (x.sa as number) : 1,
+    }];
+  }).slice(0, GABIME_MAKS);
+}
+
+/** Newest first. The same place and message in a row is one row, counted. Only what `pastroMesazhin` and `rrugaEGabimit` leave is kept. */
+export function shtoGabimin(lista: readonly GabimIShenuar[], vendi: string, e: unknown, kur: Kur, versioni: string): GabimIShenuar[] {
+  const g: GabimIShenuar = { kur, vendi: pastroMesazhin(String(vendi)).slice(0, 40), mesazhi: pastroMesazhin(e), rruga: rrugaEGabimit(e), versioni, sa: 1 };
+  const [i, ...tjeret] = lista;
+  if (i && i.vendi === g.vendi && i.mesazhi === g.mesazhi) return [{ ...g, sa: i.sa + 1 }, ...tjeret];
+  return [g, ...lista].slice(0, GABIME_MAKS);
+}
+
+/** One write at the most in this time: a drawing that fails in a loop must not write the file dozens of times a second. */
+export const GABIMET_PUSHIMI_MS = 1000;
+
+/** The list itself, over one stored text. The first error is written at once (the app may die), the rest of a burst once, at the end of the
+ *  pause. Never throws, whatever `lexo` and `shkruaj` do. */
+export function regjistriMbi(lexo: () => string | null, shkruaj: (tekst: string) => void, versioni: string): RegjistriIGabimeve {
+  let lista: GabimIShenuar[] | null = null;
+  let shkruarMe = -Infinity;
+  let pritja: ReturnType<typeof setTimeout> | null = null;
+  const merr = (): GabimIShenuar[] => {
+    if (lista === null) { try { lista = pareGabimet(lexo()); } catch { lista = []; } }
+    return lista;
+  };
+  const tani_ = (): void => {
+    if (pritja !== null) { clearTimeout(pritja); pritja = null; }
+    shkruarMe = Date.now();
+    try { shkruaj(JSON.stringify(lista ?? [])); } catch (e) { console.warn('gabimet nuk u ruajtën:', e); }
+  };
+  return {
+    shto(vendi, e) {
+      try {
+        lista = shtoGabimin(merr(), vendi, e, tani(), versioni);
+        if (pritja !== null) return;
+        const mbetet = shkruarMe + GABIMET_PUSHIMI_MS - Date.now();
+        if (mbetet <= 0) tani_(); else pritja = setTimeout(tani_, Math.min(mbetet, GABIMET_PUSHIMI_MS));
+      } catch { /* the error being written down matters more than this one */ }
+    },
+    async lista() { return merr().map((g) => ({ ...g, rruga: [...g.rruga] })); },
+    async pastro() { lista = []; tani_(); },
+  };
 }

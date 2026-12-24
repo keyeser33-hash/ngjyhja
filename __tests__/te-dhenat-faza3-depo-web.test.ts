@@ -88,13 +88,13 @@ describe('depo web faza 3: reviews', () => {
     expect(g.mesazhi).toBe('Ideja nuk u gjet.');
   });
 
-  test('removing the book keeps the idea and its review, title is null', async () => {
+  test('removing the book keeps the idea and its review, with the name it had (rule 126)', async () => {
     const i = await ideRe();
     await depo.ruajRikujtimin({ ideId: i.id, hapi: 1, radhaTjeter: pas(i, 1) });
     await depo.fshiLiber(liber.id);
     const r = await depo.rikujtimet(pas(i, 2));
     expect(r.sot).toHaveLength(1);
-    expect(r.sot[0].titulliLibrit).toBeNull();
+    expect(r.sot[0]).toMatchObject({ titulliLibrit: liber.titulli, hequr: true });
   });
 });
 

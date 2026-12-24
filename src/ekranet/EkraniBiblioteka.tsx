@@ -12,6 +12,8 @@ import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, PikaE
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { Bosh } from './Bosh';
+import { ESHTE_KY, ZGJIDH_TJETRIN, emriNdryshe, pyetjaEEmrit } from './logjikaEEmritTeSkedarit';
+import { NDALO, PO_NDALET, butoniITeGjitheve, fjaliaEPerfundimit, hapiIShkarkimit, shkarkoNjeNgaNje } from './logjikaEShkarkimit';
 import { FletaEEmrit } from './FletaEEmrit';
 import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
@@ -25,6 +27,10 @@ import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRre
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; libra: LiberNeRaft[] };
 type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' | 'fusha' | 'emri' };
+/** The chosen file calls itself something else: asked once, calmly (rule 137). */
+type Dyshimi = { liberId: Id; emri: string };
+/** Where the download of all the free books stands. */
+type Radha = { id: Id; i: number; n: number; titulli: string; ndalet: boolean };
 /** A book on the shelf, with the place that colours its ink. */
 type NeRaft = { l: LiberNeRaft; vendi: VendiILibrit };
 
@@ -34,6 +40,7 @@ const NGULJA = 4;
 const ANESORE = HAPESIRA.l;
 const HENDEKU = HAPESIRA.s;
 const SHISHJA_NE_DORE = 78;
+const ZGJIDH_NJE_TJETER = 'Zgjidh një skedar tjetër';
 
 function tekstiGabimit(e: unknown, rezerva: string): string {
   if (e instanceof GabimDepoje) { console.warn(e.mesazhi, e.detaji); return e.mesazhi; }
@@ -41,7 +48,7 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void; /** A new number: the shelf is read again, without a sign. */ zgjimi?: number }): JSX.Element {
+export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void; /** A new number: the shelf is read again, without a sign. */ zgjimi?: number; /** Opened by "Shto librin tim": the phone's file list opens by itself, once (rule 141). */ shto?: boolean }): JSX.Element {
   const { depo, rafti, onHap, onMbrapa, onRaftiFalas, onPlani, zgjimi } = p;
   const { width: gjeresiaEEkranit, fontScale } = useWindowDimensions();
   const width = Math.min(gjeresiaEEkranit, PERMBAJTJA_MAKS);
@@ -51,7 +58,11 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   const [dukeHequr, setDukeHequr] = useState(false);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   /** What went well and would not be seen otherwise: the new bottle stands at the end of the shelf, below what is on the screen. */
-  const [lajmi, setLajmi] = useState<string | null>(null);
+  const [lajmi, setLajmi] = useState<{ tekst: string; liber?: { id: Id; titulli: string } } | null>(null);
+  const [dyshimi, setDyshimi] = useState<Dyshimi | null>(null);
+  const [radha, setRadha] = useState<Radha | null>(null);
+  const [perfundimi, setPerfundimi] = useState<string | null>(null);
+  const radhaAbort = useRef<AbortController | null>(null);
   const [veprimi, setVeprimi] = useState<Veprimi | null>(null);
   /** Pots, to show "Fusha: ..." in the book sheet; a failed read only means every book says "Vendose në një fushë". */
   const [vazot, setVazot] = useState<VazoNeFushe[]>([]);
@@ -73,7 +84,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
 
   useEffect(() => {
     gjalle.current = true;
-    return () => { gjalle.current = false; shkarkimiAbort.current?.abort(); };
+    return () => { gjalle.current = false; shkarkimiAbort.current?.abort(); radhaAbort.current?.abort(); };
   }, []);
 
   const ngarko = useCallback(async (dukshem: boolean) => {
@@ -123,7 +134,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       try {
         const skedari = await pergatitSkedarin(rezultati.assets[0]);
         const liber = await depo.shtoLiber(skedari);
-        if (gjalle.current) { const u = njoftimIShkarkimit(liber.titulli, null); setLajmi(u); thuaj(u); await ngarko(false); }
+        if (gjalle.current) { const u = njoftimIShkarkimit(liber.titulli, null); setLajmi({ tekst: u, liber: { id: liber.id, titulli: liber.titulli } }); thuaj(u); await ngarko(false); }
       } catch (e) {
         if (gjalle.current) setMesazhi(tekstiGabimit(e, MESAZHET.gabimShtimi));
       } finally {
@@ -170,7 +181,18 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     }
   }, [depo, ngarko]);
 
-  const zgjidhSkedarin = useCallback(async (l: LiberNeRaft) => {
+  // "Shto librin tim" (rule 141): once for this mount, also when the list is closed without a file.
+  const uHap = useRef(false);
+  useEffect(() => {
+    if (!p.shto || uHap.current || gjendja.lloji !== 'gati') return;
+    uHap.current = true;
+    // A browser opens its file list only shortly after a touch; asked later it says nothing at all, and "Shto" would stay busy.
+    if (Platform.OS === 'web' && (globalThis.navigator as { userActivation?: { isActive: boolean } } | undefined)?.userActivation?.isActive === false) return;
+    void shto();
+  }, [p.shto, gjendja.lloji, shto]);
+
+  /** `zevendeso`: the book has a file already and it was the wrong one. */
+  const zgjidhSkedarin = useCallback(async (l: LiberNeRaft, zevendeso = false) => {
     if (skedariRef.current) return;
     skedariRef.current = true;
     setGabimiSkedarit(null);
@@ -186,10 +208,15 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       if (gjalle.current) setSkedariZene('zgjidh');
       try {
         const skedari = await pergatitSkedarin(rezultati.assets[0]);
-        await depo.vendosSkedarin(l.liber.id, skedari);
+        if (zevendeso) await depo.zevendesoSkedarin(l.liber.id, skedari);
+        else await depo.vendosSkedarin(l.liber.id, skedari);
+        const neSkedar = await Promise.resolve().then(() => depo.titulliNeSkedar(l.liber.id)).catch((e: unknown) => { console.warn('titulliNeSkedar dështoi', e); return null; });
         if (!gjalle.current) return;
+        const emri = emriNdryshe(l.liber, neSkedar, skedari.emri);
         setVeprimi(null);
+        setDyshimi(emri === null ? null : { liberId: l.liber.id, emri });
         thuaj(njoftimIZgjedhjesSeSkedarit(l.liber.titulli));
+        setSkedariZene(null); // the question above must not look busy while the shelf is read
         await ngarko(false);
       } catch (e) {
         if (!gjalle.current) return;
@@ -228,17 +255,53 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     }
   }, [rafti, ngarko]);
 
+  const shkarkoTeGjitha = useCallback(async (libra: readonly LiberNeRaft[]) => {
+    if (skedariRef.current) return;
+    skedariRef.current = true;
+    const ac = new AbortController();
+    radhaAbort.current = ac;
+    setPerfundimi(null); setMesazhi(null); setLajmi(null);
+    const per = libra.filter((x) => mundetTeShkarkohetPerseri(x.liber)).map((x) => x.liber);
+    try {
+      const r = await shkarkoNjeNgaNje(per, {
+        hapi: (i, l) => {
+          if (!gjalle.current) return;
+          setRadha({ id: l.id, i, n: per.length, titulli: l.titulli, ndalet: false });
+          thuaj(`Po shkarkohet ${hapiIShkarkimit(i, per.length)}: «${l.titulli}».`);
+        },
+        ende: async (l) => (await depo.listoLibrat()).some((x) => x.liber.id === l.id && mundetTeShkarkohetPerseri(x.liber)),
+        shkarko: (l) => rafti.shkarkoPerseri(l, ac.signal),
+        pas: async () => { if (gjalle.current) await ngarko(false); },
+      }, ac.signal);
+      if (!gjalle.current) return;
+      const u = fjaliaEPerfundimit(r);
+      setPerfundimi(u);
+      thuaj(u);
+      await ngarko(false);
+    } finally {
+      if (radhaAbort.current === ac) radhaAbort.current = null;
+      skedariRef.current = false;
+      if (gjalle.current) setRadha(null);
+    }
+  }, [depo, rafti, ngarko]);
+
+  const ndalo = useCallback(() => {
+    radhaAbort.current?.abort();
+    setRadha((x) => (x === null ? null : { ...x, ndalet: true }));
+  }, []);
+
   /** Closing the sheet during a download stops the download; while the file is being copied it waits. */
   const mbyllFleten = useCallback(() => {
     if (hiqjaRef.current) return;
     if (shkarkimiAbort.current) shkarkimiAbort.current.abort();
-    else if (skedariRef.current) return;
+    else if (skedariRef.current && !radhaAbort.current) return; // the download of all books goes on behind any sheet
     setGabimiSkedarit(null);
     setVeprimi(null);
+    setDyshimi(null);
   }, []);
 
   // Android back closes the open sheet or confirmation instead of leaving the Library.
-  const fletaHapur = veprimi !== null;
+  const fletaHapur = veprimi !== null || dyshimi !== null;
   useEffect(() => {
     if (!fletaHapur || Platform.OS === 'web') return undefined;
     const ab = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -252,6 +315,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   const gjeresiaCelules = gjeresiaECelules(width, kolonat, ANESORE, HENDEKU);
   const libra = gjendja.lloji === 'gati' ? gjendja.libra : null;
   const neDore = useMemo(() => libriNeDore(libra ?? []), [libra]);
+  const paSkedarFalas = useMemo(() => (libra ?? []).filter((x) => mundetTeShkarkohetPerseri(x.liber)).length, [libra]);
   const vendiI = useCallback((l: LiberNeRaft): VendiILibrit => (vendet === null ? undefined : vendet.get(l.liber.id) ?? null), [vendet]);
   const rreshtat = useMemo(() => {
     const neRaft = (libra ?? []).filter((_, i) => i !== neDore).map((l): NeRaft => ({ l, vendi: vendiI(l) }));
@@ -272,6 +336,19 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   );
   const kreu = libra !== null && (
     <View style={s.kreu}>
+      {radha !== null ? (
+        <View style={s.radha}>
+          <View style={s.radhaTekst}>
+            <Text style={faqja.teksti}>{hapiIShkarkimit(radha.i, radha.n)}</Text>
+            <Text style={faqja.vogel}>{radha.titulli}</Text>
+          </View>
+          <ActivityIndicator color={NGJYRA.vije} />
+          <Butoni tekst={radha.ndalet ? PO_NDALET : NDALO} etiketa="Ndalo shkarkimin" onPress={ndalo} caktivizuar={radha.ndalet} />
+        </View>
+      ) : paSkedarFalas > 0 ? (
+        <Grupi><Rresht ikona="shkarko" titulli={butoniITeGjitheve(paSkedarFalas)} onPress={() => void shkarkoTeGjitha(libra)} caktivizuar={skedariZene !== null} /></Grupi>
+      ) : null}
+      {perfundimi !== null && radha === null && <Njoftimi tekst={perfundimi} lloji="qete" />}
       {neDore !== null && <NeDore x={{ l: libra[neDore], vendi: vendiI(libra[neDore]) }} gjeresia={width} levizjaEReduktuar={levizjaEReduktuar} onHap={onHap} onVeprime={hapVeprimet} />}
       {rreshtat.length > 0 && <Seksion titulli="Rafti" djathtas={sasiaELibrave(libra.length - (neDore === null ? 0 : 1))} />}
     </View>
@@ -286,7 +363,12 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       >
         <Koka titulli="Biblioteka" onMbrapa={onMbrapa} djathtas={<ButonIkone ikona="plus" etiketa="Shto një libër" ndihme="PDF ose EPUB nga telefoni, skedari mbetet në telefon" onPress={() => void shto()} caktivizuar={shtimi || gjendja.lloji !== 'gati'} />} />
         {mesazhi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={mesazhi} /></View>}
-        {lajmi !== null && mesazhi === null && !shtimi && <View style={faqja.nenKoke}><Njoftimi tekst={lajmi} lloji="qete" /></View>}
+        {lajmi !== null && mesazhi === null && !shtimi && (
+          <View style={[faqja.nenKoke, s.lajmi]}>
+            <View style={s.lajmiTekst}><Njoftimi tekst={lajmi.tekst} lloji="qete" /></View>
+            {lajmi.liber !== undefined && <Butoni tekst="Lexo" etiketa={`Lexo «${lajmi.liber.titulli}»`} onPress={() => { if (lajmi.liber) onHap(lajmi.liber.id); }} />}
+          </View>
+        )}
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet rafti…" forma="rafti" sa={kolonat * 2} /></View>}
         {gjendja.lloji === 'gabim' && (
           <View style={s.plot}>
@@ -329,6 +411,9 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           etiketaPerLexues={etiketaEVeprimitTeFusha(vazoELibrit(vazot, iHapur.liber.id), true)}
           kaVend={vazoELibrit(vazot, iHapur.liber.id) !== undefined}
           paSkedar={eshtePaSkedar(iHapur.liber)}
+          vetjak={!iHapur.liber.burimi && iHapur.liber.lloji !== 'leter'}
+          radha={radha === null ? null : radha.id === iHapur.liber.id ? 'ky' : 'tjeter'}
+          onZevendeso={() => void zgjidhSkedarin(iHapur, true)}
           mundShkarkim={mundetTeShkarkohetPerseri(iHapur.liber)}
           skedariZene={skedariZene}
           gabimiSkedarit={gabimiSkedarit}
@@ -342,6 +427,20 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           onHiq={() => void hiq(iHapur)}
         />
       )}
+      {dyshimi !== null && (() => {
+        const l = libra?.find((x) => x.liber.id === dyshimi.liberId);
+        if (l === undefined) return null;
+        return (
+          <Fleta onMbyll={mbyllFleten} titulli={l.liber.titulli} rreshtaMaks={3}>
+            <Pyetja tekst={pyetjaEEmrit(dyshimi.emri)} />
+            {gabimiSkedarit !== null && <Njoftimi tekst={gabimiSkedarit} />}
+            <Cifti>
+              <Butoni tekst={skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : ZGJIDH_TJETRIN} etiketa={ZGJIDH_TJETRIN} onPress={() => void zgjidhSkedarin(l, true)} zene={skedariZene === 'zgjidh'} />
+              <Butoni tekst={ESHTE_KY} lloji="kryesor" onPress={mbyllFleten} caktivizuar={skedariZene !== null} />
+            </Cifti>
+          </Fleta>
+        );
+      })()}
       {veprimi !== null && iHapur !== null && veprimi.hapi === 'emri' && (
         <FletaEEmrit depo={depo} liber={iHapur.liber} onMbyll={() => setVeprimi(null)} onRuajtur={(l) => { thuaj(njoftimIEmrit(l.titulli)); if (gjalle.current) { setVeprimi(null); setLajmi(null); void ngarko(false); } }} />
       )}
@@ -423,9 +522,10 @@ function Rafti(p: { librat: NeRaft[]; gjeresia: number; /** Large text needs mor
   );
 }
 
-function FletaELibrit(p: { veprimi: Veprimi; vendi: VendiILibrit; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onEmri: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
+function FletaELibrit(p: { /** An own book: its file may be changed. */ vetjak: boolean; /** The download of all books runs, and this book is the one in hand or another. */ radha: 'ky' | 'tjeter' | null; onZevendeso: () => void; veprimi: Veprimi; vendi: VendiILibrit; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onEmri: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
   const titulli = p.veprimi.liber.liber.titulli;
   const ndalur = p.skedariZene !== null;
+  const skedaretZene = p.radha !== null; // one file at a time
   const boja = fjaliaEBojes(p.vendi);
   if (p.veprimi.hapi === 'konfirmo') {
     return (
@@ -445,11 +545,12 @@ function FletaELibrit(p: { veprimi: Veprimi; vendi: VendiILibrit; zene: boolean;
       {p.paSkedar && <Shpjegim>Ky libër nuk ka skedar në këtë telefon.</Shpjegim>}
       {p.gabimiSkedarit !== null && <Njoftimi tekst={p.gabimiSkedarit} />}
       <View>
-        {p.paSkedar && <Rresht ikona="skedari" titulli={p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : 'Zgjidh skedarin'} etiketa="Zgjidh skedarin" onPress={p.onZgjidhSkedarin} caktivizuar={p.skedariZene === 'shkarko'} zene={p.skedariZene === 'zgjidh'} />}
-        {p.paSkedar && p.mundShkarkim && <Rresht ikona="shkarko" titulli={p.skedariZene === 'shkarko' ? 'Po shkarkohet…' : 'Shkarko përsëri'} etiketa="Shkarko përsëri" onPress={p.onShkarkoPerseri} caktivizuar={p.skedariZene === 'zgjidh'} zene={p.skedariZene === 'shkarko'} pas={p.skedariZene === 'shkarko' ? <ActivityIndicator color={NGJYRA.vije} /> : undefined} />}
+        {p.paSkedar && <Rresht ikona="skedari" titulli={p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : 'Zgjidh skedarin'} etiketa="Zgjidh skedarin" onPress={p.onZgjidhSkedarin} caktivizuar={skedaretZene || p.skedariZene === 'shkarko'} zene={p.skedariZene === 'zgjidh'} />}
+        {p.paSkedar && p.mundShkarkim && <Rresht ikona="shkarko" titulli={p.skedariZene === 'shkarko' ? 'Po shkarkohet…' : 'Shkarko përsëri'} etiketa="Shkarko përsëri" onPress={p.onShkarkoPerseri} caktivizuar={skedaretZene || p.skedariZene === 'zgjidh'} zene={p.skedariZene === 'shkarko'} pas={p.skedariZene === 'shkarko' ? <ActivityIndicator color={NGJYRA.vije} /> : undefined} />}
         <Rresht ikona="ndrysho" titulli="Ndrysho titullin" etiketa={`Ndrysho titullin ose autorin e librit «${titulli}»`} onPress={p.onEmri} caktivizuar={ndalur} />
         <Rresht ikona="plani" titulli={p.etiketaEFushes} etiketa={p.etiketaPerLexues} onPress={p.onFusha} caktivizuar={ndalur} />
-        <Rresht ikona="hiq" titulli="Hiqe nga rafti" etiketa={`Hiqe «${titulli}» nga rafti`} rrezik onPress={p.onKonfirmo} caktivizuar={ndalur} />
+        <Rresht ikona="hiq" titulli="Hiqe nga rafti" etiketa={`Hiqe «${titulli}» nga rafti`} rrezik onPress={p.onKonfirmo} caktivizuar={ndalur || p.radha === 'ky'} />
+        {!p.paSkedar && p.vetjak && <Rresht ikona="skedari" titulli={p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : ZGJIDH_NJE_TJETER} etiketa={ZGJIDH_NJE_TJETER} qete onPress={p.onZevendeso} caktivizuar={skedaretZene} zene={p.skedariZene === 'zgjidh'} />}
       </View>
       <Butoni tekst="Anulo" onPress={p.onMbyll} />
     </Fleta>
@@ -468,6 +569,10 @@ function RaftiBosh(p: { ngushte: boolean; onShto: () => void }): JSX.Element {
 }
 
 const s = StyleSheet.create({
+  radha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: HAPESIRA.m, paddingVertical: HAPESIRA.s },
+  radhaTekst: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 0, gap: 2 },
+  lajmi: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: HAPESIRA.m },
+  lajmiTekst: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 },
   plot: { flex: 1 },
   boja: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
   bojaTekst: { flexShrink: 1 },

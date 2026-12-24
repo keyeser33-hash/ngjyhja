@@ -1,6 +1,6 @@
 // Web (check build): the backup is downloaded as a file; the picked file is read as text.
 import * as DocumentPicker from 'expo-document-picker';
-import { GabimDepoje } from '../kontrata/depo';
+import { GabimDepoje, type SkedarPerNdarje } from '../kontrata/depo';
 import { MADHESIA_MAKS_KOPJES, emriISkedaritTeKopjes, type KopjaRezerve } from '../kontrata/kopja';
 import { MESAZHI_I_FSHEHTE_KOPJES } from './logjikaECilesimeve';
 
@@ -14,6 +14,11 @@ export async function ndajKopjen(k: KopjaRezerve): Promise<void> {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** A browser has no share list for a file of the app. */
+export async function ndajSkedarin(s: SkedarPerNdarje): Promise<void> {
+  throw new GabimDepoje('Skedari dërgohet vetëm nga telefoni.', s.emri);
 }
 
 export async function zgjidhKopjen(): Promise<unknown | null> {

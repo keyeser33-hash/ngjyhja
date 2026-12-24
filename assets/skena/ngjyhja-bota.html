@@ -520,7 +520,7 @@ const REG = {
   B:{name:'Barku', what:'disiplina', long:'disiplina',     loc:'në bark',  ink:'Qelibar', miss:'qelibari i disiplinës', css:'#F2A43A', t:[.95,.64,.23], side:'l', hz:784,    tau:.21,
      pts:[[0,.33,-.02]],                   j:[.05,.05,.028],    rad:.09,  an:[1.05,1,.85]},
   D:{name:'Duart', what:'zbatimi',   long:'ajo që zbaton', loc:'në duar',  ink:'Jeshile', miss:'jeshilja e zbatimit',  css:'#2FA37A', t:[.18,.64,.48], side:'l', hz:1174.7, tau:.24,
-     pts:[[-.34,.178,.3],[.34,.178,.3]],   j:[.012,.004,.024],  rad:.062, an:[.85,.5,1.1]}
+     pts:[[-.34,.178,.3],[.34,.178,.3]],   j:[.012,.004,.024],  rad:.078, an:[.85,.5,1.1]}
 };
 for (const k in REG) REG[k].a = REG[k].t.map(v => -Math.log(v));
 const BOOK = {
@@ -583,11 +583,12 @@ const IDEAS = [
 ];
 
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function spec(reg, seed) {
-  const R = REG[reg], r = rng(seed * 7919 + 13), b = R.pts[seed % R.pts.length];
+function spec(reg, seed, side) {
+  const R = REG[reg], r = rng(seed * 7919 + 13), b = R.pts[side || 0], st = seed < 1000 ? 1 : 1 + 1.5 * Math.exp((1000 - seed) / 5);   // your first ideas stand stronger in a clear body, and keep that strength: a later one never pales them
   return { x: b[0] + (r() * 2 - 1) * R.j[0], y: b[1] + (r() * 2 - 1) * R.j[1], z: b[2] + (r() * 2 - 1) * R.j[2],
-    rad: R.rad * (.86 + .28 * r()), an: R.an, col: R.a.map(v => v * R.tau), seed: r() * 100, u: 1 };
+    rad: R.rad * (.86 + .28 * r()), an: R.an, col: R.a.map(v => v * R.tau * st), seed: r() * 100, u: 1 };
 }
+const specs = (reg, seed) => REG[reg].pts.map((p, side) => spec(reg, seed, side));                     // what is done colours both hands
 
 /* ---------------------------------------------------------------- the way in: every drop enters at the crown and travels down inside the glass */
 const CROWN = [0, 1, 0], NECK = [0, .775, -.012], BASE = [0, .69, -.02], CHEST = [0, .6, -.03];
@@ -805,7 +806,7 @@ let quad = null, motesVAO = null, NM = 0, stainA, stainB, inkT, ghostT = null, s
 const sN = new Float32Array(16), sC = new Float32Array(16), sG = new Float32Array(4);
 const dataBuf = new Float32Array(MAXD * 3 * 4), cmA = new Float32Array(16), cmB = new Float32Array(16), cmC = new Float32Array(16);
 let settled = [], live = [], nBloom = 0;
-let ringT = -1, bookN = 0, bookE = 0, inkE = 0; const ringY = [-9, -9, -9];               // the three rings of a Kremtim on their way up, and the ring of gold every finished book leaves on the water
+let ringT = -1, bookN = 0, bookE = 0; const ringY = [-9, -9, -9];               // the three rings of a Kremtim on their way up, and the ring of gold every finished book leaves on the water
 let lift = 0, liftE = 0, vapNow = 0;                                        // steam carries the figure: how high it hangs, and how much of it is steam
 const LIFT = .22;
 let breath = 0, flow = 0, bph = 0, moteT = 0, bubT = 0, front = -.15, frontGlow = 0, L = [-.551, .681, .481];
@@ -1170,7 +1171,7 @@ uniform sampler3D uInk, uSdf, uNrm;
 uniform vec2 uRes, uRot;
 uniform vec3 uCam, uCx, uCy, uCz, uBoxMin, uBoxSize, uSMin, uSSize, uTop, uBot, uStone, uKey, uFlag, uL, uMistC;
 uniform float uFocal, uDark, uEnc, uBreath, uFront, uFrontGlow, uMist, uGlow, uFlowAmp, uHalo, uCa;
-uniform float uTemp, uLiq, uVap, uBub, uBow, uWet, uLift, uNod; uniform vec3 uRings; uniform vec2 uBooks; uniform float uInk1; uniform vec3 uVapC;            // water: its temperature (-1 ice, 0 liquid, 1 steam), how liquid it is, how much steam, how far bubbles have risen
+uniform float uTemp, uLiq, uVap, uBub, uBow, uWet, uLift, uNod; uniform vec3 uRings; uniform vec2 uBooks; uniform vec3 uVapC;            // water: its temperature (-1 ice, 0 liquid, 1 steam), how liquid it is, how much steam, how far bubbles have risen
 uniform vec4 uCmA[4]; uniform vec4 uCmB[4]; uniform vec4 uCmC[4];
 uniform vec4 uGv, uGs, uLd; uniform vec3 uLv, uSo; uniform vec2 uShk; uniform vec3 uGc0, uGd0, uGc1, uGd1, uStA; uniform vec4 uSea; uniform float uShift; uniform vec4 uTh[5]; uniform vec4 uThB[5]; uniform vec4 uThC[5]; uniform vec3 uInkOne[4]; uniform vec4 uBandT; uniform vec3 uBandA[4]; uniform vec4 uMarks[12]; uniform float uThOn, uThM;   // the thoughts: where and how large, their turn and presence, the inks in their order, the marked lines of the page
 #ifndef LITE
@@ -1932,7 +1933,7 @@ vec3 glass(vec3 ro, vec3 rd, float t){
 #if Q>1
         lit=.45+.55*exp(-dot(inkR(fl+lo*.04),vec3(.3333))*.05);                       // the cloud shades itself from the key light
 #endif
-        k*=uInk1*(1.+1.6*smoothstep(.2,.28,abs(fl.x))*smoothstep(.31,.24,fl.y))*(1.-smoothstep(.24,.38,len)); s*=k; m*=k;               // light crosses little of a hand, so the ink there is thicker; a ray that enters at the collarbone runs down the whole trunk, and the belly's ink is not for it to show
+        k*=(1.+1.6*smoothstep(.2,.28,abs(fl.x))*smoothstep(.31,.24,fl.y))*(1.-smoothstep(.24,.38,len)); s*=k; m*=k;               // light crosses little of a hand, so the ink there is thicker; a ray that enters at the collarbone runs down the whole trunk, and the belly's ink is not for it to show
         if(m>1e-6){ S+=exp(-A*.6)*exp(-s/m)*(1.-exp(-m*2.2))*lit; A+=s; }
       }
       if(ice>.01) S+=exp(-A*.6)*vec3(.8,.89,.97)*smoothstep(.014,.07,-d)*(.45+T3(uNoise,oq*3.1).g)*ice*st*1.7*(1.-.92*smoothstep(.01,.18,m))*exp(-dot(A,vec3(1.7)));   // ice is cloudy at its heart, clear at its skin
@@ -2664,7 +2665,7 @@ function render() {
   F('uMist', Math.min(1.3, md.mist + atmoMist + envMist)); F('uGlow', md.glow); F('uFlowAmp', md.fa); F('uHalo', md.halo); F('uCa', md.ca);
   const prog = sweep ? clamp((front + .15) / 1.35, 0, 1) : 0, wet = (matA === 'w' ? 1 - prog : 0) + (matB === 'w' ? prog : 0), vb = TH.dark ? [.5, .56, .62] : [.8, .85, .91], vk = TH.dark ? .75 : .9;
   vapNow = wet * clamp(md.temp, 0, 1); F('uLift', liftE);
-  F('uWet', wet); F('uTemp', md.temp); F('uLiq', wet * (1 - clamp(-md.temp, 0, 1))); F('uVap', wet * clamp(md.temp, 0, 1)); F('uBub', bubT); F('uBow', wet * md.bow); F('uNod', md.nod); F('uRings', ringY[0], ringY[1], ringY[2]); F('uBooks', bookE, TH.dark); F('uInk1', 1 + inkE);
+  F('uWet', wet); F('uTemp', md.temp); F('uLiq', wet * (1 - clamp(-md.temp, 0, 1))); F('uVap', wet * clamp(md.temp, 0, 1)); F('uBub', bubT); F('uBow', wet * md.bow); F('uNod', md.nod); F('uRings', ringY[0], ringY[1], ringY[2]); F('uBooks', bookE, TH.dark);
   F('uVapC', vb[0] * .78 + mixBr[0] * vk * .22, vb[1] * .78 + mixBr[1] * vk * .22, vb[2] * .78 + mixBr[2] * vk * .22);
   if (TH.dark) F('uMistC', .2, .22, .25); else F('uMistC', .93, .94, .95);
   gl.uniform4fv(cur.u.uMA || null, MAT[matA].vec); gl.uniform4fv(cur.u.uMB || null, based() && gem ? GEMVEC[gem] : MAT[matB].vec);
@@ -2701,22 +2702,22 @@ function render() {
 }
 
 /* ---------------------------------------------------------------- drops */
-const inkGoal = () => 1.5 * Math.exp(-Math.max(0, settled.length + live.length - 1) / 5);
 function rebuild(liveTail) {
   timers.splice(0).forEach(clearTimeout);
   live = []; settled = []; nBloom = 0;
   const all = dropped(), n = all.length - (liveTail || 0);
-  for (let i = 0; i < n; i++) settled.push(spec(all[i].reg, all[i].seed));
-  inkE = inkGoal();                                                             // what was already there does not grow before your eyes; only a new drop changes it slowly
+  for (let i = 0; i < n; i++) settled.push(...specs(all[i].reg, all[i].seed));
   if (ok) { inkPass(stainA, null, settled); comets(); dirty = true; }
 }
 function liveDrop(reg, seed, book, quiet) {
-  const s = spec(reg, seed), hz = REG[reg].hz * (book ? BOOK[book].iv : 1.25);
+  const all = specs(reg, seed), hz = REG[reg].hz * (book ? BOOK[book].iv : 1.25);
   if (!ok) return;
-  if (RM) { settle([s]); dirty = true; if (!quiet) tink(hz); return; }
-  const path = pathTo(reg, [s.x, s.y, s.z]), plen = pathLen(path);
-  live.push({ s, reg, hz, quiet, phase: 0, tt: 0, dur: clamp(plen / .5, .5, 2.2), path, plen, pulse: -1 });
-  if (live.length > 28) { const d = live.shift(); d.s.u = 1; settle([d.s]); }
+  if (RM) { settle(all); dirty = true; if (!quiet) tink(hz); return; }
+  all.forEach((s, i) => {                                                       // for the hands it parts at the chest and runs down both arms; it sounds once
+    const path = pathTo(reg, [s.x, s.y, s.z]), plen = pathLen(path);
+    live.push({ s, reg, hz, quiet: quiet || i > 0, phase: 0, tt: 0, dur: clamp(plen / .5, .5, 2.2), path, plen, pulse: -1 });
+    if (live.length > 28) { const d = live.shift(); d.s.u = 1; settle([d.s]); }
+  });
   if (!quiet) tick();
 }
 function ripple(p, c) {
@@ -3000,8 +3001,7 @@ function buildGhost() {
   const mo = count ? IDEAS[count - 1][0] : 0, gm = ghostMode === 'jan' ? Math.min(1, mo) : Math.max(Math.min(1, mo), mo - 3);
   if (gm === ghostFor) return;
   ghostFor = gm;
-  const list = []; IDEAS.forEach((d, i) => { if (d[0] <= gm) list.push(spec(d[2], i + 1)); });
-  ghostN = list.length;
+  ghostN = 0; const list = []; IDEAS.forEach((d, i) => { if (d[0] <= gm) { ghostN++; list.push(...specs(d[2], i + 1)); } });
   if (!ghostT) ghostT = tex3d(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, INKN);
   inkPass(ghostT, null, list);
   const gt = $('#gtag'); gt.textContent = ''; gt.append(document.createTextNode(ghostMode === 'jan' ? 'Ti në janar' : 'Ti para tre muajsh'), el('em', null, ` · ${ghostN} ide`));
@@ -3237,7 +3237,6 @@ function advance(dt) {
     const tg = gem ? gemLevel() : -.15, gap = Math.abs(tg - front);
     if (gap > 5e-4) { const st = dt * .3; front = gap <= st ? tg : front + Math.sign(tg - front) * st; fg = gap > .03 ? 1 : 0; dirty = true; }
   }
-  { const t = inkGoal(); if (Math.abs(t - inkE) > .002) { inkE = RM ? t : inkE + (t - inkE) * Math.min(1, dt * .6); dirty = true; } }   // the first ideas stand stronger in a clear body; as more come, each is only itself
   if (ringT >= 0) {                                                          // three rings climb one after another; when the last has left the crown, the book's ring lights on the water
     ringT += dt; for (let i = 0; i < 3; i++) { const u = (ringT - i * .62) / 1.7; ringY[i] = u > 0 && u < 1 ? -.1 + 1.3 * u : -9; }
     if (ringT > 3) ringT = -1; dirty = true;

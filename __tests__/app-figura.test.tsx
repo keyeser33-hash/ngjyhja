@@ -27,13 +27,13 @@ let mockVendet: any = {};
 jest.mock('../src/ekranet', () => {
   const bej = (emri: string) => (p: any) => { mockVendet[emri] = p; return null; };
   return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPlani: bej('plani'),
-    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null };
+    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null, ndajSkedarin: async () => undefined, ruajNjeKopje: async () => undefined };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
 jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}) }));
 jest.mock('../src/kujtesa', () => ({ krijoKujtesen: () => ({ gjendja: async () => 'ok' }), sinkronizoKujtesen: async () => 'ok' }));
 let mockDepo: any;
-jest.mock('../src/te-dhenat', () => ({ hapDepon: async () => mockDepo }));
+jest.mock('../src/te-dhenat', () => ({ hapDepon: async () => mockDepo, bazaPerRuajtje: async () => null, krijoRegjistrin: () => ({ shto: () => undefined, lista: async () => [], pastro: async () => undefined }) }));
 
 const ueb = Platform.OS === 'web' && typeof document !== 'undefined' ? describe : describe.skip; // react-dom draws it; the logic under the other presets has its own tests
 

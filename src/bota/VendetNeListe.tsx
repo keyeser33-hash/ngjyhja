@@ -7,7 +7,7 @@ import { Butoni, Grupi, PikaEBojes, Rresht } from '../kontrata/pamja';
 import type { EmriIIkones } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, SHKRONJA } from '../kontrata/tema';
 import { KOHA_E_MBERRITJES_MS, perqendro, thuaj } from '../kontrata/zeri';
-import type { QielliIFigures } from './logjikaEMendimeve';
+import type { AriIFigures, FjalaEArit, QielliIFigures } from './logjikaEMendimeve';
 
 /** The book first: it is what most openings of the app are for. */
 const RENDI: readonly { cka: Mendimi; ikona: EmriIIkones }[] = [
@@ -21,7 +21,8 @@ const RENDI: readonly { cka: Mendimi; ikona: EmriIIkones }[] = [
 const NUK_U_HAP = 'Figura nuk u hap.';
 
 /** The row that opened the place now in front. Kept outside the list: while a book is read there is no list. */
-let rreshtiQeHapi: HapjaNgaFigura | null = null;
+type EmriIRreshtit = HapjaNgaFigura | keyof AriIFigures;
+let rreshtiQeHapi: EmriIRreshtit | null = null;
 /** The living figure is home again: no row is waited for. */
 export function harroRreshtin(): void { rreshtiQeHapi = null; }
 
@@ -34,6 +35,8 @@ export function VendetNeListe(p: {
   /** A place stands over the list: only the figure stays in sight above it, where it is; the rows wait, unseen. */ vetemFigura: boolean;
   /** The figure did not open: this tries it again. */ onProvo?: (() => void) | null;
   siper: number; poshte: number;
+  /** The stone, the rings and the seams in words, when there is no figure to touch for them (rule 140). */
+  ari?: AriIFigures | null; onAri?: (ku: FjalaEArit['ku']) => void;
 }): ReactElement {
   const q = p.qielli;
   const fshehur = p.vetemFigura && s.fshehur;
@@ -45,8 +48,9 @@ export function VendetNeListe(p: {
     else if (!p.vetemFigura && !uTha.current) { uTha.current = true; thuaj(NUK_U_HAP); }
   }, [nukUHap, p.vetemFigura]);
   // Back from a place, the screen reader stands on the row that opened it, not at the top of the screen.
-  const rreshti = useRef<Partial<Record<HapjaNgaFigura, HostInstance | null>>>({});
+  const rreshti = useRef<Partial<Record<EmriIRreshtit, HostInstance | null>>>({});
   const hap = (cka: HapjaNgaFigura) => { rreshtiQeHapi = cka; p.onHap(cka); };
+  const hapArin = (cka: keyof AriIFigures, ku: FjalaEArit['ku']) => { rreshtiQeHapi = cka; p.onAri?.(ku); };
   useEffect(() => {
     const cka = rreshtiQeHapi;
     if (p.vetemFigura || cka === null) return undefined;
@@ -82,6 +86,14 @@ export function VendetNeListe(p: {
             return <Rresht key={cka} ref={(x) => { rreshti.current[cka] = x; }} ikona={ikona} titulli={e.emri} serif={cka === 'libri'} vlera={e.poshte || null} etiketa={cka === 'rruga' && p.dita !== null ? `${e.emri}. ${p.dita}` : undefined} shigjete onPress={() => hap(cka)} />;
           })}
         </Grupi>
+        {!!p.ari && (
+          <Grupi>
+            {(['guri', 'unaza', 'damari'] as const).map((cka) => {
+              const f = p.ari?.[cka];
+              return f ? <Rresht key={cka} ref={(x) => { rreshti.current[cka] = x; }} titulli={f.titulli} nentitulli={f.teksti} etiketa={`${f.titulli}. ${f.teksti}`} shigjete onPress={() => hapArin(cka, f.ku)} /> : null;
+            })}
+          </Grupi>
+        )}
       </View>
     </ScrollView>
   );

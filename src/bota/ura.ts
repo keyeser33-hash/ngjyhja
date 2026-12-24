@@ -54,6 +54,13 @@ export const LENDET = 'qwkdrftslmhubnaoje';
 /** The scene's own names for the figure's lasting states. */
 export type BazaESkenes = 'today' | 'reading' | 'away';
 
+/** The gold as the page takes it: the line under the feet for each, and the words that lead on. Bridge and screen only, not the scene's contract. */
+export interface RreshtiIPrekur { teksti: string; veprimi: string; }
+export type MesazhiIArit = { t: 'ari'; guri: RreshtiIPrekur; unaza: RreshtiIPrekur; damari: RreshtiIPrekur | null };
+export type MesazhPerBoten = MesazhPerSkenen | MesazhiIArit;
+/** A touch on the line of the stone, the rings or a seam. */
+export type MesazhNgaBota = MesazhNgaSkena | { t: 'hapAri'; ku: 'sot' | 'historia' };
+
 /** What the bridge in the page understands. Already mapped to the scene's own representation. */
 export type Urdhri =
   /** `p`: the figure's drops, oldest first, one letter each (KODI_VENDIT). */
@@ -74,6 +81,7 @@ export type Urdhri =
   | { k: 'qielli'; fjalia: FjaliaNeQiell | null }
   | { k: 'trupi'; vendet: Record<Vendi, VendiITrupit> }
   | { k: 'perpara'; aktiv: boolean; siper: number; poshte: number; shkalla: number }
+  | { k: 'ari'; guri: RreshtiIPrekur; unaza: RreshtiIPrekur; damari: RreshtiIPrekur | null }
   | { k: 'pusho' };
 
 /** Drops as the page takes them: one letter each, at most as many as the scene keeps. Anything that is not a place is left out. */
@@ -139,6 +147,15 @@ function urdhriITrupit(vendet: Record<Vendi, VendiITrupit>): Urdhri | null {
   return { k: 'trupi', vendet: o };
 }
 
+function urdhriIArit(m: MesazhiIArit): Urdhri | null {
+  const rreshti = (r: RreshtiIPrekur | null | undefined): RreshtiIPrekur | null => {
+    const teksti = tekstPerFaqen(r?.teksti);
+    return teksti ? { teksti, veprimi: tekstPerFaqen(r?.veprimi) } : null;
+  };
+  const guri = rreshti(m.guri), unaza = rreshti(m.unaza);
+  return guri && unaza ? { k: 'ari', guri, unaza, damari: rreshti(m.damari) } : null;
+}
+
 const gjendjaESkenes = (b: unknown): BazaESkenes | null => (b === 'qetesi' ? 'today' : b === 'perqendrim' ? 'reading' : b === 'pritje' ? 'away' : null);
 const numriDeri = (n: unknown, maks: number): number | null => (typeof n === 'number' && Number.isFinite(n) ? Math.min(maks, Math.max(0, Math.floor(n))) : null);
 
@@ -150,8 +167,9 @@ function urdhriINgjarjes(m: Extract<MesazhPerSkenen, { t: 'ngjarja' }>): Urdhri 
 }
 
 /** Typed app message -> bridge order, or null when the message is not valid. */
-export function urdhriPerSkenen(m: MesazhPerSkenen): Urdhri | null {
+export function urdhriPerSkenen(m: MesazhPerBoten): Urdhri | null {
   switch (m.t) {
+    case 'ari': return urdhriIArit(m);
     case 'boja': return Array.isArray(m.pikat) ? { k: 'boja', p: pikatNeKode(m.pikat) } : null;
     case 'ora': return typeof m.ore === 'number' && !Number.isFinite(m.ore) ? null : { k: 'tema', v: oraNeTeme(m.ore) };
     case 'lenda':
@@ -190,7 +208,7 @@ export function zarfPerUeb(u: Urdhri): { ngjyhjaUra: Urdhri } {
 }
 
 /** `rinis-pret`: a restart is on its way (the page asks for it a moment later, `rinis`): the host covers the scene at once, so the old one is not seen for a blink. */
-export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'mesazh'; m: MesazhNgaSkena };
+export type NgaUra = { lloji: 'rinis' } | { lloji: 'rinis-pret' } | { lloji: 'mesazh'; m: MesazhNgaBota };
 
 /** Read what the page posted: either the bridge's own restart request or a typed scene message. */
 export function lexoNgaUra(raw: unknown): NgaUra | null {
@@ -200,6 +218,8 @@ export function lexoNgaUra(raw: unknown): NgaUra | null {
   }
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis') return { lloji: 'rinis' };
   if (p && typeof p === 'object' && (p as { t?: unknown }).t === 'rinis-pret') return { lloji: 'rinis-pret' };
+  const a = p as { t?: unknown; ku?: unknown } | null;
+  if (a && typeof a === 'object' && a.t === 'hapAri') return a.ku === 'sot' || a.ku === 'historia' ? { lloji: 'mesazh', m: { t: 'hapAri', ku: a.ku } } : null;
   const m = lexoNgaSkena(p);
   return m ? { lloji: 'mesazh', m } : null;
 }

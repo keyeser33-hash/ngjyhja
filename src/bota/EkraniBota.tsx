@@ -4,16 +4,20 @@ import { Animated, BackHandler, Image, Platform, StyleSheet, Text, View, useWind
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dridh } from '../kontrata/dridhja';
 import type { NgjarjaEFigures, PamjaEFigures } from '../kontrata/figura';
-import type { HapjaNgaFigura, MesazhNgaSkena, MesazhPerSkenen, Varianti } from '../kontrata/mesazhet';
+import { MENDIMET } from '../kontrata/mesazhet';
+import type { EmriIMendimit, HapjaNgaFigura, Mendimi, Varianti } from '../kontrata/mesazhet';
+import { EMRAT_E_ANEVE } from '../kontrata/navigimi';
 import { ditaVendore } from '../kontrata/ndihmese';
+import { Mburoja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
+import type { MesazhNgaBota, MesazhPerBoten } from './ura';
 import { PRITJA_E_NGJARJES_MS, celesiIBojes, celesiIFigures, mesazhiIBojes, mesazhiIFigures, mesazhiINgjarjes } from './logjika';
 import type { FiguraESkenes } from './logjika';
-import { KOHA_E_RRESHTIT_MS, MESIMI, dritaEDites, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures, rreshtiMeZe } from './logjikaEMendimeve';
+import { KOHA_E_RRESHTIT_MS, MESIMI, ariIFigures, dritaEDites, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures, rreshtiMeZe, vendiIArit } from './logjikaEMendimeve';
 import type { RreshtiICastit, TeDhenatEFigures, TrupiIFigures, VeprimiIFigures } from './logjikaEMendimeve';
 import { VendetNeListe, harroRreshtin } from './VendetNeListe';
 import { useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
@@ -58,12 +62,62 @@ export interface PropsEkraniBota {
   onDrita: (ndritur: boolean) => void;
   /** There is no figure here now (no 3D, or it did not open): the home is the plain list, and the first steps speak of that. */
   onPaFigure: (pa: boolean) => void;
+  /** Something went wrong in the figure, to be written down (rule 139). */
+  onGabim: (vendi: string, e: unknown) => void;
+}
+
+/** The figure's screen under its own shield (rule 139): when drawing it fails, the home is the plain list and the rest of the app lives on. */
+export function EkraniBota(p: PropsEkraniBota): ReactElement {
+  return (
+    <Mburoja vendi="figura" onGabim={p.onGabim} rezerva={(provo) => <ListaERezerves {...p} onProvo={provo} />}>
+      <Figura {...p} />
+    </Mburoja>
+  );
+}
+
+/** Its own work may be what failed, so each thing the list shows has a plain answer when it cannot be worked out. */
+function ose<T>(f: () => T, perndryshe: T): T { try { return f(); } catch (e) { console.warn('lista e rezervës', e); return perndryshe; } }
+const EMRAT_E_THJESHTE = Object.fromEntries(MENDIMET.map((m) => [m, { emri: m === 'cilesimet' ? 'Cilësimet' : m === 'libri' ? 'Hap një libër' : EMRAT_E_ANEVE[m], poshte: '' }])) as Record<Mendimi, EmriIMendimit>;
+
+function ListaERezerves(p: PropsEkraniBota & { onProvo: () => void }): ReactElement {
+  const siper = useSafeAreaInsets();
+  const { teDhenat, trupi, ngjarja, aktiv, onNgjarja, onPaFigure, onDrita, onHap } = p;
+  const [casti, setCasti] = useState<RreshtiICastit | null>(null);
+  useEffect(() => { onPaFigure(true); onDrita(false); }, [onPaFigure, onDrita]);
+  // As with any list for a home: what is new is said, and counts as seen.
+  const eThene = useRef<NgjarjaPerSkenen | null>(null);
+  useEffect(() => {
+    if (!ngjarja || !aktiv || eThene.current === ngjarja) return;
+    eThene.current = ngjarja;
+    if (ngjarja.rreshti) { setCasti(ngjarja.rreshti); thuaj(rreshtiMeZe(ngjarja.rreshti)); }
+    onNgjarja(ngjarja, true);
+  }, [ngjarja, aktiv, onNgjarja]);
+  useEffect(() => {
+    if (!casti) return undefined;
+    const t = setTimeout(() => setCasti(null), KOHA_E_RRESHTIT_MS);
+    return () => clearTimeout(t);
+  }, [casti]);
+  return (
+    <View style={[s.rrenja, p.mbuluar && s.fshehur]}>
+      <VendetNeListe
+        emrat={ose(() => emratEMendimeve(teDhenat, p.ideteGjithsej), EMRAT_E_THJESHTE)}
+        qielli={ose(() => qielliIFigures(teDhenat, casti), null)}
+        dita={ose(() => dritaEDites(teDhenat.sot)?.etiketa ?? null, null)}
+        onHap={(cka) => {
+          const v = ose(() => hapjaNgaFigura(cka, teDhenat, casti, trupi), { lloji: 'vend', vendi: { ku: 'biblioteka' } });
+          if (v) onHap(v);
+        }}
+        ari={ose(() => ariIFigures(p.figura, teDhenat.pikat), null)} onAri={(ku) => onHap(vendiIArit(ku))}
+        meFigure vetemFigura={!p.neSkene} onProvo={p.onProvo} siper={siper.top} poshte={siper.bottom}
+      />
+    </View>
+  );
 }
 
 /** The figure, alone on the screen (the owner's choice, 22 Dec 2026). Everything the app offers comes out of it: five thoughts over the head,
  *  one sentence in the sky, the reader's own sentences around the body. The page draws all of them (uraMendimet.ts); this screen tells it
  *  what they say and opens what is touched. Only when the figure cannot do it does a plain list stand here instead. */
-export function EkraniBota(p: PropsEkraniBota): ReactElement {
+function Figura(p: PropsEkraniBota): ReactElement {
   const { teDhenat, trupi, ideteGjithsej, aktiv, neSkene, onHap, onDrita, onPaFigure } = p;
   const siper = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -151,13 +205,19 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   const emrat = useMemo(() => emratEMendimeve(teDhenat, ideteGjithsej), [teDhenat, ideteGjithsej]);
   const qielli = useMemo(() => qielliIFigures(teDhenat, casti), [teDhenat, casti]);
   useEffect(() => { onPaFigure(paFigure); }, [paFigure, onPaFigure]);
-  const derguar = useRef<{ nisja: number; te: Partial<Record<MesazhPerSkenen['t'], string>> }>({ nisja: -1, te: {} });
-  const mesazhet = useMemo<MesazhPerSkenen[]>(() => [
+  const derguar = useRef<{ nisja: number; te: Partial<Record<MesazhPerBoten['t'], string>> }>({ nisja: -1, te: {} });
+  // The gold as the figure stands on the screen: the line a touch on the stone or the water gives.
+  const ari = useMemo(() => ariIFigures(p.figura, teDhenat.pikat), [p.figura, teDhenat.pikat]);
+  const mesazhet = useMemo<MesazhPerBoten[]>(() => [
     { t: 'mendimet', emrat, lesho: libriIMendimit(teDhenat).lesho, mesimi: MESIMI },
     { t: 'qielli', fjalia: qielli?.fjalia ?? null },
+    ...(ari ? [{
+      t: 'ari', guri: { teksti: ari.guri.rreshti, veprimi: 'Hape te Sot' }, unaza: { teksti: ari.unaza.rreshti, veprimi: 'Hape te Historia' },
+      damari: ari.damari ? { teksti: ari.damari.rreshti, veprimi: 'Hape te Historia' } : null,
+    } as const] : []),
     ...(trupi ? [{ t: 'trupi', vendet: trupi.vendet } as const] : []),
     { t: 'perpara', aktiv: aktiv && !neListe, siper: siper.top, poshte: siper.bottom, shkalla: fontScale },
-  ], [emrat, teDhenat, qielli, trupi, aktiv, neListe, siper.top, siper.bottom, fontScale]);
+  ], [emrat, teDhenat, qielli, ari, trupi, aktiv, neListe, siper.top, siper.bottom, fontScale]);
   useEffect(() => {
     if (!gati) return;
     if (derguar.current.nisja !== nisja) derguar.current = { nisja, te: {} };
@@ -201,7 +261,12 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
     return () => clearTimeout(t);
   }, [faza, ky, neSkene, setFaza]);
 
-  const kurMesazh = useCallback((m: MesazhNgaSkena) => {
+  const onHapRef = useRef(onHap);
+  onHapRef.current = onHap;
+  const onGabimRef = useRef(p.onGabim);
+  onGabimRef.current = p.onGabim;
+  const gabimiUShenua = useRef(false);
+  const kurMesazh = useCallback((m: MesazhNgaBota) => {
     if (m.t === 'gati') {
       shenoSkenen(); // phase 10: start to the whole figure (only the first ready of this run counts)
       setVarianti(m.varianti);
@@ -214,6 +279,8 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       dergoFiguren();
     } else if (m.t === 'hap') {
       if (aktivRef.current) hapRef.current(m.cka); // a touch that arrives while a place is opening does not open a second one
+    } else if (m.t === 'hapAri') {
+      if (aktivRef.current) onHapRef.current(vendiIArit(m.ku));
     } else if (m.t === 'dalja') {
       setDalja(m.cka !== 'asgje');
     } else if (m.t === 'luan') {
@@ -225,6 +292,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
       setVarianti(m.varianti);
     } else if (m.t === 'gabim') {
       console.warn('Gabim nga skena:', m.mesazhi);
+      if (!gabimiUShenua.current) { gabimiUShenua.current = true; onGabimRef.current('figura', m.mesazhi); }
       if (fazaRef.current === 'ngarkim') setFaza('gabim');
     }
   }, [setFaza, dergoFiguren]);
@@ -295,6 +363,7 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
                 emrat={emrat} qielli={qielli} dita={dita?.etiketa ?? null} onHap={hap} meFigure={neListe && (faza !== 'gabim' || !neSkene)} vetemFigura={!neSkene}
                 onProvo={faza === 'gabim' ? riprovo : null}
                 siper={siper.top} poshte={faza === 'ngarkim' && !neListe ? 0 : siper.bottom}
+                ari={neListe ? ari : null} onAri={(ku) => { if (aktivRef.current) onHap(vendiIArit(ku)); }}
               />
             ) : null}
           </View>
