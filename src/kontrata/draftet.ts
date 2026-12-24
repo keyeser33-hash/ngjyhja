@@ -4,10 +4,10 @@
 // the app lets it go.
 import type { Id } from './modeli';
 
-/** `shenimi` of an idea; `veprimi` a new action from an idea; `plani` an action being changed; `siShkoi` of an action. */
-export type LlojiIDraftit = 'shenimi' | 'veprimi' | 'plani' | 'siShkoi';
-/** `afati`: the chosen deadline of an action, which belongs to the unfinished text. */
-export interface Drafti { teksti: string; afati?: string }
+/** `shenimi` of an idea; `veprimi` a new action from an idea; `plani` an action being changed; `siShkoi` of an action; `emri` of a book. */
+export type LlojiIDraftit = 'shenimi' | 'veprimi' | 'plani' | 'siShkoi' | 'emri';
+/** `afati`: the chosen deadline of an action, which belongs to the unfinished text; `autori` the same of a book's title. */
+export interface Drafti { teksti: string; afati?: string; autori?: string }
 
 const draftet = new Map<string, Drafti>();
 const celesi = (lloji: LlojiIDraftit, id: Id) => `${lloji}:${id}`;

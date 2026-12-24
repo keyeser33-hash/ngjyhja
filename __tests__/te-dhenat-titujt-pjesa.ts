@@ -1,0 +1,161 @@
+// Version 1.9.0, shared by te-dhenat-titujt.test.ts (phone, real SQLite) and te-dhenat-titujt-depo-web.test.ts (IndexedDB): the book's own title
+// (rule 125) and a file that another app opens with Ngjyhja (rule 123). (Not a test file: jest's testMatch wants `.test.ts`.)
+/// <reference types="node" />
+import type { Depo, SkedarIZgjedhur } from '../src/kontrata/depo';
+import { gabimi, klono, TANI } from './te-dhenat-faza7-pjesa';
+import { bejEpub, bejZip, emri } from './epub-prove';
+
+export interface NdertuesiITitujve {
+  hap(): Promise<Depo>;
+  /** Opens the store that was opened last once more, as after a restart. */
+  rihap(): Promise<Depo>;
+  skedar(b: Uint8Array, emri: string): SkedarIZgjedhur;
+  /** What an older version left behind: the name of the file as the title, no author, no mark. */
+  siMeParePerpara(id: string, titulli: string): Promise<void>;
+  skedaretERuajtur(): Promise<number>;
+}
+const tekst = (s: string) => new Uint8Array(Buffer.from(s, 'utf8'));
+const PDF = (s = '') => tekst(`%PDF-1.4\n${s}${' '.repeat(80)}`);
+
+export function suiteETitujve(kush: string, n: NdertuesiITitujve): void {
+  const titujt = async (d: Depo) => (await d.listoLibrat()).map((x) => [x.liber.titulli, x.liber.autori]).sort();
+
+  describe(`${kush}: titulli i vërtetë`, () => {
+    let depo: Depo;
+    beforeEach(async () => { depo = await n.hap(); jest.spyOn(console, 'warn').mockImplementation(() => undefined); });
+    afterEach(() => { jest.restoreAllMocks(); });
+
+    test('an added EPUB takes the title and the author it carries; without them, and for a PDF, the name of the file', async () => {
+      const a = await depo.shtoLiber(n.skedar(bejEpub(emri('Meditime', 'Mark Aureli')), 'marcus-aurelius_meditations (z-lib.org).epub'));
+      expect(a).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli', lloji: 'epub', burimi: null });
+      expect(await depo.shtoLiber(n.skedar(bejEpub(emri('', 'Vetëm Autori')), 'Libri_im.epub'))).toMatchObject({ titulli: 'Libri im', autori: 'Vetëm Autori' });
+      expect(await depo.shtoLiber(n.skedar(PDF(), 'raport-2026.pdf'))).toMatchObject({ titulli: 'raport 2026', autori: null, lloji: 'pdf' });
+      expect(await depo.shtoLiber(n.skedar(bejZip([{ emri: 'mimetype', bajtat: 'application/epub+zip', paNgjeshje: true }]), 'i prishur.epub'))).toMatchObject({ titulli: 'i prishur', autori: null });
+      expect((await depo.listoLibrat()).find((x) => x.liber.id === a.id)!.liber).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli' });
+    });
+    test('two books with one title stay apart; a download keeps the name the shelf gives it', async () => {
+      const b = bejEpub(emri('Meditime', 'Mark Aureli'));
+      await depo.shtoLiber(n.skedar(b, 'a.epub'));
+      expect((await depo.shtoLiber(n.skedar(b, 'b.epub'))).titulli).toBe('Meditime (2)');
+      expect(await depo.shtoLiber(n.skedar(b, 'c.epub'), { titulli: 'Meditations', autori: 'Marcus Aurelius', burimi: 'gutenberg:2680' })).toMatchObject({ titulli: 'Meditations', autori: 'Marcus Aurelius' });
+    });
+    test('ndryshoLibrin: the reader\'s own words, on the shelf, in Thesari and in the plan', async () => {
+      const l = await depo.shtoLiber(n.skedar(PDF(), 'skanim_0042.pdf'));
+      const tjeter = await depo.shtoLiber(n.skedar(PDF('b'), 'tjeter.pdf'));
+      const ide = await depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'Fjali.', faqja: 1, cfi: null });
+      await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+      await depo.shtoVazo({ fusha: 'trupi', nendarja: 'gjumi', titulli: 'Why We Sleep', autori: 'Matthew Walker' });
+      const re = await depo.ndryshoLibrin(l.id, { titulli: '  Kështjella \n', autori: ' Ismail  Kadare ' });
+      expect(re).toEqual({ ...l, titulli: 'Kështjella', autori: 'Ismail Kadare' });
+      expect((await depo.listoLibrat()).find((x) => x.liber.id === l.id)!.liber).toEqual(re);
+      expect((await depo.listoLibrat()).find((x) => x.liber.id === tjeter.id)!.liber).toEqual(tjeter);
+      expect(await depo.listoIdete()).toEqual([{ ide, titulliLibrit: 'Kështjella', autoriLibrit: 'Ismail Kadare' }]);
+      expect((await depo.listoVazot()).map((v) => [v.vazo.titulli, v.vazo.autori]).sort()).toEqual([['Kështjella', 'Ismail Kadare'], ['Why We Sleep', 'Matthew Walker']]);
+      expect((await depo.ndryshoLibrin(l.id, { titulli: 'Kështjella', autori: '' })).autori).toBeNull();
+      expect((await depo.listoVazot()).find((v) => v.vazo.liberId === l.id)!.vazo.autori).toBeNull();
+    });
+    test('ndryshoLibrin: the pot found by its free-book key too', async () => {
+      await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', titulli: 'Meditations', autori: 'Marcus Aurelius', celesiFalas: 'gutenberg:2680' });
+      const l = await depo.shtoLiber(n.skedar(bejEpub(''), 'c.epub'), { titulli: 'Meditations', autori: 'Marcus Aurelius', burimi: 'gutenberg:2680' });
+      await depo.ndryshoLibrin(l.id, { titulli: 'Meditime', autori: 'Mark Aureli' });
+      expect((await depo.listoVazot()).map((v) => [v.vazo.titulli, v.vazo.autori])).toEqual([['Meditime', 'Mark Aureli']]);
+    });
+    test('ndryshoLibrin refuses an empty title and an unknown book, and changes nothing', async () => {
+      const l = await depo.shtoLiber(n.skedar(PDF(), 'a.pdf'));
+      expect((await gabimi(depo.ndryshoLibrin(l.id, { titulli: '  ', autori: 'X' }))).mesazhi).toBe('Shkruaj titullin e librit.');
+      expect((await gabimi(depo.ndryshoLibrin('nuk-ka', { titulli: 'X', autori: null }))).mesazhi).toBe('Ky libër nuk është më në raft.');
+      expect(await titujt(depo)).toEqual([['a', null]]);
+    });
+    test('a changed name goes into the backup and comes back', async () => {
+      const l = await depo.shtoLiber(n.skedar(PDF(), 'a.pdf'));
+      await depo.ndryshoLibrin(l.id, { titulli: 'I imi', autori: 'Unë' });
+      const k = klono(await depo.eksporto(TANI));
+      const ku = await n.hap();
+      await ku.rikthe(k);
+      expect(await titujt(ku)).toEqual([['I imi', 'Unë']]);
+    });
+  });
+
+  describe(`${kush}: plotesoTitujt, një herë për telefon`, () => {
+    beforeEach(() => { jest.spyOn(console, 'warn').mockImplementation(() => undefined); });
+    afterEach(() => { jest.restoreAllMocks(); });
+    test('books from before 1.9.0 get their real name, in the plan too; the rest stay as they are; the second time does nothing', async () => {
+      const depo = await n.hap();
+      const a = await depo.shtoLiber(n.skedar(bejEpub(emri('Meditime', 'Mark Aureli')), 'x.epub'));
+      const b = await depo.shtoLiber(n.skedar(bejEpub(emri('Meditime', 'Mark Aureli'), 'b'), 'y.epub'));
+      const c = await depo.shtoLiber(n.skedar(bejEpub(''), 'pa_emer.epub'));
+      const p = await depo.shtoLiber(n.skedar(PDF(), 'skanim.pdf'));
+      const f = await depo.shtoLiber(n.skedar(bejEpub(emri('Tjetër')), 'f.epub'), { titulli: 'Walden', autori: null, burimi: 'gutenberg:205' });
+      await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: a.id });
+      await n.siMeParePerpara(a.id, 'marcus aurelius meditations (z lib.org)');
+      await n.siMeParePerpara(b.id, 'marcus aurelius meditations (z lib.org) (2)');
+      const re = await n.rihap();
+      expect(await re.plotesoTitujt()).toBe(2);
+      const sipas = new Map((await re.listoLibrat()).map((x) => [x.liber.id, x.liber]));
+      expect([sipas.get(a.id)!.titulli, sipas.get(b.id)!.titulli].sort()).toEqual(['Meditime', 'Meditime (2)']);
+      expect(sipas.get(a.id)!.autori).toBe('Mark Aureli');
+      expect(sipas.get(c.id)).toEqual(c); expect(sipas.get(p.id)).toEqual(p); expect(sipas.get(f.id)).toEqual(f);
+      expect((await re.listoVazot())[0].vazo).toMatchObject({ titulli: sipas.get(a.id)!.titulli, autori: 'Mark Aureli' });
+      // later the reader gives it a name without an author: it stays, also after another start
+      await re.ndryshoLibrin(a.id, { titulli: 'Emri im', autori: null });
+      expect(await re.plotesoTitujt()).toBe(0);
+      expect(await (await n.rihap()).plotesoTitujt()).toBe(0);
+      expect((await re.listoLibrat()).find((x) => x.liber.id === a.id)!.liber.titulli).toBe('Emri im');
+    });
+    test('a name given by hand while the books are being read stays', async () => {
+      const depo = await n.hap();
+      const a = await depo.shtoLiber(n.skedar(bejEpub(emri('Meditime', 'Mark Aureli')), 'x.epub'));
+      await n.siMeParePerpara(a.id, 'x');
+      await Promise.all([depo.plotesoTitujt(), depo.ndryshoLibrin(a.id, { titulli: 'Emri im', autori: null })]);
+      expect(await titujt(depo)).toEqual([['Emri im', null]]);
+    });
+    test('an empty shelf is marked too', async () => {
+      const depo = await n.hap();
+      expect(await depo.plotesoTitujt()).toBe(0);
+      const a = await depo.shtoLiber(n.skedar(bejEpub(emri('Meditime')), 'x.epub'));
+      await depo.ndryshoLibrin(a.id, { titulli: 'Emri im', autori: null });
+      expect(await depo.plotesoTitujt()).toBe(0);
+      expect(await titujt(depo)).toEqual([['Emri im', null]]);
+    });
+  });
+
+  describe(`${kush}: pranoSkedarin (skedar nga një aplikacion tjetër)`, () => {
+    let depo: Depo;
+    beforeEach(async () => { depo = await n.hap(); });
+    const epub = (k = '') => bejEpub(emri('Meditime', 'Mark Aureli'), k);
+    test('a new file is a new book; the very same file is the book already there, whatever its name', async () => {
+      const a = await depo.pranoSkedarin(n.skedar(epub(), 'a.epub'));
+      expect(a).toMatchObject({ iRi: true, liber: { titulli: 'Meditime', autori: 'Mark Aureli' } });
+      await depo.ndryshoLibrin(a.liber.id, { titulli: 'Emri im', autori: null });
+      const b = await depo.pranoSkedarin(n.skedar(epub(), 'emër tjetër (1).epub'));
+      expect(b).toEqual({ iRi: false, liber: { ...a.liber, titulli: 'Emri im', autori: null } });
+      expect(await n.skedaretERuajtur()).toBe(1);
+      expect((await depo.listoLibrat())).toHaveLength(1);
+    });
+    test('one byte different is another book; also a PDF, and a book from the free shelf', async () => {
+      await depo.pranoSkedarin(n.skedar(PDF('a'), 'a.pdf'));
+      expect((await depo.pranoSkedarin(n.skedar(PDF('b'), 'a.pdf'))).iRi).toBe(true);
+      expect((await depo.pranoSkedarin(n.skedar(PDF('a'), 'z.pdf'))).iRi).toBe(false);
+      const f = await depo.shtoLiber(n.skedar(epub('f'), 'f.epub'), { titulli: 'Meditations', autori: 'Marcus Aurelius', burimi: 'gutenberg:2680' });
+      expect(await depo.pranoSkedarin(n.skedar(epub('f'), 'nga-emaili.epub'))).toEqual({ iRi: false, liber: f });
+      expect(await n.skedaretERuajtur()).toBe(3);
+    });
+    test('the same file twice at once is one book', async () => {
+      const r = await Promise.all([1, 2, 3].map((i) => depo.pranoSkedarin(n.skedar(epub(), `${i}.epub`))));
+      expect(r.map((x) => x.iRi).sort()).toEqual([false, false, true]);
+      expect(new Set(r.map((x) => x.liber.id)).size).toBe(1);
+      expect(await n.skedaretERuajtur()).toBe(1);
+    });
+    test('a removed book comes back as a new one; a file that is not a book is refused and leaves nothing', async () => {
+      const a = await depo.pranoSkedarin(n.skedar(epub(), 'a.epub'));
+      await depo.fshiLiber(a.liber.id);
+      expect((await depo.pranoSkedarin(n.skedar(epub(), 'a.epub'))).iRi).toBe(true);
+      expect((await gabimi(depo.pranoSkedarin(n.skedar(tekst('thjesht tekst '.repeat(9)), 'a.epub')))).mesazhi).toMatch(/PDF|EPUB/);
+      expect(await n.skedaretERuajtur()).toBe(1);
+    });
+    test('the picker still adds the same file again, as before', async () => {
+      await depo.shtoLiber(n.skedar(epub(), 'a.epub'));
+      expect((await depo.shtoLiber(n.skedar(epub(), 'a.epub'))).titulli).toBe('Meditime (2)');
+    });
+  });
+}

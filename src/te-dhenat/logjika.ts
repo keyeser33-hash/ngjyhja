@@ -7,11 +7,12 @@ import {
   GabimDepoje,
   GJATESIA_MAKS_IDES,
   GJATESIA_MAKS_SHENIMIT,
-  GJATESIA_MAKS_TITULLIT,
+  GJATESIA_MAKS_AUTORIT, GJATESIA_MAKS_TITULLIT,
   type PrejardhjaELibrit,
   GJATESIA_MAKS_VEPRIMIT,
   type PlanNeRruge,
   type CilesimetLeximit,
+  type EmriILibrit,
   type IdeNeThesar,
   type IdePerRikujtim,
   type RikujtimetESotme,
@@ -134,6 +135,41 @@ export function librinERiMePrejardhje(id: Id, emri: string, lloji: 'pdf' | 'epub
   return liber;
 }
 
+export const GABIM_TITULLI_BOSH = 'Shkruaj titullin e librit.';
+/** 1.9.0. The reader's own name for a book: one line each, cut at a whole letter; an empty title is refused, an empty author is none. */
+export function pastroEmrin(e: EmriILibrit): EmriILibrit {
+  const rresht = (v: unknown, n: number) => pritNe(typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '', n).trim();
+  const titulli = rresht(e.titulli, GJATESIA_MAKS_TITULLIT);
+  if (titulli === '') throw new GabimDepoje(GABIM_TITULLI_BOSH, 'titulli bosh');
+  return { titulli, autori: rresht(e.autori, GJATESIA_MAKS_AUTORIT) || null };
+}
+/** 1.9.0. A picked file named by what the EPUB says inside itself; what it does not say stays as the file's name gave it. */
+export function meEmrinEVet(l: Liber, t: { titulli: string | null; autori: string | null } | null): Liber {
+  return { ...l, titulli: t?.titulli ?? l.titulli, autori: t?.autori ?? l.autori };
+}
+/** 1.9.0. The books that plotesoTitujt looks into: an EPUB the reader picked, with its file, and with no author yet. */
+export function priteTitullin(r: RreshtiLiber): boolean {
+  return r.lloji === 'epub' && !!r.skedari && (r.burimi ?? null) === null && (r.autori ?? null) === null;
+}
+export interface EmriIRi { id: Id; para: string; titulli: string; autori: string | null; }
+/** What a book says inside itself, and the title it had on the shelf when that was read. */
+export interface EmriILexuar { para: string; titulli: string | null; autori: string | null; }
+/** What changes on the shelf. `libra` is the whole shelf as it is now: a book named by hand meanwhile stays so, and no two titles come out the same. */
+export function emratERinj(libra: readonly RreshtiLiber[], lexuar: ReadonlyMap<Id, EmriILexuar>): EmriIRi[] {
+  const titujt = new Map(libra.map((l) => [l.id, l.titulli]));
+  const dalje: EmriIRi[] = [];
+  for (const l of libra) {
+    const t = lexuar.get(l.id);
+    if (!t || t.para !== l.titulli || !priteTitullin(l)) continue;
+    const tjeret = [...titujt].filter(([id]) => id !== l.id).map(([, x]) => x);
+    const titulli = t.titulli === null ? l.titulli : titullUnik(t.titulli, tjeret);
+    if (titulli === l.titulli && t.autori === null) continue;
+    titujt.set(l.id, titulli);
+    dalje.push({ id: l.id, para: l.titulli, titulli, autori: t.autori });
+  }
+  return dalje;
+}
+
 export function rreshtNeLiber(r: RreshtiLiber): Liber {
   return {
     id: r.id, titulli: r.titulli, autori: r.autori ?? null, lloji: llojiNgaRreshti(r.lloji), skedari: r.skedari ?? null,
@@ -211,7 +247,7 @@ export interface RreshtiIde {
 export function vendiIVlefshem(v: unknown): v is Vendi { return typeof v === 'string' && (VENDET_E_IDEVE as readonly string[]).includes(v); }
 
 /** Cuts to `n` characters without splitting a surrogate pair. */
-function pritNe(t: string, n: number): string {
+export function pritNe(t: string, n: number): string {
   if (t.length <= n) return t;
   let fund = n;
   const k = t.charCodeAt(fund - 1);

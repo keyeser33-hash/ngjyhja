@@ -29,7 +29,7 @@ const lloji = (liberId: Id): { lloji: 'liber'; liberId: Id } => ({ lloji: 'liber
 const vend = (ku: string, vendi?: Vendi): unknown => ({ lloji: 'vend', vendi: vendi ? { ku, vendi } : { ku } });
 
 function ide(id: Id, vendi: Vendi, teksti: string, kapur: string, liberId: Id = 'L1'): IdeNeThesar {
-  return { ide: { id, liberId, vendi, teksti, shenimi: null, faqja: null, cfi: null, kapur } as Ide, titulliLibrit: 'Libri' };
+  return { ide: { id, liberId, vendi, teksti, shenimi: null, faqja: null, cfi: null, kapur } as Ide, titulliLibrit: 'Libri', autoriLibrit: null };
 }
 
 function plan(id: Id, veprimi: string, kryer: string | null): PlanNeRruge {

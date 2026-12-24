@@ -1,10 +1,10 @@
 import type { IdeNeThesar } from '../src/kontrata/depo';
 import {
-  dataShkurter, filtroIdete, mbrapaNeThesar, nentituIIdese, numratEFiltrave, tekstiIThesaritBosh, vendiPerHapje, LIBER_I_HEQUR,
+  dataMeVit, dataShkurter, filtroIdete, gjurmaEKerkimit, kerkoIdete, mbrapaNeThesar, nentituIIdese, njoftimIKerkimit, numratEFiltrave, perKerkim, tekstiIThesaritBosh, tekstiPerDergim, vendiPerHapje, LIBER_I_HEQUR,
 } from '../src/ekranet/logjika';
 
-function ide(o: Partial<IdeNeThesar['ide']> = {}, titulli: string | null = 'Meditime'): IdeNeThesar {
-  return { titulliLibrit: titulli, ide: { id: 'i1', liberId: 'l1', vendi: 'zemra', teksti: 'Një fjali.', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-05T10:00:00.000Z', ...o } };
+function ide(o: Partial<IdeNeThesar['ide']> = {}, titulli: string | null = 'Meditime', autori: string | null = null): IdeNeThesar {
+  return { titulliLibrit: titulli, autoriLibrit: autori, ide: { id: 'i1', liberId: 'l1', vendi: 'zemra', teksti: 'Një fjali.', shenimi: null, faqja: null, cfi: null, kapur: '2026-12-05T10:00:00.000Z', ...o } };
 }
 
 describe('Thesari logic', () => {
@@ -26,9 +26,9 @@ describe('Thesari logic', () => {
     expect(numratEFiltrave([])['te-gjitha']).toBe(0);
   });
   test('subtitle: page only for PDF ideas', () => {
-    const d = dataShkurter('2026-12-05T10:00:00.000Z');
-    expect(nentituIIdese(ide({ faqja: 42 }))).toBe(`Meditime · f. 42 · ${d}`);
-    expect(nentituIIdese(ide({ cfi: 'epubcfi(/6/4)' }))).toBe(`Meditime · ${d}`);
+    const d = dataShkurter('2026-12-05T10:00:00.000Z'), tani = new Date('2026-12-24T10:00:00.000Z');
+    expect(nentituIIdese(ide({ faqja: 42 }), tani)).toBe(`Meditime · f. 42 · ${d}`);
+    expect(nentituIIdese(ide({ cfi: 'epubcfi(/6/4)' }), tani)).toBe(`Meditime · ${d}`);
   });
   test('removed book reads "Libër i hequr nga rafti" and cannot be opened', () => {
     const i = ide({ faqja: 3 }, null);
@@ -51,4 +51,64 @@ describe('Thesari logic', () => {
     expect(mbrapaNeThesar(f, false)).toEqual({ konsumo: true, mbyll: true });
     expect(mbrapaNeThesar(f, true)).toEqual({ konsumo: true, mbyll: false });
   });
+});
+
+describe('search in Thesari (rule 124)', () => {
+  const l = [
+    ide({ id: 'a', teksti: 'Zemra ka arsyet e veta, që mendja s’i njeh.' }, 'Mendime', 'Blaise Pascal'),
+    ide({ id: 'b', teksti: 'Ti Shqipëri, më ep nder', shenimi: 'Për Rrugën e gjatë' }, 'Bagëti e Bujqësija', 'Naim Frashëri'),
+    ide({ id: 'c', teksti: 'The ﬁrst step of the con\u00adfusion' }, null),
+  ];
+  const gjej = (p: string) => kerkoIdete(l, l.map(gjurmaEKerkimit), p).map((i) => i.ide.id);
+  test('the sentence, the note, the title and the author; capitals and marks do not matter', () => {
+    expect(gjej('ZEMRA')).toEqual(['a']);
+    expect(gjej('shqiperi')).toEqual(['b']);
+    expect(gjej('SHQIPËRI')).toEqual(['b']);
+    expect(gjej('rrugen')).toEqual(['b']);
+    expect(gjej('bujqesija')).toEqual(['b']);
+    expect(gjej('pascal')).toEqual(['a']);
+    expect(gjej("s'i njeh")).toEqual(['a']);
+  });
+  test('every word counts, in any order and from anywhere; a part of a word is enough', () => {
+    expect(gjej('naim nder')).toEqual(['b']);
+    expect(gjej('  nder   naim ')).toEqual(['b']);
+    expect(gjej('naim zemra')).toEqual([]);
+    expect(gjej('mend')).toEqual(['a']);
+    expect(gjej('asgjë e tillë')).toEqual([]);
+  });
+  test('what a book hides in its words does not hide the sentence', () => {
+    expect(gjej('first')).toEqual(['c']);
+    expect(gjej('confusion')).toEqual(['c']);
+  });
+  test('nothing written finds everything, in the same order; signs are signs, not a pattern', () => {
+    expect(gjej('')).toEqual(['a', 'b', 'c']);
+    expect(gjej('   ')).toEqual(['a', 'b', 'c']);
+    expect(gjej('.*')).toEqual([]);
+    expect(perKerkim('  Ç’kemi\n Ëndrra ')).toBe("c'kemi endrra");
+  });
+  test('what is said about it', () => {
+    expect(njoftimIKerkimit(0)).toBe('Asnjë fjali.');
+    expect(njoftimIKerkimit(3)).toBe('3 fjali.');
+    expect(tekstiIThesaritBosh('te-gjitha', ' dritë ')).toBe('Asnjë fjali me «dritë». Kërkimi shikon fjalinë, shënimin, titullin dhe autorin.');
+    expect(tekstiIThesaritBosh('zemra', 'dritë')).toBe('Asnjë fjali me «dritë» te Zemra.');
+    expect(tekstiIThesaritBosh('zemra', '  ')).toBe('Asnjë ide te Zemra ende.');
+  });
+});
+
+describe('"Dërgoje" (rule 124)', () => {
+  test('the sentence, then the author and the title; never the note', () => {
+    expect(tekstiPerDergim(ide({ teksti: ' Ti Shqipëri, më ep nder ', shenimi: 'vetëm për mua', faqja: 12 }, 'Bagëti e Bujqësija', 'Naim Frashëri'))).toBe('«Ti Shqipëri, më ep nder»\nNaim Frashëri, Bagëti e Bujqësija');
+  });
+  test('what is not known is left out', () => {
+    expect(tekstiPerDergim(ide({ teksti: 'Një.' }, 'Meditime'))).toBe('«Një.»\nMeditime');
+    expect(tekstiPerDergim(ide({ teksti: 'Një.' }, null))).toBe('«Një.»');
+  });
+});
+
+test('the year shows only when it is not this one', () => {
+  const tani = new Date(2027, 0, 3);
+  expect(dataMeVit(new Date(2027, 0, 2, 12).toISOString(), tani)).toBe('2 jan');
+  expect(dataMeVit(new Date(2026, 11, 5, 12).toISOString(), tani)).toBe('5 dhj 2026');
+  expect(dataMeVit('jo', tani)).toBe('');
+  expect(nentituIIdese(ide({ faqja: 4, kapur: new Date(2026, 11, 5, 12).toISOString() }), tani)).toBe('Meditime · f. 4 · 5 dhj 2026');
 });

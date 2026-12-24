@@ -12,18 +12,19 @@ import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, PikaE
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { Bosh } from './Bosh';
+import { FletaEEmrit } from './FletaEEmrit';
 import { FletaEFushes } from './FletaEFushes';
 import { Koka } from './Koka';
 import { BOSH_BIBLIOTEKA } from './kopjaBosh';
 import { etiketaEVeprimitTeFusha, njoftimIShkarkimit, njoftimIVendosjes, vazoELibrit } from './logjikaEPlanit';
 import { Shishja } from './Shishja';
 import { pergatitSkedarin } from './skedari';
-import { etiketaNeRaft, fjaliaEBojes, gjendjaNeRaft, libriNeDore, mundetTeShkarkohetPerseri, njoftimIHeqjesNgaRafti, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit, sasiaELibrave, type VendiILibrit } from './logjikaEBibliotekes';
+import { etiketaNeRaft, fjaliaEBojes, gjendjaNeRaft, libriNeDore, mundetTeShkarkohetPerseri, njoftimIEmrit, njoftimIHeqjesNgaRafti, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit, sasiaELibrave, type VendiILibrit } from './logjikaEBibliotekes';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
 import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, permasatEShishes, pjesaELexuar } from './logjika';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; libra: LiberNeRaft[] };
-type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' | 'fusha' };
+type Veprimi = { liber: LiberNeRaft; hapi: 'veprime' | 'konfirmo' | 'fusha' | 'emri' };
 /** A book on the shelf, with the place that colours its ink. */
 type NeRaft = { l: LiberNeRaft; vendi: VendiILibrit };
 
@@ -310,7 +311,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           </View>
         )}
       </View>
-      {veprimi !== null && veprimi.hapi !== 'fusha' && (
+      {veprimi !== null && (veprimi.hapi === 'veprime' || veprimi.hapi === 'konfirmo') && (
         <FletaELibrit
           veprimi={veprimi}
           vendi={vendiI(veprimi.liber)}
@@ -326,10 +327,14 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           onShkarkoPerseri={() => void shkarkoPerseri(veprimi.liber)}
           onMbyll={mbyllFleten}
           onFusha={() => { setGabimiFushes(null); setVeprimi({ liber: veprimi.liber, hapi: 'fusha' }); }}
+          onEmri={() => setVeprimi({ liber: veprimi.liber, hapi: 'emri' })}
           onKonfirmo={() => setVeprimi({ liber: veprimi.liber, hapi: 'konfirmo' })}
           onMbrapaNgaKonfirmimi={() => setVeprimi({ liber: veprimi.liber, hapi: 'veprime' })}
           onHiq={() => void hiq(veprimi.liber)}
         />
+      )}
+      {veprimi !== null && veprimi.hapi === 'emri' && (
+        <FletaEEmrit depo={depo} liber={veprimi.liber.liber} onMbyll={() => setVeprimi(null)} onRuajtur={(l) => { thuaj(njoftimIEmrit(l.titulli)); if (gjalle.current) { setVeprimi(null); void ngarko(false); } }} />
       )}
       {veprimi !== null && veprimi.hapi === 'fusha' && (
         <FletaEFushes
@@ -409,7 +414,7 @@ function Rafti(p: { librat: NeRaft[]; gjeresia: number; /** Large text needs mor
   );
 }
 
-function FletaELibrit(p: { veprimi: Veprimi; vendi: VendiILibrit; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
+function FletaELibrit(p: { veprimi: Veprimi; vendi: VendiILibrit; zene: boolean; paSkedar: boolean; mundShkarkim: boolean; skedariZene: 'zgjidh' | 'shkarko' | null; gabimiSkedarit: string | null; onZgjidhSkedarin: () => void; onShkarkoPerseri: () => void; etiketaEFushes: string; etiketaPerLexues: string; kaVend: boolean; onMbyll: () => void; onMbrapaNgaKonfirmimi: () => void; onFusha: () => void; onEmri: () => void; onKonfirmo: () => void; onHiq: () => void }): JSX.Element {
   const titulli = p.veprimi.liber.liber.titulli;
   const ndalur = p.skedariZene !== null;
   const boja = fjaliaEBojes(p.vendi);
@@ -426,12 +431,14 @@ function FletaELibrit(p: { veprimi: Veprimi; vendi: VendiILibrit; zene: boolean;
   }
   return (
     <Fleta onMbyll={p.onMbyll} titulli={titulli} rreshtaMaks={5}>
+      {!!p.veprimi.liber.liber.autori?.trim() && <Text style={faqja.vogel}>{p.veprimi.liber.liber.autori.trim()}</Text>}
       {boja !== null && <View style={s.boja}><PikaEBojes ngjyra={ngjyraEShishes(p.vendi)} /><Text style={[faqja.vogel, s.bojaTekst]}>{boja}</Text></View>}
       {p.paSkedar && <Shpjegim>Ky libër nuk ka skedar në këtë telefon.</Shpjegim>}
       {p.gabimiSkedarit !== null && <Njoftimi tekst={p.gabimiSkedarit} />}
       <View>
         {p.paSkedar && <Rresht ikona="skedari" titulli={p.skedariZene === 'zgjidh' ? 'Po shtohet skedari…' : 'Zgjidh skedarin'} etiketa="Zgjidh skedarin" onPress={p.onZgjidhSkedarin} caktivizuar={p.skedariZene === 'shkarko'} zene={p.skedariZene === 'zgjidh'} />}
         {p.paSkedar && p.mundShkarkim && <Rresht ikona="shkarko" titulli={p.skedariZene === 'shkarko' ? 'Po shkarkohet…' : 'Shkarko përsëri'} etiketa="Shkarko përsëri" onPress={p.onShkarkoPerseri} caktivizuar={p.skedariZene === 'zgjidh'} zene={p.skedariZene === 'shkarko'} pas={p.skedariZene === 'shkarko' ? <ActivityIndicator color={NGJYRA.vije} /> : undefined} />}
+        <Rresht ikona="ndrysho" titulli="Ndrysho titullin" etiketa={`Ndrysho titullin ose autorin e librit «${titulli}»`} onPress={p.onEmri} caktivizuar={ndalur} />
         <Rresht ikona="plani" titulli={p.etiketaEFushes} etiketa={p.etiketaPerLexues} onPress={p.onFusha} caktivizuar={ndalur} />
         <Rresht ikona="hiq" titulli="Hiqe nga rafti" etiketa={`Hiqe «${titulli}» nga rafti`} rrezik onPress={p.onKonfirmo} caktivizuar={ndalur} />
       </View>

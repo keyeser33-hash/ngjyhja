@@ -111,6 +111,8 @@ const VIZATIMET = {
   po: (g: Stili) => <Linja pikat={[[5, 12.5], [10, 17.5], [19, 7]]} {...g} />,
   kerko: (g: Stili) => <><Rreth q={[10.5, 10.5]} r={6} {...g} /><Vije a={[15, 15]} b={[20, 20]} {...g} /></>,
   shkarko: (g: Stili) => <><Vije a={[12, 4]} b={[12, 15]} {...g} /><Linja pikat={[[7, 10.5], [12, 15.5], [17, 10.5]]} {...g} /><Vije a={[5, 20]} b={[19, 20]} {...g} /></>,
+  /** A sheet of paper that flies off: sending. */
+  dergo: (g: Stili) => <><Linja pikat={[[3.5, 11], [20.5, 4], [14, 20.5], [11, 13.5]]} mbyllur {...g} /><Vije a={[11, 13.5]} b={[20.5, 4]} {...g} /></>,
   hiq: (g: Stili) => <><Vije a={[4.5, 7]} b={[19.5, 7]} {...g} /><Linja pikat={[[9, 7], [9.5, 4], [14.5, 4], [15, 7]]} {...g} /><Linja pikat={[[6.5, 7], [7.5, 20], [16.5, 20], [17.5, 7]]} {...g} /></>,
   ndrysho: (g: Stili) => <><Linja pikat={[[4.5, 19.5], [5.5, 15], [16, 4.5], [19.5, 8], [9, 18.5]]} mbyllur {...g} /><Vije a={[13.5, 7]} b={[17, 10.5]} {...g} /></>,
   // Things.

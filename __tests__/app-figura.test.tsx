@@ -27,7 +27,7 @@ let mockVendet: any = {};
 jest.mock('../src/ekranet', () => {
   const bej = (emri: string) => (p: any) => { mockVendet[emri] = p; return null; };
   return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPlani: bej('plani'),
-    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, libriNeDore: () => null };
+    EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
 jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}) }));
@@ -47,7 +47,7 @@ function depo(o: any = {}): any {
     merrPreferencat: () => pas(() => ({ ...gj.pref })),
     ndryshoPreferencat: (n: any) => pas(() => ({ ...gj.pref })).then(() => pas(() => { gj.pref = { ...gj.pref, ...n }; if (n.figura) gj.shkrime.push(n.figura); return gj.pref; })), // reads, then writes: two calls, as on the phone
     listoLibrat: () => pas(() => gj.librat), listoVazot: () => pas(() => []), listoPlanet: () => pas(() => gj.planet), listoIdete: () => pas(() => []),
-    rikujtimet: () => pas(() => ({ sot: gj.sot })), listoSeancat: () => pas(() => gj.seancatSot), merrQellimin: () => pas(() => 30),
+    rikujtimet: () => pas(() => ({ sot: gj.sot })), listoSeancat: () => pas(() => gj.seancatSot), merrQellimin: () => pas(() => 30), plotesoTitujt: () => pas(() => 0),
   };
 }
 let degjues: ((s: string) => void)[] = [];

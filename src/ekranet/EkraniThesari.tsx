@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
@@ -8,13 +8,14 @@ import type { Id, Ide } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { VENDET } from '../kontrata/ndihmese';
 import { ButonIkone, Butoni, Cifti, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, Shpjegim, faqja } from '../kontrata/pamja';
-import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
 import { Koka } from './Koka';
 import { BOSH_THESARI } from './kopjaBosh';
 import {
-  FJALI_E_SHKURTER, KONFIRMIMI_I_IDES, filtroIdete, mbrapaNeThesar, nentituIIdese, numratEFiltrave, tekstiIThesaritBosh, vendiPerHapje,
+  FJALI_E_SHKURTER, KONFIRMIMI_I_IDES, filtroIdete, gjurmaEKerkimit, kerkoIdete, mbrapaNeThesar, nentituIIdese, njoftimIKerkimit, numratEFiltrave, tekstiIThesaritBosh, tekstiPerDergim, vendiPerHapje,
   type FiltriThesarit, type FletaThesarit,
 } from './logjika';
 import { emriIVendit } from './logjikaEVendeve';
@@ -24,6 +25,12 @@ type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; idet
 const GABIM_NGARKIMI = 'Thesari nuk u hap. Provo përsëri.';
 const GABIM_HEQJE = 'Fjalia nuk u hoq. Provo përsëri.';
 const GABIM_SHENIMI = 'Shënimi nuk u ruajt. Provo përsëri.';
+/** A browser may have no list of apps; a phone always does. */
+const GABIM_DERGIMI = Platform.OS === 'web' ? 'Fjalia dërgohet vetëm nga telefoni.' : 'Fjalia nuk u dërgua. Provo përsëri.';
+const KERKO = 'Kërko te fjalitë e tua';
+const KERKIMI_MAKS = 100;
+/** The screen reader hears how many were found once the typing rests. */
+const NJOFTIMI_MS = 800;
 
 function tekstiGabimit(e: unknown, rezerva: string): string {
   if (e instanceof GabimDepoje) { console.warn(e.mesazhi, e.detaji); return e.mesazhi; }
@@ -36,7 +43,7 @@ const FILTRAT: readonly { f: FiltriThesarit; emri: string }[] = [
   ...VENDET.map((v) => ({ f: v.vendi as FiltriThesarit, emri: v.emri })),
 ];
 
-export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onBiblioteka: () => void; /** The place whose sentences show now, so a return from a book finds the same ones. */ onVendi?: (vendi: Vendi | null) => void; /** Opened from a place of the body: only the sentences that live there, until another filter is chosen. */ vendi?: Vendi }): JSX.Element {
+export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onBiblioteka: () => void; /** The place whose sentences show now and the search, so a return from a book finds the same ones. */ onVendi?: (vendi: Vendi | null, kerkimi: string) => void; /** What was being looked for before the reader went to a book. */ kerkimi?: string; /** Opened from a place of the body: only the sentences that live there, until another filter is chosen. */ vendi?: Vendi }): JSX.Element {
   const { depo, onHapTe, onMbrapa, onBiblioteka, onVendi } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   const [filtri, setFiltri] = useState<FiltriThesarit>(p.vendi ?? 'te-gjitha');
@@ -55,7 +62,10 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
     teFiltriNjeHere.current = true;
     filtratRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - HAPESIRA.xxl), animated: false });
   };
-  useEffect(() => { onVendi?.(filtri === 'te-gjitha' ? null : filtri); }, [filtri, onVendi]);
+  /** null: the search is closed. */
+  const [kerkimi, setKerkimi] = useState<string | null>(p.kerkimi ?? null);
+  const pyetja = kerkimi ?? '', kerkimHapur = kerkimi !== null;
+  useEffect(() => { onVendi?.(filtri === 'te-gjitha' ? null : filtri, pyetja.trim()); }, [filtri, pyetja, onVendi]);
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
   /** Set synchronously (lesson 18): a second tap before the next render does nothing. */
@@ -132,8 +142,36 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   }, [depo, ngarko]);
 
   const idete = gjendja.lloji === 'gati' ? gjendja.idete : null;
-  const numrat = useMemo(() => numratEFiltrave(idete ?? []), [idete]);
-  const listaESiperfaqes = useMemo(() => filtroIdete(idete ?? [], filtri), [idete, filtri]);
+  const gjurmet = useMemo(() => (kerkimHapur ? (idete ?? []).map(gjurmaEKerkimit) : []), [idete, kerkimHapur]);
+  const gjetura = useMemo(() => (pyetja.trim() === '' ? idete ?? [] : kerkoIdete(idete ?? [], gjurmet, pyetja)), [idete, gjurmet, pyetja]);
+  const numrat = useMemo(() => numratEFiltrave(gjetura), [gjetura]);
+  const listaESiperfaqes = useMemo(() => filtroIdete(gjetura, filtri), [gjetura, filtri]);
+  const poKerkon = pyetja.trim() !== '', saGjetura = listaESiperfaqes.length;
+  useEffect(() => {
+    if (!poKerkon || idete === null) return undefined;
+    const k = setTimeout(() => thuaj(njoftimIKerkimit(saGjetura)), NJOFTIMI_MS);
+    return () => clearTimeout(k);
+  }, [pyetja, poKerkon, saGjetura, idete]);
+
+  const pjesaPas = gjendja.lloji === 'gati' && gjendja.idete.length > 0;
+  // Android back closes the search before it leaves the page; an open sheet goes first. Only once the sentences are here: by then the shell
+  // listens too, and the one who listens last is asked first.
+  const mbrapaMbyllKerkimin = pjesaPas && kerkimHapur && !fletaHapur;
+  useEffect(() => {
+    if (!mbrapaMbyllKerkimin || Platform.OS === 'web') return undefined;
+    const ab = BackHandler.addEventListener('hardwareBackPress', () => { setKerkimi(null); return true; });
+    return () => ab.remove();
+  }, [mbrapaMbyllKerkimin]);
+
+  const dergo = (i: IdeNeThesar) => {
+    mbyllFleten();
+    // The phone's own list of apps: the sentence goes nowhere until one of them is chosen there.
+    Share.share({ message: tekstiPerDergim(i) }).catch((e: unknown) => {
+      if (e instanceof Error && e.name === 'AbortError') return; // a browser says so when the list is closed
+      console.warn('Share dështoi', e);
+      if (gjalle.current) setMesazhi(GABIM_DERGIMI);
+    });
+  };
 
   const hapVeprimet = useCallback((i: IdeNeThesar) => { setMesazhi(null); setGabimiIFletes(null); setFleta({ lloji: 'veprime', ide: i.ide }); }, []);
   const hapShenimin = (ide: Ide) => {
@@ -142,8 +180,6 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
   };
   const ideEFletes = fleta ? idete?.find((i) => i.ide.id === fleta.ide.id) ?? null : null;
 
-  const pjesaPas = gjendja.lloji === 'gati' && gjendja.idete.length > 0;
-
   return (
     <View style={faqja.ekrani}>
       <View
@@ -151,7 +187,18 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
         importantForAccessibility={fletaHapur ? 'no-hide-descendants' : 'auto'}
         accessibilityElementsHidden={fletaHapur}
       >
-        <Koka titulli="Thesari" onMbrapa={onMbrapa} />
+        <Koka titulli="Thesari" onMbrapa={onMbrapa} djathtas={pjesaPas && !kerkimHapur ? <ButonIkone ikona="kerko" etiketa={KERKO} onPress={() => setKerkimi('')} /> : undefined} />
+        {pjesaPas && kerkimHapur && (
+          <View style={s.kerkimi}>
+            <View style={s.fushaEKerkimit}>
+              <TextInput
+                value={pyetja} onChangeText={setKerkimi} maxLength={KERKIMI_MAKS} placeholder="Kërko një fjali" placeholderTextColor={NGJYRA.vijeZbehte} accessibilityLabel={KERKO}
+                autoFocus={p.kerkimi === undefined} autoCapitalize="none" autoCorrect={false} returnKeyType="search" style={s.tekstiIKerkimit}
+              />
+              <ButonIkone ikona="mbyll" etiketa="Mbyll kërkimin" onPress={() => setKerkimi(null)} pafund ngjyra={NGJYRA.vijeZbehte} />
+            </View>
+          </View>
+        )}
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Thesari…" sa={5} /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_NGARKIMI} onProvo={() => void ngarko(true)} neQender />}
         {pjesaPas && (
@@ -167,16 +214,19 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
         {gjendja.lloji === 'gati' && (gjendja.idete.length === 0 ? (
           <Bosh titulli={BOSH_THESARI.titulli} teksti={BOSH_THESARI.teksti} veprimi={{ etiketa: BOSH_THESARI.veprimi, onPress: onBiblioteka }} />
         ) : listaESiperfaqes.length === 0 ? (
-          <View style={s.qender}><Text style={s.asgje}>{tekstiIThesaritBosh(filtri)}</Text></View>
+          <View style={s.qender}><Text style={s.asgje}>{tekstiIThesaritBosh(filtri, pyetja)}</Text></View>
         ) : (
           <FlatList
             data={listaESiperfaqes}
             keyExtractor={(i) => i.ide.id}
             contentContainerStyle={s.lista}
             initialNumToRender={8}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             windowSize={7}
             ItemSeparatorComponent={Vija}
-            renderItem={({ item, index }) => <Fjalia i={item} pare={index === 0} onVeprime={hapVeprimet} />}
+            renderItem={({ item, index }) => <Fjalia i={item} pare={index === 0 && !poKerkon} onVeprime={hapVeprimet} />}
           />
         ))}
       </View>
@@ -190,6 +240,7 @@ export function EkraniThesari(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiN
                 )}
                 <Rresht ikona="veprimi" titulli="Ktheje në veprim" onPress={() => { setVeprimIde(fleta.ide); setFleta(null); }} />
                 <Rresht ikona="shenimi" titulli={fleta.ide.shenimi ? 'Ndrysho shënimin' : 'Shto shënim'} onPress={() => hapShenimin(fleta.ide)} />
+                <Rresht ikona="dergo" titulli="Dërgoje" nentitulli={fleta.ide.shenimi ? 'Pa shënimin tënd' : undefined} etiketa={`Dërgoje fjalinë në një aplikacion tjetër${fleta.ide.shenimi ? ', pa shënimin tënd' : ''}`} onPress={() => dergo(ideEFletes ?? { ide: fleta.ide, titulliLibrit: null, autoriLibrit: null })} />
                 <Rresht ikona="hiq" titulli="Hiqe" etiketa="Hiqe fjalinë" rrezik onPress={() => setFleta({ lloji: 'konfirmo', ide: fleta.ide })} />
               </View>
               <Butoni tekst="Anulo" onPress={mbyllFleten} />
@@ -241,7 +292,7 @@ function Vija(): JSX.Element { return <View style={s.vija} />; }
 function Fjalia(p: { i: IdeNeThesar; /** The newest sentence is set larger: the page opens with it. */ pare: boolean; onVeprime: (i: IdeNeThesar) => void }): JSX.Element {
   const { i } = p;
   const nentitulli = nentituIIdese(i);
-  const paThyer = nentitulli.replace(/ (\S+)$/, '\u00a0$1'); // the day and its month stay on one line
+  const paThyer = nentitulli.replace(/\d+ \S+(?: \d{4})?$/, (d) => d.replace(/ /g, '\u00a0')); // the day, its month and its year stay on one line
   const vendi = emriIVendit(i.ide.vendi);
   return (
     <View style={s.fjaliaRresht}>
@@ -267,6 +318,9 @@ function Fjalia(p: { i: IdeNeThesar; /** The newest sentence is set larger: the 
 }
 
 const s = StyleSheet.create({
+  kerkimi: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },
+  fushaEKerkimit: { minHeight: PREKJA_MIN + 2, flexDirection: 'row', alignItems: 'center', backgroundColor: NGJYRA.nateLart, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingLeft: HAPESIRA.l + 2 },
+  tekstiIKerkimit: { flex: 1, minWidth: 0, minHeight: PREKJA_MIN, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, paddingVertical: HAPESIRA.s },
   filtratRrjedha: { flexGrow: 0, flexShrink: 0, width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center' },
   filtrat: { gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.xs, paddingBottom: HAPESIRA.m },
   mesazh: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingBottom: HAPESIRA.s },

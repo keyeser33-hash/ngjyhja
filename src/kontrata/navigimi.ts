@@ -15,8 +15,9 @@ export type Vendndodhja =
   | { ku: 'rruga' | 'biblioteka' }
   /** `nga`: opened from its row in Rruga, so back returns there; from the sky it returns to the figure. */
   | { ku: 'sot'; nga?: 'rruga' }
-  /** `vendi`: opened from a place of the body, showing only the sentences that live there. */
-  | { ku: 'thesari'; vendi?: Vendi }
+  /** `vendi`: opened from a place of the body, showing only the sentences that live there. `kerkimi`: what was being looked for, when the
+   *  reader comes back from a book. */
+  | { ku: 'thesari'; vendi?: Vendi; kerkimi?: string }
   /** Phase 5: the free shelf, opened from Biblioteka; back returns to Biblioteka. */
   | { ku: 'rafti' }
   /** Phase 6: the development plan (from Biblioteka), one field (from the plan), the reading history (from Sot). Back goes one step up. */

@@ -22,6 +22,7 @@ LEXO LIBRAT E TU
 KAP ATË QË TË PREK
 • Një prekje dhe fjalia ruhet, pa e lënë faqen.
 • Idetë kthehen pas 1, 7, 30 dhe 90 ditësh, që të mos harrohen.
+• Një fjalë mjafton për ta gjetur përsëri një fjali, dhe një prekje për ta dërguar.
 • Nga një ide bëhet një veprim, me afat nëse do.
 
 SHIH RRUGËN TËNDE
@@ -60,6 +61,7 @@ READ YOUR OWN BOOKS
 KEEP WHAT MOVES YOU
 • One tap keeps the sentence, without leaving the page.
 • Ideas come back after 1, 7, 30 and 90 days, so they are not forgotten.
+• One word is enough to find a sentence again, and you can send it to anyone.
 • An idea can become an action, with a deadline if you want one.
 
 SEE YOUR PATH

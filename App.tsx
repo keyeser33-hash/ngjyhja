@@ -18,7 +18,7 @@ import { NGJYRA } from './src/kontrata/tema';
 import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
 import { SHKRONJAT } from './src/kontrata/shkronjat';
 import { EkraniBota, ngritjaEFigures, rreshtiICastit, trupiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type NgjarjaPerSkenen, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
-import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, libriNeDore } from './src/ekranet';
+import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, MberritjaELibrit, libriNeDore } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { hapDepon } from './src/te-dhenat';
 import { krijoRaftinFalas } from './src/rafti';
@@ -142,6 +142,14 @@ function Guaska() {
   depoRef.current = depo;
   // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
   const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
+
+  // 1.9.0, once per phone: the picked EPUBs of the older versions get the title and the author they carry inside (rule 125).
+  useEffect(() => {
+    if (!depo) return undefined;
+    let gjalle = true;
+    depo.plotesoTitujt().then((sa) => { if (gjalle && sa > 0) vendosZgjimin((z) => z + 1); }, (e: unknown) => console.warn('plotesoTitujt', e));
+    return () => { gjalle = false; };
+  }, [depo]);
 
   // Plans the reminders again: on opening, on coming back to the front, after reading and after a change in the settings. Today's
   // reminder goes away once the day's goal is reached (rule 44). sinkronizoKujtesen never throws.
@@ -279,12 +287,12 @@ function Guaska() {
     vendosVendin((v) => (v.ku === 'lexim' ? ngaErdha.current : njeHapMbrapa(v)));
   }, []);
   const teFigura = useCallback(() => vendosVendin(BOTA), []);
-  const filtriIThesarit = useRef<Vendi | null>(null);
-  const shenoFiltrin = useCallback((v: Vendi | null) => { filtriIThesarit.current = v; }, []);
+  const neThesar = useRef<{ vendi?: Vendi; kerkimi?: string }>({});
+  const shenoThesarin = useCallback((v: Vendi | null, kerkimi: string) => { neThesar.current = { ...(v ? { vendi: v } : {}), ...(kerkimi ? { kerkimi } : {}) }; }, []);
   const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber) => {
     vendosVendin((v) => {
-      // Back in Thesari after the book the same sentences show, whatever filter it was opened with.
-      if (v.ku === 'thesari') ngaErdha.current = filtriIThesarit.current ? { ku: 'thesari', vendi: filtriIThesarit.current } : { ku: 'thesari' };
+      // Back in Thesari after the book the same sentences show, whatever it was opened with: the place chosen there and the search.
+      if (v.ku === 'thesari') ngaErdha.current = { ku: 'thesari', ...neThesar.current };
       else if (v.ku !== 'lexim') ngaErdha.current = v;
       return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId };
     });
@@ -358,7 +366,7 @@ function Guaska() {
   else if (!depo) vendiTani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rruga') vendiTani = <EkraniRruga depo={depo} sot={sot} sotPret={rikujtimet.length} onSot={hapSot} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') vendiTani = <EkraniSot depo={depo} pikat={figura?.pikat ?? null} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} mbrapaTe={vendi.nga ? 'Rruga' : undefined} />;
-  else if (vendi.ku === 'thesari') vendiTani = <EkraniThesari depo={depo} vendi={vendi.vendi} onVendi={shenoFiltrin} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'thesari') vendiTani = <EkraniThesari depo={depo} vendi={vendi.vendi} kerkimi={vendi.kerkimi} onVendi={shenoThesarin} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'biblioteka' && rafti) vendiTani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'rafti' && rafti) vendiTani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'plani' && rafti) vendiTani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
@@ -396,6 +404,7 @@ function Guaska() {
           </FletaEVendit>
         </>
       )}
+      <MberritjaELibrit depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={vazhdoLibrin} />
     </View>
   );
 }

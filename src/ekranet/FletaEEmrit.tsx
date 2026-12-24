@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState, type JSX } from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import type { TextInputInstance } from 'react-native';
+import { GJATESIA_MAKS_AUTORIT, GJATESIA_MAKS_TITULLIT, GabimDepoje, type Depo } from '../kontrata/depo';
+import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
+import type { Liber } from '../kontrata/modeli';
+import { Butoni, Cifti, Fleta, Njoftimi, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA } from '../kontrata/tema';
+
+export const GABIM_EMRI = 'Titulli nuk u ruajt. Provo përsëri.';
+export const TITULLI_BOSH = 'Shkruaj titullin e librit.';
+
+/** The name of a book in the reader's own words (rule 125): two fields, the title and the author. The screen owns Android back and hides the
+ *  page behind it. `onRuajtur` gets the book as it is stored now. */
+export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; onRuajtur: (l: Liber) => void }): JSX.Element {
+  const { depo, liber } = p;
+  const autoriTani = liber.autori ?? '';
+  const [drafti] = useState(() => merrDraftin('emri', liber.id));
+  const [titulli, setTitulli] = useState(drafti?.teksti ?? liber.titulli);
+  const [autori, setAutori] = useState(drafti?.autori ?? autoriTani);
+  const [zene, setZene] = useState(false);
+  const [gabimi, setGabimi] = useState<string | null>(null);
+  const zeneRef = useRef(false); // set synchronously (lesson 18)
+  const gjalle = useRef(true);
+  const tjetri = useRef<TextInputInstance>(null);
+  useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
+
+  const shkruaj = (t: string, a: string) => {
+    setTitulli(t); setAutori(a); setGabimi(null);
+    mbajDraftin('emri', liber.id, { teksti: t, autori: a }, a === autoriTani ? liber.titulli : null);
+  };
+  const ruaj = async () => {
+    if (zeneRef.current) return;
+    if (titulli.trim() === '') { setGabimi(TITULLI_BOSH); return; }
+    zeneRef.current = true;
+    setZene(true); setGabimi(null);
+    try {
+      const re = await depo.ndryshoLibrin(liber.id, { titulli, autori });
+      hiqDraftin('emri', liber.id);
+      p.onRuajtur(re);
+    } catch (e) {
+      console.warn('ndryshoLibrin dështoi', e);
+      if (gjalle.current) setGabimi(e instanceof GabimDepoje && e.mesazhi ? e.mesazhi : GABIM_EMRI);
+    } finally {
+      zeneRef.current = false;
+      if (gjalle.current) setZene(false);
+    }
+  };
+
+  return (
+    <Fleta onMbyll={() => { if (!zeneRef.current) p.onMbyll(); }} titulli="Titulli dhe autori" tastiera>
+      <View style={s.fusha}>
+        <Text style={faqja.vogel}>Titulli</Text>
+        <TextInput
+          value={titulli} onChangeText={(t) => shkruaj(t, autori)} maxLength={GJATESIA_MAKS_TITULLIT} accessibilityLabel="Titulli i librit"
+          editable={!zene} autoFocus selectTextOnFocus={drafti === null} autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => tjetri.current?.focus()} style={faqja.fusheTeksti}
+        />
+      </View>
+      <View style={s.fusha}>
+        <Text style={faqja.vogel}>Autori</Text>
+        <TextInput
+          ref={tjetri} value={autori} onChangeText={(a) => shkruaj(titulli, a)} maxLength={GJATESIA_MAKS_AUTORIT} accessibilityLabel="Autori i librit" placeholder="Nëse e di" placeholderTextColor={NGJYRA.vijeZbehte}
+          editable={!zene} autoCorrect={false} autoCapitalize="words" returnKeyType="done" onSubmitEditing={() => void ruaj()} style={faqja.fusheTeksti}
+        />
+      </View>
+      {drafti !== null && gabimi === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
+      {gabimi !== null && <Njoftimi tekst={gabimi} />}
+      <Cifti>
+        <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('emri', liber.id); p.onMbyll(); }} caktivizuar={zene} />
+        <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
+      </Cifti>
+    </Fleta>
+  );
+}
+
+const s = StyleSheet.create({ fusha: { gap: HAPESIRA.xs + 2 } });
