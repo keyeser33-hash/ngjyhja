@@ -10,16 +10,17 @@ import type { Id } from './src/kontrata/modeli';
 import { njeHapMbrapa, thellesia, type VendiNeLiber, type Vendndodhja } from './src/kontrata/navigimi';
 import type { KodiFushes } from './src/kontrata/plani';
 import type { GjendjaEKujteses, Preferencat } from './src/kontrata/aplikacioni';
-import { krahasoFiguren, libriIRadhes, shenimiIPare, type FiguraEPare, type KrahasimiIFigures } from './src/kontrata/figura';
+import { SEKONDA_KREMTIMI, krahasoFiguren, libriIRadhes, shenimiIPare, type FiguraEPare, type KrahasimiIFigures } from './src/kontrata/figura';
 import type { Vendi } from './src/kontrata/mesazhet';
 import { ditaVendore, minutatESotme } from './src/kontrata/ndihmese';
+import { PAMJA_SIPAS_LEXIMIT, rreshtiIPamjes, type GjendjaEZgjedhur, type PamjaEZgjedhur } from './src/kontrata/pamjaEZgjedhur';
 import { saPerSot, type Porcioni } from './src/kontrata/porcioni';
 import { Butoni, FletaEVendit, Gabimi, Mburoja, Njoftimi, Pritja, faqja, vendetEFletes } from './src/kontrata/pamja';
 import { HAPESIRA, NGJYRA } from './src/kontrata/tema';
 import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
 import { SHKRONJAT } from './src/kontrata/shkronjat';
 import { EkraniBota, ngritjaEFigures, rreshtiICastit, trupiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type NgjarjaPerSkenen, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
-import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, MberritjaELibrit, libriNeDore, ndajSkedarin, ruajNjeKopje } from './src/ekranet';
+import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPamja, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, MberritjaELibrit, libriNeDore, ndajSkedarin, ruajNjeKopje } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { bazaPerRuajtje, hapDepon, krijoRegjistrin } from './src/te-dhenat';
 import { krijoRaftinFalas } from './src/rafti';
@@ -49,6 +50,7 @@ type NgjarjaMeFiguren = NgjarjaPerSkenen & { k: KrahasimiIFigures };
 type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza: 'gabim'; mesazhi: string; sa: number };
 
 const BOTA: Vendndodhja = { ku: 'bota' };
+const PA_ZGJEDHJE: { tani: GjendjaEZgjedhur | null; para: GjendjaEZgjedhur | null } = { tani: null, para: null };
 const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
 
 /** Where a place arrives from. The first one comes with its sheet, so it does not move by itself; a place inside it comes from the right, and
@@ -128,6 +130,11 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   // finished book, a new seam) is an event, shown once before the reader's eyes (rules 48 and 105). null until the store answers.
   const depoRef = useRef<Depo | null>(null);
   const [figura, vendosFiguren] = useState<KrahasimiIFigures | null>(null);
+  // What the reader chose by hand for the figure (rules 144 and 145): the material and the light stay in the preferences, the state only until the next
+  // reading or the next thing that falls into the figure. `para`: what a Kremtim, which plays once, gives back.
+  const [pamja, vendosPamjen] = useState<PamjaEZgjedhur | null>(null);
+  const [zgjedhja, vendosZgjedhjen] = useState<{ tani: GjendjaEZgjedhur | null; para: GjendjaEZgjedhur | null }>(PA_ZGJEDHJE);
+  const [gabimiIPamjes, vendosGabiminEPamjes] = useState<string | null>(null);
   const [preferencat, vendosPreferencat] = useState<Pick<Preferencat, 'tingulli' | 'dridhjet'> | null>(null);
   const [ngjarja, vendosNgjarjen] = useState<NgjarjaMeFiguren | null>(null);
   const ngjarjaId = useRef(0);
@@ -283,6 +290,7 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
       ePara.current = pare; // the part of an event that has not been shown yet keeps what was seen before it
       const k = krahasoFiguren(pare, g, koha);
       const n = k.ngjarja;
+      vendosPamjen((v) => v ?? p.pamja ?? PAMJA_SIPAS_LEXIMIT); // read once: from here on this screen knows it first
       vendosPreferencat((v) => (v && v.tingulli === p.tingulli && v.dridhjet === p.dridhjet ? v : { tingulli: p.tingulli, dridhjet: p.dridhjet }));
       vendosFiguren(k);
       if (!n) {
@@ -364,6 +372,7 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   const ngjarjaRef = useRef(ngjarja);
   ngjarjaRef.current = ngjarja;
   const ngjarjaULuajt = useCallback((n: NgjarjaPerSkenen, gjithcka: boolean) => {
+    vendosZgjedhjen(PA_ZGJEDHJE); // what the reading brings goes before what was chosen by hand; the page has already let go of it
     const { id, k } = n as NgjarjaMeFiguren;
     shenoTePare(gjithcka ? k.tani : { ...k.tani, mbaruar: ePara.current?.mbaruar ?? null, parakohe: ePara.current?.parakohe ?? [] });
     vendosFiguren({ ...k, para: gjithcka ? k.pas : { ...k.pas, unaza: k.para.unaza }, ngjarja: null }); // the ring of a book comes with its Kremtim
@@ -380,6 +389,26 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
     te(vendetEFletes(ekrani.h, siper.top).gjysme, 320).start();
     return () => { te(ekrani.h, 240).start(); }; // a place opened from the steps starts its own movement after this one and takes over
   }, [meHapat, reduktuar, y, ekrani.h, siper.top]);
+
+  const zgjidhGjendjen = useCallback((v: GjendjaEZgjedhur | null) => {
+    vendosZgjedhjen((z) => (v === 'kremtim' ? { tani: v, para: z.tani === 'kremtim' ? z.para : z.tani } : { tani: v, para: v }));
+  }, []);
+  useEffect(() => {
+    if (zgjedhja.tani !== 'kremtim') return undefined;
+    const t = setTimeout(() => vendosZgjedhjen((z) => ({ tani: z.para, para: z.para })), (SEKONDA_KREMTIMI + 1) * 1000);
+    return () => clearTimeout(t);
+  }, [zgjedhja]);
+  useEffect(() => { if (vendi.ku === 'lexim') vendosZgjedhjen(PA_ZGJEDHJE); if (vendi.ku !== 'pamja') vendosGabiminEPamjes(null); }, [vendi.ku]);
+  const zgjidhPamjen = useCallback((v: PamjaEZgjedhur) => {
+    vendosPamjen(v);
+    depoRef.current?.ndryshoPreferencat({ pamja: v }).then(
+      () => vendosGabiminEPamjes(null),
+      (e: unknown) => { console.warn('pamja', e); vendosGabiminEPamjes('Zgjedhja nuk u ruajt. Duket tani, por jo pasi ta mbyllësh aplikacionin.'); },
+    );
+  }, []);
+  const hapPamjen = useCallback(() => vendosVendin({ ku: 'pamja' }), []);
+  // The look is chosen with the figure in sight, whatever the sheet was before.
+  useEffect(() => { if (vendi.ku === 'pamja') vendosPlote(false); }, [vendi.ku]);
 
   // Every way from the figure starts with half a sheet; going deeper or returning from a book keeps what the reader chose.
   useEffect(() => { if (neBoteTani) vendosPlote(false); else hapatPasIkjes.current = false; }, [neBoteTani]);
@@ -415,7 +444,8 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   else if (vendi.ku === 'plani' && rafti) vendiTani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'fusha' && rafti) vendiTani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'historia') vendiTani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} ngaFigura={vendi.nga === 'bota'} />;
-  else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} gabimet={gabimet} teKopja={vendi.nga === 'thesari'} onHapatEPare={rihapHapat} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} gabimet={gabimet} teKopja={vendi.nga === 'thesari'} onHapatEPare={rihapHapat} rreshtiIPamjes={rreshtiIPamjes(pamja ?? PAMJA_SIPAS_LEXIMIT, zgjedhja.tani)} onPamja={hapPamjen} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'pamja') vendiTani = <EkraniPamja pamja={pamja ?? PAMJA_SIPAS_LEXIMIT} onPamja={zgjidhPamjen} gjendja={zgjedhja.tani} onGjendja={zgjidhGjendjen} gabimi={gabimiIPamjes} paFigure={paFigure} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} hera={hera} onMbyll={mbrapa} onFigura={ngaErdha.current.ku === 'bota' ? undefined : teFigura} />;
   const celesiIVendit = vendi.ku === 'fusha' ? `fusha|${vendi.fusha}` : vendi.ku === 'lexim' ? `lexim|${vendi.liberId}` : vendi.ku === 'thesari' ? `thesari|${vendi.vendi ?? ''}` : vendi.ku;
   const neLexim = vendi.ku === 'lexim';
@@ -437,7 +467,7 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
           <View style={s.plot} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
             <EkraniBota
               teDhenat={teDhenat} trupi={trupi} ideteGjithsej={figura?.tani.ide ?? null} aktiv={figuraEArritshme} neSkene={neBoteTani} mbuluar={mbuluar} ngritja={ngritja}
-              figura={figuraPerSkenen} ngjarja={ngjarja} dridhjet={preferencat?.dridhjet ?? true} diag={diag} onNgjarja={ngjarjaULuajt}
+              figura={figuraPerSkenen} ngjarja={ngjarja} dridhjet={preferencat?.dridhjet ?? true} pamja={pamja} gjendja={zgjedhja.tani} diag={diag} onNgjarja={ngjarjaULuajt}
               onHap={hapNgaFigura} onDrita={vendosNdritur} onPaFigure={vendosPaFigure} onGabim={shenoGabimin}
             />
           </View>

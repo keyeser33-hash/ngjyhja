@@ -21,6 +21,7 @@ const VENDNDODHJET: Array<[string, Vendndodhja]> = [
   ['the history from the sky', { ku: 'historia' }],
   ['the history from Rruga', { ku: 'historia', nga: 'rruga' }],
   ['Cilësimet', { ku: 'cilesimet' }],
+  ['the look of the figure', { ku: 'pamja' }],
   ['a book opened at a caught idea', { ku: 'lexim', liberId: 'L1', te: { faqja: 3 } }],
   ['a book opened at its saved place', { ku: 'lexim', liberId: 'L1' }],
 ];

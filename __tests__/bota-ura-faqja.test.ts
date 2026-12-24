@@ -170,6 +170,82 @@ describe('the bridge in a page', () => {
   const meDrite = () => { rane = []; window.__ngjyhjaUra.pika = (r: string, pasi: () => void) => { rane.push(r); setTimeout(pasi, BIE_MS); return true; }; };
   const luajtur = () => llojet('luan').map((m) => m.cka);
 
+  // 1.11.0: what the reader chooses by hand (rules 144 and 145).
+  test('a chosen state stands over the one from the reading, outlives its messages, is never stored, and lets go', () => {
+    nis();
+    merr({ k: 'figura', baza: 'today', damare: 0, unaza: 0, tingulli: false });
+    merr({ k: 'gjendja', v: '' });
+    expect(ndrysh()).toEqual([]);
+    merr({ k: 'gjendja', v: 'away' });
+    merr({ k: 'figura', baza: 'reading', damare: 0, unaza: 0, tingulli: false });
+    expect(ndrysh()).toEqual(['away']);
+    expect(localStorage.getItem(CELESAT.baza)).toBe('reading');
+    merr({ k: 'gjendja', v: 'idea' });
+    jest.advanceTimersByTime(60_000);
+    expect(ndrysh()).toEqual(['away', 'idea']); // steam chosen by hand stays, unlike the one of an idea
+    merr({ k: 'gjendja', v: '' });
+    expect(ndrysh()).toEqual(['away', 'idea', 'reading']);
+    expect(llojet('rinis')).toHaveLength(0);
+  });
+
+  test('a chosen Kremtim plays once and gives back what was chosen before it', () => {
+    nis();
+    merr({ k: 'figura', baza: 'today', damare: 0, unaza: 0, tingulli: false });
+    merr({ k: 'gjendja', v: 'away' });
+    merr({ k: 'gjendja', v: 'done' });
+    jest.advanceTimersByTime(9900);
+    expect(ndrysh()).toEqual(['away', 'done']);
+    jest.advanceTimersByTime(200);
+    expect(ndrysh()).toEqual(['away', 'done', 'away']);
+    expect(llojet('luan')).toHaveLength(0); // no finished book: nothing for the app to count as seen
+  });
+
+  test('an event ends the choice before its first drop, so gold is laid only where the reading put ice', () => {
+    nisMe({}, true, { pikat: [], baza: 'qetesi', damare: 0, unaza: 0 });
+    meDrite();
+    merr({ k: 'figura', baza: 'today', damare: 0, unaza: 0, tingulli: false });
+    merr({ k: 'gjendja', v: 'away' });
+    merr({ ...NGJARJA, bien: 'Z', avull: true, v: 'idea', p: 'Z' });
+    merr({ k: 'gjendja', v: 'away' }); // on its way when the event began
+    jest.advanceTimersByTime(BIE_MS);
+    expect(ndrysh().slice(0, 3)).toEqual(['away', 'today', 'pika Z']);
+    expect(localStorage.getItem(CELESAT.damare) ?? '0').toBe('0');
+    jest.advanceTimersByTime(60_000);
+    expect(gjendja()).toBe('today');
+  });
+
+  test('the material changes by the scene\'s own button, without a restart; without the button it starts from the storage', () => {
+    nis();
+    document.body.insertAdjacentHTML('beforeend', '<div id="mats"><button data-m="auto"></button><button data-m="s"></button></div>');
+    let shtypur: string[] = [];
+    document.getElementById('mats')!.addEventListener('click', (e) => { const m = (e.target as HTMLElement).dataset.m!; shtypur.push(m); localStorage.setItem(CELESAT.lenda, m); });
+    merr({ k: 'lenda', v: 'auto' });
+    expect(shtypur).toEqual([]); // a new page already stands so
+    merr({ k: 'lenda', v: 's' });
+    merr({ k: 'lenda', v: 's' });
+    expect(shtypur).toEqual(['s']);
+    merr({ k: 'lenda', v: 'auto' });
+    expect(shtypur).toEqual(['s', 'auto']);
+    jest.advanceTimersByTime(1000);
+    expect(llojet('rinis')).toHaveLength(0);
+    shtypur = [];
+    merr({ k: 'lenda', v: 'r' });
+    jest.advanceTimersByTime(1000);
+    expect(localStorage.getItem(CELESAT.lenda)).toBe('r');
+    expect(llojet('rinis')).toHaveLength(1);
+  });
+
+  test('a storage that keeps nothing is not asked for a restart again and again', () => {
+    nis();
+    const S = Object.getPrototypeOf(localStorage) as Storage;
+    const ruajtja = jest.spyOn(S, 'setItem').mockImplementation(() => { throw new Error('plot'); });
+    merr({ k: 'tema', v: 'muzg' });
+    merr({ k: 'lenda', v: 'r' });
+    jest.advanceTimersByTime(1000);
+    ruajtja.mockRestore();
+    expect(llojet('rinis')).toHaveLength(0);
+  });
+
   test('a moment without drops plays once and the base comes back after its time plus a second', () => {
     nis();
     merr({ k: 'figura', baza: 'today', damare: 0, unaza: 0, tingulli: false });

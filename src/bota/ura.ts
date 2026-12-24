@@ -6,6 +6,7 @@ import type { PamjaEFigures, PikaQeBie } from '../kontrata/figura';
 import { PIKAT_MAKS } from '../kontrata/boja';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL, MENDIMET, lexoNgaSkena } from '../kontrata/mesazhet';
 import { VENDET, kufizo01 } from '../kontrata/ndihmese';
+import type { GjendjaEZgjedhur } from '../kontrata/pamjaEZgjedhur';
 import { SHKALLA_MAKS } from '../kontrata/tema';
 import type { EmriIMendimit, FjaliaNeQiell, Mendimi, MesazhNgaSkena, MesazhPerSkenen, Varianti, Vendi, VendiITrupit } from '../kontrata/mesazhet';
 import { skriptiIMendimeve } from './uraMendimet';
@@ -60,7 +61,9 @@ export type BazaESkenes = 'today' | 'reading' | 'away';
 /** The gold as the page takes it: the line under the feet for each, and the words that lead on. Bridge and screen only, not the scene's contract. */
 export interface RreshtiIPrekur { teksti: string; veprimi: string; }
 export type MesazhiIArit = { t: 'ari'; guri: RreshtiIPrekur; unaza: RreshtiIPrekur; damari: RreshtiIPrekur | null };
-export type MesazhPerBoten = MesazhPerSkenen | MesazhiIArit;
+/** The state chosen by hand (rule 145); null: the reading decides again. */
+export type MesazhiIGjendjes = { t: 'gjendja'; gjendja: GjendjaEZgjedhur | null };
+export type MesazhPerBoten = MesazhPerSkenen | MesazhiIArit | MesazhiIGjendjes;
 /** A touch on the line of the stone, the rings or a seam. */
 export type MesazhNgaBota = MesazhNgaSkena | { t: 'hapAri'; ku: 'sot' | 'historia' };
 
@@ -70,6 +73,8 @@ export type Urdhri =
   | { k: 'boja'; p: string }
   | { k: 'tema'; v: string }
   | { k: 'lenda'; v: string } // a material key or 'auto'
+  /** The scene's own mood name, chosen by hand ('done' plays once), or '' = the reading decides. */
+  | { k: 'gjendja'; v: BazaESkenes | 'idea' | 'done' | '' }
   | { k: 'lite'; v: boolean }
   | { k: 'diag'; v: boolean }
   /** `baza`: the scene's own mood name ('today' = Qetësi, 'reading' = Përqendrim, 'away' = Pritje). */
@@ -173,6 +178,10 @@ function urdhriINgjarjes(m: Extract<MesazhPerSkenen, { t: 'ngjarja' }>): Urdhri 
 export function urdhriPerSkenen(m: MesazhPerBoten): Urdhri | null {
   switch (m.t) {
     case 'ari': return urdhriIArit(m);
+    case 'gjendja': {
+      const v = m.gjendja === null ? '' : m.gjendja === 'frymezim' ? 'idea' : m.gjendja === 'kremtim' ? 'done' : gjendjaESkenes(m.gjendja);
+      return v === null ? null : { k: 'gjendja', v };
+    }
     case 'boja': return Array.isArray(m.pikat) ? { k: 'boja', p: pikatNeKode(m.pikat) } : null;
     case 'ora': return typeof m.ore === 'number' && !Number.isFinite(m.ore) ? null : { k: 'tema', v: oraNeTeme(m.ore) };
     case 'lenda':
@@ -319,13 +328,15 @@ const TRUPI_I_FILLIMIT = String.raw`
 // gold lie on the water), the `#sound` toggle button, the scene's
 // form for an idea of one's own (`#own`: its submit lets a drop fall through the body, melts the ice and lays the gold of a return), and the
 // keys the scene reads at start.
-// Restart needed (unless it was already known when the page started, `skriptiIFillimit`): boja, tema, lenda, lite, damare. All requests are merged into ONE `{t:'rinis'}` (kerkoRinis).
-// No restart: baza (the `#mood` change), tingulli, and everything an `ngjarja` brings.
+// Restart needed (unless it was already known when the page started, `skriptiIFillimit`): boja, tema, lite, damare; lenda only before the scene has run. All requests are merged into ONE `{t:'rinis'}` (kerkoRinis).
+// No restart: baza and a state chosen by hand (the `#mood` change), lenda (the scene's own buttons, `#mats`), tingulli, and everything an `ngjarja` brings.
 const TRUPI_URES = String.raw`
 (function () {
   if (window.__ngjyhjaUra) { return; }
   __LISTA__
   var VENDET = ['koka', 'zemra', 'barku', 'duart'];
+  // The state chosen by hand (a mood name), or null. It stands over the one from the reading, is never stored, and yields to every event.
+  var zgjedhur = null;
   var vAktual = null, diagOn = false, rafId = 0, gabime = 0;
   var gati = false, rinisT = 0, deshiru = { baza: null, tingulli: null }, castjaT = 0, castjaVlera = null;
   // An event is being shown: what the app says about the figure meanwhile waits for its end. A Kremtim that has not begun when a place comes over the
@@ -379,9 +390,9 @@ const TRUPI_URES = String.raw`
   function rinis(ndryshoi) { if (ndryshoi) { kerkoRinis(); } }
   // ---- Phase 8: the figure ----
   function aplikoBazen() {
-    if (!gati || castjaVlera || !deshiru.baza) { return; }
-    var s = zgjedhesi();
-    if (s && s.value !== deshiru.baza) { vendosGjendjen(deshiru.baza); }
+    var b = zgjedhur || deshiru.baza, s = zgjedhesi();
+    if (!gati || castjaVlera || !b) { return; }
+    if (s && s.value !== b) { vendosGjendjen(b); }
   }
   function aplikoZerin() {
     if (!gati || deshiru.tingulli === null) { return; }
@@ -391,9 +402,28 @@ const TRUPI_URES = String.raw`
   function perfundoCastin() {
     castjaT = 0; castjaVlera = null;
     // The scene's "done" returns by itself, but a slow render loop can leave it lingering: put the base back ourselves.
-    var s = zgjedhesi();
-    if (s && deshiru.baza) { vendosGjendjen(deshiru.baza); }
+    var s = zgjedhesi(), b = zgjedhur || deshiru.baza;
+    if (s && b) { vendosGjendjen(b); }
     rinisPasCastit();
+  }
+  // The reader chose a state by hand. An event that is playing goes on: it is what the reading says, and the choice yields to it.
+  function zgjidhGjendjen(v) {
+    if (luan) { return; }
+    if (v === 'done') { luajCastin('done'); return; }
+    if (!zgjedhur && !v) { return; }
+    zgjedhur = v || null;
+    if (castjaT) { clearTimeout(castjaT); castjaT = 0; }
+    castjaVlera = null;
+    aplikoBazen();
+  }
+  // The material changes before the reader's eyes by the scene's own button: it grows over the body from the base, and the land follows. The scene
+  // keeps it in its storage by itself. Before the scene has run there is no button: then it starts from the storage.
+  function zbatoLenden(v) {
+    if ((lexo(K.lenda) || 'auto') === v) { return; }
+    var b = gati ? document.querySelector('#mats button[data-m="' + v + '"]') : null;
+    if (b) { b.click(); return; }
+    shkruaj(K.lenda, v);
+    if ((lexo(K.lenda) || 'auto') === v) { kerkoRinis(); }
   }
   function rinisPasCastit() { if (rinisPas && !luan && !castjaVlera) { rinisPas = false; kerkoRinis(); } }
   function luajCastin(v) {
@@ -450,6 +480,7 @@ const TRUPI_URES = String.raw`
     function nis() {
       nisT = 0;
       if (neGisht()) { pritje++; nisT = setTimeout(nis, 200); return; }
+      if (zgjedhur) { zgjedhur = null; aplikoBazen(); }   // the drops fall on the figure as the reading left it (ice melts, gold is laid)
       deshiru.baza = u.baza;
       bazeRuajtur(u.baza);
       dergo({ t: 'luan', cka: 'ngjarja' });
@@ -525,8 +556,9 @@ const TRUPI_URES = String.raw`
     if (!u || typeof u !== 'object') { return; }
     if (u.k === 'boja') { if (gati && !luan) { zbatoBojen(u.p); } else { pritet.boja = u; } }
     else if (u.k === 'diag') { diag(u.v === true); }
-    else if (u.k === 'tema') { var ri = JSON.stringify(u.v), vj = lexo(K.tema) || '"sun"'; shkruaj(K.tema, ri); rinis(vj !== ri); }
-    else if (u.k === 'lenda') { var vl = lexo(K.lenda) || 'auto'; shkruaj(K.lenda, u.v); rinis(vl !== u.v); }
+    else if (u.k === 'tema') { var ri = JSON.stringify(u.v), vj = lexo(K.tema) || '"sun"'; shkruaj(K.tema, ri); rinis(vj !== ri && lexo(K.tema) === ri); }   // a storage that keeps nothing would ask for ever
+    else if (u.k === 'lenda') { zbatoLenden(u.v); }
+    else if (u.k === 'gjendja') { zgjidhGjendjen(u.v); }
     else if (u.k === 'figura') { if (luan) { pritet.figura = u; } else { merrFiguren(u); } }
     else if (u.k === 'ngjarja') { luajNgjarjen(u); }
     else if (u.k === 'lite') { var vi = lexo(K.lehte) === '1'; shkruaj(K.lehte, u.v ? '1' : null); rinis(vi !== (u.v === true)); }

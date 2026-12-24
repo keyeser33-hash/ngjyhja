@@ -23,7 +23,7 @@ ueb('the figure behind its shield', () => {
     const p: PropsEkraniBota = {
       teDhenat: { vazhdo: null, libra: 2, sot: null, ideja: null, baza: 'qetesi', pasKremtimit: null }, trupi: null, ideteGjithsej: 4,
       aktiv: true, neSkene: true, mbuluar: false, ngritja: new Animated.Value(0), figura: { pikat: ['zemra'], baza: 'qetesi', damare: 1, unaza: 2, tingulli: false },
-      ngjarja: null, onNgjarja: jest.fn(), dridhjet: false, diag: false, onHap: jest.fn(), onDrita: jest.fn(), onPaFigure: jest.fn(), onGabim: jest.fn(), ...o,
+      ngjarja: null, onNgjarja: jest.fn(), dridhjet: false, pamja: null, gjendja: null, diag: false, onHap: jest.fn(), onDrita: jest.fn(), onPaFigure: jest.fn(), onGabim: jest.fn(), ...o,
     };
     kuti = document.body.appendChild(document.createElement('div'));
     rrenja = createRoot(kuti);
