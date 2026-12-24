@@ -22,7 +22,7 @@ suiteETitujve('uebi', {
   skedar: (b, emri) => ({ emri, madhesia: null, base64: Buffer.from(b).toString('base64') }),
   async siMeParePerpara(id, titulli) {
     const r = await me(['libra'], (t) => t.objectStore('libra').get(id) as IDBRequest<Record<string, unknown>>);
-    await me(['libra'], (t) => t.objectStore('libra').put({ ...r, titulli, autori: null }));
+    await me(['libra'], (t) => t.objectStore('libra').put({ ...r, titulli, autori: null, shtuar: '2026-12-10T08:00:00.000Z' }));
     await me(['cilesimet'], (t) => t.objectStore('cilesimet').clear());
   },
   skedaretERuajtur: () => me(['skedaret'], (t) => t.objectStore('skedaret').count()),

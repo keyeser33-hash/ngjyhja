@@ -6,8 +6,9 @@ import type { Id } from './modeli';
 
 /** `shenimi` of an idea; `veprimi` a new action from an idea; `plani` an action being changed; `siShkoi` of an action; `emri` of a book. */
 export type LlojiIDraftit = 'shenimi' | 'veprimi' | 'plani' | 'siShkoi' | 'emri';
-/** `afati`: the chosen deadline of an action, which belongs to the unfinished text; `autori` the same of a book's title. */
-export interface Drafti { teksti: string; afati?: string; autori?: string }
+/** `afati`: the chosen deadline of an action, which belongs to the unfinished text; `autori` the same of a book's title, only when it was
+ *  typed; `vetemAutori`: the title was not, and `teksti` only repeats the one on the shelf. */
+export interface Drafti { teksti: string; afati?: string; autori?: string; vetemAutori?: true }
 
 const draftet = new Map<string, Drafti>();
 const celesi = (lloji: LlojiIDraftit, id: Id) => `${lloji}:${id}`;

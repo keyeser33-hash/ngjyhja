@@ -177,17 +177,23 @@ export function eshteEmriISkedarit(titulli: string, emriISkedarit: string): bool
   const emri = pastroTitullin(emriISkedarit);
   return titulli === emri || titulli.replace(NUMRI_I_DYTE, '') === emri;
 }
+/** Books from before this day were added by an older version, which never looked inside: their title is the name of the file, and "no author" means
+ *  "nobody looked". From 1.9.0 on it means that the book itself does not say. */
+const LEXOHET_BRENDA_NGA: Kur = '2026-12-24T00:00:00.000Z';
 const siEmer = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 /** 1.9.0. A file from another app may be the one a book on the shelf has been waiting for since a restore ("Pa skedar"): the book that is called
  *  what this file would be called if it were added now, title and author both. Only when exactly one fits, so of two volumes with one name
  *  neither is guessed, and only for an EPUB: a PDF says too little about itself, and the wrong pages under someone's sentences are worse than a
- *  second book. */
+ *  second book. A book that an older version added is known by the name of its file. */
 export function libriQePretSkedarin(libra: readonly RreshtiLiber[], lloji: 'pdf' | 'epub', emriISkedarit: string, t: { titulli: string | null; autori: string | null } | null): RreshtiLiber | null {
   if (lloji !== 'epub') return null;
-  const titulli = siEmer(t?.titulli ?? pastroTitullin(emriISkedarit)), autori = siEmer(t?.autori);
-  if (titulli === siEmer(TITULLI_BOSH)) return null;
-  const qePresin = libra.filter((r) => !r.skedari && r.lloji === 'epub' && (r.burimi ?? null) === null && siEmer(r.autori) === autori
+  const ngaSkedari = pastroTitullin(emriISkedarit), titulli = siEmer(t?.titulli ?? ngaSkedari), autori = siEmer(t?.autori);
+  const paSkedar = libra.filter((r) => !r.skedari && r.lloji === 'epub' && (r.burimi ?? null) === null);
+  let qePresin = titulli === siEmer(TITULLI_BOSH) ? [] : paSkedar.filter((r) => siEmer(r.autori) === autori
     && (siEmer(r.titulli) === titulli || siEmer(r.titulli).replace(NUMRI_I_DYTE, '') === titulli));
+  if (qePresin.length === 0 && ngaSkedari !== TITULLI_BOSH) {
+    qePresin = paSkedar.filter((r) => (r.autori ?? null) === null && r.shtuar < LEXOHET_BRENDA_NGA && eshteEmriISkedarit(r.titulli, emriISkedarit));
+  }
   return qePresin.length === 1 ? qePresin[0] : null;
 }
 

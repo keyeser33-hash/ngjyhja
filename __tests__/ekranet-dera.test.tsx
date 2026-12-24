@@ -230,6 +230,20 @@ ueb('1.9.0', () => {
       await prek('Ruaj');
       expect(thirrje).toEqual([['L', { titulli: 'Gjenerali', autori: 'Ismail Kadare' }]]);
     });
+    test('the real name arrives between closing and opening again: only what was typed comes back', async () => {
+      const re = { ...LIBRI, titulli: 'Gjenerali i ushtrisë së vdekur', autori: 'Ismail Kadare' };
+      const fushat = () => [(me('Titulli i librit') as HTMLInputElement).value, (me('Autori i librit') as HTMLInputElement).value];
+      await vizato(fleta(depo)); await shkruaj('Titulli i librit', 'Gjenerali');
+      await vizato(null); await vizato(fleta(depo, re));
+      expect(fushat()).toEqual(['Gjenerali', 'Ismail Kadare']);
+      await prek('Anulo'); await vizato(null);
+      await vizato(fleta(depo)); await shkruaj('Autori i librit', 'Kadare');
+      await vizato(null); await vizato(fleta(depo, re));
+      expect(fushat()).toEqual(['Gjenerali i ushtrisë së vdekur', 'Kadare']);
+      await shkruaj('Autori i librit', 'Ismail Kadare'); // the stored words again: no draft
+      await vizato(null); await vizato(fleta(depo, re));
+      expect(kutia.textContent).not.toContain('Ky tekst nuk është ruajtur ende.');
+    });
     test('Android back: free for the screen, which closes the sheet, but swallowed while it saves', async () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
       try {

@@ -17,7 +17,7 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
   const autoriTani = liber.autori ?? '';
   const [drafti] = useState(() => merrDraftin('emri', liber.id));
   // Only what was typed is kept here; a field nobody touched says what the shelf says now (the real title may arrive while the sheet is open).
-  const [tShkruar, setTShkruar] = useState<string | null>(drafti && drafti.teksti !== liber.titulli ? drafti.teksti : null);
+  const [tShkruar, setTShkruar] = useState<string | null>(drafti && !drafti.vetemAutori ? drafti.teksti : null);
   const [aShkruar, setAShkruar] = useState<string | null>(drafti?.autori ?? null);
   const titulli = tShkruar ?? liber.titulli, autori = aShkruar ?? autoriTani;
   const [zene, setZene] = useState(false);
@@ -33,10 +33,11 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
     return () => ab.remove();
   }, []);
 
-  const mbaj = (t: string, a: string) => {
+  const mbaj = (t: string | null, a: string | null) => {
     setGabimi(null);
-    // An emptied title is no draft, but the author beside it may be: then the title that is stored stands for it.
-    mbajDraftin('emri', liber.id, { teksti: t.trim() === '' ? liber.titulli : t, autori: a }, a === autoriTani ? liber.titulli : null);
+    // An emptied title is no draft, but the author beside it may be; a field nobody typed in is never part of one.
+    const meTitull = t !== null && t.trim() !== '' && t !== liber.titulli, meAutor = a !== null && a !== autoriTani;
+    mbajDraftin('emri', liber.id, { teksti: meTitull ? t : liber.titulli, ...(meTitull ? {} : { vetemAutori: true }), ...(meAutor ? { autori: a } : {}) }, meAutor ? null : liber.titulli);
   };
   const ruaj = async () => {
     if (zeneRef.current) return;
@@ -61,14 +62,14 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
       <View style={s.fusha}>
         <Text style={faqja.vogel}>Titulli</Text>
         <TextInput
-          value={titulli} onChangeText={(t) => { setTShkruar(t); mbaj(t, autori); }} maxLength={GJATESIA_MAKS_TITULLIT} accessibilityLabel="Titulli i librit"
+          value={titulli} onChangeText={(t) => { setTShkruar(t); mbaj(t, aShkruar); }} maxLength={GJATESIA_MAKS_TITULLIT} accessibilityLabel="Titulli i librit"
           editable={!zene} autoFocus selectTextOnFocus={drafti === null} autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => tjetri.current?.focus()} style={faqja.fusheTeksti}
         />
       </View>
       <View style={s.fusha}>
         <Text style={faqja.vogel}>Autori</Text>
         <TextInput
-          ref={tjetri} value={autori} onChangeText={(a) => { setAShkruar(a); mbaj(titulli, a); }} maxLength={GJATESIA_MAKS_AUTORIT} accessibilityLabel="Autori i librit" placeholder="Nëse e di" placeholderTextColor={NGJYRA.vijeZbehte}
+          ref={tjetri} value={autori} onChangeText={(a) => { setAShkruar(a); mbaj(tShkruar, a); }} maxLength={GJATESIA_MAKS_AUTORIT} accessibilityLabel="Autori i librit" placeholder="Nëse e di" placeholderTextColor={NGJYRA.vijeZbehte}
           editable={!zene} autoCorrect={false} autoCapitalize="words" returnKeyType="done" onSubmitEditing={() => void ruaj()} style={faqja.fusheTeksti}
         />
       </View>

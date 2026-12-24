@@ -10,7 +10,7 @@ export interface NdertuesiITitujve {
   /** Opens the store that was opened last once more, as after a restart. */
   rihap(): Promise<Depo>;
   skedar(b: Uint8Array, emri: string): SkedarIZgjedhur;
-  /** What an older version left behind: the name of the file as the title, no author, no mark. */
+  /** What an older version left behind: the name of the file as the title, no author, no mark, added before 1.9.0. */
   siMeParePerpara(id: string, titulli: string): Promise<void>;
   skedaretERuajtur(): Promise<number>;
 }
@@ -180,6 +180,21 @@ export function suiteETitujve(kush: string, n: NdertuesiITitujve): void {
         const d = await rikthyer(async (p) => { for (const [b, e] of librat) await p.shtoLiber(n.skedar(b, e)); });
         for (const [b, e, titulli] of librat) expect(await hyn(d, b, e)).toEqual([false, titulli]);
         expect(await d.listoLibrat()).toHaveLength(3);
+      });
+      test('a book that an older version added is known by the name of its file, letter for letter, and takes its real name, in the plan too', async () => {
+        const d = await rikthyer(async (p) => {
+          for (const [k, titulli] of [['1', 'marcus aurelius meditations (z lib.org)'], ['2', 'Meditime'], ['3', 'Libër pa titull']]) {
+            const l = await p.shtoLiber(n.skedar(epub(k), `${k}.epub`));
+            await p.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: l.id });
+            await n.siMeParePerpara(l.id, titulli);
+          }
+        });
+        expect(await hyn(d, epub('x'), 'Marcus-Aurelius_Meditations (z-lib.org).epub')).toEqual([true, 'Meditime (2)']);
+        expect(await hyn(d, epub('x3'), '')).toEqual([true, 'Meditime (3)']);
+        expect(await hyn(d, epub('1'), 'marcus-aurelius_meditations (z-lib.org).epub')).toEqual([false, 'Meditime (4)']);
+        expect(await hyn(d, epub('2'), 'Meditime.epub')).toEqual([false, 'Meditime']);
+        expect((await rafti(d)).filter((x) => !x[2])).toEqual([['Libër pa titull', null, false]]);
+        expect((await d.listoVazot()).map((v) => v.vazo.titulli)).toContain('Meditime (4)');
       });
       test('two volumes with one name: neither is guessed; the second book of a pair is found by the title without its "(2)"', async () => {
         const d = await rikthyer(async (p) => { for (const k of ['v1', 'v2']) await p.shtoLiber(n.skedar(epub(k), `${k}.epub`)); });

@@ -60,7 +60,7 @@ nese('depo e telefonit, 1.9.0', () => {
     async hap() { mockSkedaret.clear(); mockDosja = { eshte: false }; mockDb = new DatabaseSync!(':memory:'); bazat.push(mockDb); return hapDepon(); },
     rihap: hapDepon,
     skedar,
-    async siMeParePerpara(id, titulli) { mockDb.prepare('UPDATE libra SET titulli = ?, autori = NULL WHERE id = ?').run(titulli, id); mockDb.prepare('DELETE FROM cilesimet').run(); },
+    async siMeParePerpara(id, titulli) { mockDb.prepare("UPDATE libra SET titulli = ?, autori = NULL, shtuar = '2026-12-10T08:00:00.000Z' WHERE id = ?").run(titulli, id); mockDb.prepare('DELETE FROM cilesimet').run(); },
     skedaretERuajtur: async () => ruajtur().length,
   };
   beforeEach(() => { mockGjurmet.sa = 0; mockGjurmet.prish = false; mockMadhesite.length = 0; mockPritja.kopja = null; });
