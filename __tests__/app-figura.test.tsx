@@ -26,7 +26,7 @@ jest.mock('react-native-safe-area-context', () => { const { View } = require('re
 let mockVendet: any = {};
 jest.mock('../src/ekranet', () => {
   const bej = (emri: string) => (p: any) => { mockVendet[emri] = p; return null; };
-  return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPlani: bej('plani'),
+  return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPamja: bej('pamja'), EkraniPlani: bej('plani'),
     EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null, ndajSkedarin: async () => undefined, ruajNjeKopje: async () => undefined };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
@@ -287,5 +287,63 @@ ueb('the shell and the figure together', () => {
     await act(async () => { mockVendet.rruga.onMbrapa(); }); await kalo(1300);
     expect(lloji('figura').map((m) => [m.baza, m.damare])).toEqual([['pritje', 0]]);
     expect(lloji('ngjarja')).toEqual([expect.objectContaining({ ari: true, pas: { pikat: ['koka', 'barku'], baza: 'perqendrim', damare: 1, unaza: 0 } })]);
+  });
+
+  // 1.11.0: the look chosen by hand (rules 144 and 145).
+  const gjendjet = () => (mockDergesat as any[]).filter((m) => m.t === 'gjendja').map((m) => m.gjendja);
+  const teShtepia = async () => { await thote({ t: 'hap', cka: 'cilesimet' }); await kalo(100); await act(async () => { mockVendet.cilesimet.onPamja(); }); await kalo(100); };
+
+  test('what was chosen is told at every start of the page, and nothing before the store has answered', async () => {
+    const d = depo(ME_IDE);
+    d.gj.pref.pamja = { lenda: 's', ora: 19 };
+    await ndiz(d); await gati(); await kalo(200);
+    expect([lloji('lenda').map((m) => m.lenda), lloji('ora').map((m) => m.ore), gjendjet()]).toEqual([['s'], [19], [null]]);
+    await act(async () => { mockSkena.onRinis(); }); await gati(); await kalo(200);
+    expect([lloji('lenda').map((m) => m.lenda), lloji('ora').map((m) => m.ore)]).toEqual([['s', 's'], [19, 19]]);
+  });
+
+  test('a choice shows at once, is kept, and the settings say it; the state is only for now', async () => {
+    const d = depo({ pare: { ...PARE, ide: 0 } });
+    await ndiz(d); await gati(); await kalo(200); await teShtepia();
+    expect(mockVendet.pamja).toMatchObject({ pamja: { lenda: null, ora: null }, gjendja: null, gabimi: null, paFigure: false });
+    await act(async () => { mockVendet.pamja.onPamja({ lenda: 'r', ora: null }); mockVendet.pamja.onGjendja('pritje'); }); await kalo(100);
+    expect(lloji('lenda').at(-1)?.lenda).toBe('r');
+    expect(gjendjet().at(-1)).toBe('pritje');
+    expect(d.gj.pref.pamja).toEqual({ lenda: 'r', ora: null });
+    await act(async () => { mockVendet.pamja.onMbrapa(); }); await kalo(100);
+    expect(mockVendet.cilesimet.rreshtiIPamjes).toBe('Pritje · Rubin');
+    // a Kremtim plays once and the sheet stands again on what was chosen before it
+    await act(async () => { mockVendet.cilesimet.onPamja(); }); await kalo(100);
+    await act(async () => { mockVendet.pamja.onGjendja('kremtim'); }); await kalo(5000);
+    expect(mockVendet.pamja.gjendja).toBe('kremtim');
+    await kalo(5200);
+    expect(mockVendet.pamja.gjendja).toBe('pritje');
+    expect(gjendjet().slice(-2)).toEqual(['kremtim', 'pritje']);
+  });
+
+  test('a choice that cannot be kept says so and still shows', async () => {
+    const d = depo({ pare: { ...PARE, ide: 0 } });
+    await ndiz(d); await gati(); await kalo(200); await teShtepia();
+    d.ndryshoPreferencat = () => pas(() => 0).then(() => { throw new Error('plot'); });
+    await act(async () => { mockVendet.pamja.onPamja({ lenda: 'r', ora: null }); }); await kalo(100);
+    expect(mockVendet.pamja).toMatchObject({ pamja: { lenda: 'r', ora: null }, gabimi: expect.stringContaining('nuk u ruajt') });
+  });
+
+  test('reading, or something new in the figure, ends the chosen state', async () => {
+    const d = depo({ pare: { ...PARE, ide: 0 } });
+    await ndiz(d); await gati(); await kalo(200); await teShtepia();
+    await act(async () => { mockVendet.pamja.onGjendja('frymezim'); }); await kalo(100);
+    await act(async () => { mockVendet.pamja.onMbrapa(); }); await kalo(50);
+    await act(async () => { mockVendet.cilesimet.onMbrapa(); }); await kalo(200);
+    d.gj.idete.push(ide(new Date().toISOString()));
+    await kthehu(); await kalo(1500);
+    expect(gjendjet().at(-1)).toBe('frymezim');
+    await thote({ t: 'luan', cka: 'ngjarja' }); await kalo(100);
+    expect(gjendjet().at(-1)).toBeNull();
+    await teShtepia();
+    await act(async () => { mockVendet.pamja.onGjendja('pritje'); }); await kalo(50);
+    await act(async () => { mockVendet.mberritja.onHap('L1'); }); await kalo(100); // a book opens over it
+    await act(async () => { mockVendet.lexuesi.onMbyll(); }); await kalo(100); await gati(); await kalo(200);
+    expect(gjendjet().at(-1)).toBeNull();
   });
 });

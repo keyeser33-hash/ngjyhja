@@ -14,6 +14,7 @@ import { KOHA_E_MBERRITJES_MS, perqendro, thuaj } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { FletaEPolitikes } from './FletaEPolitikes';
 import { Koka } from './Koka';
+import { TITULLI_I_PAMJES } from './logjikaEPamjes';
 import { ListaEGabimeve } from './ListaEGabimeve';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
@@ -49,7 +50,7 @@ function mesazhiNga(e: unknown, rezerva: string): string {
 
 export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: PlanifikimiIKujteses;
   /** The errors the app caught in itself (rule 139). */ gabimet: RegjistriIGabimeve; /** Opened by the line about a copy in Thesari: it starts at the copy, and back returns there. */ teKopja?: boolean;
-  /** The frame line over the figure, for a phone test. */ diag: boolean; onDiag: (v: boolean) => void; onHapatEPare: () => void; onMbrapa: () => void }): JSX.Element {
+  /** The frame line over the figure, for a phone test. */ diag: boolean; onDiag: (v: boolean) => void; onHapatEPare: () => void; /** What is chosen by hand for the figure, in words, and the way to the sheet where it is chosen (rule 144). */ rreshtiIPamjes: string; onPamja: () => void; onMbrapa: () => void }): JSX.Element {
   const { depo, kujtesa, onKujtesa, diag, onDiag, onHapatEPare, onMbrapa } = p;
   const [prova, setProva] = useState(diag);
   const c = perdorCilesimet(depo, kujtesa, onKujtesa);
@@ -193,6 +194,12 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
         {g.lloji === 'gabim' && <Gabimi tekst="Cilësimet nuk u hapën. Provo përsëri." onProvo={c.riprovo} neQender />}
         {g.lloji === 'gati' && (
           <ScrollView ref={rrjedha} contentContainerStyle={faqja.permbajtja} keyboardShouldPersistTaps="handled">
+            {!p.teKopja && (
+              <Grupi>
+                <Rresht titulli={TITULLI_I_PAMJES} nentitulli={p.rreshtiIPamjes} shigjete onPress={p.onPamja} caktivizuar={rikthen} testID="pamja" />
+              </Grupi>
+            )}
+
             <Seksion titulli="Sa minuta lexim në ditë">
               <ChipetEQellimit qellimi={g.qellimi} zene={c.zene || rikthen} onZgjidh={c.zgjidhQellimin} />
             </Seksion>

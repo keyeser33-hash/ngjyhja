@@ -42,4 +42,4 @@ Rreshti "Guri yt": emri dhe pse, me fjalët e vetë skenës ("Ujë dhe safir. Se
 - Guri: ura lexon pllakën e skenës `#p-gem`/`#p-gemd` dhe ia dërgon app-it si tekst.
 
 ## Jashtë kësaj faze
-Përqendrimi (`reading`): figura nuk duket gjatë leximit, ndaj s'ka ku të tregohet. Rrotullimi i figurës si navigim dhe çdo ndryshim në skenë (vendime të pronarit). Lënda e zgjedhur me dorë (skena e ka; app-i e lë "sipas leximit").
+Përqendrimi (`reading`): figura nuk duket gjatë leximit, ndaj s'ka ku të tregohet. Rrotullimi i figurës si navigim dhe çdo ndryshim në skenë (vendime të pronarit). Lënda e zgjedhur me dorë (skena e ka; app-i e lë "sipas leximit"). Që nga 1.11.0 zgjidhet: [DIZAJNI-pamja.md](DIZAJNI-pamja.md).

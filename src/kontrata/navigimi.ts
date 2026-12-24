@@ -30,6 +30,8 @@ export type Vendndodhja =
   /** Phase 7: settings, one of the five thoughts; back returns to the figure. `nga`: opened by the line about a copy in Thesari (rule 128): it
    *  stands at the copy, and back returns to Thesari. */
   | { ku: 'cilesimet'; nga?: 'thesari' }
+  /** 1.11.0: the look of the figure chosen by hand (rule 144), the first row of the settings; back returns there. */
+  | { ku: 'pamja' }
   /** `te`: open at a caught idea instead of the saved place (phase 2, from Thesari). Not a reading step: it never overwrites the saved place. */
   | { ku: 'lexim'; liberId: Id; te?: VendiNeLiber };
 
@@ -40,6 +42,7 @@ export function njeHapMbrapa(v: Vendndodhja): Vendndodhja {
   switch (v.ku) {
     case 'rafti': case 'plani': return { ku: 'biblioteka' };
     case 'fusha': return { ku: 'plani' };
+    case 'pamja': return { ku: 'cilesimet' };
     case 'historia': return v.nga === 'bota' ? { ku: 'bota' } : v.nga ? { ku: 'sot', nga: v.nga } : { ku: 'sot' };
     case 'sot': case 'cilesimet': return v.nga ? { ku: v.nga } : { ku: 'bota' };
     default: return { ku: 'bota' };

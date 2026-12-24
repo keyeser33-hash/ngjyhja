@@ -7,6 +7,7 @@ import type { NgjarjaEFigures, PamjaEFigures } from '../kontrata/figura';
 import { MENDIMET } from '../kontrata/mesazhet';
 import type { EmriIMendimit, HapjaNgaFigura, Mendimi, Varianti } from '../kontrata/mesazhet';
 import { EMRAT_E_ANEVE } from '../kontrata/navigimi';
+import type { GjendjaEZgjedhur, PamjaEZgjedhur } from '../kontrata/pamjaEZgjedhur';
 import { ditaVendore } from '../kontrata/ndihmese';
 import { Mburoja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
@@ -55,6 +56,10 @@ export interface PropsEkraniBota {
   /** The event is being shown now. `gjithcka`: all of it; false while its Kremtim has not begun yet (it is told again when it does). */
   onNgjarja: (n: NgjarjaPerSkenen, gjithcka: boolean) => void;
   dridhjet: boolean;
+  /** The material and the light chosen by hand; null until the store answers (nothing is sent meanwhile). */
+  pamja: PamjaEZgjedhur | null;
+  /** The state chosen by hand, or null: the reading decides. */
+  gjendja: GjendjaEZgjedhur | null;
   /** The frame line for a phone test: switched on in the settings, off in every start (the polish pass took its button off the figure). */
   diag: boolean;
   onHap: (v: VeprimiIFigures) => void;
@@ -209,6 +214,8 @@ function Figura(p: PropsEkraniBota): ReactElement {
   // The gold as the figure stands on the screen: the line a touch on the stone or the water gives.
   const ari = useMemo(() => ariIFigures(p.figura, teDhenat.pikat), [p.figura, teDhenat.pikat]);
   const mesazhet = useMemo<MesazhPerBoten[]>(() => [
+    ...(p.pamja ? [{ t: 'lenda', lenda: p.pamja.lenda } as const, { t: 'ora', ore: p.pamja.ora } as const] : []),
+    { t: 'gjendja', gjendja: p.gjendja },
     { t: 'mendimet', emrat, lesho: libriIMendimit(teDhenat).lesho, mesimi: MESIMI },
     { t: 'qielli', fjalia: qielli?.fjalia ?? null },
     ...(ari ? [{
@@ -217,7 +224,7 @@ function Figura(p: PropsEkraniBota): ReactElement {
     } as const] : []),
     ...(trupi ? [{ t: 'trupi', vendet: trupi.vendet } as const] : []),
     { t: 'perpara', aktiv: aktiv && !neListe, siper: siper.top, poshte: siper.bottom, shkalla: fontScale },
-  ], [emrat, teDhenat, qielli, ari, trupi, aktiv, neListe, siper.top, siper.bottom, fontScale]);
+  ], [p.pamja, p.gjendja, emrat, teDhenat, qielli, ari, trupi, aktiv, neListe, siper.top, siper.bottom, fontScale]);
   useEffect(() => {
     if (!gati) return;
     if (derguar.current.nisja !== nisja) derguar.current = { nisja, te: {} };

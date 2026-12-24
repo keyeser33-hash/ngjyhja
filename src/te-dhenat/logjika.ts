@@ -29,6 +29,7 @@ import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '.
 import { DAMARET_MAKS, type FiguraEPare, type GjurmetELeximit } from '../kontrata/figura';
 import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberIHequr, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje, type TitulliIHequr } from '../kontrata/kopja';
+import { pamjaEVlefshme } from '../kontrata/pamjaEZgjedhur';
 import { porcioniIVlefshem } from '../kontrata/porcioni';
 import { GABIME_MAKS, pastroMesazhin, rrugaEGabimit, type GabimIShenuar, type RegjistriIGabimeve } from '../kontrata/gabimet';
 
@@ -567,6 +568,11 @@ export function pastroFiguren(x: unknown): FiguraEPare | null {
     ...(kur === undefined ? {} : { kur: kur as Kur }), ...(baza === undefined ? {} : { baza }), ...(parakohe ? { parakohe } : {}) };
 }
 
+/** 1.11.0: the look chosen by hand; a choice that says nothing is not kept. */
+function pjesa1110(pamja: unknown): Pick<Preferencat, 'pamja'> {
+  const p = pamjaEVlefshme(pamja);
+  return p && (p.lenda !== null || p.ora !== null) ? { pamja: p } : {};
+}
 /** 1.10.0: each only when it is what it says; otherwise absent. */
 function pjeset1100(kopjaMeVone: unknown, porcioni: unknown): Pick<Preferencat, 'kopjaMeVone' | 'porcioni'> {
   const k = kohaValide(kopjaMeVone), p = porcioniIVlefshem(porcioni);
@@ -585,7 +591,7 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
     dridhjet: typeof o.dridhjet === 'boolean' ? o.dridhjet : PREFERENCAT_BAZE.dridhjet,
     figura: pastroFiguren(o.figura),
     ...(kohaValide(o.kapjaUMesua) === null ? {} : { kapjaUMesua: o.kapjaUMesua as Kur }), ...(o.hapatPresin === true ? { hapatPresin: true } : {}),
-    ...pjeset1100(o.kopjaMeVone, o.porcioni),
+    ...pjeset1100(o.kopjaMeVone, o.porcioni), ...pjesa1110(o.pamja),
   };
 }
 
@@ -593,7 +599,8 @@ export function parePreferencat(tekst: string | null | undefined): Preferencat {
 export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>): Preferencat {
   const dalje: Preferencat = { kujtesa: { ...aktuale.kujtesa, ora: { ...aktuale.kujtesa.ora } }, hapatEPare: aktuale.hapatEPare, kopjaEFundit: aktuale.kopjaEFundit,
     tingulli: aktuale.tingulli, dridhjet: aktuale.dridhjet, figura: aktuale.figura ? { ...aktuale.figura } : null, ...(aktuale.kapjaUMesua === undefined ? {} : { kapjaUMesua: aktuale.kapjaUMesua }),
-    ...(aktuale.hapatPresin || n.hapatPresin ? { hapatPresin: true } : {}), ...pjeset1100(aktuale.kopjaMeVone, aktuale.porcioni) };
+    ...(aktuale.hapatPresin || n.hapatPresin ? { hapatPresin: true } : {}), ...pjeset1100(aktuale.kopjaMeVone, aktuale.porcioni), ...pjesa1110(n.pamja === undefined ? aktuale.pamja : n.pamja) };
+  if (n.pamja !== undefined && !pamjaEVlefshme(n.pamja)) throw new GabimDepoje(GABIM_PREFERENCA, 'pamja');
   if (n.kopjaMeVone !== undefined) {
     if (kohaValide(n.kopjaMeVone) === null) throw new GabimDepoje(GABIM_PREFERENCA, `kopjaMeVone=${String(n.kopjaMeVone)}`);
     dalje.kopjaMeVone = n.kopjaMeVone;

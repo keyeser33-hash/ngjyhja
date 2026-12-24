@@ -8,6 +8,7 @@ export { EkraniFusha } from './EkraniFusha';
 export { EkraniHistoria } from './EkraniHistoria';
 export { EkraniHapatEPare } from './EkraniHapatEPare';
 export { EkraniCilesimet } from './EkraniCilesimet';
+export { EkraniPamja } from './EkraniPamja';
 export { MberritjaELibrit } from './MberritjaELibrit';
 export { Bosh } from './Bosh';
 export { Koka } from './Koka';

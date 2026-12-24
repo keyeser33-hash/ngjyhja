@@ -498,3 +498,18 @@ Rregullat:
 141. **"Shto librin tim" e shton librin.** Nga hapi i fundit hapet menjëherë lista e skedarëve të telefonit, një herë; dhe njoftimi "u shtua në raft" ka "Lexo".
 142. **Kur telefoni është plot, fajin nuk e ka libri.** Një kopje ose një shkrim që dështon pa vend të lirë thotë sa duhet liruar. Asnjë libër nuk quhet i dëmtuar për këtë.
 143. **Boja vetëm shtohet.** Idetë e para janë më të forta në një trup të kthjellët (`spec` te skena, nga numri i vet i pikës), dhe asnjë ide e re nuk i zbeh ato që ishin. Një pikë te Duart zbret nëpër të dy krahët dhe ngjyros të dyja duart; numërohet një (skena ka vend për 128 gjysma, app-i i jep më e shumta 60 pika).
+
+## Pamja e figurës (24 dhjetor 2026, versioni 1.11.0)
+
+Fjalët e Andit, 24 dhj 2026: "nuk i kam gjendjet dhe modifikimet qe mund te bejme tek figura". Skena nuk preket, asnjë paketë, leje apo migrim i ri. Dizajni: `docs/DIZAJNI-pamja.md`.
+
+| Dosja | Çfarë jep |
+|---|---|
+| kontrata | `pamjaEZgjedhur.ts` (gjendjet, lëndët dhe dritat që zgjidhen; `pamjaEVlefshme`, `rreshtiIPamjes`); `Preferencat.pamja`; vendi `pamja` |
+| bota | `ura.ts`: mesazhi `gjendja` (vetëm ura dhe ekrani, si `ari`); `lenda` ndërron pa rinisje; `EkraniBota` merr `pamja` dhe `gjendja` |
+| ekranet | `EkraniPamja`, `logjikaEPamjes.ts`; rreshti i parë te Cilësimet |
+| `assets/pamja/` (orkestruesi) | një foto e skenës për çdo gjendje dhe çdo lëndë |
+
+Rregullat:
+144. **Çfarë di skena, zgjidhet nga aplikacioni.** Gjendja, lënda dhe ora zgjidhen te "Pamja e figurës", me figurën sipër në pamje. Emrat dhe çelësat janë ata të skenës; një provë i krahason me vetë skenën. Zgjedhja e parë e çdo rreshti ia lë leximit ose diellit, dhe ajo është gjendja e fillimit.
+145. **Leximi fiton mbi zgjedhjen.** Gjendja e zgjedhur me dorë nuk ruhet askund dhe mbaron kur hapet një libër ose kur te figura bie diçka e re; pikat bien mbi figurën siç e la leximi, ndaj asnjë damar ari nuk vjen nga një akull i zgjedhur. Lënda dhe ora ruhen te preferencat. Lënda e zgjedhur nuk ndryshon gurin e fituar: ai mbetet aty kur kthehet "Sipas leximit".

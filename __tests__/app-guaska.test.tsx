@@ -22,7 +22,7 @@ jest.mock('react-native-safe-area-context', () => { const { View } = require('re
 jest.mock('../src/ekranet', () => {
   const { Text: T } = require('react-native');
   const bej = (emri: string) => (p: any) => { mockVendet[emri] = p; if (mockPrish === emri) throw new Error(`${emri} ra`); return require('react').createElement(T, null, `[${emri}]`); };
-  return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPlani: bej('plani'),
+  return { EkraniBiblioteka: bej('biblioteka'), EkraniCilesimet: bej('cilesimet'), EkraniFusha: bej('fusha'), EkraniHapatEPare: bej('hapat'), EkraniHistoria: bej('historia'), EkraniPamja: bej('pamja'), EkraniPlani: bej('plani'),
     EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), MberritjaELibrit: bej('mberritja'), libriNeDore: () => null,
     Koka: (p: any) => { mockVendet.koka = p; return null; }, ndajSkedarin: async (s: any) => { mockNdarje.push(s); }, ruajNjeKopje: async (d: any) => { mockKopje.push(d); } };
 });
