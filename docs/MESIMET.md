@@ -204,3 +204,7 @@
 198. **Dy ndreqje të ndara mund të përdorin të njëjtin emër.** Secila hapej pa gabim; bashkë, `FS` u përcaktua dy herë, skena e plotë ra dhe pamjet vinin nga e lehta (mësimi 188). Pas çdo bashkimi shihet `lite: 0` para se të shihet pamja.
 199. **Zbutja e skajeve i prish pikat.** Yjet dilnin katrorë dhe kryqe jo nga qielli, por nga kalimi i fundit, që e merrte yllin për skaj dhe fshinte fqinjët.
 200. **I pastër nuk do të thotë i vërtetë.** Akulli pa njolla u duk mua më i mirë; gjykuesit pa dijeni e quajtën porcelan dhe zgjodhën të vjetrin. Kur heq një gabim, pyet pas kësaj "çfarë lënde është kjo?", dhe kthe ato shenja të lëndës që nuk ishin gabimi: thyerje, shkëlqim, mjegull ku është e trashë.
+201. **Pika që zgjerohet duhet të zbehet po aq.** Kristalet e akullit u hapën deri te piksela që të mos dridheshin, por mbajtën fuqinë e plotë dhe dolën konfeti. Fuqia pjesëtohet me sipërfaqen e re.
+202. **Zhvendosja nga piksela në pikselë me pak mostra shtyp një rrjetë.** Mjegulla me katër mostra la pika mbi gur dhe borë. Para se të kërkosh fajin te guri, provo dyfishin e mostrave.
+203. **Një faqe e hapur më parë mund të mbarojë më vonë dhe ta zërë vendin e së mirës.** Dy ndërtime me të njëjtin emër: i prishuri u hap i fundit dhe pamjet vinin nga ai. Çdo ndërtim prove merr emër të ri.
+204. **Kur një ndreqje kalon nga skena e plotë te e lehta, shiko çfarë e zëvendësonte atë te e plota.** Shpati i gurit ndryshoi edhe largësinë e shkumës; e plota e matte veç, e lehta jo, dhe shkuma humbi.

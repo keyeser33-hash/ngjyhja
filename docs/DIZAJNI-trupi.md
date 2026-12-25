@@ -42,3 +42,19 @@ Fjalët e Andit: "Vazhdo me rregullimet".
 Faqja e skenës shkon nga 644 në rreth 750 KB; nga këto, 91 KB janë gishtat. [V] Me softuer (më e shpejta dhe mesatarja nga matjet), një pamje me ujë kërkon 320 dhe 361 ms, nga 307 dhe 331; në akull 329 dhe 377, nga 294 dhe 341. Pra uji rreth 4 deri 9% më i ngadaltë, akulli rreth 11%. Në telefon e panjohur. [V]
 
 Dy gjykues pa dijeni (agjentë, jo njerëz) krahasuan skenat çift për çift. Te uji e reja fitoi pothuaj çdo pamje. Akulli i parë humbi, se dukej porcelan; i dyti fitoi 15 nga 16 si pamje dhe 12 nga 16 si akull i vërtetë. [V] Koka e akullit u zbut pas gjykimit dhe nuk u gjykua sërish. Mbeten: bryma dhe shkëlqimet nga afër duken pak si pika të hedhura; në dritën e arit akulli merr pak ngjyrë nga qielli; te forma e lehtë guri nën ujë është ende pllakë. [S]
+
+## 1.14.0: shkëlqimet, mjegulla dhe hëna (25 dhjetor 2026)
+
+Fjala e Andit: "po", për katër pikat e skenës. Tri prej tyre (deti si pëlhurë, guri nën ujë, hëna) ishin ndrequr te skena e plotë me 1.13.0; këtu u ndreq çfarë kishte mbetur.
+
+| | Te 1.13.0 | Nga 1.14.0 |
+|---|---|---|
+| Shkëlqimet e akullit | njolla të bardha si push | kristale të imëta që ndizen kur figura rrotullohet |
+| Mjegulla mbi gurin | rrjetë pikash | e butë, me pak pikëzim te buza e gurit në dritën e arit |
+| Hëna në muzg | mezi dukej | rrugë shkëlqimesh, e thyer nga era |
+| Deti te Frymëzimi | vijë e drejtë ku mbaronte kodra | kalim i butë |
+| Guri nën ujë, forma e lehtë | pllakë me buzë të errët | shpat që humbet në thellësi |
+
+Dy gjykues pa dijeni (agjentë, jo njerëz) zgjodhën të renë në të 10 çiftet, secili me anët e kthyera. [V] Pas gjykimit u thye rruga e hënës dhe u kthye shkuma te forma e lehtë; po ashtu vija mbi det; këto nuk u gjykuan sërish. Me softuer nuk u mat ngadalësim, as në akull as në ujë; në telefon e panjohur. [V]
+
+Kjo është lustrim. Qielli, deti dhe guri llogariten me formula, ndaj akulli duket ende pak si qelq dhe guri nuk ka buzë të lagur. [S]

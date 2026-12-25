@@ -1323,8 +1323,8 @@ vec3 HZ(vec3 d){                                                              //
   return mix(skyb(d),c,smoothstep(.004,.05,uHz.x));
 }
 #else
-#define HZ skyT
 vec3 skyT(vec3 d){ return textureLod(uSkyT,vec2(atan(d.x,-d.z)*.1591549+.5,sqrt(clamp(d.y,0.,1.))),0.).rgb; }
+vec3 HZ(vec3 d){ vec3 e=vec3(-d.z,0.,d.x)*.035; return (skyT(d)*1.5+skyT(d+e)*1.25+skyT(d-e)*1.25+skyT(d+e*2.)+skyT(d-e*2.)+(skyT(d+e*3.)+skyT(d-e*3.))*.5)/7.; }   // the haze over the far water: the foot of the shore, spread sideways, so no line stands where a hill ends
 #endif
 const float WL=-.1;                                                          // where the water stands against the stone
 uniform vec4 uDrop[2];                                                       // PIX is the angle one pixel of the picture covers
@@ -1979,7 +1979,7 @@ vec3 seaBehind(vec3 ro, vec3 rd){                                            // 
   vec2 g=seaG(ro.xz+rd.xz*t,fd,t*PIX*(2.6+5.*uSea.z),1./(sy*sy)-1.,normalize(rd.xz+1e-5),v);
   vec3 wn=normalize(vec3(-g.x,1.,-g.y)), r=reflect(rd,wn), hv=normalize(LD-rd); r.y=abs(r.y)+.003+sqrt(v)*.5;
   float F=fresW(max(dot(-rd,wn),0.)), nh=max(dot(wn,hv),1e-3), s2=1.2e-3+v, tn=(1.-nh*nh)/(nh*nh);
-  vec3 gl=LC*fresW(max(dot(-rd,hv),0.))*min(.14/(s2*max(dot(-rd,wn),.06)),6.)*exp(-tn/s2)*.22*mix(uSkyA.y*(.5+.5*uSkyA.y),1.,uLd.w);
+  vec3 gl=LC*fresW(max(dot(-rd,hv),0.))*min(.14/(s2*max(dot(-rd,wn),.06)),6.)*exp(-tn/s2)*.22*mix(pow(uSkyA.y,.75),1.,uLd.w);
   return skyT(normalize(vec3(rd.x,.0015,rd.z)))*(1.-far)+((AMB*.5+LC*1.6*max(LD.y,0.))*vec3(.02,.075,.1)*(1.-F)+skyT(normalize(r))*F+gl)*far;
 }
 #endif
@@ -2231,8 +2231,18 @@ vec3 glass(vec3 ro, vec3 rd, float t){
   float fst=0.;
   if(ice>.01){                                                               // the cracks, then hoarfrost: an even fine white where snow would come to rest, thinning out as the skin turns away from the sky
     col=mix(col,AMB*mix(.9,1.7,uDark)+LC*.9,min(crk,1.)*mix(.32,.7,1.-exp(-dot(Ac,vec3(2.))))*exp(-dot(Ac,vec3(1.))));
-    { vec4 cl=T3(uNoise,(o0+o1)*.9+.2); vec3 cw=AMB*1.25+LC*.7; float cm=dot(cw,vec3(.3333)), wa=smoothstep(.0,.35,(cw.r-cw.b)/max(cm,1e-3)); col=mix(col,mix(cw,vec3(cm),.75*wa)*vec3(.92,.98,1.05),(1.-.45*wa)*icf*mix(.46,.15,uDark)*smoothstep(.33,.72,cl.g)*(1.-exp(-len0*7.))*exp(-dot(Ac,vec3(1.6)))); }   // old ice is milky here and there where it is thick, and never over the ink
-    col+=KL*pow(T3(uNoise,o*21.).b,9.)*icf*(1.+1.2*uDark)*(12.*pow(max(dot(n,Hh),0.),5.)+1.6*smoothstep(-.1,.8,ns.y));   // and its skin glints
+    { vec4 cl=T3(uNoise,(o0+o1)*.9+.2); vec3 cw=AMB*1.25+LC*.7; float cm=dot(cw,vec3(.3333)), wa=smoothstep(.0,.35,(cw.r-cw.b)/max(cm,1e-3)); col=mix(col,mix(cw,vec3(cm),.5*wa)*vec3(.92,.98,1.05),(1.-.45*wa)*icf*mix(.46,.15,uDark)*smoothstep(.33,.72,cl.g)*(1.-exp(-len0*7.))*exp(-dot(Ac,vec3(1.6)))); }   // old ice is milky here and there where it is thick, and never over the ink
+#ifndef LITE
+    { float px=max(length(p-uCam)*PIX,1e-4), fr=smoothstep(.1,.9,ns.y)*smoothstep(.42,.66,T3(uNoise,o*2.6).a); vec3 gs=vec3(0.);   // where frost has settled, in drifts, the small ones lie close
+      for(int i=0;i<2;i++){                                                    // two sizes: many small, a few larger. Where the grain is coarse a point is wider, so it is dimmer by as much as it grew
+        float cs=i<1 ? 150. : 62.; vec3 g=o*cs, id=floor(g); float h=h31(id+float(i)*31.);
+        if(h>(i<1 ? .62 : .3)) continue;
+        float w=max(px*.62,(i<1 ? .0007 : .0012)), m=min(w*cs*1.6,.48); vec3 rn=vec3(h31(id+7.1),h31(id+13.7),h31(id+29.3)), e=(g-id-mix(vec3(m),vec3(1.-m),rn))/cs;
+        float k=i<1 ? .0007/w : .0012/w, al=max(dot(normalize(n+toWorld(rn.yzx-.5)*1.5),Hh),0.);
+        gs+=mix(vec3(.86,.94,1.),vec3(1.,.96,.9),rn.x)*exp(-dot(e,e)/(w*w))*min(min(k*k*1.5,1.)*(pow(al,60.)*(i<1 ? 26. : 44.)+fr*(i<1 ? 1.3 : .5)),i<1 ? 1.6 : 1.1)*(i<1 ? smoothstep(.55,.3,w*cs) : 1.);
+      }
+      col+=KL*gs*icf*(1.+1.2*uDark); }                                        // and its skin glints as it turns
+#endif
     float gr=T3(uNoise,o*47.).g-.5, ga=gr*.2;                                 // the grain only breathes on the edge of the frost: a strong one breaks it into specks, and specks read as mould
     vec3 fl=AMB*1.15+LC*(.35+.95*max(dot(ns,LD),0.)); float lf=dot(fl,vec3(.3333)); fl=mix(fl,lf*vec3(.93,1.,1.07),.8*smoothstep(-.05,.12,(fl.r-fl.b)/max(lf,1e-3)))*mix(.88,1.,uDark);   // frost stays cold white even in a warm light: pink frost on a body reads as skin. By day it is no brighter than the snow
     fst=ice*smoothstep(.34+ga,1.02+ga,ns.y)*mix(.6,1.,smoothstep(.12,.24,o.y))*mix(1.,smoothstep(.9,.99,o.y-.35*max(o.z,0.)),hd)*(1.-.6*(1.-exp(-dot(Ac,vec3(1.2)))));   // the face stays clear of it, and over the ink and low on the body it lies thinner
@@ -2256,12 +2266,17 @@ float mist(vec3 ro, vec3 rd, float tmax){
   float ta=(-.3-ro.y)/rd.y, tb=(.36-ro.y)/rd.y, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),tmax);
   if(t1<=t0) return 0.;
   float acc=0., jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));   // each pixel samples the bank at its own depths, so no streaks stand in it
-  for(int i=0;i<4;i++){
-    vec3 p=ro+rd*mix(t0,t1,(float(i)+jt)*.25);
+#ifdef LITE
+  const int NM=4;
+#else
+  const int NM=9;
+#endif
+  for(int i=0;i<NM;i++){
+    vec3 p=ro+rd*mix(t0,t1,(float(i)+jt)/float(NM));
     float n=T3(uNoise,vec3(p.x*.42-uFlow*.011,p.y*.9,p.z*.42-uFlow*.013)).r;                    // the mist drifts down the same wind as the waves
     acc+=smoothstep(.38,.72,n)*smoothstep(.36,-.02,p.y)*smoothstep(2.4,.6,length(p.xz));
   }
-  return 1.-exp(-acc*(t1-t0)*.8*uMist);
+  return 1.-exp(-acc*4./float(NM)*(t1-t0)*.8*uMist);
 }
 #ifndef LITE
 // wind has no body, but where it strikes the seated shape the air piles up, and that one edge shows
@@ -2466,9 +2481,7 @@ void main(){
 #ifndef LITE
     if(uWn>.99 && tb<tp){ if(bounce==0) wsk=wskin(ro+rd*tb,rd); tb=1e9; }      // a body that is all wind stops no ray: the land shows through
 #endif
-#ifndef LITE
     if(sea && tb<tp){ float k=smoothstep(.12,0.,ro.y+rd.y*tb); skw=w*k; skd=rd; w*=1.-k; }
-#endif
     if(tb<tp){ if(bounce==0) tf=tb; vec3 gv=glass(ro,rd,tb); if(bounce>0) gv*=min(1.,.9/max(max(gv.r,max(gv.g,gv.b)),1e-3)); col+=w*gv; break; }
     float gk=0., gv=0.; vec3 g0=vec3(0.), g1=vec3(0.);
     if(bounce==0 && rd.y<-1e-4) gk=grPick(ro.xz+rd.xz*((GL0-ro.y)/rd.y),gv,g0,g1);
@@ -2498,7 +2511,6 @@ void main(){
         float F=fresW(max(dot(-rd,wn),0.));
         vec3 rf=refract(rd,wn,.752), sn, lum=uSkyH*.72+uSkyZ*.28+uSunC*.14*uSunD, down=AMB*.5+LC*1.6*max(LD.y,0.), body=down*vec3(.02,.075,.1);   // the sea's own colour: what little of the light that goes down comes back, blue-green
         gP=stoneR(toObj(vec3(pw.x,0.,pw.z)).xz)+.075;                        // under the surface the rock is broader, and goes on down
-#ifndef LITE
         gP-=.04; float rs=length(pw.xz), dr=rs-gP, hr=-dot(rf.xz,pw.xz)/rs, de=2.4*hr-rf.y;   // under the surface the rock falls away as a rough steep slope with no lower rim: the light gives out before the rock does. dr: how far outside its waterline this ray goes in, hr: how fast it runs back toward the rock
         if(de>.1 && dr<.6){
           float ts=max(dr,0.)*2.4/de; vec3 ps=pw+rf*ts; vec4 rk=T3(uNoise,toObj(ps)*vec3(1.7,2.3,1.7)+.4);
@@ -2507,10 +2519,11 @@ void main(){
           vec3 rl=uStA*(.4+1.1*rk.b)*(.8+.2*smoothstep(0.,.12,abs(rk.a-.5)))*(AMB*(.4+.35*sn.y)+LC*1.1*max(LD.y,0.)*max(sn.y,0.));
           body=mix(body,rl*vec3(.5,.56,.5),exp(-vec3(6.,3.4,3.1)*(ts*.8+(WL-ps.y)*1.2+.04))*smoothstep(.1,.5,de));   // seen through water, the rock loses its red first, then everything, with depth
         }
-#endif
         float rr=length(pw.xz)-gP+.03;
-#ifndef LITE
         gP-=.05;                                                              // what the water mirrors is the narrower rock above it
+#ifdef LITE
+        rr-=.04;                                                              // the light scene has no nearer measure of the rock: its foam starts where the rock is seen
+#else
         if(rr<.3) rr=sdStone(pw);
 #endif
         float fo=uSea.z<.3 && rr>.3 ? 0. : smoothstep(.3,.75,cr)*smoothstep(.3,.85,uSea.z)*smoothstep(.42,.72,T3(uNoise,vec3(pw.xz*3.,uSea.w*.1)).g)   // foam where a crest breaks
@@ -2525,9 +2538,9 @@ void main(){
 #endif
         vec3 hv=normalize(LD-rd); float gw=.0045/(max(-rd.y,0.)+LD.y+.004), nh=max(dot(wn,hv),1e-3), s2=1.2e-3+wv+gw*gw, tn=(1.-nh*nh)/(nh*nh), gs=mix(.4,1.,uLd.w); vec2 ds=hv.xz/hv.y-wn.xz/wn.y; float la=dot(ds,normalize(vec2(-rd.z,rd.x)+1e-5)); tn*=1.-mix(.86,.86*smoothstep(26.,6.,tw),uLd.w)*la*la/max(dot(ds,ds),1e-6);   // the path spreads to the sides, more the nearer it comes
 #ifndef LITE
-        float av=exp(-max(lf-uLd.w,0.)*mix(.75,.55,uLd.w)); gs=mix(1.-.65*(1.-av)*(1.-uLd.w),5.5*smoothstep(.55,.85,gn.a),(.88+.1*smoothstep(0.,2e-3,wv))*av);
+        float av=exp(-max(lf-uLd.w,0.)*mix(.75,.55,uLd.w)); gs=mix(1.-.65*(1.-av)*(1.-uLd.w),5.5*smoothstep(.55,.85,gn.a),(.88+.1*smoothstep(0.,2e-3,wv))*av)*mix(1.,.15+1.6*smoothstep(.36,.64,T3(uNoise,vec3(pw.xz*.23,uSea.w*.02)).g),(1.-uLd.w)*(1.-av));
 #endif                 // a single ripple is not a flat mirror: its flash is a soft spot, not a line
-        vec3 glit=LC*fresW(max(dot(-rd,hv),0.))*min(.14/(s2*max(dot(-rd,wn),.06)),14.)*exp(-tn/s2)*gs*(1.-fo)*(1.-frz)*shw*mix(uSkyA.y*(.5+.5*uSkyA.y),1.,uLd.w);   // the light's own path on the water: each slope that faces half-way between the eye and the light flashes; slopes too fine to see widen the path instead (Cox and Munk)
+        vec3 glit=LC*fresW(max(dot(-rd,hv),0.))*min(.14/(s2*max(dot(-rd,wn),.06)),14.)*exp(-tn/s2)*gs*(1.-fo)*(1.-frz)*shw*mix(pow(uSkyA.y,.75),1.,uLd.w);   // the light's own path on the water: each slope that faces half-way between the eye and the light flashes; slopes too fine to see widen the path instead (Cox and Munk)
         col+=w*(mix(HZ(normalize(vec3(rd.x,.0015,rd.z))),uKey,hal*.6)*(1.-far)+(body*(1.-F)+glit)*far);                    // far away the water melts into the haze
         if(uBooks.x>.004){
           float g=goldR(pw,tw,wn);
@@ -2544,9 +2557,7 @@ void main(){
       break;
     }
     vec3 p=ro+rd*tp; float rw;
-#ifndef LITE
     if(sea){ float k=smoothstep(-.09,-.005,p.y); skw=w*k; skd=rd; w*=1.-k; }    // the top of the rock, mirrored, fades into the mirrored sky: a sharp line there read as a slab under the water
-#endif
     col+=w*stoneFull(p,pn,rd,rw);
     if(rw<.004) break;
     w*=rw; ro=p+vec3(0.,.002,0.); rd=reflect(rd,pn);
