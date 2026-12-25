@@ -78,3 +78,18 @@ Dy gjykues pa dijeni (agjentë, jo njerëz), dy raunde. Në të parin nata, muzg
 
 Mbeten: retë nuk lëvizin; e kuqja e reve pasqyrohet pak te deti; deti pranë figurës mbetet shumë i errët. [S]
 
+## 1.16.0: guri i skanuar (25 dhjetor 2026)
+
+Karta e Andit: "Po, përgatit gurin e skanuar". Burimi: Namaqualand Boulder 03, CC0, Poly Haven.
+
+| Çfarë | Te 1.15.0 | Nga 1.16.0 |
+|---|---|---|
+| Forma | e llogaritur, pllakë me buzë të copëtuar | gur i vërtetë i thyer, i rrafshët ku ulet figura |
+| Sipërfaqja | e lëmuar, me çarje si të vizatuara | kokrrizë dhe reliev të matur nga skanimi |
+| Ngjyra | gri, njëtrajtshme | granit i ngrohtë, me ndryshime të vërteta |
+| Bora, rëra, lagështia, ari | nga skena | njësoj, mbi gurin e ri |
+| Forma e lehtë | guri i llogaritur | e pandryshuar |
+
+Pesë raunde krahasimi pa dijeni (agjentë, jo njerëz). Guri i ri fitoi 8 nga 10, 4 nga 8, 6 nga 10 dhe 6 nga 20; pas ndreqjeve, versioni i fundit fitoi 12 nga 20, me 3 barazime. [V] Faqja e skenës shkon nga 988 në 1 234 mijë bajt. Me softuer një pamje me ujë kërkon 424 dhe 452 ms (më e shpejta dhe mesatarja), nga 572 dhe 649; në telefon e panjohur. [V]
+
+Mbeten: nga afër kokrriza duket pak e tërhequr anash; në agim dhe në mbrëmje guri është i errët; buza e ujit nuk ka shkumë kur deti është i qetë. [S]

@@ -29,7 +29,8 @@ Porta hap **skedarin e publikuar vetë** (`../ngjyhja-bota-real.html`, pa grepin
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.13.0), pas fjalëve "Vazhdo me rregullimet":** gishtat, fytyra, akulli, deti, guri nën ujë dhe yjet. Rregullat 151 deri 155, mësimet 195 deri 200.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.14.0), pas fjalës "po" për pikën "Skena 3D":** kristalet e akullit, mjegulla, rruga e hënës në muzg dhe forma e lehtë. Rregullat 156 deri 159, mësimet 201 deri 204.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.15.0), pas kartës "Po, për çdo orë":** qiejt e fotografuar. Rregullat 160 deri 164, mësimet 205 deri 209.
-- Vetëm guri mund të marrë formën dhe ngjyrën nga një skanim CC0 që e zgjedh pronari (11 nëntor). Derisa ta zgjedhë, guri llogaritet.
+  **Ndryshuar më 25 dhjetor 2026 (versioni 1.16.0), pas kartës "Po, përgatit gurin e skanuar":** guri i skanuar. Rregullat 165 deri 168, mësimet 210 deri 215.
+- Vetëm guri mund të marrë formën dhe ngjyrën nga një skanim CC0 që e zgjedh pronari (11 nëntor). I zgjedhur më 25 dhjetor 2026: Namaqualand Boulder 03; guri i llogaritur mbetet rezervë.
 - Çdo lëndë ka vendin e vet (`ENVS`, `ENVDEF` te `world.js`).
 - Vullkani është i gjallë (`ER`, `eruptStep`), llava është lënda e dhjetë.
 - Moti (shi, stuhi, borë, mjegull) vjen pas këtij kalimi, dhe pronari zgjedh grupin para se të ndërtohet gjë.
@@ -201,8 +202,18 @@ Të gjithë nga Poly Haven (`https://polyhaven.com/a/<emri>`), licenca CC0, marr
 | Muzg | `qwantani_dusk_2_puresky` | Greg Zaal, Jarod Guest | 8k, 3bd3907557fe13650ba921d63ac07523 |
 | Agim | `qwantani_dawn_puresky` | Greg Zaal, Jarod Guest | 4k, 72ff80818581b8c72817295b1b0a6321 |
 
-## Guri i skanuar (ende i pazgjedhur)
+## Guri i skanuar (versioni 1.16.0)
 
-Pronari nuk ka zgjedhur ende skanimin, ndaj guri mbeti i llogaritur dhe në faqe nuk ka asnjë të dhënë skanimi. Më 12 nëntor 2026 pronari kërkoi që guri i llogaritur të mbahet dhe të rregullohet; kjo u bë në katër kalime (mësimet 44 deri 54). Rruga e skanimit është gati dhe e provuar me gur zëvendësues (mësimet 42, 43): `tools/bake_stone.py`, pastaj `nderto.py` me `src/scan/stone.json`. Kur të zgjidhet, këtu dhe në një koment në faqe shkruhen: emri i skanimit, adresa e burimit te Poly Haven, autori dhe licenca (CC0).
+Më 12 nëntor 2026 pronari kërkoi të mbahej guri i llogaritur. Më 25 dhjetor 2026, pasi pa provën, zgjodhi me kartë "Po, përgatit gurin e skanuar"; kjo e ndryshon vendimin e parë.
+
+| Çfarë | Vlera |
+|---|---|
+| Emri dhe burimi | Namaqualand Boulder 03, `https://polyhaven.com/a/namaqualand_boulder_03` |
+| Autorët | Jenelle van Heerden, Dario Barresi |
+| Licenca, data | CC0, marrë më 25 dhjetor 2026 |
+| Skedarët | modeli 1k (md5 të krahasuara me faqen) dhe tri figura 4k: ngjyra (md5 2b888caac5b7c32627fe4fd9915ffd8c), `nor_gl` (8339732fb2a5c249253a48ad53356383), `ao` (95fa30169d40a61a9b7a408f85a786e8) |
+| Te faqja | vëllim largësish 128 x 32 x 120 dhe një figurë 1440 x 1056: majtas ngjyra, djathtas relievi i imët; nga sipër 720 x 720, përpara dhe anash 720 x 168 |
+
+Skriptet janë jashtë depoje, te dosja e projektit `provat/guri-i-skanuar/skriptet/1-16-0/`: `piq7.py` bën të dhënat, `p-guri.py` i fut te skena 1.15.0.
 
 Prodhuar nga Claude (AI); rishikohet nga Andi

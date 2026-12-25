@@ -306,3 +306,38 @@ describe('the photographed skies (rules 160 to 164)', () => {
     expect(SKENA).toContain('const fq = qiejtTani();');
   });
 });
+
+describe('the scanned rock (rules 165 to 168)', () => {
+  const G = JSON.parse(nje(/const SCAN = \/\*SCAN\*\/(\{[^\n]*\});\n/)[1]) as { grid: number[]; atlas: number[]; min: number[]; size: number[]; mean: number[]; outline: number[]; sdf: string; colour: string };
+
+  test('its volume and its photographs are inside the page, whole and light enough', () => {
+    for (const d of [G.sdf, G.colour]) expect(d.startsWith('data:image/webp;base64,')).toBe(true);
+    expect(G.sdf.length + G.colour.length).toBeLessThan(260000);
+    expect(G.atlas[0] * G.atlas[1]).toBeGreaterThanOrEqual(G.grid[1]);
+    for (const m of G.mean) expect(m).toBeGreaterThan(0.2);
+  });
+
+  test('the volume holds the seat, the waterline and the foot', () => {
+    expect(G.min[1]).toBeLessThanOrEqual(-0.24);
+    expect(G.min[1] + G.size[1]).toBeGreaterThan(0.02);
+    expect(nje(/#define STOP ([.\d]+)\n#define SEAT\(g\) ([.\d]+)/).slice(1).map(Number)).toEqual([0.03, 0.41]);
+  });
+
+  test('no corner leaves the picture and no side slips under the seat', () => {
+    expect(G.outline).toHaveLength(32);
+    expect(Math.max(...G.outline)).toBeLessThanOrEqual(0.8);
+    expect(Math.min(...G.outline)).toBeGreaterThan(0.5);
+  });
+
+  test('its name, authors and licence stand next to the data', () => {
+    const k = nje(/\/\/ THE STONE\.[^\n]*/)[0];
+    for (const n of ['namaqualand_boulder_03', 'CC0', 'Jenelle van Heerden', 'Dario Barresi']) expect(k).toContain(n);
+  });
+
+  test('the side of the rock is told by height too, and the computed rock is still there for the light scene', () => {
+    expect(SKENA).toMatch(/#ifdef SCAN\n {2}topn\*=step\(/);
+    expect(SKENA).toContain('if(topn>.5){');
+    expect(SKENA).toContain("!LITE && scanT ? '#define SCAN\\n' : ''");
+    expect(SKENA).toContain('#define SEAT(g) (g*.76)');
+  });
+});
