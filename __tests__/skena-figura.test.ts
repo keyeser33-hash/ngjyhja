@@ -1,4 +1,4 @@
-// What the app counts on inside the scene's own file since its edits with the owner's yes (22 and 24 Dec 2026, rules 3, 110 to 115, 143 and 146 to 150): the
+// What the app counts on inside the scene's own file since its edits with the owner's yes (22 to 25 Dec 2026, rules 3, 110 to 115, 143 and 146 to 155): the
 // rings of the books, the posture of each state, ink that only grows, and that the names and the light follow a bowed head. The scene itself is looked at in a browser.
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
@@ -121,7 +121,7 @@ test('every piece is connected: a rebuild of the scene that loses one of them fa
   const glsl = nje(/float goldR\(vec3 p[\s\S]*?<\/script>/)[0];
   expect(glsl.match(/goldR\(/g)).toHaveLength(3); // itself, the open water, and the snow that covers it
   expect(nje(/vec3 rest\(vec3 o\)\{[\s\S]*?\n\}/)[0]).toContain('uNod');
-  expect(SKENA).toMatch(/if\(ice>\.01\) S\+=[^;]*\(1\.-\.92\*smoothstep\(\.01,\.18,m\)\)/); // rule 112: the ice is clear where there is ink
+  expect(SKENA).not.toMatch(/if\(ice>\.01\) S\+=/); // rule 112: no cloud is added over the ice, so it hides no ink
 });
 
 test('without motion a state is there at once, not eased into', () => {
@@ -192,5 +192,38 @@ describe('the real body (rules 146 to 150)', () => {
     const m = nje(/#ifndef LITE\nvec3 seaBehind\(vec3 ro, vec3 rd\)\{[\s\S]*?\n\}\n#endif/)[0];
     expect(m).toContain('seaG(');
     expect(SKENA).toMatch(/#ifndef LITE\n\s+if\(wtr>\.5 && WETK>\.5[^\n]*seaBehind\(/);
+  });
+});
+
+describe('the weak points put right (rules 151 to 155)', () => {
+  type Gishtat = { grid: number[]; cols: number; band: number; min: number[][]; size: number[][]; like: number[]; sdf: string };
+  const GISHTAT = JSON.parse(nje(/const FINE = \/\*GISHTAT\*\/(\{.*\});\n/)[1]) as Gishtat;
+  const foto = () => Buffer.from(GISHTAT.sdf.replace(/^data:image\/webp;base64,/, ''), 'base64');
+  const vek = (r: RegExp) => [...nje(r)[1].matchAll(/vec3\(([^)]*)\)/g)].map((m) => m[1].split(',').map(Number));
+
+  test('the fingers and the toes: one whole picture, four boxes one over the other, and the shader asks the boxes that were measured', () => {
+    const b = foto(), v = b.readUInt32LE(21), [nx, ny, nz] = GISHTAT.grid;
+    expect(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16)).toBe('RIFFWEBPVP8L');
+    expect([(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]).toEqual([nx * GISHTAT.cols, ny * Math.ceil(nz / GISHTAT.cols)]);
+    expect(nz % 4).toBe(0);
+    expect(nje(/sha256 of the picture: ([0-9a-f]{64})/)[1]).toBe(createHash('sha256').update(b).digest('hex'));
+    expect(b.length).toBeLessThan(75_000);
+    expect(vek(/const vec3 FGM\[4\]=vec3\[4\]\(([^;]*?)\), FGS/)).toEqual(GISHTAT.min);
+    expect(vek(/, FGS\[4\]=vec3\[4\]\(([^;]*)\);/)).toEqual(GISHTAT.size);
+  });
+
+  test('a box is chosen by where the point stands: left hand, right hand, and the two feet in the order they lie', () => {
+    const [i] = [nje(/int i=(abs\(q\.x\)[^;]+);/)[1].replace(/abs\(q\.x\)/g, 'Math.abs(x)').replace(/q\.x/g, 'x')];
+    // eslint-disable-next-line no-new-func
+    const kutia = new Function('x', `return ${i}`) as (x: number) => number;
+    GISHTAT.min.forEach((m, k) => { for (const t of [0.02, 0.5, 0.98]) expect(kutia(m[0] + GISHTAT.size[k][0] * t)).toBe(k); });
+  });
+
+  test('without the picture of the fingers the body is still the real one', () => {
+    const f = nje(/function loadBody\(\) \{[\s\S]*?\n\}/)[0];
+    expect(f).toMatch(/Promise\.race\(\[pic\(FINE\.sdf\)[^\n]*\.catch\(\(\) => null\)/);
+    expect(f).toContain('catch (e) { fineT = null; }');
+    expect(f).toMatch(/if \(g && like\(g, FINE\.like\)\)/);
+    expect(SKENA).toContain("F('uFineOn', bodyIn && fineT ? 1 : 0)");
   });
 });
