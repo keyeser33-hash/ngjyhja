@@ -1,5 +1,6 @@
-// What the app counts on inside the scene's own file since its edits with the owner's yes (22 and 24 Dec 2026, rules 3, 110 to 115 and 143): the
+// What the app counts on inside the scene's own file since its edits with the owner's yes (22 and 24 Dec 2026, rules 3, 110 to 115, 143 and 146 to 150): the
 // rings of the books, the posture of each state, ink that only grows, and that the names and the light follow a bowed head. The scene itself is looked at in a browser.
+import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { CELESAT } from '../src/bota/ura';
@@ -29,29 +30,31 @@ test('each state holds the body its own way, and only an idea brings steam', () 
 test('the page finds a point of the bowed body where the glass draws it: `bowed` is the way back of `rest`', () => {
   const trupi = nje(/function bowed\(p\) \{[\s\S]*?\n\}/)[0];
   const bowed = (nod: number, p: number[]) => Function('md', 'clamp', 'p', `${trupi}; return bowed(p);`)({ nod }, (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), p) as number[];
-  // The shader's own two turns, with the numbers it has: a drawn point -> the point of the body at rest.
-  const kthesat = [...SKENA.matchAll(/o=turn\(o,vec2\(([-.\d]+),([-.\d]+)\),uNod(?:\*([.\d]+))?\*smoothstep\(([.\d]+),([.\d]+),o\.y\)\);/g)].map((m) => [m[1], m[2], m[3] ?? '1', m[4], m[5]].map(Number));
-  expect(kthesat).toHaveLength(2);
+  // The shader's own two turns, with the numbers it has: a drawn point -> the point of the body at rest. The head turns whole, chin and all.
+  const [, a, b, my, mz] = nje(/float headK\(vec3 o\)\{ return smoothstep\(([.\d]+),([.\d]+),o\.y\+([.\d]+)\*\(o\.z\+([.\d]+)\)\); \}/).map(Number);
+  const beli = nje(/o=turn\(o,vec2\(([-.\d]+),([-.\d]+)\),uNod\*([.\d]+)\*smoothstep\(([.\d]+),([.\d]+),o\.y\)\);/).slice(1, 6).map(Number);
+  const koka = nje(/o=turn\(o,vec2\(([-.\d]+),([-.\d]+)\),uNod\*headK\(o\)\);/).slice(1, 3).map(Number);
+  const hap = (nga: number, deri: number, v: number) => { const t = Math.max(0, Math.min(1, (v - nga) / (deri - nga))); return t * t * (3 - 2 * t); };
   const rest = (nod: number, p: number[]) => {
     let [, y, z] = p;
-    for (const [cy, cz, k, a, b] of kthesat) {
-      const t = Math.max(0, Math.min(1, (y - a) / (b - a))), g = nod * k * t * t * (3 - 2 * t), c = Math.cos(g), s = Math.sin(g), ky = y - cy, kz = z - cz;
-      y = cy + c * ky + s * kz; z = cz + c * kz - s * ky;
-    }
+    const kthe = (cy: number, cz: number, g: number) => { const c = Math.cos(g), s = Math.sin(g), ky = y - cy, kz = z - cz; y = cy + c * ky + s * kz; z = cz + c * kz - s * ky; };
+    kthe(beli[0], beli[1], nod * beli[2] * hap(beli[3], beli[4], y));
+    kthe(koka[0], koka[1], nod * hap(a, b, y + my * (z + mz)));
     return [p[0], y, z];
   };
-  for (const nod of [-0.34, -0.2, 0.36, 0.64]) for (const p of [[0, 1.03, 0], [0, 1, 0], [0, 0.925, 0], [0.04, 0.59, -0.02], [0, 0.33, -0.02], [0.34, 0.178, 0.3]]) {
+  for (const nod of [-0.34, -0.2, 0.3, 0.44]) for (const p of [[0, 1.03, 0], [0, 1, 0.01], [0, 0.965, 0], [0, 0.9, 0.12], [0.04, 0.59, -0.02], [0, 0.33, -0.02], [0.405, 0.146, 0.27]]) {
     const q = rest(nod, bowed(nod, p));
     for (let i = 0; i < 3; i++) expect(Math.abs(q[i] - p[i])).toBeLessThan(0.004); // under a pixel on a phone
   }
-  expect(bowed(0.64, [0, 1, 0])[2]).toBeGreaterThan(0.1); // toward the viewer
+  expect(bowed(0.44, [0, 1, 0])[2]).toBeGreaterThan(0.1); // toward the viewer
   expect(bowed(-0.34, [0, 1, 0])[2]).toBeLessThan(0);
 });
 
 test('the skin is lit from where the bowed body really faces: its direction turns back by the same angles as `rest`', () => {
   const trup = nje(/vec3 rest\(vec3 o\)\{[\s\S]*?\n\}/)[0], drejt = nje(/vec3 nrmR\(vec3 q\)\{[\s\S]*?\n\}/)[0];
-  const kendi = (t: string, y: string) => [...t.matchAll(new RegExp(`(?:([.\\d]+)\\*)?smoothstep\\(([.\\d]+),([.\\d]+),${y}\\.y\\)`, 'g'))].map((m) => [m[1] ?? '1', m[2], m[3]]);
-  expect(kendi(drejt, 'q')).toEqual(kendi(trup, 'o').slice(0, 2));
+  expect(trup).toContain('uNod*.3*smoothstep(.3,.62,o.y)');
+  expect(trup).toContain('uNod*headK(o)');
+  expect(drejt).toContain('(.3*smoothstep(.3,.62,q.y)+headK(q))');
   expect(drejt).toContain('turn(n,vec2(0.),-uNod*');
 });
 
@@ -128,6 +131,66 @@ test('without motion a state is there at once, not eased into', () => {
 });
 
 test('no direction of the skin is ever "not a number": one such pixel is spread by the bloom into a blot', () => {
-  expect(SKENA).toContain('o=vec4(l>1e-18 ? g/sqrt(l) : vec3(0.,1.,0.),1.)');
+  expect(SKENA).toContain('o=vec4(l>1e-12 ? g/sqrt(l)*.5+.5 : vec3(.5,1.,.5),'); // the real body
+  expect(SKENA).toContain('o=vec4(l>1e-18 ? g/sqrt(l)*.5+.5 : vec3(.5,1.,.5),1.)'); // the computed one, when it must stand in
   expect(SKENA).not.toMatch(/normalize\(e\.xyy\*figure/);
+});
+
+describe('the real body (rules 146 to 150)', () => {
+  type Trupi = { grid: number[]; cols: number; far: number[]; fcols: number; like: number[][]; near: string; faro: string };
+  const TRUPI = JSON.parse(nje(/const BODY = \/\*TRUPI\*\/(\{.*\});\n/)[1]) as Trupi;
+  const bajtat = (u: string) => { expect(u.startsWith('data:image/webp;base64,')).toBe(true); return Buffer.from(u.slice(23), 'base64'); };
+  // The size of a WebP picture without loss stands in its first bytes.
+  const madhesia = (b: Buffer) => { expect(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16)).toBe('RIFFWEBPVP8L'); const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; };
+  const fleta = (g: number[], cols: number) => [g[0] * cols, g[1] * Math.ceil(g[2] / cols)];
+
+  test('its two pictures are whole, and hold as many slices as the page will ask of them', () => {
+    const afer = bajtat(TRUPI.near), larg = bajtat(TRUPI.faro);
+    expect(madhesia(afer)).toEqual(fleta(TRUPI.grid, TRUPI.cols));
+    expect(madhesia(larg)).toEqual(fleta(TRUPI.far, TRUPI.fcols));
+    expect(nje(/sha256 of the near picture: ([0-9a-f]{64})/)[1]).toBe(createHash('sha256').update(afer).digest('hex'));
+    expect(nje(/SDFN = \[([\d, ]+)\]/)[1].split(',').map(Number)).toEqual(TRUPI.grid);
+    expect(afer.length + larg.length).toBeLessThan(215_000); // about 276 KB in the page; more is a decision, not an accident
+  });
+
+  test('where it comes from and under which licence is written beside it', () => {
+    expect(SKENA).toMatch(/THE BODY\. Source: the Python package anny [\d.]+ \(NAVER Corp\., code Apache 2\.0\)[^\n]*CC0/);
+  });
+
+  test('when it cannot be read the computed figure stands in, and nothing is drawn before one of the two is there', () => {
+    const f = nje(/function loadBody\(\) \{[\s\S]*?\n\}/)[0];
+    expect(f).toMatch(/\.catch\(\(\) => \{[^}]*P\.bake\)[^}]*P\.bakeN\)[^}]*placeBody\(false\)/);
+    expect(f).toMatch(/setTimeout\(no, \d{4}\)/);
+    expect(SKENA).toContain('if (ok && pending && bodyDone && sceneReady())');
+  });
+
+  test('the wind asks the same volume as the glass: the same narrowing toward the head, the same layers, the same bands', () => {
+    const glsl = nje(/const GL_VOL = `([\s\S]*?)`;/)[1], js = nje(/function bodyD\(x, y, z\) \{[\s\S]*?\n\}/)[0];
+    const n = (r: RegExp, t: string) => { const m = r.exec(t); if (!m) throw new Error(String(r)); return m.slice(1).map(Number); };
+    const [x0, x1] = n(/\(u\.x\*2\.-1\.\)\*mix\(([.\d]+),([.\d]+),t\)/, glsl), [a0, a1, b0, b1] = n(/mix\(mix\((-[.\d]+),(-[.\d]+),t\),mix\(([.\d]+),([.\d]+),t\),u\.z\)/, glsl);
+    const [w0, dw] = n(/w = ([.\d]+) - ([.\d]+) \* t/, js), [z0, dz, e0, de] = n(/a = (-[.\d]+) \+ ([.\d]+) \* t, b = ([.\d]+) - ([.\d]+) \* t/, js);
+    expect([w0, w0 - dw, z0, z0 + dz, e0, e0 - de].map((v) => +v.toFixed(4))).toEqual([x0, x1, a0, a1, b0, b1]);
+    const lart = (r: RegExp, t: string) => { const m = r.exec(t); if (!m) throw new Error(String(r)); return m[1].replace(/\s/g, ''); };
+    const hyrja = lart(/float volV\(float y\)\{ return ([^;]+);/, glsl), dalja = lart(/float volY\(float v\)\{ return ([^;]+);/, glsl);
+    expect(lart(/uy = (y < [^,]+), uz/, js)).toBe(hyrja);
+    // One is the other turned round, so a point of the body is asked for where it was written.
+    // eslint-disable-next-line no-new-func
+    const V = new Function('y', `return ${hyrja}`) as (y: number) => number, Y = new Function('v', `return ${dalja}`) as (v: number) => number;
+    for (let y = -0.03; y <= 1.06; y += 0.01) expect(Y(V(y))).toBeCloseTo(y, 9);
+    expect([V(-0.03), V(1.06)].map((v) => +v.toFixed(9))).toEqual([0, 1]);
+    const [ba, bb] = n(/\.replace\(\/BA\/g, '([.\d]+)'\)\.replace\(\/BB\/g, '([.\d]+)'\)/, SKENA);
+    expect(n(/B = y < \.75 \? ([.\d]+) : ([.\d]+)/, js)).toEqual([ba, bb]);
+  });
+
+  test('a browser that hands back noise instead of the picture gets the computed figure', () => {
+    const f = nje(/function loadBody\(\) \{[\s\S]*?\n\}/)[0];
+    expect(f).toMatch(/if \(!like\(n, BODY\.like\[0\]\) \|\| !like\(f, BODY\.like\[1\]\)\) throw/);
+    expect(TRUPI.like).toHaveLength(2);
+  });
+
+  test('clear water: the waves behind the body are the waves beside it, and nothing of it is asked of the light scene', () => {
+    const m = nje(/#ifndef LITE\nvec3 seaBehind\(vec3 ro, vec3 rd\)\{[\s\S]*?\n\}\n#endif/)[0];
+    expect(m).toContain('seaG(');
+    expect(SKENA).toMatch(/#ifndef LITE\n\s+if\(wtr>\.5 && WETK>\.5[^\n]*seaBehind\(/);
+  });
 });

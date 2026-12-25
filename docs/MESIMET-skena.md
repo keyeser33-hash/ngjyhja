@@ -25,6 +25,7 @@ Porta hap **skedarin e publikuar vetë** (`../ngjyhja-bota-real.html`, pa grepin
 ## Çfarë është vendosur (mos e rihap pa pronarin)
 
 - Figura mbetet ajo e sotmja; figura, deti dhe qielli llogariten në shader (10 nëntor). Higgsfield është i fikur (11 nëntor).
+  **Ndryshuar më 25 dhjetor 2026 (versioni 1.12.0), pas fjalëve të pronarit "e dua realistike" dhe "vazhdo te besh permiresijme 3d sa me realistike":** forma e figurës vjen nga një trup i vërtetë CC0 (`BODY`), dhe trupi i llogaritur mbetet vetëm zëvendësues. Deti, qielli dhe guri llogariten si më parë; Higgsfield dhe Blender mbeten të fikur. Rregullat 146 deri 150 te `KONTRATA.md`, mësimet 186 deri 194 te `MESIMET.md`.
 - Vetëm guri mund të marrë formën dhe ngjyrën nga një skanim CC0 që e zgjedh pronari (11 nëntor). Derisa ta zgjedhë, guri llogaritet.
 - Çdo lëndë ka vendin e vet (`ENVS`, `ENVDEF` te `world.js`).
 - Vullkani është i gjallë (`ER`, `eruptStep`), llava është lënda e dhjetë.
