@@ -295,7 +295,7 @@ const TRUPI_MENDIMEVE = String.raw`
 
   // ---- the pulse: about ten times a second it reads what is on screen and sets the bridge's own things beside it
   // Above the middle of the head, in the scene's own measure (its figure stands in 320 by 400): the light, and the crown where every drop enters.
-  var LARTESIA_E_DRITES = 60, LARTESIA_E_KRYES = 25;
+  var LARTESIA_E_DRITES = 50, LARTESIA_E_KRYES = 15;
   function shkalla() { return Math.min(window.innerWidth / 320, window.innerHeight * 0.66 / 400); }
   function vendosDriten() {
     var c = $('#leads circle');

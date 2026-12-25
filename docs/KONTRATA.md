@@ -28,7 +28,7 @@ Ky skedar është burimi i së vërtetës për ndarjen e punës. Ndryshohet vet�
 
 1. Tekstet e ndërfaqes në shqip. Emrat në kod në shqip pa shkronja të veçanta.
 2. Aplikacioni duhet të punojë në Android, iPhone dhe në ueb (ueb-i përdoret për kontroll në hapësirën e punës).
-3. Skena futet siç është. Ura bëhet nga jashtë (skript i injektuar ose mbështjellës), jo duke ndryshuar skedarin e skenës. Tri përjashtime, të gjitha me zgjedhjen e pronarit. (a) 20 dhj 2026 (koncepti 6, mundësia "C · Te të dyja"): çdo damar ari i figurës lë edhe një damar ari te guri ku ajo rri (`stoneGold` te `stoneFull`, me të njëjtat `uSeamC`/`uSeamG`, pa të dhëna të reja nga app-i). (b) 22 dhj 2026 ("Të dyja: aplikacioni, pastaj skena"): qëndrimi i trupit, akulli me bojë të gjallë, unazat e arit mbi ujë, tri unazat e Kremtimit, idetë e para më të forta dhe pastrimi i trupit nga afër (rregullat 110–115). (c) 24 dhj 2026 ("Po, fute"): çdo pikë e mban forcën me të cilën erdhi, dhe një veprim i kryer ngjyros të dyja duart (rregulli 143). Burimet e skenës janë jashtë kësaj depoje (`docs/MESIMET-skena.md`): ndryshimi duhet bërë edhe atje para çdo ndërtimi të ri të skenës.
+3. Skena futet siç është. Ura bëhet nga jashtë (skript i injektuar ose mbështjellës), jo duke ndryshuar skedarin e skenës. Katër përjashtime, të gjitha me fjalën e pronarit. (a) 20 dhj 2026 (koncepti 6, mundësia "C · Te të dyja"): çdo damar ari i figurës lë edhe një damar ari te guri ku ajo rri (`stoneGold` te `stoneFull`, me të njëjtat `uSeamC`/`uSeamG`, pa të dhëna të reja nga app-i). (b) 22 dhj 2026 ("Të dyja: aplikacioni, pastaj skena"): qëndrimi i trupit, akulli me bojë të gjallë, unazat e arit mbi ujë, tri unazat e Kremtimit, idetë e para më të forta dhe pastrimi i trupit nga afër (rregullat 110–115). (c) 24 dhj 2026 ("Po, fute"): çdo pikë e mban forcën me të cilën erdhi, dhe një veprim i kryer ngjyros të dyja duart (rregulli 143). (d) 24 dhj 2026 ("vazhdo te besh permiresijme 3d sa me realistike"): trupi i vërtetë në vend të atij të llogaritur dhe uji i kthjellët (rregullat 146–150). Burimet e skenës janë jashtë kësaj depoje (`docs/MESIMET-skena.md`): ndryshimi duhet bërë edhe atje para çdo ndërtimi të ri të skenës.
 4. Çdo vend ku të çon një gjest hapet edhe me një buton të dukshëm.
 5. Respektohet cilësimi i telefonit për lëvizje të reduktuar.
 6. Asnjë çelës, fjalëkalim ose e dhënë personale në kod.
@@ -513,3 +513,20 @@ Fjalët e Andit, 24 dhj 2026: "nuk i kam gjendjet dhe modifikimet qe mund te bej
 Rregullat:
 144. **Çfarë di skena, zgjidhet nga aplikacioni.** Gjendja, lënda dhe ora zgjidhen te "Pamja e figurës", me figurën sipër në pamje. Emrat dhe çelësat janë ata të skenës; një provë i krahason me vetë skenën. Zgjedhja e parë e çdo rreshti ia lë leximit ose diellit, dhe ajo është gjendja e fillimit.
 145. **Leximi fiton mbi zgjedhjen.** Gjendja e zgjedhur me dorë nuk ruhet askund dhe mbaron kur hapet një libër ose kur te figura bie diçka e re; pikat bien mbi figurën siç e la leximi, ndaj asnjë damar ari nuk vjen nga një akull i zgjedhur. Lënda dhe ora ruhen te preferencat. Lënda e zgjedhur nuk ndryshon gurin e fituar: ai mbetet aty kur kthehet "Sipas leximit".
+
+## Trupi i vërtetë (25 dhjetor 2026, versioni 1.12.0)
+
+Fjalët e Andit, 24 dhj 2026: "e dua realistike" dhe "vazhdo te besh permiresijme 3d sa me realistike". Ndryshimi i katërt i skenës. Asnjë paketë, leje apo migrim i ri. Dizajni: `docs/DIZAJNI-trupi.md`.
+
+| Dosja | Çfarë jep |
+|---|---|
+| `assets/skena/` | trupi i vërtetë (`BODY`, dy figura WebP brenda faqes), uji i kthjellët (`veil`, `seaBehind`), trupi i vjetër si zëvendësues |
+| bota | `uraMendimet.ts`: drita mbi kokë dhe pika zbresin me 10 njësi, sepse koka e re e mban bojën më lart |
+| `assets/pamja/` | fotot e vogla nga figura e re |
+
+Rregullat:
+146. **Trupi vjen nga të dhëna, dhe thuhet nga cilat.** Forma është një trup njeriu nga paketa `anny` (kodi Apache 2.0, të dhënat e trupit CC0), i ulur dhe i kthyer në largësi pa Blender. Burimi, licenca dhe shuma sha256 rrinë te komenti `THE BODY` pranë të dhënave; kush e ndërron trupin i ndërron të tria. Të dyja figurat bashkë mbeten nën 215 000 bajt.
+147. **Uji është i kthjellët.** Deti, valët dhe guri duken përmes trupit, pak të zhvendosura; koka është më e dendur, që fytyra të lexohet. Drita vjen nga qielli i orës: ditën deti, në muzg rozi i qiellit. Natën ndriçon boja, dhe hëna lë një vijë të hollë te skajet. Vala dhe guri duken te trupi; te koka hyn vetëm drita e qiellit, që mjekra të mos mbajë pamje të përmbysura. Asnjë model tjetër nuk ndryshohet nga kjo: qelqi, gurët e çmuar dhe lëndët e ngurta e kanë rrugën e vet.
+148. **Një vëllim, tri gjuhë.** Trupi rri në një vëllim që ngushtohet drejt kokës dhe ka më shumë shtresa te duart, këmbët dhe koka (`GL_VOL`). E njëjta formulë është te shader-i, te `bodyD` (era) dhe te skripti që e përgatit; `skena-figura.test.ts` i krahason. Kush ndryshon njërën ndryshon të tria.
+149. **Pa trup nuk ka bosh.** Asgjë nuk vizatohet para se të jetë gati trupi i vërtetë ose zëvendësuesi. Kur figurat nuk lexohen brenda 6 sekondave, ose kur shfletuesi i kthen me zhurmë (mbrojtja e privatësisë; `like` krahason mesataren dhe skajet), del trupi i vjetër i llogaritur, me të gjitha gjendjet.
+150. **Boja e Kokës rri mbi vetulla.** Fytyra mbetet ujë i kthjellët nga çdo anë dhe në çdo qëndrim. Krahu nuk e tregon ngjyrën e gjoksit që ka pas; te trupi boja varet në mes, me ujë të pastër deri te lëkura. Qafa e re është më e gjatë, ndaj kokën e ulin kënde më të vogla (`WNOD`: Përqendrim .3, Pritje .38).
