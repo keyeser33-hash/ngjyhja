@@ -208,3 +208,8 @@
 202. **Zhvendosja nga piksela në pikselë me pak mostra shtyp një rrjetë.** Mjegulla me katër mostra la pika mbi gur dhe borë. Para se të kërkosh fajin te guri, provo dyfishin e mostrave.
 203. **Një faqe e hapur më parë mund të mbarojë më vonë dhe ta zërë vendin e së mirës.** Dy ndërtime me të njëjtin emër: i prishuri u hap i fundit dhe pamjet vinin nga ai. Çdo ndërtim prove merr emër të ri.
 204. **Kur një ndreqje kalon nga skena e plotë te e lehta, shiko çfarë e zëvendësonte atë te e plota.** Shpati i gurit ndryshoi edhe largësinë e shkumës; e plota e matte veç, e lehta jo, dhe shkuma humbi.
+205. **Fotografia fiton ku ka formë, jo ku ka vetëm ngjyrë.** Retë e ditës dhe të mbrëmjes fituan menjëherë; nata e fotografuar ishte vetëm një kalim ngjyre dhe humbi te të dy gjykuesit përballë yjeve dhe hënës së skenës. U hoq.
+206. **Drita mbi ujë pa burim në qiell duket gabim, sado e bukur të jetë fotografia.** Dielli i skenës duhet vënë aty ku rrezet e fotografisë bashkohen, jo aty ku e thotë ora, dhe duhet parë një shkëlqim atje.
+207. **Fotografia e agimit ekspozohet për horizontin.** E matur nga mesatarja e gjithë qiellit doli e bardhë përpara dhe e errët mbi figurën. Ndriçimi matet te pjesa që sheh kamera; pjesa pas saj ngrihet veç, se ajo ndriçon ujin dhe gurin.
+208. **Kokrriza e filmit bëhet kuti pas ngjeshjes.** Qielli i lëmuar zbutet pak para WebP-së dhe ruhet me cilësi 98 ose 99; peshon vetëm 15 deri 18 KB.
+209. **Të dhënat mund të ndërrohen te një faqe e hapur.** Një ndërtim i skenës me softuer zgjat dy deri katër minuta; ngjyrat e qiejve u provuan pa ndërtim, duke futur figurën e re te faqja që punonte.

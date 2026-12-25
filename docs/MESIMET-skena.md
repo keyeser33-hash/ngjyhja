@@ -28,6 +28,7 @@ Porta hap **skedarin e publikuar vetë** (`../ngjyhja-bota-real.html`, pa grepin
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.12.0), pas fjalëve të pronarit "e dua realistike" dhe "vazhdo te besh permiresijme 3d sa me realistike":** forma e figurës vjen nga një trup i vërtetë CC0 (`BODY`), dhe trupi i llogaritur mbetet vetëm zëvendësues. Deti, qielli dhe guri llogariten si më parë; Higgsfield dhe Blender mbeten të fikur. Rregullat 146 deri 150 te `KONTRATA.md`, mësimet 186 deri 194 te `MESIMET.md`.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.13.0), pas fjalëve "Vazhdo me rregullimet":** gishtat, fytyra, akulli, deti, guri nën ujë dhe yjet. Rregullat 151 deri 155, mësimet 195 deri 200.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.14.0), pas fjalës "po" për pikën "Skena 3D":** kristalet e akullit, mjegulla, rruga e hënës në muzg dhe forma e lehtë. Rregullat 156 deri 159, mësimet 201 deri 204.
+  **Ndryshuar më 25 dhjetor 2026 (versioni 1.15.0), pas kartës "Po, për çdo orë":** qiejt e fotografuar. Rregullat 160 deri 164, mësimet 205 deri 209.
 - Vetëm guri mund të marrë formën dhe ngjyrën nga një skanim CC0 që e zgjedh pronari (11 nëntor). Derisa ta zgjedhë, guri llogaritet.
 - Çdo lëndë ka vendin e vet (`ENVS`, `ENVDEF` te `world.js`).
 - Vullkani është i gjallë (`ER`, `eruptStep`), llava është lënda e dhjetë.
@@ -187,6 +188,18 @@ Porta hap **skedarin e publikuar vetë** (`../ngjyhja-bota-real.html`, pa grepin
 - Hija e butë: forma `k·h/t` te shader-dev, `techniques/shadow-techniques.md`, dhe Inigo Quilez, `iquilezles.org/articles/rmshadows`; hija e figurës mbetet ajo e versionit 16 (trashësia e lëndës që kalon drita), sepse figura është e tejdukshme.
 - Kurba e toneve dhe kokrriza: shader-dev, `techniques/post-processing.md` (kurba e ekspozimit `1 - exp(-x)` si sup, vinjeta A).
 - shader-dev: `https://github.com/MiniMax-AI/skills`, commit `02853d885acb1abc157477ce00c4d98a8ed14a71`, dosja `skills/shader-dev/techniques`, MIT. Nuk u kopjua kod; u morën formula.
+
+## Qiejt e fotografuar (versioni 1.15.0)
+
+Të gjithë nga Poly Haven (`https://polyhaven.com/a/<emri>`), licenca CC0, marrë më 25 dhjetor 2026. Skedarët u krahasuan me md5-në e faqes.
+
+| Ora | Emri | Autorët | Skedari dhe md5 |
+|---|---|---|---|
+| Ditë | `kloofendal_48d_partly_cloudy_puresky` | Greg Zaal, Jarod Guest | 8k, 28091ec4839b564f57f780c316d6e9fd |
+| Mëngjes | `kloppenheim_06_puresky` | Greg Zaal, Jarod Guest | 8k, 4e853a7134635b333c1bde6d1019f452 |
+| Mbrëmje | `belfast_sunset_puresky` | Dimitrios Savva, Greg Zaal, Jarod Guest | 8k, 5b41ff9c64101ee024333679d712177a |
+| Muzg | `qwantani_dusk_2_puresky` | Greg Zaal, Jarod Guest | 8k, 3bd3907557fe13650ba921d63ac07523 |
+| Agim | `qwantani_dawn_puresky` | Greg Zaal, Jarod Guest | 4k, 72ff80818581b8c72817295b1b0a6321 |
 
 ## Guri i skanuar (ende i pazgjedhur)
 

@@ -254,3 +254,55 @@ describe('the ice, the mist and the moon (rules 156 to 159)', () => {
     expect(SKENA).toMatch(/gP-=\.05;[^\n]*\n#ifdef LITE\n\s+rr-=\.04;[^\n]*\n#else\n\s+if\(rr<\.3\) rr=sdStone\(pw\);\n#endif/);
   });
 });
+
+describe('the photographed skies (rules 160 to 164)', () => {
+  const Q = JSON.parse(nje(/const QIEJT = \/\*QIEJT\*\/(\{[^\n]*\});\n/)[1]) as Record<string, { Z: number[]; H: number[]; im: string }>;
+
+  test('five skies, all inside the page, none for the night, and light enough', () => {
+    expect(Object.keys(Q).sort()).toEqual(['agim', 'dite', 'mbr', 'men', 'muzg']);
+    for (const q of Object.values(Q)) {
+      expect(q.im.startsWith('data:image/webp;base64,')).toBe(true);
+      expect([...q.Z, ...q.H]).toHaveLength(6);
+      for (const v of [...q.Z, ...q.H]) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(1.5); }
+    }
+    expect(Object.values(Q).reduce((s, q) => s + q.im.length, 0)).toBeLessThan(260000);
+  });
+
+  test('each sky is named with its author and licence next to the data', () => {
+    const k = nje(/\/\/ THE SKIES\.[^\n]*/)[0];
+    expect(k).toContain('CC0');
+    for (const n of ['kloofendal_48d_partly_cloudy_puresky', 'kloppenheim_06_puresky', 'belfast_sunset_puresky', 'qwantani_dusk_2_puresky', 'qwantani_dawn_puresky', 'Greg Zaal', 'Dimitrios Savva', 'Jarod Guest']) expect(k).toContain(n);
+  });
+
+  const zgjedh = (el: number, ha: number, tema = 'sun', lite = false) => {
+    const kodi = nje(/const QANK = [^\n]*\n/)[0] + nje(/const qLum = [^\n]*\n/)[0] + nje(/function qiejt\(\) \{[\s\S]*?\n\}/)[0];
+    const skyk = nje(/const SKYK = \[[\s\S]*?\]\];/)[0];
+    // eslint-disable-next-line no-new-func
+    return new Function('SKY', 'themePick', 'P', `const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t; ${skyk} ${kodi} return qiejt();`)({ el, ha }, tema, { scene: { lite } }) as null | { a: string; b: string; t: number; w: number; ga: number; gb: number; low: number };
+  };
+
+  test('the height of the sun chooses the sky, and the deep night, the fog and the light scene have none', () => {
+    const njeri = (el: number, ha: number) => { const q = zgjedh(el, ha)!; return q.t <= 0 ? q.a : q.t >= 1 ? q.b : 'mes'; };
+    expect([njeri(48, -15), njeri(3, -90), njeri(3, 90), njeri(-5, 100), njeri(-3, -100)]).toEqual(['dite', 'men', 'mbr', 'muzg', 'agim']);
+    expect(zgjedh(-30, 180)).toBeNull();
+    expect(zgjedh(30, -20, 'mjegull')).toBeNull();
+    expect(zgjedh(48, -15, 'dite', true)).toBeNull();
+  });
+
+  test('from hour to hour nothing jumps', () => {
+    for (const ana of [-1, 1]) {
+      let para: Record<string, number> | null = null;
+      for (let el = -14; el <= 60; el += 0.1) {
+        const q = zgjedh(el, ana * 90), p: Record<string, number> = {};
+        if (q) { p[q.a] = (p[q.a] || 0) + q.w * (1 - q.t); p[q.b] = (p[q.b] || 0) + q.w * q.t; }
+        if (para) for (const k of new Set([...Object.keys(p), ...Object.keys(para)])) expect(Math.abs((p[k] || 0) - (para[k] || 0))).toBeLessThan(0.08);
+        para = p;
+      }
+    }
+  });
+
+  test('until a sky is in memory the computed one stays, with its own light', () => {
+    expect(SKENA).toMatch(/const qiejtTani = \(\) => \{ const q = qiejt\(\); return q && \(q\.t >= 1 \|\| foT\[q\.a\]\) && \(q\.t <= 0 \|\| foT\[q\.b\]\) \? q : null; \};/);
+    expect(SKENA).toContain('const fq = qiejtTani();');
+  });
+});
