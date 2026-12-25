@@ -227,3 +227,30 @@ describe('the weak points put right (rules 151 to 155)', () => {
     expect(SKENA).toContain("F('uFineOn', bodyIn && fineT ? 1 : 0)");
   });
 });
+
+describe('the ice, the mist and the moon (rules 156 to 159)', () => {
+  test('a glint of ice is a crystal that turns with the body, dims as it widens and goes out when it outgrows its cell', () => {
+    const m = nje(/#ifndef LITE\n\s+\{ float px=max\(length\(p-uCam\)\*PIX[\s\S]*?#endif/)[0];
+    expect(m).toContain('toWorld(rn.yzx-.5)');
+    expect(m).toContain('min(k*k*1.5,1.)');
+    expect(m).toContain('smoothstep(.55,.3,w*cs)');
+  });
+
+  test('the mist is read deeper in the full scene, and is as dense in both', () => {
+    expect(SKENA).toMatch(/#ifdef LITE\n {2}const int NM=4;\n#else\n {2}const int NM=9;\n#endif/);
+    expect(SKENA).toContain('acc*4./float(NM)');
+  });
+
+  test('the moon path is broken far off, where it is not yet made of glints', () => {
+    expect(SKENA).toMatch(/uSea\.w\*\.02\)\)\.g\),\(1\.-uLd\.w\)\*\(1\.-av\)\);/);
+  });
+
+  test('the haze over the far water is spread sideways, so no upright line stands where a hill ends', () => {
+    expect(SKENA).toMatch(/vec3 HZ\(vec3 d\)\{ vec3 e=vec3\(-d\.z,0\.,d\.x\)\*\.035;/);
+    expect(SKENA).not.toContain('#define HZ skyT');
+  });
+
+  test('the light scene keeps its foam where the rock is seen, and its rock goes down into the depth', () => {
+    expect(SKENA).toMatch(/gP-=\.05;[^\n]*\n#ifdef LITE\n\s+rr-=\.04;[^\n]*\n#else\n\s+if\(rr<\.3\) rr=sdStone\(pw\);\n#endif/);
+  });
+});
