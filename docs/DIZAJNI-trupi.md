@@ -58,3 +58,23 @@ Fjala e Andit: "po", për katër pikat e skenës. Tri prej tyre (deti si pëlhur
 Dy gjykues pa dijeni (agjentë, jo njerëz) zgjodhën të renë në të 10 çiftet, secili me anët e kthyera. [V] Pas gjykimit u thye rruga e hënës dhe u kthye shkuma te forma e lehtë; po ashtu vija mbi det; këto nuk u gjykuan sërish. Me softuer nuk u mat ngadalësim, as në akull as në ujë; në telefon e panjohur. [V]
 
 Kjo është lustrim. Qielli, deti dhe guri llogariten me formula, ndaj akulli duket ende pak si qelq dhe guri nuk ka buzë të lagur. [S]
+
+## 1.15.0: qiejt e fotografuar (25 dhjetor 2026)
+
+Fjala e Andit pas vlerësimit 5,5 nga 10: "vazhdo te lutem", pastaj karta "Po, për çdo orë".
+
+| Ora | Te 1.14.0 | Nga 1.15.0 |
+|---|---|---|
+| Agimi | mjegull rozë | qiell i kthjellët, blu sipër dhe portokalli te horizonti |
+| Mëngjesi | e verdhë e njëtrajtshme, disk i vogël | re të errëta me rreze dielli mes tyre |
+| Dita | re si vija të zgjatura | re të bardha me vëllim, qiell blu |
+| Mbrëmja | e verdhë e njëtrajtshme | re të ndezura nga poshtë, brez i artë |
+| Muzgu | mjegull vjollcë | qiell i kuq në vjollcë me re të errëta |
+| Nata | yje, hënë, re të holla | njësoj: e fotografuara humbi te gjykuesit |
+
+Çdo fotografi ruhet në një figurë 1024 me 672: sipër pjesa që sheh kamera (45 me 18 gradë), poshtë gjithë qielli për pasqyrimet dhe dritën. Faqja e skenës shkon nga 752 në rreth 988 mijë bajt. [V]
+
+Dy gjykues pa dijeni (agjentë, jo njerëz), dy raunde. Në të parin nata, muzgu dhe pjesërisht agimi humbën, ndaj u ndryshuan. Në të dytin e reja fitoi 9 nga 10 krahasime; një gjykues e pëlqeu më shumë muzgun e vjetër. [V] Me softuer një pamje me ujë kërkon 549 dhe 562 ms (më e shpejta dhe mesatarja), nga 552 dhe 575: pa ngadalësim të matshëm. Në telefon e panjohur. [V]
+
+Mbeten: retë nuk lëvizin; e kuqja e reve pasqyrohet pak te deti; deti pranë figurës mbetet shumë i errët. [S]
+
