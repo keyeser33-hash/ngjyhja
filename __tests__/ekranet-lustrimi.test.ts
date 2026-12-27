@@ -31,8 +31,8 @@ describe('the shelf', () => {
     expect(etiketaNeRaft(l, null)).toBe('Hap «Hija», Musine Kokalari, 38%, ende pa ide');
     expect(etiketaNeRaft(l, undefined)).toBe('Hap «Hija», Musine Kokalari, 38%');
     const pa = lib('Hija', poz(0.38), { skedari: null });
-    expect(etiketaNeRaft(pa, 'duart')).toBe('«Hija», pa skedar, ngjyra: Duart. Hap veprimet për të shtuar skedarin.');
-    expect(etiketaNeRaft(pa)).toBe('«Hija», pa skedar. Hap veprimet për të shtuar skedarin.');
+    expect(etiketaNeRaft(pa, 'duart')).toBe('«Hija», pa skedar, ngjyra: Duart. Prek për të shtuar skedarin.');
+    expect(etiketaNeRaft(pa)).toBe('«Hija», pa skedar. Prek për të shtuar skedarin.');
     expect(fjaliaEBojes('barku')).toBe('Ngjyra: Barku, nga idetë e këtij libri.');
     expect(fjaliaEBojes(null)).toBe('Ende pa ide nga ky libër.');
     expect(fjaliaEBojes(undefined)).toBeNull();

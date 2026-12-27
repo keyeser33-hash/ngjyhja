@@ -58,7 +58,20 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
   };
 
   return (
-    <Fleta onMbyll={() => { if (!zeneRef.current) p.onMbyll(); }} titulli="Titulli dhe autori" tastiera>
+    <Fleta
+      onMbyll={() => { if (!zeneRef.current) p.onMbyll(); }}
+      titulli="Titulli dhe autori"
+      tastiera
+      fundi={(
+        <>
+          {gabimi !== null && <Njoftimi tekst={gabimi} />}
+          <Cifti>
+            <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('emri', liber.id); p.onMbyll(); }} caktivizuar={zene} />
+            <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
+          </Cifti>
+        </>
+      )}
+    >
       <View style={s.fusha}>
         <Text style={faqja.vogel}>Titulli</Text>
         <TextInput
@@ -74,11 +87,6 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
         />
       </View>
       {drafti !== null && gabimi === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
-      {gabimi !== null && <Njoftimi tekst={gabimi} />}
-      <Cifti>
-        <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('emri', liber.id); p.onMbyll(); }} caktivizuar={zene} />
-        <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
-      </Cifti>
     </Fleta>
   );
 }

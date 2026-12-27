@@ -135,7 +135,7 @@ ueb('1.10.0', () => {
       mockZgjidh.mockResolvedValue(skedar('a.epub'));
       const libra: any[] = [];
       const hapur: string[] = [];
-      const depo = depoja(libra, { shtoLiber: async () => { const x = liber('Meditime'); libra.push(x); return x.liber; } });
+      const depo = depoja(libra, { pranoSkedarin: async () => { const x = liber('Meditime'); libra.push(x); return { liber: x.liber, iRi: true }; } });
       await vizato(ekrani(depo, { shto: true, onHap: (id: string) => hapur.push(id) }));
       expect(teksti()).toContain('«Meditime» u shtua në raft.');
       await prek('Lexo «Meditime»');
@@ -175,7 +175,7 @@ ueb('1.10.0', () => {
       const zevendeso = jest.fn(async () => libra[0].liber);
       const depo = depoja(libra, { vendosSkedarin: async () => { libra[0] = liber('Meditime'); return libra[0].liber; }, zevendesoSkedarin: zevendeso, titulliNeSkedar: async () => emrat.shift() ?? null });
       await vizato(ekrani(depo));
-      await prek('«Meditime», pa skedar, ende pa ide. Hap veprimet për të shtuar skedarin.');
+      await prek('«Meditime», pa skedar, ende pa ide. Prek për të shtuar skedarin.');
       await prek('Zgjidh skedarin');
       expect(teksti()).toContain('Ky skedar e quan veten «Walden». Nëse nuk është ky, zgjidh tjetrin.');
       await prek('Zgjidh tjetrin');
@@ -184,10 +184,10 @@ ueb('1.10.0', () => {
     });
     test('an own book with a file may get another one; a free book may not', async () => {
       await vizato(ekrani(depoja([liber('Imi'), liber('Falas', { burimi: 'gutenberg:1' })])));
-      await prek('Veprime për «Imi»');
+      await prek('Më shumë për «Imi»');
       expect(me('Zgjidh një skedar tjetër')).not.toBeNull();
       await prek('Anulo');
-      await prek('Veprime për «Falas»');
+      await prek('Më shumë për «Falas»');
       expect(me('Zgjidh një skedar tjetër')).toBeNull();
     });
   });
