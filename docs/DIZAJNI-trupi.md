@@ -131,3 +131,18 @@ Katër gjykues pa dijeni (agjentë, jo njerëz), gjashtë pamje. Ari dhe trupi f
 Me softuer matjet me ujë luhaten: në tri matje më e shpejta ishte 6% dhe 2% më e ngadaltë, pastaj 17% më e shpejtë. Me akull 5% më e ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 248 në 1 252 mijë bajt. [V]
 
 Mbeten: fytyra dhe krahët duken më të mbyllur se këmbët; natën boja duket e ndriçuar nga brenda (kështu është menduar); disa vija ari te guri mbyllen në rreth. [S]
+
+## 1.20.0: koka dhe uji para gurit (27 dhjetor 2026)
+
+| Çfarë | Te 1.19.0 | Nga 1.20.0 |
+|---|---|---|
+| Koka | e mbyllur, si plastikë | ujë i kthjellët, deti shihet pas saj |
+| Tiparet | nga ngjyra | nga shkëlqimi i qiellit dhe hija te gropat |
+| Uji para gurit | njolla blu e jeshile të turbullta | thellësi e errët me rrudha që mbajnë qiellin |
+| Natën para gurit | pothuaj i zi | pothuaj i zi, pa ndryshim të dukshëm |
+
+Katër gjykues pa dijeni (agjentë, jo njerëz). Pamja e plotë fitoi 24 nga 24, koka 16 nga 16, uji para gurit 12 nga 16; katër barazimet janë të gjitha natën. [V]
+
+Me softuer një pamje me ujë kërkon 433 dhe 459 ms (më e shpejta dhe mesatarja), nga 422 dhe 486; me akull 315 dhe 325, nga 309 dhe 318. Në telefon e panjohur. [V]
+
+Mbeten: natën uji para gurit është i zi; ku guri prek ujin ka pak shkumë dhe pak lagështi; boja te koka duket si dritë e prerë te vetullat; disa vija ari te guri mbyllen në rreth. [S]

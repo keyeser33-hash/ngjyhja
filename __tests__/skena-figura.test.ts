@@ -415,3 +415,21 @@ describe('gold, the water of the body and the ink (1.19.0)', () => {
     for (const h of hapat) expect(h).toBeLessThan(0.005);
   });
 });
+
+describe('the head of water and the water before the rock (1.20.0)', () => {
+  test('the gleam on the face is only for water, and only in the full scene', () => {
+    const i = SKENA.indexOf('if(hd*liq>.01){');
+    expect(i).toBeGreaterThan(0);
+    expect(SKENA.slice(i - 20, i)).toContain('#ifndef LITE');
+    expect(SKENA.slice(i, i + 900)).toContain('mix(1.,.75,uDark)');
+  });
+
+  test('the sea is seen behind the face as well', () => {
+    expect(SKENA).toContain('WETK>.5 && uTemp>-.99 && o0.y<1.1');
+  });
+
+  test('the stronger ripples stay near the eye', () => {
+    expect(SKENA).toContain('*1.5*nd)');
+    expect(SKENA).toContain('*nd*(1.-.35*uDark)),1.);');
+  });
+});
