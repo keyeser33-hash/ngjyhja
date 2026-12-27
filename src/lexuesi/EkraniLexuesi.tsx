@@ -30,7 +30,7 @@ import {
   celesiPozicionit, detajiGabimit, duhetRuajtur, gjeneroMesazhet, kontrolloMadhesine, krijoPamjen, kufijteEMadhesise, llojiNgaBase64, cilaMbyllet, mesazhiShko, ngjyraEVendit, shenjatNgaIdete, shenjatPdf, tekstiNumritTeIdeve, vendiIHapjes,
   mesazhiGabimit, mundetProvohet, ndryshimiMadhesise, ngjyratETemes, parsoMesazhin, pozicioniFillestar, pozicioniNgaMesazhi,
   type PjesaQeMbyllet, duhetDridhur, cilesimetEHapjes, cilesimetPasNdryshimit, nisTani, ruajHapjenFillestare, tekstiMadhesise, vendiPerShirit, vleraEMadhesise,
-  type KutiaEZgjedhjes, type LlojiSkedarit, type MesazhNgaFaqja, type MesazhPerFaqen, type Vazhdimi, type Akumulatori, type NgjyratTemes, type UdhetimiISeances, type VendiIHapjes,
+  type KutiaEZgjedhjes, type LlojiSkedarit, type MesazhNgaFaqja, type MesazhPerFaqen, type Vazhdimi, type Akumulatori, type NgjyratTemes, type UdhetimiISeances, type VendiIHapjes, VENDI_NUK_U_GJET,
 } from './logjika';
 import { ngarkoFaqen } from './skedaret';
 
@@ -98,7 +98,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
   const [ideaZene, setIdeaZene] = useState(false);
   const [gabimiIdese, setGabimiIdese] = useState<string | null>(null);
   // a page button found no page: said in a line at the foot of the page, and at the end of an unmarked book with "E mbarova" beside it
-  const [skaj, setSkaj] = useState<{ drejt: 'para' | 'mbrapa'; mbarimi: boolean } | null>(null);
+  const [skaj, setSkaj] = useState<{ /** Null: not an end of the book, but a place that was not found. */ drejt: 'para' | 'mbrapa' | null; mbarimi: boolean } | null>(null);
   const [mbaruar, setMbaruar] = useState(false); // the book is marked read
   const [gabimiMbarimit, setGabimiMbarimit] = useState<string | null>(null);
   const [shenimiId, setShenimiId] = useState<Id | null>(null); // the note sheet is open for this idea
@@ -488,6 +488,10 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
       if (gatiRef.current) return;
       fshiAfatin(); matjaEHapjes.current = null; // the time belongs to the reader now
       setFjalekalimi({ gabuar: m.gabuar, zene: false });
+    } else if (m.t === 'pa_vend') {
+      if (m.kthimi) vendosKthimin(null); // the way back leads nowhere in this file
+      thuaj(VENDI_NUK_U_GJET);
+      setSkaj({ drejt: null, mbarimi: false }); setGabimiMbarimit(null); nisAfatinESkajit(meLexuesRef.current ? AFATI_NJOFTIMIT_ME_ZE_MS : AFATI_NJOFTIMIT_MS);
     } else if (m.t === 'skanuar') {
       setSkanuar(true); setRripi(true); // also for whoever knows the gesture: once in every opening
       thuaj(bashkoPerZe(LIBER_I_SKANUAR.titulli, LIBER_I_SKANUAR.teksti));
@@ -938,7 +942,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
             onLartesia={(h) => setLartesiaNjoftimit(Math.max(NJOFTIMI_LARTESIA_FILLESTARE, Math.ceil(h)))} />
         )}
         {skajiDuket !== null && (
-          <NjoftimiIVogel tekst={skajiDuket.mbarimi && mbaruar ? tekstiIMbarimit(titulli) : tekstiISkajit(skajiDuket.drejt)} gabimi={gabimiMbarimit} erret={cil.tema === 'erret'}
+          <NjoftimiIVogel tekst={skajiDuket.mbarimi && mbaruar ? tekstiIMbarimit(titulli) : skajiDuket.drejt === null ? VENDI_NUK_U_GJET : tekstiISkajit(skajiDuket.drejt)} gabimi={gabimiMbarimit} erret={cil.tema === 'erret'}
             onMbarova={skajiDuket.mbarimi && !mbaruar ? mbarovaNgaFundi : undefined} />
         )}
         {siperKeshilles !== null && <KeshillaEKapjes hapi="vendi" shkurter={zgj?.fjalia === true} erret={cil.tema === 'erret'} top={siperKeshilles} onLartesia={(h) => setLartesiaKeshilles(Math.ceil(h))} />}

@@ -696,7 +696,7 @@
     }).catch(shenim).then(function () {
       if (gjendja.heshtNr !== nr) return;
       gjendja.heshtNr = 0;
-      if (nukUGjet) { gjendja.kercimi = null; gjendja.levizi = levizi; dergo({ t: 'pa_vend' }); return; } // the page did not move: nothing to report, but the reader is told
+      if (nukUGjet) { gjendja.kercimi = null; gjendja.levizi = levizi; dergo({ t: 'pa_vend', si: si }); return; } // the page did not move: nothing to report, but the reader is told
       if (nr === gjendja.nrLevizjes && rend === gjendja.rendition) raportoEpub(rend.currentLocation(), false);
     });
   }

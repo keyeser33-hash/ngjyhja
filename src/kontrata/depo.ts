@@ -77,7 +77,7 @@ export class GabimDepoje extends Error {
 }
 
 export interface Depo {
-  /** Newest reading first, then newest added. */
+  /** By the later of the last reading and the day it was added, newest first; a date more than a day ahead does not count. */
   listoLibrat(): Promise<LiberNeRaft[]>;
   /** Copies the file into the app's own folder (the original is untouched), detects PDF or EPUB with `llojiNgaKoka` (ndihmese.ts),
    *  refuses anything else and anything over MADHESIA_MAKS_LIBRIT. The title and the author are the ones an EPUB carries inside itself

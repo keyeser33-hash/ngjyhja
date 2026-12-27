@@ -4,7 +4,7 @@ import type { Botuesi, PjesaEPolitikes, Politika } from '../src/kontrata/private
 
 export const POLICY: Politika = {
   titulli: 'Privacy policy',
-  dataELexueshme: '24 December 2026',
+  dataELexueshme: '27 December 2026',
   hyrja: 'Ngjyhja is an app for reading your own books and keeping the ideas you take from them. It has no accounts, no ads and no tracking.',
   pjeset: [
     {
@@ -24,6 +24,7 @@ export const POLICY: Politika = {
       tekstet: [
         'When you tap “Dërgoje” (Send), the sentence goes to the app you choose. The author and title of the book go with it; your note does not. Text you select inside a book can also be copied or shared from the phone’s own menu. After that, the rules of the app you chose apply.',
         'When you open a file from another app with Ngjyhja (on Android), a copy of it joins your books on the phone and is not sent anywhere.',
+        'The password of a locked PDF is used only to open it that time. It is not stored and not sent anywhere.',
         'The app never sends the list of errors, at the end of Cilësimet (Settings), by itself: you send it, when you tap “Dërgo listën” (Send the list).',
       ],
     },
@@ -42,7 +43,7 @@ export const POLICY: Politika = {
     {
       titulli: 'How long data is kept, and how to delete it',
       tekstet: [
-        'Data stays on your phone until you delete it. You can remove a book, an idea or an action inside the app. Removing a book does not remove the ideas, actions and reading time that came from it. The book’s title and author stay with those ideas and actions, with a fingerprint of its file that recognises it if you add it again; they go when you remove the last of them. A book you placed in the plan keeps its title and author there too, until you take it out of the plan. If you had finished the book, the time you finished it stays too, for its ring on the figure (for a free book, also its number on the free shelf). Reading time and that finishing time cannot be deleted separately; they go when you remove the app.',
+        'Data stays on your phone until you delete it. You can remove a book, an idea or an action inside the app. Removing a book does not remove the ideas, actions and reading time that came from it. The book’s title and author stay with those ideas and actions and with its place in the plan, together with a fingerprint of its file that recognises it if you add it again; they go when you remove the last of them. If you had finished the book, the time you finished it stays too, for its ring on the figure (for a free book, also its number on the free shelf). Reading time and that finishing time cannot be deleted separately; they go when you remove the app.',
         'Removing the app from your phone deletes everything it kept. Backups you saved elsewhere stay there until you delete them yourself. A copy the phone itself may have made is deleted in your iCloud or Google account settings.',
       ],
     },

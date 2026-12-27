@@ -48,6 +48,8 @@ export type MesazhNgaFaqja =
   | { t: 'ecuria' }
   /** A PDF whose pages are pictures: no word of it can be selected. */
   | { t: 'skanuar' }
+  /** The place asked for is not in this file: the page did not move, or the book opened at its start. `kthimi`: it was the way back. */
+  | { t: 'pa_vend'; kthimi: boolean }
   /** A locked PDF waits for its password; `gabuar`: the last one was not it. */
   | { t: 'fjalekalim'; gabuar: boolean }
   /** Two fingers changed the zoom of a PDF: percent, as in the settings. The page has already drawn it. */
@@ -172,6 +174,7 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
     }
     case 'ecuria': return { t: 'ecuria' };
     case 'skanuar': return { t: 'skanuar' };
+    case 'pa_vend': return { t: 'pa_vend', kthimi: m.si === 'kthim' };
     case 'fjalekalim': return { t: 'fjalekalim', gabuar: m.gabuar === true };
     case 'zmadhimi': return typeof m.v === 'number' && Number.isFinite(m.v) ? { t: 'zmadhimi', v: rregulloZmadhimin(m.v) } : null;
     default: return null;
@@ -247,6 +250,8 @@ const SKEDAR_TJETER = 'Te Biblioteka, prek tri pikat e librit dhe «Zgjidh një 
 /** A file the shelf calls an EPUB that is not a real one (a plain zip that older versions accepted). */
 export const GABIM_EPUB_I_PAVLEFSHEM = `Ky skedar nuk hapet si EPUB. ${SKEDAR_TJETER}`;
 export const GABIM_I_DEMTUAR = `Ky skedar është i dëmtuar. ${SKEDAR_TJETER}`;
+/** A book bought with a shop's lock (Adobe, Readium): its pages are encrypted. Another file, without the lock, is the only way. */
+export const GABIM_I_KYCUR = `Ky libër është i kyçur nga dyqani ku u ble dhe nuk hapet këtu. ${SKEDAR_TJETER}`;
 export const GABIM_FJALEKALIM = 'Ky PDF kërkon fjalëkalim dhe nuk hapet këtu. Ruaje pa fjalëkalim, pastaj te Biblioteka zgjidh skedarin e ri.';
 /** A free book has no file of the reader's to choose: it comes again from where it came. */
 export const GABIM_FALAS_I_DEMTUAR = 'Skedari i këtij libri është i dëmtuar. Te Biblioteka, hiqe nga rafti dhe shkarkoje përsëri.';
@@ -254,11 +259,13 @@ export const GABIM_FALAS_I_DEMTUAR = 'Skedari i këtij libri është i dëmtuar.
 export function gabimiPerLibrin(mesazhi: string, falas: boolean): string {
   return falas && [GABIM_EPUB_I_PAVLEFSHEM, GABIM_I_DEMTUAR].includes(mesazhi) ? GABIM_FALAS_I_DEMTUAR : mesazhi;
 }
+/** A chapter, a link or an old idea whose place is not in this file (another edition, a damaged table of contents). */
+export const VENDI_NUK_U_GJET = 'Ky vend nuk u gjet në këtë skedar.';
 export const GABIM_LEXUESI_MBYLLUR = 'Lexuesi u mbyll nga telefoni, ndoshta libri është shumë i madh. Provo përsëri.';
 export const GABIM_FAQJA = 'Lexuesi nuk u përgatit. Provo përsëri.';
 export const GABIM_AFATI = 'Libri po vonon shumë për t\u2019u hapur. Provo përsëri.';
 export const GABIM_PERGJITHSHEM = 'Libri nuk u hap. Provo përsëri.';
-const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_FALAS_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
+const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FJALEKALIM, GABIM_I_KYCUR, GABIM_I_DEMTUAR, GABIM_FALAS_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
 
 /** Size cap. `madhesiaBajte` is the picker's size (null/undefined when unknown); `gjatesiaB64` is the base64 length after reading (null before reading). Returns the Albanian message when over the cap, else null. */
 export function kontrolloMadhesine(madhesiaBajte: number | null | undefined, gjatesiaB64: number | null = null): string | null {
@@ -276,7 +283,7 @@ export function mundetProvohet(mesazhi: string): boolean {
 }
 /** The book's own sheet in Biblioteka is the way out: that is where it gets a file, another file, or is taken off the shelf (rule 206). */
 export function zgjidhetNeBiblioteke(mesazhi: string): boolean {
-  return [GABIM_PA_SKEDAR, GABIM_EPUB_I_PAVLEFSHEM, GABIM_I_DEMTUAR, GABIM_FJALEKALIM, GABIM_FALAS_I_DEMTUAR].includes(mesazhi);
+  return [GABIM_PA_SKEDAR, GABIM_EPUB_I_PAVLEFSHEM, GABIM_I_DEMTUAR, GABIM_FJALEKALIM, GABIM_I_KYCUR, GABIM_FALAS_I_DEMTUAR].includes(mesazhi);
 }
 
 /** The raw detail of a failure (for console.warn only, never shown to the user). */
@@ -288,6 +295,7 @@ export function detajiGabimit(e: unknown): string {
 export function mesazhiGabimit(e: unknown): string {
   const t = detajiGabimit(e);
   if (GABIMET_SHQIP.has(t)) return t;
+  if (/epub i ky[cç]ur/i.test(t)) return GABIM_I_KYCUR;
   if (/epub i pavlef|invalid epub|not a valid epub/i.test(t)) return GABIM_EPUB_I_PAVLEFSHEM; // the page's own verdict that epub.js could not open the book
   if (/password|fjal[eë]kalim|encrypted/i.test(t)) return GABIM_FJALEKALIM;
   if (/pdf ose epub|not a pdf|not an epub/i.test(t)) return GABIM_JO_LIBER;

@@ -67,8 +67,8 @@ export interface KujtesaDitore {
   /** Asks the phone for permission (the system dialog shows at most once; after a refusal it only reports `pa-leje`). Calls to
    *  `kerkoLeje` and `planifiko` run one after another, never interleaved, so the last call always wins. */
   kerkoLeje(): Promise<GjendjaEKujteses>;
-  /** Cancels this app's planned reminders and, when the reminder is on and allowed, plans the next DITE_KUJTESE_PERPARA days at its
-   *  time. Today is skipped when the time has passed or `sotMjafton` (today's reading already reached the goal). Never asks for
+  /** When the reminder is on and allowed, plans the next DITE_KUJTESE_PERPARA days at its time, writing over its own earlier ones; cancels
+   *  only the ones no longer wanted, and takes away the ones already shown. Today is skipped when the time has passed or `sotMjafton` (today's reading already reached the goal). Never asks for
    *  permission. */
   planifiko(k: Preferencat['kujtesa'], tani: Date, sotMjafton: boolean): Promise<GjendjaEKujteses>;
 }

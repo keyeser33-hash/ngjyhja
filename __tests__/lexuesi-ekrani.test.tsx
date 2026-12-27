@@ -146,6 +146,20 @@ ueb('ekrani i leximit', () => {
     await kalo(5000);
     expect(d.gj.poz.cfi).toBe('k1');
   });
+  test('a place that is not in the file is said, on the page and aloud, and the line goes by itself; a way back that leads nowhere is taken away', async () => {
+    const d = await hap(depo({ poz: POZ }));
+    await thote(vendi('k1', 0.07, { fillestar: true })); await thote(vendi('k1+', 0.071));
+    await thote({ t: 'pa_vend', si: 'shko' });
+    expect(gjej('njoftimi-vogel-teksti')?.textContent).toBe('Ky vend nuk u gjet në këtë skedar.');
+    expect(mockThene.at(-1)).toBe('Ky vend nuk u gjet në këtë skedar.');
+    await kalo(9000);
+    expect(gjej('njoftimi-vogel-teksti')).toBeNull();
+    await thote(vendi('shenimi', 0.94, { kercim: 'shiko' }));
+    expect(gjej('btn-kthimi')?.textContent).toBe('Kthehu te 7%');
+    await thote({ t: 'pa_vend', si: 'kthim' });
+    expect(gjej('btn-kthimi')).toBeNull();
+    expect(d.gj.poz.cfi).toBe('k1+');
+  });
   test('the way back stands in the row under the page, between the two page buttons, which keep their names', async () => {
     await hap(depo({ poz: POZ }));
     await thote(vendi('k1', 0.07, { fillestar: true }));
