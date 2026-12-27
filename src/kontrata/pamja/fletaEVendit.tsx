@@ -21,8 +21,8 @@ const ULJA_MS = 240;
 /** The handle is drawn low, so its touch goes on above the sheet's edge until it is as tall as any other control: a finger that lands a little high
  *  enlarges the place too, instead of closing it. */
 const MBI_DOREZE = PREKJA_MIN - LARTESIA_E_DOREZES;
-/** What has just come takes no touch for this long, a place as well as the figure behind one that closes: the second of two quick touches belongs to
- *  what stood there before. */
+/** What has just come takes no touch for this long: a place, a sheet inside it, a step of that sheet, and what stands behind one that closes. The
+ *  second of two quick touches belongs to what stood there before. */
 export const PRITJA_E_PREKJES_MS = 350;
 
 /** Where the sheet stands, from the top of the screen, for a screen of `lartesia`. */
@@ -43,7 +43,8 @@ export function pasTerheqjes(nga: 'gjysme' | 'plote', y: number, vy: number, v: 
 interface NeFlete {
   /** Straight back to the figure, from any depth. */ mbyll: () => void;
   /** Distance from the top of the screen to the place, for what stands above the keyboard. */ kreu: number;
-  /** A sheet of the place itself is open: a touch on the figure closes that one first, and this sheet stays still. Returns the way to undo it. */
+  /** A sheet of the place itself is open: a touch on the figure closes that one first, and this sheet stays still. Returns the way to undo it. Called
+   *  again with each step of that sheet: every change here starts the wait of PRITJA_E_PREKJES_MS. */
   regjistro: (mbyll: () => void) => () => void;
   /** A sheet of the place does not fit in the half that shows: the place opens fully. */ zgjero: () => void;
 }
@@ -77,12 +78,16 @@ export function FletaEVendit(p: {
   const brenda = useRef<(() => void)[]>([]);
   const [meFlete, setMeFlete] = useState(false);
 
-  /** What stands in front (the place, or '' for the figure) and what already takes touches: while they differ, nothing does. */
-  const perpara = hapur ? celesi : '';
+  /** What stands in front ('' is the figure; `brendia` counts what changed under the finger inside the place: a sheet that opened, took another step
+   *  or closed, a touch on the handle) and what already takes touches: while they differ, nothing does. */
+  const [brendia, setBrendia] = useState(0);
+  const perpara = hapur ? `${celesi}|${brendia}` : '';
   const [iPrekshem, setIPrekshem] = useState<string | null>(hapur ? null : '');
+  /** The place rises for a sheet that does not fit: its rows still pass under the finger, so the wait begins when it has stopped. */
+  const ngrihet = useRef(false);
   useEffect(() => {
     if (iPrekshem === perpara) return undefined;
-    const t = setTimeout(() => setIPrekshem(perpara), PRITJA_E_PREKJES_MS);
+    const t = setTimeout(() => { ngrihet.current = false; setIPrekshem(perpara); }, PRITJA_E_PREKJES_MS + (ngrihet.current ? NGRITJA_MS : 0));
     return () => clearTimeout(t);
   }, [perpara, iPrekshem]);
 
@@ -157,12 +162,20 @@ export function FletaEVendit(p: {
   }
 
   const regjistro = useCallback((mbyll: () => void) => {
+    const uNdryshua = () => { setMeFlete(brenda.current.length > 0); setBrendia((n) => n + 1); };
     brenda.current.push(mbyll);
-    setMeFlete(true);
-    return () => { brenda.current = brenda.current.filter((x) => x !== mbyll); setMeFlete(brenda.current.length > 0); };
+    uNdryshua();
+    return () => { brenda.current = brenda.current.filter((x) => x !== mbyll); uNdryshua(); };
   }, []);
   const kreu = v.plote + LARTESIA_E_DOREZES;
-  const zgjero = useCallback(() => onPlote(true), [onPlote]);
+  const zgjero = useCallback(() => {
+    if (tani.current.plote) return;
+    ngrihet.current = !reduktuarRef.current;
+    setBrendia((n) => n + 1);
+    onPlote(true);
+  }, [onPlote]);
+  /** A touch on the handle, not a pull: what the place brings under the finger waits too. */
+  const prekDorezen = () => { setBrendia((n) => n + 1); onPlote(!plote); };
   const konteksti = useMemo(() => ({ mbyll: onMbyll, kreu, regjistro, zgjero }), [onMbyll, kreu, regjistro, zgjero]);
 
   const roja = iPrekshem === perpara ? null : <View testID="roja-e-prekjes" style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} accessible={false} importantForAccessibility="no" />;
@@ -174,12 +187,12 @@ export function FletaEVendit(p: {
         <Pressable style={({ pressed }) => [s.siperFletes, { height: v.gjysme + RREZE.l }, meFlete && s.errur, pressed && meFlete && SHTYPUR]} onPress={mbiFigure} accessibilityRole="button" accessibilityLabel={meFlete ? 'Mbyll' : 'Kthehu te figura'} />
       )}
       {hapur && !plote && !meFlete && ( // the handle itself speaks to the screen reader
-        <Pressable testID="mbi-doreze" style={[s.mbiDoreze, { top: v.gjysme - MBI_DOREZE }]} onPress={zgjero} focusable={false} accessible={false} aria-hidden importantForAccessibility="no" />
+        <Pressable testID="mbi-doreze" style={[s.mbiDoreze, { top: v.gjysme - MBI_DOREZE }]} onPress={prekDorezen} focusable={false} accessible={false} aria-hidden importantForAccessibility="no" />
       )}
       <Animated.View style={[s.fleta, { height: lartesia, transform: [{ translateY: y }] }]} pointerEvents={hapur ? 'auto' : 'none'} accessibilityViewIsModal={hapur} onAccessibilityEscape={mbiFigure} {...terheqja.panHandlers}>
         <View style={{ height: lartesia - (eGjate ? v.plote : v.gjysme) }}>
           <Pressable
-            style={({ pressed }) => [s.doreza, pressed && SHTYPUR]} onPress={() => onPlote(!plote)}
+            style={({ pressed }) => [s.doreza, pressed && SHTYPUR]} onPress={prekDorezen}
             accessibilityRole="button" accessibilityLabel={plote ? 'Ngushto' : 'Zgjero'}
           >
             <View style={s.dorezaVija} />

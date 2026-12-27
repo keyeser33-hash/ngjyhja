@@ -17,6 +17,8 @@ const ueb = Platform.OS === 'web' && typeof document !== 'undefined' ? describe 
 let rrenja: any, kutia: HTMLElement, mePak = false;
 /** What jsdom does not measure: `[data-testid]` or a part of it, and its height. */
 let larte = (_e: HTMLElement): number => 0;
+/** The browser says that one thing has another size now (react-native-web keeps one observer for all). */
+let umat: (e: HTMLElement) => void = () => undefined;
 const vizato = async (e: any) => { await act(async () => { rrenja.render(e); }); await kalo(20); };
 const kalo = async (ms: number) => { for (let i = 0; i < ms; i += 10) await act(async () => { jest.advanceTimersByTime(10); await Promise.resolve(); }); };
 const gjej = (id: string) => kutia.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -31,7 +33,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation((() => ({ remove() {} })) as any);
   jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => mePak);
-  (globalThis as any).ResizeObserver = class { constructor(private f: any) {} observe(e: any) { this.f([{ target: e }]); } unobserve() {} disconnect() {} };
+  (globalThis as any).ResizeObserver = class { constructor(private f: any) { umat = (e) => this.f([{ target: e }]); } observe(e: any) { this.f([{ target: e }]); } unobserve() {} disconnect() {} };
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get(this: HTMLElement) { return larte(this); } });
   kutia = document.body.appendChild(document.createElement('div'));
   rrenja = require('react-dom/client').createRoot(kutia);
@@ -74,6 +76,52 @@ ueb('a second touch belongs to what stood there before', () => {
     expect(gjej('roja-e-prekjes')).not.toBeNull();
     await kalo(400);
     expect(gjej('roja-e-prekjes')).toBeNull();
+  });
+  /** The guard, now and after each wait. */
+  const roja = async (...pritjet: number[]) => { const g = [gjej('roja-e-prekjes') !== null]; for (const ms of pritjet) { await kalo(ms); g.push(gjej('roja-e-prekjes') !== null); } return g; };
+  test('a sheet inside a place too: when it opens, takes another step, gives its room to another and closes; not when only its words change', async () => {
+    const y = new Animated.Value(844);
+    const me = (f: any) => <Vendi y={y} celesi="biblioteka"><Text>rafti</Text>{f}</Vendi>;
+    const F = (p: { hapi?: string; t?: string }) => <Fleta hapi={p.hapi} titulli={p.t ?? 'Meditime'} onMbyll={() => undefined}><Text>{p.hapi}</Text></Fleta>;
+    await vizato(me(null)); await kalo(400);
+    expect(await roja()).toEqual([false]);
+    for (const f of [<F key="a" hapi="veprime" />, <F key="a" hapi="konfirmo" />, <F key="b" hapi="emri" />, null]) {
+      await vizato(me(f));
+      expect(await roja(280, 80)).toEqual([true, true, false]);
+    }
+    await vizato(me(<F key="a" hapi="veprime" />)); await kalo(400);
+    await vizato(me(<F key="a" hapi="veprime" t="Titull tjetër" />));
+    expect(await roja()).toEqual([false]);
+  });
+  test('a place that rises for a tall sheet: its rows pass under the finger, so the wait begins when it has stopped; with less motion there is nothing to wait for', async () => {
+    larte = (e) => (e.textContent!.includes('Zgjedhje') ? (stili(e, 'overflow-y') === 'auto' ? 300 : 520) : 0);
+    const Me = ({ fleta }: { fleta: boolean }) => {
+      const [plote, setPlote] = React.useState(false);
+      return <Vendi y={React.useRef(new Animated.Value(844)).current} celesi="biblioteka" plote={plote} onPlote={setPlote}>{fleta ? <Fleta titulli="Meditime" onMbyll={() => undefined}><Text>Zgjedhje</Text></Fleta> : <Text>rafti</Text>}</Vendi>;
+    };
+    await vizato(<Me fleta={false} />); await kalo(400);
+    await vizato(<Me fleta />);
+    expect(butoni('Ngushto')).toBeTruthy();
+    expect(await roja(320, 300, 60)).toEqual([true, true, true, false]);
+    await act(async () => { rrenja.unmount(); }); rrenja = require('react-dom/client').createRoot(kutia);
+    mePak = true;
+    await vizato(<Me fleta={false} />); await kalo(400);
+    await vizato(<Me fleta />);
+    expect(await roja(300, 80)).toEqual([true, true, false]);
+  });
+  test('a touch on the handle: what the place brings under the finger waits too, both ways; a place made full by the shell does not', async () => {
+    const Me = ({ nga }: { nga?: boolean }) => {
+      const [plote, setPlote] = React.useState(false);
+      return <Vendi y={React.useRef(new Animated.Value(844)).current} celesi="biblioteka" plote={nga || plote} onPlote={setPlote} />;
+    };
+    await vizato(<Me />); await kalo(400);
+    for (const e of [() => butoni('Zgjero'), () => butoni('Ngushto'), () => gjej('mbi-doreze')!]) {
+      await prek(e());
+      expect(await roja(280, 80)).toEqual([true, true, false]);
+    }
+    await prek(butoni('Ngushto')); await kalo(400);
+    await vizato(<Me nga />);
+    expect(await roja()).toEqual([false]);
   });
   test('a red button under the finger that asked for it does not confirm by itself; the others answer at once', async () => {
     const bere: string[] = [];
@@ -120,6 +168,21 @@ ueb('a sheet inside a place', () => {
     larte = (e) => (e.textContent!.includes('Zgjedhje') ? 300 : 0);
     await vizato(<Vendi y={new Animated.Value(844)} celesi="thesari" onPlote={(v) => bere.push(v)}><Fleta titulli="Fjalia" onMbyll={() => undefined}><Text>Zgjedhje</Text></Fleta></Vendi>);
     expect(bere).toEqual([]);
+  });
+  test('content that grows says its size before its room does: the new number is not held against the old room', async () => {
+    const bere: boolean[] = [];
+    let permbajtja = 217, vendi = 217;
+    const eshteVendi = (e: HTMLElement) => stili(e, 'overflow-y') === 'auto';
+    larte = (e) => (e.textContent!.includes('Zgjedhje') ? (eshteVendi(e) ? vendi : permbajtja) : 0);
+    await vizato(<Vendi y={new Animated.Value(844)} celesi="thesari" onPlote={(v) => bere.push(v)}><Fleta titulli="Fjalia" onMbyll={() => undefined}><Text>Zgjedhje</Text></Fleta></Vendi>);
+    const rrjedha = [...kutia.querySelectorAll<HTMLElement>('div')].find((e) => e.textContent!.includes('Zgjedhje') && eshteVendi(e))!;
+    const thuajMasen = async (e: HTMLElement) => { await act(async () => { umat(e); jest.advanceTimersByTime(2); await Promise.resolve(); }); };
+    permbajtja = 271; await thuajMasen(rrjedha.firstElementChild as HTMLElement);
+    vendi = 271; await thuajMasen(rrjedha);
+    await kalo(60);
+    expect(bere).toEqual([]);
+    permbajtja = 600; await thuajMasen(rrjedha.firstElementChild as HTMLElement); await kalo(60);
+    expect(bere).toEqual([true]); // and one that truly does not fit still opens the place
   });
 
   /** The covering layer of the sheet, and the padding that keeps its last thing above the phone's bar. */

@@ -216,7 +216,7 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
   const mbyllRef = useRef(p.onMbyll);
   mbyllRef.current = p.onMbyll;
   const regjistro = fletaEVendit?.regjistro;
-  useEffect(() => regjistro?.(() => mbyllRef.current()), [regjistro]);
+  useEffect(() => regjistro?.(() => mbyllRef.current()), [regjistro, p.hapi]); // a new step too: its choices are not what the finger touched
   const skaji = useContext(SkajiPoshte);
   const siperTastieres = useTastieraLart(p.tastiera === true);
   const nenShirit = siperTastieres ? 0 : bottom; // above the keyboard there is no bar to keep clear of
@@ -224,13 +224,20 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
   // Measured, not guessed: the content against the room it got. Once for each opening, so a place the reader makes small again stays so.
   const zgjero = fletaEVendit?.zgjero;
   const masa = useRef({ permbajtja: 0, vendi: 0, uZgjerua: false });
+  const kuadri = useRef<number | null>(null);
   const mat = useCallback((m: { permbajtja?: number; vendi?: number }) => {
     Object.assign(masa.current, m);
-    const { permbajtja, vendi, uZgjerua } = masa.current;
-    if (uZgjerua || vendi <= 0 || permbajtja <= vendi + 1) return;
-    masa.current.uZgjerua = true;
-    zgjero?.();
+    // The two numbers come one after the other. They are compared in the next frame, when both are of the same drawing: a new content against the room
+    // of the old one would seem too tall.
+    kuadri.current ??= requestAnimationFrame(() => {
+      kuadri.current = null;
+      const { permbajtja, vendi, uZgjerua } = masa.current;
+      if (uZgjerua || vendi <= 0 || permbajtja <= vendi + 1) return;
+      masa.current.uZgjerua = true;
+      zgjero?.();
+    });
   }, [zgjero]);
+  useEffect(() => () => { if (kuadri.current !== null) cancelAnimationFrame(kuadri.current); }, []);
   // Another step is measured by itself: the numbers of the one before it say nothing about it.
   const hapiIMatur = useRef(p.hapi);
   if (hapiIMatur.current !== p.hapi) { hapiIMatur.current = p.hapi; Object.assign(masa.current, { permbajtja: 0, vendi: 0 }); }
