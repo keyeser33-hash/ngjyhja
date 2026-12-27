@@ -189,8 +189,9 @@ import type { Seanca } from '../kontrata/modeli';
 import type { IdePerRikujtim, RikujtimetESotme } from '../kontrata/depo';
 import { ditaVendore } from '../kontrata/ndihmese';
 
-/** How many days before the start of the week the session list reaches back (enough for a streak this long and a bit more). */
-export const DITE_PARA_JAVES = 400; // far enough back that a streak is never cut short by the window
+/** How many days before the start of the week the session list reaches back where only the recent past is asked for (Plani). Sot counts the days in
+ *  a row and Historia the months, so both read from the first session (NGA_FILLIMI). */
+export const DITE_PARA_JAVES = 400;
 
 /** Local calendar day `n` days before `d` (n may be negative), at noon so no DST edge moves it. */
 function ditaPara(d: Date, n: number): Date {
@@ -226,9 +227,14 @@ export function tekstiDiteveRresht(n: number): string | null {
   return n >= 2 ? `${n} ditë rresht` : null;
 }
 
-/** "12 nga 20 min". */
+/** "12 nga 20 min"; from the goal on only the time, "35 min": thirty-five out of twenty is nobody's sentence. */
 export function tekstiQellimit(minuta: number, qellimi: number): string {
-  return `${minuta} nga ${qellimi} min`;
+  return minuta >= qellimi ? `${minuta} min` : `${minuta} nga ${qellimi} min`;
+}
+
+/** The same where there is room for it (Sot): a goal that was reached is also said in words. */
+export function tekstiILeximit(minuta: number, qellimi: number): string {
+  return minuta >= qellimi ? `${tekstiQellimit(minuta, qellimi)} · qëllimi u arrit` : tekstiQellimit(minuta, qellimi);
 }
 
 /** Under "Sot" in Rruga: how many ideas wait today, or null when none does. */
@@ -242,7 +248,7 @@ export function pjesaEQellimit(minuta: number, qellimi: number): number {
   return kufizo01(minuta / qellimi);
 }
 
-export interface ShtyllaEJaves { dita: string; etiketa: string; minuta: number; sot: boolean; }
+export interface ShtyllaEJaves { dita: string; etiketa: string; sekonda: number; minuta: number; sot: boolean; }
 const ETIKETAT_E_JAVES = ['H', 'M', 'M', 'E', 'P', 'S', 'D'] as const;
 const EMRAT_E_DITEVE = ['e hënë', 'e martë', 'e mërkurë', 'e enjte', 'e premte', 'e shtunë', 'e diel'] as const;
 
@@ -253,8 +259,14 @@ export function shtyllatEJaves(seancat: readonly Seanca[], tani: Date): ShtyllaE
   const sot = ditaVendore(tani);
   return ETIKETAT_E_JAVES.map((etiketa, i) => {
     const dita = ditaVendore(new Date(h.getFullYear(), h.getMonth(), h.getDate() + i, 12, 0, 0, 0));
-    return { dita, etiketa, minuta: minutatNgaSekondat(ditet[dita] ?? 0), sot: dita === sot };
+    const sekonda = ditet[dita] ?? 0;
+    return { dita, etiketa, sekonda, minuta: minutatNgaSekondat(sekonda), sot: dita === sot };
   });
+}
+
+/** Minutes of the whole week, cut once from its seconds: the same number as "Këtë javë" in Historia, never the sum of seven cut days. */
+export function minutatEJaves(sh: readonly ShtyllaEJaves[]): number {
+  return minutatNgaSekondat(sh.reduce((a, x) => a + x.sekonda, 0));
 }
 
 /** Screen-reader text of one bar: "e hënë, 12 min", "sot" added for today. */
@@ -289,9 +301,10 @@ export function tekstiBoshIIdeve(r: RikujtimetESotme): string {
   return d ? `Asnjë ide për sot. E radhës vjen më ${d}.` : 'Asnjë ide për sot.';
 }
 
-/** After one review is saved: the list without that idea. */
-export function pasRikujtimitLista(r: RikujtimetESotme, ideId: string): RikujtimetESotme {
-  return { sot: r.sot.filter((x) => x.ide.id !== ideId), tjetra: r.tjetra, kaIde: r.kaIde };
+/** After one review is saved: the list without that idea. `radha`: the day it was given, which may now be the next one of all. */
+export function pasRikujtimitLista(r: RikujtimetESotme, ideId: string, radha: string | null = null): RikujtimetESotme {
+  const tjetra = radha !== null && (r.tjetra === null || radha < r.tjetra) ? radha : r.tjetra;
+  return { sot: r.sot.filter((x) => x.ide.id !== ideId), tjetra, kaIde: r.kaIde };
 }
 
 /** Where "Hap te libri" goes for a due idea (same rule as the Thesari). */
