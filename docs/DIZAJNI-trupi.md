@@ -163,3 +163,20 @@ Katër raunde gjykimi pa dijeni (agjentë, jo njerëz). Në të parin pamja e pl
 Me softuer dy matje me ujë, me radhë të kundërt: më e shpejta 3% më e shpejtë dhe 8% më e ngadaltë, pra luhatje. Në telefon e panjohur. Faqja e skenës shkon nga 1 252 në 1 254 mijë bajt. [V]
 
 Mbeten: trupi duket si xhel ose qelq i lëmuar, me pak përthyerje; boja ndriçon si llambë në muzg dhe natën; ari te guri ka ende copa të shkëputura. [S]
+
+## 1.24.0: trupi i kthjellët, boja e qetë dhe çarjet me ar (27 dhjetor 2026)
+
+| Çfarë | Te 1.22.0 | Nga 1.24.0 |
+|---|---|---|
+| Trupi | pak qumësht, si xhel | i kthjellët; deti dhe guri duken të përthyer përmes tij |
+| Skaji i trupit | buzë e ndritshme | brez i errët, pastaj buza e ndritshme |
+| Boja në muzg dhe natën | si llambë | e qetë, me fije që duken |
+| Boja te koka | një masë e madhe | më e rrallë, me hapësira uji |
+| Ari te guri | harqe dhe copa | një çarje e lidhur me degë, mbi buzë dhe poshtë anës |
+| Forma e lehtë | e vetja | pa ndryshim |
+
+Tre raunde gjykimi pa dijeni kundër 1.22.0 (agjentë, jo njerëz). Pamja e plotë: 24 nga 24. Ari nga afër: 8 nga 8. Trupi: 12 nga 16, katër barazime. Koka e fundit: 12 nga 16; në dritën e arit fitoi e vjetra 4 nga 4, sepse aty fijet e bojës ishin më të imëta. Pamja e plotë u gjykua para zbutjes së fundit të bojës te koka. [V]
+
+Me softuer dy matje me ujë, me radhë të kundërt, dolën brenda luhatjes. Në telefon e panjohur. Faqja e skenës shkon nga 1 254 në 1 257 mijë bajt. [V]
+
+Mbeten: boja te koka duket ende si njollë e ndritshme nën ballë, pa thellësi; përthyerja nuk e kthen horizontin përmbys si në ujë të vërtetë; ari natën është i shuar. [S]

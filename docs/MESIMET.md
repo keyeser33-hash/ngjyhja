@@ -237,3 +237,6 @@
 231. **Shkuma në dritë të ngrohtë duket si zhavorr.** Gjykuesit e pëlqyen ditën dhe e refuzuan në agim e mbrëmje. Gjykoje çdo hollësi në çdo orë, jo vetëm në orën ku u bë.
 232. **Vijat e barazvlerës mbyllen gjithmonë në rreth.** Për një çarje mbaj vetëm pjesën ku gradienti anon nga njëra anë.
 233. **Drita që mungon mund të jetë e fshehur nga hija.** Uji natën mbeti i zi pas dy shtesave, sepse të dyja shumëzoheshin me hijen e figurës, dhe hëna rri pas saj.
+234. **Një çarje është një prerje, jo një vijë zhurme.** Rrathët, copat dhe harqet e arit u ndreqën tri herë me kufij e maska dhe mbetën të gabuara. Një rrafsh i thyer që pret gurin jep vetvetiu një vijë të vetme, të lidhur, që kalon mbi buzë. Kur e njëjta pjesë ndreqet për herë të tretë, ndrysho modelin, jo numrat.
+235. **Lakimi i butë duket si bimë, kthesa e mprehtë si thyerje.** Me zhurmë të fortë çarja u bë si hardhi; me kthesa të forta dhe pak zhurmë u bë gur i thyer.
+236. **Xheli hiqet duke hequr, jo duke shtuar.** Më pak qumësht dhe përthyerje më e fortë e bënë trupin ujë; asnjë efekt i ri nuk u desh përveç brezit të errët te skaji.
