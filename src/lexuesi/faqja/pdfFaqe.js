@@ -7,6 +7,7 @@
   rrenja.ngjPdfFaqe = function (m) {
     var P = rrenja.ngjPdf, el = m.el, gjendja = m.gjendja, tani = m.tani;
     var vendosRojen = null, dyGishtat = null, eShikuar = false;
+    var afer = [], ndjekur = 0; // the links of the page on the screen, each with the room in which a tap finds it; when one was followed last
     function kutia() { return el.firstElementChild; }
     function divet() { var t = gjendja.pdfTekst; return (t && t.n === gjendja.faqjaVizatuar && t.divs) || []; }
     function vendosKutine(e, k) { e.style.left = k.x + 'px'; e.style.top = k.y + 'px'; e.style.width = k.w + 'px'; e.style.height = k.h + 'px'; return e; }
@@ -24,16 +25,29 @@
       });
       var pak = l.length <= 400, b0 = kuti.getBoundingClientRect(); // read before the first box is added: one layout for the whole page
       var fjalet = pak ? divet().map(function (d) { var c = d.getBoundingClientRect(); return { x: c.left - b0.left, y: c.top - b0.top, w: c.width, h: c.height, t: d.textContent }; }) : [];
-      (pak ? P.zgjeroKutite(kutite, 28) : kutite).forEach(function (k, i) {
-        var e = vendosKutine(document.createElement('a'), k), t = P.fjaletNeKuti(kutite[i], fjalet);
+      // The box of a link is as large as its words. A tap finds a small one from farther off (prekLidhjen), but its box must not grow over the
+      // words around it: a finger held on them, to choose a sentence, would find the link instead.
+      var gjere = pak ? P.zgjeroKutite(kutite, 28) : kutite;
+      afer = kutite.map(function (k, i) {
+        var e = vendosKutine(document.createElement('a'), k), t = P.fjaletNeKuti(k, fjalet);
         e.href = '#'; e.className = 'lidhja'; e.setAttribute('aria-label', t ? 'Lidhje: ' + t : 'Lidhje brenda librit');
         e.addEventListener('click', function (ev) {
           ev.preventDefault();
-          var t = tekstiIKutise(kuti, kutite[i]);
+          var tani = Date.now(); if (tani - ndjekur < 400) return; // Chromium may bring a tap beside a link to it as well: one tap, one jump
+          ndjekur = tani;
+          var t = tekstiIKutise(kuti, k);
           synimiI(l[i].dest).then(function (v) { if (v) m.kerce(v.f, P.eshteShenje(t.t, t.para) ? 'shiko' : 'shko', { pika: v.pika }); }).catch(m.shenim);
         });
         kuti.appendChild(e);
+        return { e: e, k: gjere[i] };
       });
+    }
+    /** A tap at (x, y) of the screen, right beside a small link: the link is followed. Says whether there was one. */
+    function prekLidhjen(x, y) {
+      var kuti = kutia(), b = kuti && kuti.getBoundingClientRect();
+      var q = b && afer.filter(function (a) { var k = a.k; return a.e.parentNode === kuti && x >= b.left + k.x && x <= b.left + k.x + k.w && y >= b.top + k.y && y <= b.top + k.y + k.h; })[0];
+      if (q) q.e.click();
+      return !!q;
     }
     /** The words inside a box of the drawn page, and what stands right before them on the line ('' after a gap). */
     function tekstiIKutise(kuti, k) {
@@ -112,8 +126,10 @@
       if (!q || q.n !== gjendja.faqjaVizatuar || !kuti) return;
       var lart = null, b = kuti.getBoundingClientRect(), e = el.getBoundingClientRect(), gjate = el.clientHeight;
       if (q.ide) {
-        // `ide` true: opened at an idea, and nobody said which: the first on the page
-        var l = [].slice.call(kuti.querySelectorAll('.shenja')).filter(function (x) { return q.ide === true ? x.ngjIde === kuti.querySelector('.shenja').ngjIde : x.ngjIde.indexOf(String(q.ide)) >= 0; });
+        // `ide` true: opened at an idea, and nobody said which: the one that stands highest on the page (their list has an order of its own)
+        var l = [].slice.call(kuti.querySelectorAll('.shenja')), cila = q.ide === true ? null : String(q.ide), lartE = function (x) { return x.getBoundingClientRect().top; };
+        if (cila === null && l.length) cila = l.reduce(function (a, x) { return lartE(x) < lartE(a) ? x : a; }).ngjIde[0];
+        l = l.filter(function (x) { return x.ngjIde.indexOf(cila) >= 0; });
         if (!l.length) { if (!q.pret || tani.shenjat.length) tani.synimi = null; return; } // its words are not here (any more): the page, as it opens
         var r0 = l[0].getBoundingClientRect(), r1 = l[l.length - 1].getBoundingClientRect(), gj = r1.bottom - r0.top;
         if (r0.top < e.top + 8 || r1.bottom > e.top + gjate - 8) lart = r0.top - e.top - Math.max(12, Math.min(0.25 * gjate, (gjate - gj) / 2));
@@ -128,12 +144,13 @@
     ['touchmove', 'wheel'].forEach(function (e) { el.addEventListener(e, function () { if (tani.synimi && tani.synimi.pret) tani.synimi = null; }, { passive: true }); });
 
     return {
-      lidhjet: lidhjet, vizatoFotot: vizatoFotot, vizatoShenjat: vizatoShenjat, synimiI: synimiI,
+      lidhjet: lidhjet, prekLidhjen: prekLidhjen, vizatoFotot: vizatoFotot, vizatoShenjat: vizatoShenjat, synimiI: synimiI,
       /** The new page is in its place: everything that lies on it. */
       veshe: function (kuti, faqe, vp, l) {
         tani.vp = vp; tani.fotot = faqe.imageCoordinates ? P.fotot(faqe.imageCoordinates) : null;
         if (!vendosRojen) vendosRojen = P.roja(document);
         vendosRojen(kuti.querySelector('.textLayer'));
+        afer = [];
         try { if (l.length) vizatoLidhjet(kuti, vp, l); vizatoFotot(); vizatoShenjat(); shkoTeSynimi(); } catch (e) { m.shenim(e); }
       },
       /** Do the selected letters mean nothing (pdf.js, `palexueshme`)? */

@@ -114,6 +114,16 @@ describe('caught sentences on the page', () => {
     f.nga({ t: 'shenjat', lista: [{ id: 'a', faqja: 2, teksti: 'Era e parë e faqes 2 nisi nga deti', ngjyra: '#c2542f' }] });
     expect(f.el.scrollTop).toBeGreaterThan(500);
   });
+  test('two on one page: the one that was named, or the highest when nobody said which, whatever the order of the list', async () => {
+    const lista = [{ id: 'poshte', faqja: 2, teksti: 'dhe shkoi deri te mali i madh.', ngjyra: '#c2542f' }, { id: 'lart', faqja: 2, teksti: 'Era e parë e faqes 2 nisi nga deti', ngjyra: '#3a7ca5' }];
+    const hapur = async (ide: string | true) => {
+      const f = await libri({ faqet: faqet(3) }, { nga: { faqja: 2, ide } }); kuti(f);
+      f.w.Element.prototype.getBoundingClientRect = function () { const y = this.ngjIde?.[0] === 'poshte' ? 1900 : 900; return this.className === 'shenja' ? { left: 10, right: 110, top: y, bottom: y + 12, width: 100, height: 12 } : { left: 0, right: 390, top: 0, bottom: 2500, width: 390, height: 2500 }; };
+      f.el.scrollTop = 0; f.nga({ t: 'shenjat', lista }); return f.el.scrollTop;
+    };
+    const lart = await hapur('lart'), poshte = await hapur('poshte');
+    expect([lart > 500 && lart < 900, poshte - lart]).toEqual([true, 1000]); expect(await hapur(true)).toBe(lart);
+  });
 });
 
 describe('links and chapters', () => {
@@ -123,6 +133,23 @@ describe('links and chapters', () => {
     const l = f.w.document.querySelectorAll('.lidhja'); expect(l).toHaveLength(1);
     l[0].dispatchEvent(new f.w.MouseEvent('click', { bubbles: true, cancelable: true })); await deri(() => f.te('pozicioni').length === 2);
     expect(f.fundit('pozicioni')).toMatchObject({ faqja: 4, kercim: 'shko' }); expect(f.w.location.hash).toBe('');
+  });
+  test('a small number keeps its own box, so the words beside it can be held; a tap right beside it still follows it, once, and turns no page', async () => {
+    const shenimi = { subtype: 'Link', rect: [380, 440, 385, 448], dest: dest(4) }, f = await libri({ faqet: faqet(6), lidhjet: { 1: [shenimi] } }), l = f.w.document.querySelector('.lidhja');
+    expect([l.style.left, l.style.width, l.style.height]).toEqual(['380px', '5px', '8px']);
+    f.w.innerWidth = 390;
+    const prek = (x: number, y: number) => { for (const t of ['pointerdown', 'pointerup']) f.w.document.querySelector('.textLayer span').dispatchEvent(new f.w.MouseEvent(t, { bubbles: true, clientX: x, clientY: y })); };
+    prek(371, 50); l.dispatchEvent(new f.w.MouseEvent('click', { bubbles: true, cancelable: true })); // the browser may bring the same tap to the link as well
+    await deri(() => f.te('pozicioni').length === 2); await prit(60);
+    expect(f.te('pozicioni').map((m) => [m.faqja, !!m.kercim])).toEqual([[1, false], [5, true]]);
+    f.nga({ t: 'shko', si: 'kthim', faqja: 1 }); await deri(() => f.te('pozicioni').length === 3);
+    prek(371, 90); await deri(() => f.te('pozicioni').length === 4); expect(f.fundit('pozicioni')).toMatchObject({ faqja: 2 }); expect(f.fundit('pozicioni').kercim).toBeUndefined(); // the edge of the page, away from it
+  });
+  test('while something is being selected the links let the finger through to the words', () => {
+    const css = readFileSync(join(__dirname, '..', 'src/lexuesi/faqja/pdf.css'), 'utf8');
+    const d = new JSDOM(`<!DOCTYPE html><style>${css}</style><div id="pdf"><div class="kuti"><div class="textLayer"></div><a class="lidhja" href="#"></a></div></div>`).window;
+    const l = d.document.querySelector('.lidhja'); expect(d.getComputedStyle(l).pointerEvents).not.toBe('none');
+    d.document.querySelector('.textLayer').classList.add('selecting'); expect(d.getComputedStyle(l).pointerEvents).toBe('none');
   });
   test('two chapters on one page: the one that was chosen is the one that is shown as here', async () => {
     const f = await libri({ faqet: faqet(6), permbajtja: [{ title: 'Një', dest: dest(0) }, { title: 'Dy', dest: dest(3) }, { title: 'Tre', dest: dest(3) }] });
@@ -154,4 +181,31 @@ test('one tall page: how far it is read is how far it is scrolled, and it opens 
   f.el.scrollTop = 1750; f.el.dispatchEvent(new f.w.Event('scroll')); await deri(() => f.te('pozicioni').length === 2);
   expect(f.fundit('pozicioni')).toMatchObject({ faqja: 1, perqind: 0.5 });
   expect((await libri({ faqet: [FAQE(1)] })).fundit('pozicioni').perqind).toBe(1); // an ordinary page: it is all on the screen
+});
+
+describe('one tall page: a jump inside it is a jump', () => {
+  const GJATE = { faqet: [FAQE(1)], lart: 4000 };
+  const hapGjate = async (hap: object = {}, prisHapjen = true, l: Libri = GJATE) => { const f = await libri(l, hap, false); Object.defineProperty(f.el, 'scrollHeight', { get: () => 4100 }); if (prisHapjen) await deri(() => f.te('pozicioni').length > 0); return f; };
+  const rrotullo = (f: Awaited<ReturnType<typeof libri>>, y: number) => { f.el.scrollTop = y; f.el.dispatchEvent(new f.w.Event('scroll')); };
+  test('each place says how much of the way one screen is; a book of pages says nothing of it', async () => {
+    expect((await hapGjate({ nga: { faqja: 1, perqind: 0.4 } })).fundit('pozicioni')).toMatchObject({ perqind: 0.4, ekrani: 600 / 3500, fillestar: true });
+    expect('ekrani' in (await libri({ faqet: faqet(3) })).fundit('pozicioni')).toBe(false); expect('ekrani' in (await libri({ faqet: [FAQE(1)] })).fundit('pozicioni')).toBe(false);
+  });
+  test('the place it is left at is said before the jump, and the way back leads to the share the app kept', async () => {
+    const f = await hapGjate(); rrotullo(f, 2100); // still settling when the jump comes
+    f.nga({ t: 'shko', si: 'shiko', faqja: 1, ide: 'x' }); await deri(() => f.te('pozicioni').length === 3); await prit(560);
+    expect(f.te('pozicioni').map((m) => [m.perqind, m.kercim ?? null])).toEqual([[0, null], [0.6, null], [0, 'shiko']]);
+    f.nga({ t: 'shko', si: 'shiko', faqja: 1, ide: 'y' }); await deri(() => f.te('pozicioni').length === 4);
+    f.nga({ t: 'shko', si: 'kthim', faqja: 1, perqind: 0.6 }); await deri(() => f.te('pozicioni').length === 5);
+    expect([f.el.scrollTop, f.fundit('pozicioni')]).toMatchObject([2100, { perqind: 0.6, kercim: 'kthim' }]);
+  });
+  test('opened at a caught sentence it says its place once, where the sentence is, also when the ideas come later or never', async () => {
+    const f = await hapGjate({ nga: { faqja: 1, ide: 'a' } }, false); await deri(() => f.w.document.querySelector('.textLayer') !== null); await prit(60); expect(f.te('pozicioni')).toEqual([]);
+    f.w.Range.prototype.getClientRects = () => [{ left: 10, top: 20, width: 100, height: 12 }];
+    f.w.Element.prototype.getBoundingClientRect = function () { return this.className === 'shenja' ? { left: 10, right: 110, top: 1900, bottom: 1912, width: 100, height: 12 } : { left: 0, right: 390, top: 0, bottom: 4000, width: 390, height: 4000 }; };
+    f.nga({ t: 'shenjat', lista: [{ id: 'a', faqja: 1, teksti: 'Era e parë e faqes 1 nisi nga deti', ngjyra: '#c2542f' }] });
+    expect(f.te('pozicioni')).toHaveLength(1); expect(f.fundit('pozicioni')).toMatchObject({ fillestar: true, perqind: f.el.scrollTop / 3500 }); expect(f.el.scrollTop).toBeGreaterThan(1500);
+    f.el.dispatchEvent(new f.w.Event('scroll')); await prit(560); expect(f.te('pozicioni')).toHaveLength(1);
+    const g2 = await hapGjate({ nga: { faqja: 1, ide: 'a' } }); expect(g2.te('pozicioni').map((m) => [m.perqind, m.fillestar])).toEqual([[0, true]]);
+  });
 });
