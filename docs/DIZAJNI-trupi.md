@@ -114,3 +114,20 @@ Gjykues pa dijeni (agjentë, jo njerëz), gjashtë pamje, katër gjykues për ç
 Me softuer një pamje me ujë kërkon 366 dhe 402 ms (më e shpejta dhe mesatarja), nga 376 dhe 391: pa ngadalësim të matshëm. Llogaritja e valëve merr rreth 3 ms, më së shumti tridhjetë herë në sekondë; në telefon e panjohur. Faqja e skenës shkon nga 1 234 në 1 248 mijë bajt. [V]
 
 Mbeten: kreshtat dalin pak të rregullta; në errësirë uji para gurit është i zi; vijat e arit te guri duken të vizatuara; në muzg trupi duket më shumë si plastikë sesa si ujë. [S]
+
+## 1.19.0: ari, uji i trupit dhe boja (27 dhjetor 2026)
+
+| Çfarë | Te 1.17.0 | Nga 1.19.0 |
+|---|---|---|
+| Ari te figura dhe te guri | shirit i rrafshët | metal i derdhur, me trup, shkëlqim dhe hije anash |
+| Këmbët mbi gur | si plastikë e qumështit | guri shihet përmes tyre, i përthyer |
+| Trupi në muzg | i mbyllur | më i kthjellët, me buzë të ndriçuar |
+| Deti i parë përmes gjoksit | vija të forta | i butë |
+| Boja | re e njëtrajtshme | fije dhe palosje që lëvizin ngadalë |
+| Fytyra, akulli, forma e lehtë | | pothuajse e pandryshuar |
+
+Katër gjykues pa dijeni (agjentë, jo njerëz), gjashtë pamje. Ari dhe trupi fituan 48 nga 48. Me bojën e re pamja e plotë fitoi 24 nga 24 dhe boja vetë 21 nga 24, me dy barazime. Gjykuesit thanë se boja e verdhë dukej si rrjetë; u ndreq pas këtij raundi dhe ndreqja u pa nga unë, jo nga gjykuesit. [V]
+
+Me softuer matjet me ujë luhaten: në tri matje më e shpejta ishte 6% dhe 2% më e ngadaltë, pastaj 17% më e shpejtë. Me akull 5% më e ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 248 në 1 252 mijë bajt. [V]
+
+Mbeten: fytyra dhe krahët duken më të mbyllur se këmbët; natën boja duket e ndriçuar nga brenda (kështu është menduar); disa vija ari te guri mbyllen në rreth. [S]

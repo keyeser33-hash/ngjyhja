@@ -31,6 +31,7 @@ Porta hap **skedarin e publikuar vetë** (`../ngjyhja-bota-real.html`, pa grepin
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.15.0), pas kartës "Po, për çdo orë":** qiejt e fotografuar. Rregullat 160 deri 164, mësimet 205 deri 209.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.16.0), pas kartës "Po, përgatit gurin e skanuar":** guri i skanuar. Rregullat 165 deri 168, mësimet 210 deri 215.
   **Ndryshuar më 27 dhjetor 2026 (versioni 1.17.0), pas fjalëve "bej plan qe ti ndertosh te gjitha ne detaje":** deti me mijëra valë, kokrriza e granitit, drita e bojës mbi gur, retë që lëvizin. Rregullat 169 deri 174, mësimet 216 deri 223.
+  **Ndryshuar më 27 dhjetor 2026 (versioni 1.19.0), pas së njëjtës fjalë:** ari i derdhur, guri i parë përmes ujit, boja në fije. Rregullat 175 deri 180, mësimet 224 deri 227. Ndërtimi: `p-ari.py`, `p-uje.py`, `p-boja.py`, me këtë radhë, mbi skenën 1.17.0; janë te dosja e projektit `provat/versioni-1-19-0/skriptet/`.
 - Vetëm guri mund të marrë formën dhe ngjyrën nga një skanim CC0 që e zgjedh pronari (11 nëntor). I zgjedhur më 25 dhjetor 2026: Namaqualand Boulder 03; guri i llogaritur mbetet rezervë.
 - Çdo lëndë ka vendin e vet (`ENVS`, `ENVDEF` te `world.js`).
 - Vullkani është i gjallë (`ER`, `eruptStep`), llava është lënda e dhjetë.

@@ -393,3 +393,25 @@ describe('the sea of thousands of waves (rules 169 to 174)', () => {
     expect(SKENA).toContain('fg+=gi*uGlow*uDark*');
   });
 });
+
+describe('gold, the water of the body and the ink (1.19.0)', () => {
+  test('the gold keeps its own places, and the light form its flat line', () => {
+    expect(SKENA).toContain('vec3 gSl; float gRim;');
+    expect(SKENA).toMatch(/#ifdef LITE\n {2}float line=1\.-smoothstep\(\.004,\.008,abs\(f\)/);
+    expect(SKENA).toContain('float reach=r*(.6+.16/GSR[i])');   // how far a vein has grown still comes from the figure's seam
+  });
+
+  test('through the water you see the scanned stone, not a grey slab', () => {
+    const lite = SKENA.slice(SKENA.indexOf('vec3 stoneLite(vec3 p, vec3 n){'), SKENA.indexOf('vec3 see(vec3 ro, vec3 rd)'));
+    expect(lite).toContain('#ifdef SCAN');
+    expect(lite).toContain('scanCol(toObj(p),toObj(n),0.)');
+  });
+
+  test('the threads of ink are slow, and stay out of the head and the ice', () => {
+    const boja = SKENA.slice(SKENA.indexOf('if(wtr>.5) fl+='), SKENA.indexOf('float m=dot(s,vec3(.3333));', SKENA.indexOf('if(wtr>.5) fl+=')));
+    expect(boja).toContain('*(1.-ice)*(1.-smoothstep(.70,.80,oq.y))');
+    const hapat = [...boja.matchAll(/uFlow\*(\.\d+)/g)].slice(0, 2).map((m) => Number(m[1]));
+    expect(hapat).toHaveLength(2);
+    for (const h of hapat) expect(h).toBeLessThan(0.005);
+  });
+});
