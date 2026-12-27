@@ -2,7 +2,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { GabimDepoje, type SkedarPerNdarje } from '../kontrata/depo';
 import { MADHESIA_MAKS_KOPJES, emriISkedaritTeKopjes, type KopjaRezerve } from '../kontrata/kopja';
-import { MESAZHI_I_FSHEHTE_KOPJES } from './logjikaECilesimeve';
+import { lexoKopjen } from './logjikaECilesimeve';
 
 export async function ndajKopjen(k: KopjaRezerve): Promise<void> {
   const blob = new Blob([JSON.stringify(k)], { type: 'application/json' });
@@ -27,6 +27,5 @@ export async function zgjidhKopjen(): Promise<unknown | null> {
   const a = r.assets[0];
   const madhesia = typeof a.size === 'number' ? a.size : a.file ? a.file.size : null;
   if (madhesia !== null && madhesia > MADHESIA_MAKS_KOPJES) throw new GabimDepoje('Ky skedar është shumë i madh për të qenë kopje e Ngjyhjes.', `${madhesia} bytes`);
-  const tekst = a.file ? await a.file.text() : await (await fetch(a.uri)).text();
-  try { return JSON.parse(tekst) as unknown; } catch { throw new GabimDepoje(MESAZHI_I_FSHEHTE_KOPJES); }
+  return lexoKopjen(a.file ? await a.file.text() : await (await fetch(a.uri)).text());
 }
