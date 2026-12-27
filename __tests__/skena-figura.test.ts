@@ -431,8 +431,8 @@ describe('the head of water and the water before the rock (1.20.0)', () => {
   });
 
   test('the stronger ripples stay near the eye', () => {
-    expect(SKENA).toContain('*1.1*nd)');
-    expect(SKENA).toContain('*nd*(1.-.35*uDark)),1.);');
+    expect(SKENA).toContain('nd>.01 ? rip(');
+    expect(SKENA).toContain('*nd*(1.-.35*uDark)); F=mix(min(f9,1.),1.-exp(-f9),nd);');
   });
 });
 
@@ -518,5 +518,28 @@ describe('a face that bends the light, gold as metal, foam at the lip of the roc
   test('the light of the ink on the rock fades before its edge', () => {
     expect(SKENA).toContain('tint=mix(vec3(1.),tint,ed9)');
     expect(SKENA).toContain('fg+=gi*uGlow*uDark*.42*ed9');
+  });
+});
+
+describe('ripples in two sizes and light gathered on the stone (1.26.0)', () => {
+  test('two trains of ripples, the fine one fading with distance', () => {
+    expect(SKENA.match(/rip\([^;]*?,(\d+)\.,7\)/g)?.length).toBe(2);
+    expect(SKENA).toContain('exp(-pow(tw*PIX*170.,2.))');
+  });
+
+  test('every place that mirrors the sky keeps the plain ray for the light scene', () => {
+    const at = [...SKENA.matchAll(/skd=gRF;/g)].map((m) => m.index);
+    expect(at).toHaveLength(3);
+    for (const i of at) expect(SKENA.slice(i - 140, i)).toMatch(/skd=rd;\n#else/);
+  });
+
+  test('the ripple code is compiled only for the full scene', () => {
+    const i = SKENA.indexOf('vec2 rip(vec2 p');
+    expect(SKENA.slice(SKENA.lastIndexOf('\n#', i), i)).toMatch(/^\n#ifndef LITE/);
+  });
+
+  test('the light a body gathers needs liquid water and ends before the edge of the rock', () => {
+    expect(SKENA).toContain('float wtr0(){ return clamp(WETK,0.,1.)*(1.-clamp(-uTemp,0.,1.)); }');
+    expect(SKENA).toContain('ca*=ed9*ed9;');
   });
 });
