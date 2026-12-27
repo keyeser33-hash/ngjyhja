@@ -72,12 +72,12 @@ ueb('1.10.0, the shell', () => {
     await hapVendin({ ku: 'thesari', vendi: 'zemra' });
     await bej(() => mockVendet.thesari.onVendi('koka', 'qetësi'));
     await bej(() => mockVendet.thesari.onKopja());
-    expect(mockVendet.cilesimet.teKopja).toBe(true);
+    expect(mockVendet.cilesimet.teKopja).toBe('thesari');
     mockVendet.thesari = null;
     await bej(() => mockVendet.cilesimet.onMbrapa());
     expect(mockVendet.thesari).toMatchObject({ vendi: 'koka', kerkimi: 'qetësi' });
     await hapVendin({ ku: 'cilesimet' });
-    expect(mockVendet.cilesimet.teKopja).toBe(false); // from the figure the settings open at the top
+    expect(mockVendet.cilesimet.teKopja).toBeUndefined(); // from the figure the settings open at the top
   });
 
   test('"Shto librin tim": the shelf opens with the list of files, and coming back from the book just added does not open it again', async () => {

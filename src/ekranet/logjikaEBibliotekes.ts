@@ -41,11 +41,18 @@ export function njoftimIZgjedhjesSeSkedarit(titulli: string): string { return `S
 export function njoftimIEmrit(titulli: string): string { return `Titulli u ruajt: «${titulli}».`; }
 export function njoftimIHeqjesNgaRafti(titulli: string): string { return `«${titulli}» u hoq nga rafti.`; }
 
-/** The book in hand: the first of the list (newest reading first) that has been started, is not finished and can be opened. Its index, or
- *  null when there is none. */
-export function libriNeDore(libra: readonly LiberNeRaft[]): number | null {
-  const i = libra.findIndex((x) => x.pozicioni !== null && x.liber.mbaruar === null && !eshtePaSkedar(x.liber));
-  return i < 0 ? null : i;
+/** The book in hand: of those that have been started, are not finished and can be opened, the one read last. Not the first of the list: that is also
+ *  ordered by the day a book was added. A time more than a day ahead was written by a wrong clock and counts only when there is no other. Its
+ *  index, or null when there is none. */
+export function libriNeDore(libra: readonly LiberNeRaft[], tani: number = Date.now()): number | null {
+  const kufiri = new Date(tani + 86_400_000).toISOString();
+  let i: number | null = null, eFundit = '';
+  libra.forEach((x, k) => {
+    if (x.pozicioni === null || x.liber.mbaruar !== null || eshtePaSkedar(x.liber)) return;
+    const kur = x.pozicioni.ndryshuar <= kufiri ? x.pozicioni.ndryshuar : '';
+    if (i === null || kur > eFundit) { i = k; eFundit = kur; }
+  });
+  return i;
 }
 
 /** The line under a bottle. A finished book says so instead of a percent; one without its file says that first, because it cannot be opened. */

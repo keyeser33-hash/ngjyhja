@@ -201,12 +201,12 @@ ueb('1.23.0, the shell', () => {
     await bej(() => mockVendet.hapat.onMbaro());
     expect(mockBota.teDhenat.sot).toEqual({ minuta: 0, qellimi: 10 });
     await hapVendin({ ku: 'cilesimet' });
-    expect(mockVendet.cilesimet.teKopja).toBe(false);
+    expect(mockVendet.cilesimet.teKopja).toBeUndefined();
     await bej(() => mockVendet.cilesimet.onHapatEPare());
     await kalo(600);
     expect(mockVendet.hapat.perseri).toBe(true);
     await bej(() => mockVendet.hapat.onKopja());
-    expect(mockVendet.cilesimet.teKopja).toBe(true);
+    expect(mockVendet.cilesimet.teKopja).toBe('hapat');
     await bej(() => mockVendet.cilesimet.onMbrapa());
     expect(mockBota.neSkene).toBe(true);
   });
@@ -254,9 +254,9 @@ ueb('1.23.0, the shell', () => {
 
   /** The strip above the sheet is there only while the place is half open. */
   const plote = () => kutia.querySelector('[aria-label="Ngushto"]') !== null;
-  test.each([[844, 1, 1, false], [800, 1, 1, true], [844, 1.3, 1, true], [640, 1, 0, false]])('Sot at %s px high with text x%s and %s ideas that wait opens fully: %s', async (height, fontScale, n, si) => {
+  test.each([[844, 1, 1, false, 120], [800, 1, 1, true, 120], [844, 1.3, 1, true, 120], [640, 1, 0, false, 120], [844, 1, 1, false, 185], [844, 1, 1, true, 210], [852, 1, 1, true, 240], [915, 1, 1, false, 210]])('Sot at %s px high with text x%s and %s ideas that wait opens fully: %s (%s letters)', async (height, fontScale, n, si, shkronja) => {
     mockDritare = { ...mockDritare, height, fontScale };
-    await ndiz(depo({ sot: n ? [IDEJA] : [] }));
+    await ndiz(depo({ sot: n ? [{ ...IDEJA, ide: { ...IDEJA.ide, teksti: 'a'.repeat(shkronja) } }] : [] }));
     await hapVendin({ ku: 'sot' });
     expect(plote()).toBe(si);
     await hapVendin({ ku: 'bota' });

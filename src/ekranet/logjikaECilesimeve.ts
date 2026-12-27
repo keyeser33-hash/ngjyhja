@@ -62,9 +62,10 @@ export function rreshtatERikthimit(p: PermbledhjaERikthimit, bosh = false): stri
   return rreshtat;
 }
 
-/** "Kopja e fundit: 6 dhj" (with the year when it is not this one) or "Ende pa kopje". */
+/** "Kopja e fundit: 6 dhj" (with the year when it is not this one) or "Ende pa kopje". A day more than one ahead was written by a wrong clock. */
 export function tekstiIKopjesSeFundit(kur: Kur | null, tani: Date = new Date()): string {
   if (!kur) return 'Ende pa kopje';
+  if (Date.parse(kur) - tani.getTime() > 86_400_000) return 'Data e kopjes së fundit nuk dihet';
   const d = dataMeVit(kur, tani);
   return d === '' ? 'Ende pa kopje' : `Kopja e fundit: ${d}`;
 }

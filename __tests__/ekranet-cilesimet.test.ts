@@ -47,6 +47,9 @@ describe('tekstiIKopjesSeFundit', () => {
   it('shows the local day and month', () => {
     expect(tekstiIKopjesSeFundit(new Date(2026, 11, 6, 12).toISOString(), new Date(2026, 11, 27))).toBe('Kopja e fundit: 6 dhj');
   });
+  it('does not tell a day that is still to come as the day of a copy', () => {
+    expect(tekstiIKopjesSeFundit(new Date(2028, 1, 6, 12).toISOString(), new Date(2026, 11, 27))).toBe('Data e kopjes së fundit nuk dihet');
+  });
 });
 
 describe('fjaliaEKujteses', () => {

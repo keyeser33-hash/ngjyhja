@@ -98,7 +98,7 @@ describe('Sot: the idea of the day', () => {
     expect(r.sot.map((x) => x.ide.id)).toEqual(['b']);
   });
   test('open-in-book target: page, cfi, or none when the book is gone', () => {
-    expect(vendiPerRikujtim(ide('a', { ide: { ...ide('a').ide, faqja: 7 } }))).toEqual({ faqja: 7 });
+    expect(vendiPerRikujtim(ide('a', { ide: { ...ide('a').ide, faqja: 7 } }))).toEqual({ faqja: 7, ide: 'a' });
     expect(vendiPerRikujtim(ide('a', { ide: { ...ide('a').ide, cfi: 'epubcfi(/6/2)' } }))).toEqual({ cfi: 'epubcfi(/6/2)' });
     expect(vendiPerRikujtim(ide('a', { titulliLibrit: null, ide: { ...ide('a').ide, faqja: 7 } }))).toBeNull();
   });

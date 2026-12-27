@@ -55,8 +55,9 @@ const PA_ZGJEDHJE: { tani: GjendjaEZgjedhur | null; para: GjendjaEZgjedhur | nul
 const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
 /** The places that show a download by themselves, and say how it ended, whoever started it. */
 const SHFAQIN_SHKARKIME: ReadonlySet<Vendndodhja['ku']> = new Set(['rafti', 'plani', 'fusha']);
-/** On a screen lower than this an ordinary sentence and its two answers do not fit in half a sheet, so Sot opens fully when one waits. */
-const SOT_I_PLOTE_NEN = 820;
+/** On a screen lower than this an ordinary sentence and its two answers do not fit in half a sheet, so Sot opens fully when one waits. A long
+ *  sentence needs more: about one line of the sheet, so two of the screen, for every 24 letters (measured at 390x844 and 393x852). */
+const SOT_I_PLOTE_NEN = 820, FJALI_E_ZAKONSHME = 180, PX_PER_SHKRONJE = 2.5;
 
 /** Where a place arrives from. The first one comes with its sheet, so it does not move by itself; a place inside it comes from the right, and
  *  going back from the left; a book rises. */
@@ -451,12 +452,13 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   // The look is chosen with the figure in sight, whatever the sheet was before.
   useEffect(() => { if (vendi.ku === 'pamja') vendosPlote(false); }, [vendi.ku]);
 
-  // Every way from the figure starts with half a sheet (only Sot with an idea that waits opens fully on a low screen); going deeper or returning
+  // Every way from the figure starts with half a sheet (only Sot with an idea that waits opens fully, on a low screen or when it is long); going deeper or returning
   // from a book keeps what the reader chose.
   useEffect(() => { if (neBoteTani) vendosPlote(false); else hapatPasIkjes.current = false; }, [neBoteTani]);
 
   const sotPret = saPerSot(rikujtimet.sot.length, rikujtimet.porcioni, new Date());
-  sotIPlote.current = sotPret > 0 && ekrani.h < SOT_I_PLOTE_NEN * Math.max(1, dritarja.fontScale);
+  const meEGjata = Math.max(0, ...rikujtimet.sot.slice(0, sotPret).map((i) => i.ide.teksti.length));
+  sotIPlote.current = sotPret > 0 && ekrani.h < (SOT_I_PLOTE_NEN + Math.max(0, meEGjata - FJALI_E_ZAKONSHME) * PX_PER_SHKRONJE) * Math.max(1, dritarja.fontScale);
   const ideja = sotPret > 0 ? rikujtimet.sot[0].ide : null;
   const raftiNukUHap = gjendja.faza === 'gabim';
   const teDhenat = useMemo<TeDhenatEFigures>(() => ({
@@ -489,9 +491,9 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   else if (vendi.ku === 'plani' && rafti) vendiTani = <EkraniPlani depo={depo} rafti={rafti} shkarkimet={shkarkimet} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'fusha' && rafti) vendiTani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} shkarkimet={shkarkimet} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} onLajmi={merrLajmin} />;
   else if (vendi.ku === 'historia') vendiTani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} ngaFigura={vendi.nga === 'bota'} />;
-  else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} gabimet={gabimet} teKopja={vendi.nga !== undefined} onHapatEPare={rihapHapat} rreshtiIPamjes={rreshtiIPamjes(pamja ?? PAMJA_SIPAS_LEXIMIT, zgjedhja.tani)} onPamja={hapPamjen} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} gabimet={gabimet} teKopja={vendi.nga} onHapatEPare={rihapHapat} rreshtiIPamjes={rreshtiIPamjes(pamja ?? PAMJA_SIPAS_LEXIMIT, zgjedhja.tani)} onPamja={hapPamjen} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'pamja') vendiTani = <EkraniPamja pamja={pamja ?? PAMJA_SIPAS_LEXIMIT} onPamja={zgjidhPamjen} gjendja={zgjedhja.tani} onGjendja={zgjidhGjendjen} gabimi={gabimiIPamjes} paFigure={paFigure} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} hera={hera} onMbyll={mbrapa} onFigura={ngaErdha.current.ku === 'bota' ? undefined : teFigura} onBiblioteka={hapFletenELibrit} />;
+  else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}|${vendi.te?.ide ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} hera={hera} onMbyll={mbrapa} onFigura={ngaErdha.current.ku === 'bota' ? undefined : teFigura} onBiblioteka={hapFletenELibrit} />;
   const celesiIVendit = vendi.ku === 'fusha' ? `fusha|${vendi.fusha}` : vendi.ku === 'lexim' ? `lexim|${vendi.liberId}` : vendi.ku === 'thesari' ? `thesari|${vendi.vendi ?? ''}` : vendi.ku;
   const neLexim = vendi.ku === 'lexim';
   const figuraEArritshme = neBoteTani && !meHapat; // while the first steps or a sheet show, only they speak to the screen reader

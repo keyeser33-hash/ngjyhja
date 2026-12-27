@@ -146,6 +146,8 @@ describe('emratEMendimeve (the five names and the small line under each)', () =>
   test('today\'s minutes against the goal, when there is a goal', () => {
     expect(emratEMendimeve(bosh({ sot: { minuta: 12, qellimi: 20 } }), null).rruga.poshte).toBe('12 nga 20 min');
     expect(emratEMendimeve(bosh({ sot: { minuta: 0, qellimi: 20 } }), null).rruga.poshte).toBe('0 nga 20 min');
+    expect(emratEMendimeve(bosh({ sot: { minuta: 20, qellimi: 20 } }), null).rruga.poshte).toBe('20 min'); // reached: no longer a count towards it
+    expect(emratEMendimeve(bosh({ sot: { minuta: 35, qellimi: 20 } }), null).rruga.poshte).toBe('35 min');
   });
 
   test('no goal or no reading known yet: no line under Rruga', () => {

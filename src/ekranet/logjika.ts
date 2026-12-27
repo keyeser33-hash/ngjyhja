@@ -177,7 +177,7 @@ export function nentituIIdese(i: IdeNeThesar, tani?: Date): string {
 /** Where "Hap te libri" goes, or null when the book is gone or the idea has no place in it. */
 export function vendiPerHapje(i: Pick<IdeNeThesar, 'ide' | 'titulliLibrit' | 'hequr'>): VendiNeLiber | null {
   if (!neRaft(i)) return null;
-  if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) return { faqja: i.ide.faqja };
+  if (typeof i.ide.faqja === 'number' && Number.isFinite(i.ide.faqja)) return { faqja: i.ide.faqja, ide: i.ide.id };
   if (typeof i.ide.cfi === 'string' && i.ide.cfi) return { cfi: i.ide.cfi };
   return null;
 }

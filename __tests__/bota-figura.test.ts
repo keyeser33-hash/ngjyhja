@@ -233,7 +233,7 @@ describe('rreshtiICastit: what the sky says while something happens to the figur
 describe('dritaEDites: today in the light over the head', () => {
   test('the part of the goal, never more than all of it, and the same in words', () => {
     expect(dritaEDites({ minuta: 5, qellimi: 20 })).toEqual({ pjesa: 0.25, etiketa: 'Sot 5 nga 20 minuta.' });
-    expect(dritaEDites({ minuta: 28, qellimi: 20 })).toEqual({ pjesa: 1, etiketa: 'Sot 28 nga 20 minuta, qëllimi u arrit.' });
+    expect(dritaEDites({ minuta: 28, qellimi: 20 })).toEqual({ pjesa: 1, etiketa: 'Sot 28 minuta, qëllimi u arrit.' });
     expect(dritaEDites({ minuta: 0, qellimi: 20 })?.pjesa).toBe(0);
   });
   test('nothing is said before the store has answered, or without a goal', () => {

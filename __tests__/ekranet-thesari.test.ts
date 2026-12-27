@@ -36,7 +36,7 @@ describe('Thesari logic', () => {
     expect(vendiPerHapje(i)).toBeNull();
   });
   test('where "Hap te libri" goes', () => {
-    expect(vendiPerHapje(ide({ faqja: 7 }))).toEqual({ faqja: 7 });
+    expect(vendiPerHapje(ide({ faqja: 7 }))).toEqual({ faqja: 7, ide: ide().ide.id });
     expect(vendiPerHapje(ide({ cfi: 'epubcfi(/6/4)' }))).toEqual({ cfi: 'epubcfi(/6/4)' });
     expect(vendiPerHapje(ide())).toBeNull();
   });

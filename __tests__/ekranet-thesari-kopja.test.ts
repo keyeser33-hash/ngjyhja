@@ -28,6 +28,11 @@ describe('an old copy', () => {
     expect(rreshtiIKopjes(me(30), prefs(para(30)), tani)).toBeNull();
     expect(rreshtiIKopjes(me(30, para(60)), prefs(para(40)), tani)).toBeNull();
   });
+  test('a date still to come (the clock was wrong) is not trusted, and is not told as no copy at all', () => {
+    expect(rreshtiIKopjes(me(20), prefs(para(-400)), tani)).toBe('Data e kopjes së fundit nuk dihet. Ruaj një të re.');
+    expect(rreshtiIKopjes(me(19), prefs(para(-400)), tani)).toBeNull(); // as with no copy: little to lose yet
+    expect(rreshtiIKopjes(me(30), prefs(para(-0.5)), tani)).toBeNull(); // another time zone, not a wrong clock
+  });
 });
 
 describe('closed', () => {

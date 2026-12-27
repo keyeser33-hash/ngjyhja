@@ -6,5 +6,7 @@ process.env.TZ = 'Europe/Tirane';
 
 module.exports = {
   preset: 'jest-expo/universal',
+  // The first test of a screen file also loads the screen. On a loaded machine that alone passes the usual 5 seconds, and a right test then fails.
+  testTimeout: 30_000,
   testMatch: ['<rootDir>/__tests__/**/*.test.ts', '<rootDir>/__tests__/**/*.test.tsx'],
 };

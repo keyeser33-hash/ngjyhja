@@ -82,7 +82,7 @@ ueb('1.21.0', () => {
     expect(thene.at(-1)).toEqual({ guri: 'l2', y: 0 });
     await prek('Më shumë për «Veprimi b»');
     await prek('Hap te libri');
-    expect(hapurTe).toEqual(['l2', { faqja: 4 }]);
+    expect(hapurTe).toEqual(['l2', { faqja: 4, ide: 'i-b' }]);
     const mbajtur = thene.at(-1)!;
     await vizato(<></>);
     await vizato(rruga(d, { kthimi: mbajtur }));

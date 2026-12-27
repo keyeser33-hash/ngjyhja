@@ -5,6 +5,7 @@ import type { Id } from '../kontrata/modeli';
 import type { KthimiNeRruge } from '../kontrata/navigimi';
 import { ditaEAfatit, ditaVendore } from '../kontrata/ndihmese';
 import { HAPESIRA, PREKJA_MIN, SHKRONJA } from '../kontrata/tema';
+import { BOSH_RRUGA_PA_FJALI, vazhdoLibrin } from './kopjaBosh';
 import { guraEVeprimeve, tekstiQellimit, type Guri } from './logjika';
 
 export const PER_KETE_JAVE = 'Për këtë javë';
@@ -83,12 +84,11 @@ export function vleraESotme(s: { minuta: number; qellimi: number }): string {
   return s.minuta >= s.qellimi ? `${s.minuta} min` : tekstiQellimit(s.minuta, s.qellimi);
 }
 
-const BOSH_PA_FJALI = 'Kap një fjali gjatë leximit dhe ktheje në veprim. Çdo veprim i kryer shton bojë te Duart.';
 /** Empty Rruga while there is no sentence at all: Thesari would be empty too, so the way forward is the book in hand, or Biblioteka
  *  (rule 210). null: there are sentences, or it is not known yet, and the usual words stay. */
 export function boshPaFjali(kaIde: boolean | null | undefined, titulliNeDore: string | null): { teksti: string; veprimi: string } | null {
   if (kaIde !== false) return null;
-  return { teksti: BOSH_PA_FJALI, veprimi: titulliNeDore === null ? 'Hap Bibliotekën' : `Vazhdo «${titulliNeDore.trim() || 'Pa titull'}»` };
+  return { teksti: BOSH_RRUGA_PA_FJALI.teksti, veprimi: titulliNeDore === null ? BOSH_RRUGA_PA_FJALI.veprimi : vazhdoLibrin(titulliNeDore) };
 }
 
 /** Room for the words of an action that is only named beside something else. */

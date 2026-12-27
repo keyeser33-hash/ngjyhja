@@ -56,7 +56,7 @@ function mesazhiNga(e: unknown, rezerva: string): string {
 
 export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujtesa: PlanifikimiIKujteses;
   /** The errors the app caught in itself (rule 139). */ gabimet: RegjistriIGabimeve; /** Opened for the copy: it starts there. From the line in Thesari (true, 'thesari') back returns there; from "Kam një kopje" of the first steps
-   *  ('hapat') back is the figure. */ teKopja?: boolean | 'thesari' | 'hapat';
+   *  ('hapat') back is the figure. */ teKopja?: 'thesari' | 'hapat';
   /** The frame line over the figure, for a phone test. */ diag: boolean; onDiag: (v: boolean) => void; onHapatEPare: () => void; /** What is chosen by hand for the figure, in words, and the way to the sheet where it is chosen (rule 144). */ rreshtiIPamjes: string; onPamja: () => void; onMbrapa: () => void }): JSX.Element {
   const { depo, kujtesa, onKujtesa, diag, onDiag, onHapatEPare, onMbrapa } = p;
   const [prova, setProva] = useState(diag);

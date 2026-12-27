@@ -80,7 +80,7 @@ const sa = (n: number, nje: string, shume: string) => `${n} ${n === 1 ? nje : sh
 export function emratEMendimeve(d: TeDhenatEFigures, ideteGjithsej: number | null): Record<Mendimi, EmriIMendimit> {
   const libri = libriIMendimit(d);
   return {
-    rruga: { emri: EMRAT_E_ANEVE.rruga, poshte: d.sot && d.sot.qellimi > 0 ? `${d.sot.minuta} nga ${d.sot.qellimi} min` : '' },
+    rruga: { emri: EMRAT_E_ANEVE.rruga, poshte: d.sot && d.sot.qellimi > 0 ? (d.sot.minuta >= d.sot.qellimi ? `${d.sot.minuta} min` : `${d.sot.minuta} nga ${d.sot.qellimi} min`) : '' },
     biblioteka: { emri: EMRAT_E_ANEVE.biblioteka, poshte: d.libra ? sa(d.libra, 'libër', 'libra') : '' },
     libri: { emri: libri.emri, poshte: libri.poshte },
     thesari: { emri: EMRAT_E_ANEVE.thesari, poshte: ideteGjithsej ? sa(ideteGjithsej, 'ide', 'ide') : '' },
@@ -143,7 +143,7 @@ export function rreshtiMeZe(r: RreshtiICastit): string { return [r.teksti, r.pos
 /** Today's reading as the light over the head holds it: how much of the goal, 0 to 1, and the same in words for the screen reader. */
 export function dritaEDites(sot: TeDhenatEFigures['sot']): { pjesa: number; etiketa: string } | null {
   if (!sot || sot.qellimi <= 0) return null;
-  return { pjesa: kufizo01(sot.minuta / sot.qellimi), etiketa: `Sot ${sot.minuta} nga ${sot.qellimi} minuta${sot.minuta >= sot.qellimi ? ', qëllimi u arrit' : ''}.` };
+  return { pjesa: kufizo01(sot.minuta / sot.qellimi), etiketa: sot.minuta >= sot.qellimi ? `Sot ${sot.minuta} minuta, qëllimi u arrit.` : `Sot ${sot.minuta} nga ${sot.qellimi} minuta.` };
 }
 
 /**

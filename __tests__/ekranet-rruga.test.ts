@@ -130,7 +130,7 @@ describe('back and open-in-book', () => {
     expect(mbrapaNeFleteVeprimi(true)).toEqual({ konsumo: true, mbyll: false });
   });
   test('Hap te libri needs idea, book and a place', () => {
-    expect(vendiPerVeprim(pl('1', { ide: ide('a', 'l1', { faqja: 4 }) }))).toEqual({ faqja: 4 });
+    expect(vendiPerVeprim(pl('1', { ide: ide('a', 'l1', { faqja: 4 }) }))).toEqual({ faqja: 4, ide: 'a' });
     expect(vendiPerVeprim(pl('1', { ide: ide('a', 'l1', { cfi: 'c' }) }))).toEqual({ cfi: 'c' });
     expect(vendiPerVeprim(pl('1'))).toBeNull();
     expect(vendiPerVeprim(pl('1', { ide: null }))).toBeNull();

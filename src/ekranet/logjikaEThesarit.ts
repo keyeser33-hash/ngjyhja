@@ -26,6 +26,8 @@ export function rreshtiIKopjes(idete: readonly Pick<IdeNeThesar, 'ide'>[], prefs
   if (Number.isFinite(mbyllur) && Math.abs(tani.getTime() - mbyllur) < PRITJA_E_KOPJES_MS) return null;
   const fundit = Date.parse(prefs.kopjaEFundit ?? '');
   if (!Number.isFinite(fundit)) return idete.length >= IDE_PER_KOPJE ? `Ke ${idete.length} fjali dhe asnjë kopje.` : null;
+  // More than a day still to come: the clock of the phone was wrong when it was written, and no one knows when the copy was made.
+  if (fundit - tani.getTime() > DITE_MS) return idete.length >= IDE_PER_KOPJE ? 'Data e kopjes së fundit nuk dihet. Ruaj një të re.' : null;
   if (tani.getTime() - fundit <= PRITJA_E_KOPJES_MS) return null;
   const tereja = idete.filter((i) => Date.parse(i.ide.kapur) > fundit).length;
   if (tereja === 0) return null;

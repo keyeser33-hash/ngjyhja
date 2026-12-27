@@ -4,8 +4,9 @@ import type { Id } from './modeli';
 import type { KodiFushes } from './plani';
 import type { BurimiFalas, LiberFalas } from './rafti';
 
-/** A place inside a book: a PDF page or an EPUB CFI. */
-export type VendiNeLiber = { faqja?: number; cfi?: string };
+/** A place inside a book: a PDF page or an EPUB CFI. `ide`: the caught sentence it is the place of; a PDF page may hold more than one, and the
+ *  reader brings this one into view. */
+export type VendiNeLiber = { faqja?: number; cfi?: string; ide?: Id };
 
 /** The four places. Since 22 Dec 2026 they have no bar: Rruga, Biblioteka and Thesari are thoughts over the figure's head, Sot is the
  *  sentence in the sky and the first row of Rruga. Each opens as a sheet over the figure. */

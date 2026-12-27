@@ -199,7 +199,7 @@ ueb('1.10.0', () => {
     const ekrani = (gabimet: any, o: any = {}) => { const { EkraniCilesimet } = require('../src/ekranet/EkraniCilesimet'); return <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={async () => 'ok'} diag={false} onDiag={() => undefined} onHapatEPare={() => undefined} onMbrapa={() => undefined} gabimet={gabimet} {...o} />; };
 
     test('the copy stands before the figure; opened for it, the way back is to Thesari', async () => {
-      await vizato(ekrani({ lista: async () => [] }, { teKopja: true }));
+      await vizato(ekrani({ lista: async () => [] }, { teKopja: 'thesari' }));
       expect(teksti().indexOf('Kopja rezervë')).toBeLessThan(teksti().indexOf('Figura'));
       expect(me('Kthehu te Thesari')).not.toBeNull();
     });

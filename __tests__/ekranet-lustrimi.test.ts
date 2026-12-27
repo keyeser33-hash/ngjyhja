@@ -17,6 +17,15 @@ describe('the shelf', () => {
     expect(libriNeDore([lib('a', null), lib('b', poz(0.2)), lib('c', poz(0.5))])).toBe(1);
     expect(libriNeDore([lib('a', poz(1), { mbaruar: FUNDI }), lib('b', null)])).toBeNull();
   });
+  test('the book in hand is the one read last, not the first of the shelf (a book added today stands first)', () => {
+    const me = (perqind: number, ndryshuar: string) => ({ ...poz(perqind), ndryshuar }), tani = Date.parse('2026-12-27T10:00:00.000Z');
+    const sotShtuar = lib('shtuar sot, lexuar para dy muajsh', me(0.3, '2026-10-20T10:00:00.000Z')), dje = lib('dje', me(0.5, '2026-12-26T20:00:00.000Z'));
+    expect(libriNeDore([sotShtuar, dje], tani)).toBe(1);
+    expect(libriNeDore([sotShtuar, lib('dje', dje.pozicioni, { skedari: null })], tani)).toBe(0); // it cannot be opened
+    const oraGabim = lib('ora gabim', me(0.1, '2028-01-01T10:00:00.000Z'));
+    expect(libriNeDore([oraGabim, dje], tani)).toBe(1); // a clock that was wrong
+    expect(libriNeDore([oraGabim], tani)).toBe(0); // but alone it is still the one in hand
+  });
   test('the line under a bottle', () => {
     expect(gjendjaNeRaft(lib('a', null))).toEqual({ tekst: 'Pa nisur', lexuar: false });
     expect(gjendjaNeRaft(lib('a', poz(0.38)))).toEqual({ tekst: '38%', lexuar: false });

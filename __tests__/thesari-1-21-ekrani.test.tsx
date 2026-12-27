@@ -54,7 +54,7 @@ ueb('Thesari 1.21.0', () => {
       const onHapTe = jest.fn();
       await vizato(ekrani(depoja(shume(3)), { onHapTe }));
       await prek('Më shumë për «Fjalia i1»'); await prek('Hap te libri');
-      expect(onHapTe).toHaveBeenCalledWith('L', { faqja: 3 }, 'i1');
+      expect(onHapTe).toHaveBeenCalledWith('L', { faqja: 3, ide: 'i1' }, 'i1');
     });
     test('the list is drawn from that sentence on, in the place and the search that were kept', async () => {
       shko();
