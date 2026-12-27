@@ -1,10 +1,11 @@
-// 1.21.0: the help page and the store texts against the app itself (rule 71). The labels come from the code, so a renamed one fails here.
+// 1.23.0: the help page and the store texts against the app itself (rule 71). The labels come from the code, so a renamed one fails here.
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { NDIHMA } from '../dyqanet/ndihma';
 import { TITULLI_I_PAMJES } from '../src/ekranet/logjikaEPamjes';
 
 const tekstet = require('../dyqanet/tekstet.js');
+const { version } = require('../package.json') as { version: string };
 const kodi = (f: string): string => readFileSync(join(__dirname, '../src', f), 'utf8');
 const gjithe = (g: 'sq' | 'en'): string => NDIHMA[g].map((x) => `${x.pyetja}\n${x.pergjigja}`).join('\n');
 
@@ -29,9 +30,13 @@ test('the store texts say how a sentence is kept, and that sentences bring the c
   expect(apple.shenime).toContain(TITULLI_I_PAMJES);
 });
 
-test('what is new: 1.21.0 has its text, short enough for both stores', () => {
-  const r: string = tekstet.apple.risite['1.21.0'];
-  expect(r.length).toBeGreaterThan(0);
+// The number comes from package.json, as in store.config.js, so a version raised without its text fails here and not while it is being sent. Until this
+// round's own number stands there, its text is looked at by name.
+test('what is new: the version of the app has its text, short enough for both stores', () => {
+  const v = version.localeCompare('1.23.0', undefined, { numeric: true }) < 0 ? '1.23.0' : version;
+  expect(Object.keys(tekstet.apple.risite)).toContain(v);
+  const r: string = tekstet.apple.risite[v];
+  expect(r.trim()).not.toBe('');
   expect([...r].length).toBeLessThanOrEqual(500);
   expect(r).not.toMatch(/\p{Extended_Pictographic}|falas/u);
 });
