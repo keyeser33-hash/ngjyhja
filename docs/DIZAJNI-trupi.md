@@ -146,3 +146,20 @@ Katër gjykues pa dijeni (agjentë, jo njerëz). Pamja e plotë fitoi 24 nga 24,
 Me softuer një pamje me ujë kërkon 433 dhe 459 ms (më e shpejta dhe mesatarja), nga 422 dhe 486; me akull 315 dhe 325, nga 309 dhe 318. Në telefon e panjohur. [V]
 
 Mbeten: natën uji para gurit është i zi; ku guri prek ujin ka pak shkumë dhe pak lagështi; boja te koka duket si dritë e prerë te vetullat; disa vija ari te guri mbyllen në rreth. [S]
+
+## 1.22.0: uji natën, bregu i gurit, boja te koka dhe harqet e arit (27 dhjetor 2026)
+
+| Çfarë | Te 1.20.0 | Nga 1.22.0 |
+|---|---|---|
+| Uji para gurit natën | pothuaj i zi | rrudha në dritën e hënës |
+| Uji para gurit ditën | i butë, si i turbullt | rrudha të mprehta, qiell dhe thellësi |
+| Ku guri prek ujin | vijë e prerë | brez i lagur, hije te uji, dantellë shkume ditën dhe fije në dritë të ulët |
+| Boja te koka | si llambë, e prerë te vetullat | në fije, zbret e re |
+| Ari te guri | rrathë të mbyllur | harqe që hollohen |
+| Forma e lehtë | deti, ari dhe boja e vet | pa ndryshim |
+
+Katër raunde gjykimi pa dijeni (agjentë, jo njerëz). Në të parin pamja e plotë fitoi 19 nga 24, boja te koka 10 nga 16 dhe ari 9 nga 12; shkuma e parë humbi në dritë të ngrohtë dhe u bë dy herë nga e para. Versioni i fundit fitoi 40 nga 40 kundër 1.20.0: pamja e plotë 24 dhe bregu 16. [V]
+
+Me softuer dy matje me ujë, me radhë të kundërt: më e shpejta 3% më e shpejtë dhe 8% më e ngadaltë, pra luhatje. Në telefon e panjohur. Faqja e skenës shkon nga 1 252 në 1 254 mijë bajt. [V]
+
+Mbeten: trupi duket si xhel ose qelq i lëmuar, me pak përthyerje; boja ndriçon si llambë në muzg dhe natën; ari te guri ka ende copa të shkëputura. [S]

@@ -1,4 +1,4 @@
-// The shared pieces of 1.21.0 (rules 200 to 211): numbers, days, deadlines, spoken lines, kinds of files, and downloads that outlive a screen.
+// The shared pieces of 1.23.0 (rules 200 to 211): numbers, days, deadlines, spoken lines, kinds of files, and downloads that outlive a screen.
 import { GabimDepoje } from '../src/kontrata/depo';
 import { eshtePaVend, mesazhiPaVend } from '../src/kontrata/gabimet';
 import type { Liber, Seanca } from '../src/kontrata/modeli';

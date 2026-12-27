@@ -233,3 +233,7 @@
 227. **Zhurma në një shkallë të vetme duket rrjetë.** Gjykuesit panë "vrima të barabarta" te boja. Ndryshoje fortësinë e fijeve me një zhurmë tjetër, më të gjerë.
 228. **Tiparet e një fytyre prej uji i mban shkëlqimi, jo mbyllja.** Sa më shumë ngjyrë iu shtua kokës për t'u lexuar, aq më shumë dukej plastikë. Dy shkëlqime të qiellit dhe pak hije te gropat mjaftojnë.
 229. **Uji pa rrudha duket mjegull me ngjyrë.** Para gurit dukeshin njolla blu e jeshile. Rrudhat duhen më të imëta se ç'mendohet dhe pasqyrimi duhet të rritet me këndin, përndryshe ngjyra e thellësisë fiton.
+230. **Një kufi zhurme e pyet zhurmën e vet para se të përdoret.** Zhurma e skenës rri afër mesit, ndaj "kreshta mbi 0,8" mbuloi gjysmën e ujit me shkumë të rrafshët. Fillo te 0,93 dhe zbrit.
+231. **Shkuma në dritë të ngrohtë duket si zhavorr.** Gjykuesit e pëlqyen ditën dhe e refuzuan në agim e mbrëmje. Gjykoje çdo hollësi në çdo orë, jo vetëm në orën ku u bë.
+232. **Vijat e barazvlerës mbyllen gjithmonë në rreth.** Për një çarje mbaj vetëm pjesën ku gradienti anon nga njëra anë.
+233. **Drita që mungon mund të jetë e fshehur nga hija.** Uji natën mbeti i zi pas dy shtesave, sepse të dyja shumëzoheshin me hijen e figurës, dhe hëna rri pas saj.
