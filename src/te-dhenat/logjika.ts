@@ -22,10 +22,10 @@ import {
   type LiberNeRaft,
   type TemaLeximit,
 } from '../kontrata/depo';
-import type { Id, Ide, Kur, Liber, LlojiLibrit, Plan, Pozicioni, Rikujtim, Seanca } from '../kontrata/modeli';
+import { HAPAT_E_RIKUJTIMIT, type Id, type Ide, type Kur, type Liber, type LlojiLibrit, type Plan, type Pozicioni, type Rikujtim, type Seanca } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
 import { eshteNendarje, fushaMeKod, type KodiFushes, type Vazo, type VazoERe, type VazoNeFushe } from '../kontrata/plani';
-import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, rikujtimiFillestar } from '../kontrata/ndihmese';
+import { GABIM_SHUME_I_MADH, ditaVendore, kufizo01, nePerqind, rikujtimiFillestar } from '../kontrata/ndihmese';
 import { DAMARET_MAKS, type FiguraEPare, type GjurmetELeximit } from '../kontrata/figura';
 import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferencat } from '../kontrata/aplikacioni';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberIHequr, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje, type TitulliIHequr } from '../kontrata/kopja';
@@ -47,16 +47,27 @@ export interface RreshtiPozicion {
   liber_id: string; faqja: number | null; cfi: string | null; perqind: number; ndryshuar: string;
 }
 
-/** File name -> title: no folder, no extension, `_` and `-` runs become one space, trimmed. Empty -> 'Libër pa titull'. */
-export function pastroTitullin(emri: string): string {
+/** The name of a file without its folder and its extension. */
+function emriPaPrapashtese(emri: string): string {
   let t = String(emri ?? '');
   t = t.slice(Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\')) + 1);
   const pika = t.lastIndexOf('.');
   const prapashtesa = t.slice(pika + 1);
   if ((pika > 0 && /^[A-Za-z0-9]{1,5}$/.test(prapashtesa)) || (pika === 0 && /^(pdf|epub)$/i.test(prapashtesa))) t = t.slice(0, pika);
-  t = t.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return t === '' ? TITULLI_BOSH : t;
+  return t.trim();
 }
+const meHapesira = (t: string, vizat: boolean): string => {
+  const r = t.replace(vizat ? /[_-]+/g : /_+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /[^\s-]/.test(r) ? r : TITULLI_BOSH;
+};
+/** File name -> title: no folder, no extension, `_` runs become one space, trimmed. A `-` becomes a space only in a name without any space of its
+ *  own, where it stands for one ("marcus-aurelius-meditations"); in "Vetë-shërimi 1912-1939" it belongs to the words. Empty -> 'Libër pa titull'. */
+export function pastroTitullin(emri: string): string {
+  const t = emriPaPrapashtese(emri);
+  return meHapesira(t, !/\s/.test(t));
+}
+/** The title a file gives, and the one it gave before 1.21.0, when every `-` became a space: books on the shelf may still carry that one. */
+function titujtESkedarit(emri: string): string[] { return [...new Set([pastroTitullin(emri), meHapesira(emriPaPrapashtese(emri), true)])]; }
 
 /** A title no other book on the shelf has: the same file added twice, or a PDF and an EPUB with one name, become "Emri" and "Emri (2)".
  *  Compared without case and surrounding spaces. */
@@ -177,8 +188,7 @@ const NUMRI_I_DYTE = / \((?:[2-9]|[1-9]\d)\)$/;
 /** 1.9.0. Is `titulli` letter for letter the name of this file, with or without the "(2)" of the shelf? A book that gets its file back then takes
  *  the name it carries inside; any other title was given by the reader or by the book itself, and stays. */
 export function eshteEmriISkedarit(titulli: string, emriISkedarit: string): boolean {
-  const emri = pastroTitullin(emriISkedarit);
-  return titulli === emri || titulli.replace(NUMRI_I_DYTE, '') === emri;
+  return titujtESkedarit(emriISkedarit).some((emri) => titulli === emri || titulli.replace(NUMRI_I_DYTE, '') === emri);
 }
 /** Books from before this day were added by an older version, which never looked inside: their title is the name of the file, and "no author" means
  *  "nobody looked". From 1.9.0 on it means that the book itself does not say. */
@@ -190,11 +200,11 @@ const siEmer = (t: string | null | undefined) => String(t ?? '').replace(/\s+/g,
  *  second book. A book that an older version added is known by the name of its file. */
 export function libriQePretSkedarin(libra: readonly RreshtiLiber[], lloji: 'pdf' | 'epub', emriISkedarit: string, t: { titulli: string | null; autori: string | null } | null): RreshtiLiber | null {
   if (lloji !== 'epub') return null;
-  const ngaSkedari = pastroTitullin(emriISkedarit), titulli = siEmer(t?.titulli ?? ngaSkedari), autori = siEmer(t?.autori);
+  const titujt = (t?.titulli ? [t.titulli] : titujtESkedarit(emriISkedarit)).map(siEmer).filter((x) => x !== siEmer(TITULLI_BOSH)), autori = siEmer(t?.autori);
   const paSkedar = libra.filter((r) => !r.skedari && r.lloji === 'epub' && (r.burimi ?? null) === null);
-  let qePresin = titulli === siEmer(TITULLI_BOSH) ? [] : paSkedar.filter((r) => siEmer(r.autori) === autori
-    && (siEmer(r.titulli) === titulli || siEmer(r.titulli).replace(NUMRI_I_DYTE, '') === titulli));
-  if (qePresin.length === 0 && ngaSkedari !== TITULLI_BOSH) {
+  let qePresin = paSkedar.filter((r) => siEmer(r.autori) === autori
+    && (titujt.includes(siEmer(r.titulli)) || titujt.includes(siEmer(r.titulli).replace(NUMRI_I_DYTE, ''))));
+  if (qePresin.length === 0 && pastroTitullin(emriISkedarit) !== TITULLI_BOSH) {
     qePresin = paSkedar.filter((r) => (r.autori ?? null) === null && r.shtuar < LEXOHET_BRENDA_NGA && eshteEmriISkedarit(r.titulli, emriISkedarit));
   }
   return qePresin.length === 1 ? qePresin[0] : null;
@@ -220,12 +230,15 @@ export function pozicionNeRresht(p: Pozicioni): RreshtiPozicion {
   return { liber_id: p.liberId, faqja: p.faqja ?? null, cfi: p.cfi ?? null, perqind: kufizo01(p.perqind), ndryshuar: p.ndryshuar };
 }
 
-/** Newest reading first (books with a position, by `ndryshuar` descending), then books never opened, newest added first. Ties by id. Does not mutate. */
-export function renditLibrat(lista: readonly LiberNeRaft[]): LiberNeRaft[] {
+const DITE_MS = 86_400_000;
+/** The book touched last first: by the later of "last read" and "added", so a new book stands beside today's. A time more than a day ahead of
+ *  `tani` was written by a wrong clock and does not count (rule 115 for the figure); up to a day is believed, for a clock that is minutes off.
+ *  Ties by the day it was added, then by id. Does not mutate. */
+export function renditLibrat(lista: readonly LiberNeRaft[], tani: number = Date.now()): LiberNeRaft[] {
+  const kufiri = new Date(tani + DITE_MS).toISOString();
+  const eFundit = (x: LiberNeRaft): Kur => [x.pozicioni?.ndryshuar ?? '', x.liber.shtuar].reduce((m, k) => (k > m && k <= kufiri ? k : m), '');
   return [...lista].sort((a, b) => {
-    if ((a.pozicioni === null) !== (b.pozicioni === null)) return a.pozicioni === null ? 1 : -1;
-    const ka = a.pozicioni ? a.pozicioni.ndryshuar : a.liber.shtuar;
-    const kb = b.pozicioni ? b.pozicioni.ndryshuar : b.liber.shtuar;
+    const ka = eFundit(a), kb = eFundit(b);
     if (ka !== kb) return ka < kb ? 1 : -1;
     if (a.liber.shtuar !== b.liber.shtuar) return a.liber.shtuar < b.liber.shtuar ? 1 : -1;
     return a.liber.id < b.liber.id ? -1 : a.liber.id > b.liber.id ? 1 : 0;
@@ -379,28 +392,34 @@ export function rreshtNeRikujtim(r: RreshtiRikujtim): Rikujtim {
 export function pastroRikujtimin(r: Rikujtim): RreshtiRikujtim { return rikujtimNeRresht(r); }
 
 /** Due ideas and the next due time, computed from rows (rule 27: an idea without a row is { hapi 0, due kapur + 1 day }).
- *  Due = radhaTjeter <= tani, oldest due first (ties by kapur, then id). `tjetra` = the earliest radhaTjeter after `tani`
- *  among ideas that are not learnt, always computed (null when there is none), whether or not `sot` is empty. Does not mutate. */
+ *  Due = radhaTjeter <= tani. First those answered "Përsërite" (a stored row back at step 0): they were promised for the next day, and Sot shows
+ *  only a few of a long list (rule 134). Oldest due first in each group (ties by kapur, then id). An idea that would wait longer than its own step
+ *  was dated by a wrong clock and is due now. `tjetra` = the earliest radhaTjeter after `tani` among ideas that are not learnt, always computed
+ *  (null when there is none), whether or not `sot` is empty. Does not mutate. */
 export function llogaritRikujtimet(rreshtat: readonly IdeMeRikujtim[], tani: Kur): RikujtimetESotme {
   // Due by the phone's local day, not to the minute (rule 24): an idea caught at 21:00 is there the next morning.
   const diteSot = ditaVendore(tani);
-  const sot: IdePerRikujtim[] = [];
+  const taniMs = Date.parse(tani);
+  const perseritur: IdePerRikujtim[] = [], teTjerat: IdePerRikujtim[] = [];
   let tjetra: Kur | null = null;
   let tjetraMs = Infinity;
   for (const r of rreshtat) {
     const rikujtim = r.rikujtim ? rreshtNeRikujtim(r.rikujtim) : rikujtimiFillestar(r.ide.id, r.ide.kapur);
     if (rikujtim.radhaTjeter === null) continue; // learnt
     const ms = Date.parse(rikujtim.radhaTjeter);
-    if (!Number.isFinite(ms) || ditaVendore(rikujtim.radhaTjeter) <= diteSot) sot.push({ ide: r.ide, titulliLibrit: r.titulliLibrit, ...(r.hequr ? { hequr: true as const } : {}), rikujtim });
+    const ngaOraEGabuar = ms - taniMs > (((HAPAT_E_RIKUJTIMIT as readonly number[])[rikujtim.hapi] ?? 0) + 1) * DITE_MS;
+    if (!Number.isFinite(ms) || ngaOraEGabuar || ditaVendore(rikujtim.radhaTjeter) <= diteSot) {
+      (r.rikujtim && rikujtim.hapi === 0 ? perseritur : teTjerat).push({ ide: r.ide, titulliLibrit: r.titulliLibrit, ...(r.hequr ? { hequr: true as const } : {}), rikujtim });
+    }
     else if (ms < tjetraMs) { tjetraMs = ms; tjetra = rikujtim.radhaTjeter; }
   }
-  sot.sort((a, b) => {
+  const meTeVjetratPara = (a: IdePerRikujtim, b: IdePerRikujtim): number => {
     const ka = Date.parse(a.rikujtim.radhaTjeter as string), kb = Date.parse(b.rikujtim.radhaTjeter as string);
     if (ka !== kb) return ka - kb;
     if (a.ide.kapur !== b.ide.kapur) return a.ide.kapur < b.ide.kapur ? -1 : 1;
     return a.ide.id < b.ide.id ? -1 : a.ide.id > b.ide.id ? 1 : 0;
-  });
-  return { sot, tjetra, kaIde: rreshtat.length > 0 };
+  };
+  return { sot: [...perseritur.sort(meTeVjetratPara), ...teTjerat.sort(meTeVjetratPara)], tjetra, kaIde: rreshtat.length > 0 };
 }
 
 /** Sessions shorter than SEANCA_MIN_SEKONDA are not stored. */
@@ -482,6 +501,10 @@ export const GABIM_VAZO_TITULLI_BOSH = 'Shkruaj titullin e librit.';
 export const GABIM_VAZO_MUNGON = 'Ky libër nuk është më në plan.';
 export const GABIM_VAZO_LIBRI_MUNGON = 'Ky libër nuk është më në raft.';
 export const GABIM_KOHA_E_LEXUAR = 'Koha e leximit nuk u kuptua.';
+export const GABIM_VENDI_KA_LIBER = 'Ky vend në plan e ka tashmë librin e vet.';
+export const GABIM_LIBRI_KA_VEND = 'Ky libër ka tashmë një vend në plan.';
+export const GABIM_TITULLI_I_RAFTIT = 'Ky libër është në raft. Ndryshoje titullin te Biblioteka.';
+export const GABIM_TITULLI_FALAS = 'Ky është libër falas dhe e mban titullin e vet.';
 
 export interface RreshtiVazo {
   id: string; fusha: string; nendarja: string; liber_id: string | null; titulli: string; autori: string | null; celesi_falas: string | null; shtuar: string;
@@ -532,6 +555,38 @@ export function renditVazot(lista: readonly VazoMeLiber[]): VazoNeFushe[] {
   return [...lista]
     .sort((a, b) => (a.rreshti.shtuar !== b.rreshti.shtuar ? (a.rreshti.shtuar < b.rreshti.shtuar ? -1 : 1) : a.rreshti.id < b.rreshti.id ? -1 : a.rreshti.id > b.rreshti.id ? 1 : 0))
     .map((x) => ({ vazo: rreshtNeVazo(x.rreshti), liberId: x.liberiIVet ?? x.liberiNgaCelesi ?? null }));
+}
+/** Does this pot stand for this book: by its id, or by the key of the free book? */
+const eshteVazoE = (v: RreshtiVazo, l: RreshtiLiber): boolean => v.liber_id === l.id || (!!v.celesi_falas && v.celesi_falas === l.burimi);
+/** The pot with its book: the book's own name, key and read mark, in the pot's place. */
+const vazoMeLibrin = (v: RreshtiVazo, l: RreshtiLiber): RreshtiVazo =>
+  ({ ...v, liber_id: l.id, titulli: l.titulli, autori: l.autori ?? null, celesi_falas: l.burimi ?? null, mbaruar: l.mbaruar ?? null });
+/** Rule 208. A book without a place is put in a field where one title has waited for it: that pot as it will be stored with it. It has no book on the
+ *  shelf, is not a free book's, and carries the same title and the same author, or no author. Two that fit are not guessed between: null. */
+export function vazoQePret(ku: { liberId: Id; fusha: string; nendarja: string }, vazot: readonly RreshtiVazo[], libra: readonly RreshtiLiber[]): RreshtiVazo | null {
+  const l = libra.find((x) => x.id === ku.liberId);
+  if (!l || vazot.some((v) => eshteVazoE(v, l))) return null;
+  const qePresin = vazot.filter((v) => v.fusha === ku.fusha && !v.celesi_falas && !libra.some((x) => eshteVazoE(v, x)) && siEmer(v.titulli) === siEmer(l.titulli)
+    && (tekstOseNull(v.autori) === null || siEmer(v.autori) === siEmer(l.autori)));
+  return qePresin.length === 1 ? { ...vazoMeLibrin(qePresin[0], l), nendarja: ku.nendarja } : null;
+}
+/** Rule 208, by hand. The pot as it will be stored with this book. */
+export function lidhjaEVazos(id: Id, liberId: Id, vazot: readonly RreshtiVazo[], libra: readonly RreshtiLiber[]): RreshtiVazo {
+  const v = vazot.find((x) => x.id === id), l = libra.find((x) => x.id === liberId);
+  if (!v) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${id}`);
+  if (!l) throw new GabimDepoje(GABIM_VAZO_LIBRI_MUNGON, `liber_id=${liberId}`);
+  if (libra.some((x) => eshteVazoE(v, x))) throw new GabimDepoje(GABIM_VENDI_KA_LIBER, `id=${id}`);
+  if (vazot.some((x) => eshteVazoE(x, l))) throw new GabimDepoje(GABIM_LIBRI_KA_VEND, `liber_id=${liberId}`); // rule 36
+  return vazoMeLibrin(v, l);
+}
+/** The pot for later under its corrected name. */
+export function emriIVazos(id: Id, e: EmriILibrit, v: RreshtiVazo | null, libra: readonly RreshtiLiber[]): RreshtiVazo {
+  if (!v) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${id}`);
+  if (libra.some((x) => eshteVazoE(v, x))) throw new GabimDepoje(GABIM_TITULLI_I_RAFTIT, `id=${id}`);
+  if (v.celesi_falas) throw new GabimDepoje(GABIM_TITULLI_FALAS, `id=${id}`);
+  const titulli = pastroTitullinEVazos(e.titulli);
+  if (titulli === '') throw new GabimDepoje(GABIM_VAZO_TITULLI_BOSH, 'titulli bosh');
+  return { ...v, titulli, autori: tekstOseNull(e.autori) };
 }
 /** The time to store as "read": null (not read) or a readable time; anything else is refused rather than silently turned into "not read". */
 export function kohaELexuar(kur: unknown): Kur | null {
@@ -637,12 +692,20 @@ export function bashkoPreferencat(aktuale: Preferencat, n: Partial<Preferencat>)
 
 // ---- Phase 7: the backup
 
-export const GABIM_NUK_ESHTE_KOPJE = 'Ky skedar nuk është kopje e Ngjyhjes.';
+export const GABIM_NUK_ESHTE_KOPJE = 'Ky skedar nuk është kopje e Ngjyhjes. Emri i kopjes nis zakonisht me «ngjyhja-kopje».';
 export const GABIM_KOPJA_E_RE = 'Kjo kopje është bërë nga një version më i ri i Ngjyhjes. Përditëso aplikacionin.';
 export const GABIM_SKEDARI_PA_LIBER = 'Libri nuk u gjet.';
 export const GABIM_KA_SKEDAR = 'Ky libër ka tashmë skedar.';
 export const GABIM_LIBRI_NE_LETER = 'Ky libër është në letër dhe nuk ka skedar.';
 export const GABIM_PA_SKEDAR = 'Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin.';
+
+export const GABIM_EPUB_I_KYCUR = 'Ky libër është i kyçur nga dyqani ku u ble dhe nuk hapet këtu.';
+export const GABIM_EPUB_I_DEMTUAR = 'Ky skedar EPUB është i dëmtuar ose nuk u shkarkua i tëri. Zgjidh një skedar tjetër.';
+export const GABIM_SHKARKIMI_I_PRERE = 'Libri nuk u shkarkua i tëri. Provo përsëri.';
+/** An EPUB that is refused before it reaches the shelf. The app's own download can be tried again; a picked file cannot get better. */
+export function gabimEpubi(pengesa: 'demtuar' | 'kycur', shkarkim: boolean): GabimDepoje {
+  return new GabimDepoje(pengesa === 'kycur' ? GABIM_EPUB_I_KYCUR : shkarkim ? GABIM_SHKARKIMI_I_PRERE : GABIM_EPUB_I_DEMTUAR, `EPUB ${pengesa}`);
+}
 
 /** "Ky libër ishte PDF. Zgjidh skedarin PDF." The kind of the book decides where its position makes sense. */
 export function gabimLlojiTjeter(lloji: 'pdf' | 'epub'): string {
@@ -671,7 +734,7 @@ const sipasId = <T>(f: (x: T) => string) => (a: T, b: T): number => (f(a) < f(b)
 
 /** The backup file's content from the stored rows: books without `skedari`, every list in a fixed order (by id). */
 export function ndertoKopjen(kur: Kur, r: RreshtatPerEksport): KopjaRezerve {
-  const perdorur = new Set([...r.idete, ...r.planet].map((x) => x.liber_id));
+  const perdorur = new Set([...r.idete, ...r.planet, ...r.vazot].flatMap((x) => x.liber_id ?? []));
   const titujt = titujtNePerdorim(r.titujtEHequr ?? [], perdorur, new Set(r.libra.map((l) => l.id)));
   return {
     lloji: LLOJI_I_KOPJES, versioni: VERSIONI_I_KOPJES, krijuar: kur, aplikacioni: VERSIONI_I_APLIKACIONIT,
@@ -692,10 +755,10 @@ export function ndertoKopjen(kur: Kur, r: RreshtatPerEksport): KopjaRezerve {
 
 /** What is on the phone now, read inside the restore transaction. */
 export interface GjendjaERikthimit {
-  /** `[id, burimi]` of every book. */
-  libra: Iterable<readonly [string, string | null]>;
-  /** Book ids with a position. */
-  pozicionet: Iterable<string>;
+  /** `[id, burimi, row]` of every book. Without the row no book of the copy is joined by its name (rule 127) and no place left as it is is counted. */
+  libra: Iterable<readonly [string, string | null, RreshtiLiber?]>;
+  /** `[book id, percent]` of every position. */
+  pozicionet: Iterable<readonly [string, number]>;
   ideteId: Iterable<string>;
   /** Idea ids with a review row. */
   rikujtimet: Iterable<string>;
@@ -704,7 +767,7 @@ export interface GjendjaERikthimit {
   /** `[id, liberId, celesiFalas]` of every pot. */
   vazot: Iterable<readonly [string, string | null, string | null]>;
   tehequrit: LiberIHequr[];
-  /** 1.10.0: the names kept on this phone, and the book ids its ideas and actions point to. */
+  /** 1.10.0: the names kept on this phone, and the book ids its ideas, actions and pots point to. */
   titujtEHequr?: TitulliIHequr[];
   lidhjet?: Iterable<string>;
 }
@@ -791,6 +854,13 @@ function leroVazo(x: unknown): RreshtiVazo | null {
   };
 }
 
+/** What tells two copies of the reader's own EPUB apart from two books with one name: the title and a written author. null: never joined by name. A PDF
+ *  says too little about itself (rule 123), and a book without an author, or without a title, could be any. */
+function emriPerBashkim(l: RreshtiLiber): string | null {
+  const titulli = siEmer(l.titulli), autori = siEmer(l.autori);
+  return l.lloji !== 'epub' || l.burimi || autori === '' || titulli === '' || titulli === siEmer(TITULLI_BOSH) ? null : `${titulli}\n${autori}`;
+}
+
 /** Decides what a restore adds, row by row, from the backup and what is on the phone (rule 42: only what is missing, never a change).
  *  A row whose id is already here is left alone and not counted. A damaged row, and a pot that would give a book a second place, is
  *  skipped (a pot with a place already here is counted in `vazotMeVend`, a damaged row in `teAnashkaluara`); nothing here throws for a row. A position, review or session whose parent is missing is
@@ -802,9 +872,9 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   };
   const p = plan.permbledhja;
   const libraId = new Set<string>(), sipasBurimit = new Map<string, string>();
-  const neTelefon: LiberIShenuar[] = [];
-  for (const [id, burimi] of g.libra) { libraId.add(id); if (burimi) sipasBurimit.set(burimi, id); neTelefon.push({ id, burimi }); }
-  const kaPozicion = new Set(g.pozicionet), ideteId = new Set(g.ideteId), kaRikujtim = new Set(g.rikujtimet);
+  const neTelefon: LiberIShenuar[] = [], rreshtatKetu = new Map<string, RreshtiLiber>();
+  for (const [id, burimi, rreshti] of g.libra) { libraId.add(id); if (burimi) sipasBurimit.set(burimi, id); neTelefon.push({ id, burimi }); if (rreshti) rreshtatKetu.set(id, rreshti); }
+  const perqindjaKetu = new Map(g.pozicionet), kaPozicion = new Set(perqindjaKetu.keys()), ideteId = new Set(g.ideteId), kaRikujtim = new Set(g.rikujtimet);
   const seancatId = new Set(g.seancatId), planetId = new Set(g.planetId);
   const vazotId = new Set<string>(), vazotLiber = new Set<string>(), vazotCelesi = new Set<string>();
   for (const [id, liberId, celesi] of g.vazot) { vazotId.add(id); if (liberId) vazotLiber.add(liberId); if (celesi) vazotCelesi.add(celesi); }
@@ -814,12 +884,26 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   const harta = (id: string): string => hartaId.get(id) ?? id;
   const titujtKetu = g.titujtEHequr ?? [], lidhurKetu = new Set(g.lidhjet ?? []);
 
-  for (const x of kopja.libra) {
-    const l = leroLiber(x);
+  const libraEKopjes = kopja.libra.map(leroLiber);
+  /** The book here that this one of the copy clearly is: the only one with its name on each side, and not a book that the copy holds itself. A join
+   *  cannot be undone, so with any doubt there are two books. */
+  const sipasEmrit = (l: RreshtiLiber): string | undefined => {
+    const emri = emriPerBashkim(l);
+    if (emri === null || lidhurKetu.has(l.id) || titujtKetu.some((t) => t.id === l.id)) return undefined;
+    const ketu = [...rreshtatKetu.values()].filter((r) => emriPerBashkim(r) === emri), neKopje = libraEKopjes.filter((r) => r && emriPerBashkim(r) === emri);
+    return ketu.length === 1 && neKopje.length === 1 && !libraEKopjes.some((r) => r?.id === ketu[0].id) ? ketu[0].id : undefined;
+  };
+  /** Books of this phone whose place or read mark stays although the copy was ahead (rule 42). */
+  const teLena = new Set<string>();
+  for (const l of libraEKopjes) {
     if (!l) { p.teAnashkaluara++; continue; }
-    if (libraId.has(l.id)) { hartaId.set(l.id, l.id); continue; }
-    const njejti = l.burimi ? sipasBurimit.get(l.burimi) : undefined;
-    if (njejti !== undefined) { hartaId.set(l.id, njejti); continue; }
+    const njejti = libraId.has(l.id) ? l.id : (l.burimi ? sipasBurimit.get(l.burimi) : undefined) ?? sipasEmrit(l);
+    if (njejti !== undefined) {
+      hartaId.set(l.id, njejti);
+      const ketu = rreshtatKetu.get(njejti);
+      if (l.mbaruar !== null && ketu && !ketu.mbaruar) teLena.add(njejti);
+      continue;
+    }
     // A book that was removed here comes back as itself, with its old id and the name it has here (rule 127), as when it is added again. The file's
     // own id wins when something on this phone still points at it: a restore moves no row that is here already (rule 42).
     const falas = l.burimi && !lidhurKetu.has(l.id) ? l.burimi : null;
@@ -845,7 +929,8 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   for (const x of kopja.pozicionet) {
     const r = leroPozicion(x);
     if (!r) { p.teAnashkaluara++; continue; }
-    const id = harta(r.liber_id);
+    const id = harta(r.liber_id), ketu = perqindjaKetu.get(id);
+    if (ketu !== undefined && nePerqind(r.perqind) > nePerqind(ketu)) teLena.add(id);
     if (!libraId.has(id) || kaPozicion.has(id)) continue;
     kaPozicion.add(id);
     plan.pozicionet.push({ ...r, liber_id: id });
@@ -893,11 +978,12 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     plan.vazot.push({ ...r, liber_id: liberId });
     p.vazot++;
   }
+  if (teLena.size > 0) p.vendetELena = teLena.size;
   // A book that stands on this phone's shelf says for itself whether it was read (rule 114).
   const teRinj = pastroTeHequrit(kopja.tehequrit).map((l) => ({ ...l, id: harta(l.id) })).filter((l) => !g.tehequrit.some((x) => iNjejtiLiber(x, l)) && !neTelefon.some((x) => iNjejtiLiber(x, l)));
   if (teRinj.length) plan.tehequrit = [...g.tehequrit, ...teRinj];
   // Names: a book that is on the shelf now needs none; one from the file is taken only for a book that has rows here and no name yet.
-  const perdorur = new Set([...(g.lidhjet ?? []), ...plan.idete.map((r) => r.liber_id), ...plan.planet.map((r) => r.liber_id)]);
+  const perdorur = new Set([...(g.lidhjet ?? []), ...plan.idete.map((r) => r.liber_id), ...plan.planet.map((r) => r.liber_id), ...plan.vazot.flatMap((r) => r.liber_id ?? [])]);
   const mbeten = titujtKetu.filter((t) => !libraId.has(t.id) || !!t.gjurma);
   const teMarre = nga.titujt.filter((t) => !libraId.has(t.id) && harta(t.id) === t.id && perdorur.has(t.id) && !mbeten.some((x) => x.id === t.id));
   if (teMarre.length || mbeten.length !== titujtKetu.length) plan.titujtEHequr = [...mbeten, ...teMarre];
@@ -991,7 +1077,7 @@ export function titulliIHequrNga(r: RreshtiLiber, gjurma?: string): TitulliIHequ
   return { id: r.id, titulli: r.titulli, autori: r.autori ?? null, lloji: llojiNgaRreshti(r.lloji), ...(r.burimi ? { burimi: r.burimi } : {}), ...(gjurma ? { gjurma } : {}) };
 }
 
-/** Only the names that are still needed: the book has a sentence or an action here and is not on the shelf. */
+/** Only the names that are still needed: the book has a sentence, an action or a place in the plan here and is not on the shelf. */
 export function titujtNePerdorim(titujt: readonly TitulliIHequr[], perdorur: ReadonlySet<string>, neRaft: ReadonlySet<string>): TitulliIHequr[] {
   return titujt.filter((t) => perdorur.has(t.id) && !neRaft.has(t.id));
 }

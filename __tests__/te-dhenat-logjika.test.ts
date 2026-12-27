@@ -238,8 +238,8 @@ describe('renditLibrat', () => {
 
   const ids = (l: LiberNeRaft[]) => l.map((x) => x.liber.id);
 
-  test('books with a position come first, newest reading first; never-opened books after, newest added first, ties by id', () => {
-    expect(ids(renditLibrat([C, E, A, D, B]))).toEqual(['b', 'a', 'd', 'c', 'e']);
+  test('the later of "last read" and "added" decides, newest first; ties by id', () => {
+    expect(ids(renditLibrat([C, E, A, D, B]))).toEqual(['d', 'b', 'c', 'e', 'a']);
   });
 
   test('two books read at the same moment are ordered by id', () => {
@@ -259,8 +259,8 @@ describe('renditLibrat', () => {
     expect(renditLibrat([])).toEqual([]);
   });
 
-  test('the most recently read book is the first with a position (the opened-first order above)', () => {
-    expect(ids(renditLibrat([C, E, A, D, B]))[0]).toBe('b');
+  test('a book added after the last reading stands first', () => {
+    expect(ids(renditLibrat([C, E, A, D, B]))[0]).toBe('d');
   });
 
   test('a list with no book opened keeps the newest-added first', () => {

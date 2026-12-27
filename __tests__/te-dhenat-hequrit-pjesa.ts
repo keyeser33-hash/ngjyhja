@@ -88,11 +88,13 @@ export function suiteETeHequrve(kush: string, n: NdertuesiIHequrve): void {
       expect(await n.skedaretERuajtur()).toBe(2);
     });
 
-    test('the name goes with the last sentence and action, not before', async () => {
+    test('the name goes with the last sentence, action and place in the plan, not before', async () => {
       const { ide, plan } = await hequr();
       await depo.fshiIde(ide.id);
       expect((await depo.listoPlanet())[0]).toMatchObject({ titulliLibrit: 'Meditime', hequr: true });
       await depo.fshiPlan(plan.id);
+      expect((await depo.eksporto(KUR)).titujtEHequr).toHaveLength(1);
+      await depo.fshiVazo((await depo.listoVazot())[0].vazo.id);
       expect((await depo.eksporto(KUR)).titujtEHequr).toBeUndefined();
       const re = await depo.shtoLiber(n.skedar(PDF('a'), 'meditime.pdf'));
       expect(re.titulli).toBe('meditime');

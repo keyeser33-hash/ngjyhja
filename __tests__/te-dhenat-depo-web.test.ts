@@ -105,7 +105,7 @@ describe('depo web: positions', () => {
     const a = await depo.shtoLiber({ emri: 'a.pdf', madhesia: null, base64: BASE64_PDF });
     await depo.shtoLiber({ emri: 'b.epub', madhesia: null, base64: BASE64_EPUB });
 
-    const p: Pozicioni = { liberId: a.id, faqja: 2, cfi: null, perqind: 0.5, ndryshuar: '2026-11-29T10:00:00.000Z' };
+    const p: Pozicioni = { liberId: a.id, faqja: 2, cfi: null, perqind: 0.5, ndryshuar: new Date(Date.now() + 1000).toISOString() }; // read after both were added
     await depo.ruajPozicionin(p);
     const lista = await depo.listoLibrat();
     expect(lista[0].liber.id).toBe(a.id);

@@ -337,7 +337,7 @@ nese('SQL-i i fazës 7 në SQLite të vërtetë', () => {
     d.prepare(S.SHTO_LIBRIN_NGA_KOPJA).run('L1', 'Libri', 'A', 'pdf', null, '2026-12-01T00:00:00.000Z', null, null);
     d.prepare(S.SHTO_IDENE_NGA_KOPJA).run('I1', 'L1', 'duart', 'Fjali', null, null, null, '2026-12-01T00:00:00.000Z');
     d.prepare(S.SHTO_PLANIN_NGA_KOPJA).run('P1', 'I1', 'L1', 'Veprim', null, null, null, '2026-12-01T00:00:00.000Z');
-    expect(d.prepare(S.LISTO_LIBRAT_ID_BURIMI).all()).toEqual([{ id: 'L1', burimi: null }]);
+    expect(d.prepare(S.LISTO_LIBRAT).all()).toMatchObject([{ id: 'L1', titulli: 'Libri', autori: 'A', lloji: 'pdf', mbaruar: null, burimi: null }]);
     expect(d.prepare(S.LISTO_IDETE_E_PLOTA).all()[0]).toMatchObject({ id: 'I1', liber_id: 'L1', vendi: 'duart' });
     expect(d.prepare(S.LISTO_PLANET_E_PLOTA).all()[0]).toMatchObject({ id: 'P1', liber_id: 'L1', krijuar: '2026-12-01T00:00:00.000Z' });
     expect(d.prepare(S.LISTO_VAZOT_E_PLOTA).all()).toEqual([]);

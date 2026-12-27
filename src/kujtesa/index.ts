@@ -40,6 +40,22 @@ function nga(p: Njoftimet.NotificationPermissionsStatus): GjendjaEKujteses {
   return 'pa-leje';
 }
 
+/** Cancels this app's planned reminders, except those in `mbahen`. Notifications of anything else are left alone. */
+async function hiqTePlanifikuarat(n: Moduli, mbahen: ReadonlySet<string>): Promise<void> {
+  for (const { identifier } of await n.getAllScheduledNotificationsAsync()) {
+    if (identifier.startsWith(PARAPREFIKSI_I_KUJTESES) && !mbahen.has(identifier)) await n.cancelScheduledNotificationAsync(identifier);
+  }
+}
+
+/** The person is in the app: a reminder still lying among the phone's notifications has done its work. A failure is a warning only. */
+async function hiqTeShfaqurat(n: Moduli): Promise<void> {
+  try {
+    for (const { request } of await n.getPresentedNotificationsAsync()) {
+      if (request.identifier.startsWith(PARAPREFIKSI_I_KUJTESES)) await n.dismissNotificationAsync(request.identifier);
+    }
+  } catch (e) { console.warn('Kujtesa e shfaqur nuk u hoq', e); }
+}
+
 async function gjendja(n: Moduli): Promise<GjendjaEKujteses> { return nga(await n.getPermissionsAsync()); }
 
 export function krijoKujtesen(): KujtesaDitore { return krijoKujtesenMe(Platform.OS); }
@@ -74,21 +90,22 @@ export function krijoKujtesenMe(sistemi: string): KujtesaDitore {
     })),
 
     planifiko: (k: Preferencat['kujtesa'], tani: Date, sotMjafton: boolean) => neRadhe(() => mbroj(async (n) => {
-      // Always clear this app's own reminders first (the person may have switched it off); other notifications are left alone.
-      for (const x of await n.getAllScheduledNotificationsAsync()) {
-        if (x.identifier.startsWith(PARAPREFIKSI_I_KUJTESES)) await n.cancelScheduledNotificationAsync(x.identifier);
-      }
-      const gj = await gjendja(n); // never asks: asking belongs to kerkoLeje, when the person switches the reminder on
-      if (!k.ndezur || gj !== 'ok') return gj;
-      await krijoKanalin(n, sistemi);
-      for (const data of datatEKujtesave(k, tani, sotMjafton)) {
+      // Never asks: asking belongs to kerkoLeje, when the person switches the reminder on. Switched off, the old ones go whatever the phone answers.
+      const gj = k.ndezur ? await gjendja(n) : null;
+      const datat = gj === 'ok' ? datatEKujtesave(k, tani, sotMjafton) : [];
+      // A day that stays planned is not cancelled first: planning it again under its own name replaces it, so an app closed halfway through
+      // still leaves the reminders that were there. It is always planned again: after a forced stop the phone lists alarms it has forgotten.
+      await hiqTePlanifikuarat(n, new Set(datat.map(identifikuesiPerDiten)));
+      if (datat.length > 0) await krijoKanalin(n, sistemi);
+      for (const data of datat) {
         await n.scheduleNotificationAsync({
           identifier: identifikuesiPerDiten(data),
           content: { title: TITULLI_I_KUJTESES, body: tekstiPerDiten(data), sound: 'default' },
           trigger: { type: n.SchedulableTriggerInputTypes.DATE, date: data, channelId: KANALI_I_KUJTESES },
         });
       }
-      return 'ok';
+      await hiqTeShfaqurat(n);
+      return gj ?? await gjendja(n);
     })),
   };
 }

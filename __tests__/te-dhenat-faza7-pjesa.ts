@@ -301,7 +301,7 @@ export function suiteEFazes7(emri: string, n: Ndertuesi): void {
       ['a list missing', { lloji: LLOJI_I_KOPJES, versioni: 1, libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [] }],
       ['a list that is not a list', { lloji: LLOJI_I_KOPJES, versioni: 1, libra: {}, pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [] }],
     ])('%s is not a backup: refused in plain words, nothing written', async (_e, hyrja) => {
-      expect((await gabimi(ku.rikthe(hyrja))).mesazhi).toBe('Ky skedar nuk është kopje e Ngjyhjes.');
+      expect((await gabimi(ku.rikthe(hyrja))).mesazhi).toBe('Ky skedar nuk është kopje e Ngjyhjes. Emri i kopjes nis zakonisht me «ngjyhja-kopje».');
       expect((await ku.eksporto(TANI)).libra).toEqual([]);
     });
 
