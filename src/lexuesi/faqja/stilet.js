@@ -207,7 +207,53 @@
   var TONAT = 'html,body{margin:0!important;border:0!important;float:none!important}html{font-size:100%!important;max-width:none!important;padding:0!important}' +
     'body{text-align:start;overflow-wrap:break-word;font-size:var(--ngj-trupi,var(--ngj-madh,100%))!important}' +
     'img,svg,video{max-width:100%!important;max-height:90vh!important;object-fit:contain}table{max-width:100%}pre{white-space:pre-wrap!important}' +
-    ':not(html,body,img,svg,svg *,hr,video,canvas,object,table,thead,tbody,tfoot,tr,td,th,:empty){height:auto!important;max-height:none!important}';
+    ':not(html,body,img,svg,svg *,hr,video,canvas,object,table,thead,tbody,tfoot,tr,td,th,:empty){height:auto!important;max-height:none!important}' +
+    'table[data-ngj-tabela]{font-size:var(--ngj-tabela)!important;width:auto!important;min-width:0!important;margin-left:0!important;margin-right:0!important}' +
+    'table[data-ngj-tabela] :is(td,th,col){width:auto!important;padding-left:2px!important;padding-right:2px!important;white-space:normal!important}' +
+    'table[data-ngj-tabela] img{max-width:var(--ngj-kolona)!important}' +
+    'table[data-ngj-tabela~="3"] :is(td,th):not([data-ngj-shkurt]),table[data-ngj-tabela~="4"] :is(td,th){overflow-wrap:anywhere!important}' +
+    'table[data-ngj-tabela~="4"] :is(td,th,td *,th *){font-size:inherit!important}';
+  /**
+   * A table asks for the room of its longest words, and one wider than the page is printed over the text of the next. Only for such a table, and only
+   * as far as needed: 1 smaller letters and no air between the cells, 2 a little smaller still, 3 long words may break (never a short one or a number:
+   * 13 would become 1 and 3), 4 as small as it takes, and everything may break. Measured again each time. Tells whether anything is, or was, narrower.
+   */
+  function ngushtoTabelat(dok) {
+    var trupiD = dok.body, dritarja = dok.defaultView, tabelat = [].slice.call(dok.querySelectorAll('table'));
+    if (!tabelat.length || !trupiD || !dritarja) return false;
+    var ndryshoi = false;
+    tabelat.forEach(function (t) { if (t.hasAttribute('data-ngj-tabela')) { ndryshoi = true; t.removeAttribute('data-ngj-tabela'); } });
+    // one page is as wide as the body without its padding (epub.js asks for wider columns than fit there); the next begins a gap further on
+    var cs = dritarja.getComputedStyle(trupiD), majtas = parseFloat(cs.paddingLeft) || 0;
+    var kolona = trupiD.clientWidth - majtas - (parseFloat(cs.paddingRight) || 0), hapi = kolona + (parseFloat(cs.columnGap) || 0), x0 = trupiD.getBoundingClientRect().left + majtas;
+    if (!(kolona > 0)) return ndryshoi;
+    // the widest of its pieces (one on every page it runs over), counted from the edge of the piece's own page
+    function mat(t) {
+      var g = { t: t, gjeresia: 0, vendi: kolona };
+      [].forEach.call(t.getClientRects(), function (r) {
+        var x = Math.max(0, (((r.left - x0 + 1) % hapi) + hapi) % hapi - 1);
+        if (x + r.width - kolona > g.gjeresia - g.vendi) { g.gjeresia = r.width; g.vendi = kolona - x; }
+      });
+      return g;
+    }
+    function eGjere(g) { return g.gjeresia > g.vendi + 1; }
+    var gjera = tabelat.map(mat).filter(eGjere);
+    gjera.forEach(function (g) { g.shkronjat = parseFloat(dritarja.getComputedStyle(g.t).fontSize) || 16; });
+    for (var i = 1; i <= 4 && gjera.length; i++) {
+      gjera.forEach(function (g) {
+        if (i === 1) {
+          var kolonat = Math.max.apply(null, [].map.call(g.t.rows || [], function (r) { return r.cells.length; }).concat(1));
+          g.t.style.setProperty('--ngj-kolona', Math.floor((g.vendi - 4) / kolonat) - 8 + 'px');
+          [].forEach.call(g.t.querySelectorAll('td,th'), function (q) { if (!/\S{6}/.test(q.textContent) || /^[\s\d.,:;%()+*†–—-]+$/.test(q.textContent)) q.setAttribute('data-ngj-shkurt', ''); });
+        }
+        g.t.setAttribute('data-ngj-tabela', '1 2 3 4'.slice(0, 2 * i - 1));
+        g.t.style.setProperty('--ngj-tabela', dyShifra(g.shkronjat * [0.85, Math.max(0.75, 0.83 * g.vendi / g.gjeresia), 0.75, 0.6][i - 1]) + 'px');
+      });
+      ndryshoi = true;
+      gjera = gjera.map(function (g) { var tani = mat(g.t); tani.shkronjat = g.shkronjat; return tani; }).filter(eGjere);
+    }
+    return ndryshoi;
+  }
   function stil(kapitulli, teksti) {
     var e = kapitulli.createElementNS('http://www.w3.org/1999/xhtml', 'style');
     e.textContent = teksti;
@@ -237,6 +283,10 @@
       if (/^(left|justify)$/.test(a) && !/^(img|table|iframe|object|embed|applet|hr)$/i.test(e.localName)) e.setAttribute('align', a === 'left' ? a : 'start');
       else if (!/^(center|right)$/.test(a)) e.removeAttribute('align');
     });
+    // An address outside the book opens nothing here (rule 130): it stays as words, not as a link that does not answer.
+    te('a[href],area[href]').forEach(function (e) { if (/^\s*([a-z][a-z0-9+.-]*:|\/\/)/i.test(e.getAttribute('href'))) e.removeAttribute('href'); });
+    // A photograph, or a cover inside an svg, has a ground of its own: the light one that a drawing gets at night is not for it (faqja.js, pamjaEpub).
+    te('img,svg').forEach(function (e) { if (e.localName === 'svg' ? e.querySelector('image') : /\.jpe?g([?#]|$)/i.test(e.getAttribute('src') || '')) e.setAttribute('data-ngj-foto', ''); });
     te('font,[bgcolor],[text],[link]').forEach(function (e) {
       ['color', 'face', 'size', 'bgcolor', 'text', 'link', 'vlink', 'alink'].forEach(function (a) { e.removeAttribute(a); });
     });
@@ -257,5 +307,5 @@
   function siHtml(teksti) {
     return String(teksti).replace(/(<style\b(?:[^>]*[^\/>])?>)([\s\S]*?)<\/style>/gi, function (x, hapja, css) { return hapja + css.replace(/&gt;/g, '>').replace(/&amp;/g, '&') + '</style>'; });
   }
-  rrenja.ngjStilet = { pastroCss: pastroCss, shtegu: shtegu, pastroKapitullin: pastroKapitullin, siHtml: siHtml };
+  rrenja.ngjStilet = { pastroCss: pastroCss, shtegu: shtegu, pastroKapitullin: pastroKapitullin, siHtml: siHtml, ngushtoTabelat: ngushtoTabelat };
 })(typeof window !== 'undefined' ? window : globalThis);
