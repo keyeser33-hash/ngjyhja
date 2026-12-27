@@ -266,7 +266,7 @@
 
   // ---- highlights: the app sends the complete list; what this page added before is replaced
   function aplikoShenjat(lista) {
-    if (gjendja.lloji === 'pdf') { pdfTani.shenjat = Array.isArray(lista) ? lista : []; if (mbiFaqe) mbiFaqe.vizatoShenjat(); return; }
+    if (gjendja.lloji === 'pdf') { pdfTani.shenjat = Array.isArray(lista) ? lista : []; if (mbiFaqe) mbiFaqe.vizatoShenjat(); if (pdfTani.pritet && !pdfTani.synimi) raportoPdf(true); return; }
     if (!gjendja.rendition) { gjendja.shenjatPritura = lista; return; }
     gjendja.shenjatPritura = null;
     var ann = gjendja.rendition.annotations;
@@ -439,6 +439,7 @@
       var gjer = window.innerWidth || 1;
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 450) {
         if (ev.target && ev.target.closest && ev.target.closest('a[href]')) return; // a link near the edge is followed, it does not turn the page too
+        if (gjendja.lloji === 'pdf' && mbiFaqe && mbiFaqe.prekLidhjen(ev.clientX, ev.clientY)) return; // nor does a tap right beside a note's small number
         var x = xKryesore(ev);
         if (x < gjer * 0.25) ktheFaqen('mbrapa'); else if (x > gjer * 0.75) ktheFaqen('para');
       } else if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.6 * Math.abs(dy) && dt < 800) {
@@ -459,10 +460,11 @@
 
   // ---- PDF
   // What the PDF half remembers. `kerkuar`: the zoom, the margins and the width of the last drawing asked for; `raportuar`: the page the app was
-  // last told of; `hapja`: the page the book opened at, and how far down (one tall page); `synimi`: where on page `n` a jump goes (`ide`: a caught
-  // sentence, `pika`: a destination's spot, `sy`: a share of the page); `ankora`: the spot of the page that must stand under the fingers;
-  // `vendet`: how far down each page was when a jump left it; `kapitulli`: the one chosen in the list; `lart`: where the page itself scrolled to.
-  var pdfTani = { kerkuar: null, raportuar: 0, hapja: { n: 0, sa: 0 }, synimi: null, ankora: null, vendet: {}, shenjat: [], fotot: null, vp: null, kapitulli: null, eGjate: false, lart: 0, vazhdo: null };
+  // last told of; `hapja`: the page the book opened at, and how far down the next drawing starts (one tall page); `synimi`: where on page `n` a
+  // jump goes (`ide`: a caught sentence, `pika`: a destination's spot, `sy`: a share of the page); `ankora`: the spot of the page that must stand
+  // under the fingers; `vendet`: how far down each page was when a jump left it; `kapitulli`: the one chosen in the list; `lart`: where the page
+  // itself scrolled to; `pritet`: the opening place of one tall page is still to be said, when the caught sentence it opens at has come.
+  var pdfTani = { kerkuar: null, raportuar: 0, hapja: { n: 0, sa: 0 }, synimi: null, ankora: null, vendet: {}, shenjat: [], fotot: null, vp: null, kapitulli: null, eGjate: false, lart: 0, pritet: null, vazhdo: null };
   var mbiFaqe = window.ngjPdfFaqe ? window.ngjPdfFaqe({ el: pdfEl, gjendja: gjendja, tani: pdfTani, dergo: dergo, shenim: shenim, zmadhimi: zmadhimi, rivizato: rivizato, kerce: kercejPdf, teksti: tekstiIFaqes }) : null;
   // The page is drawn again: another zoom, other margins, another width. A page whose turn was cut short by this is reported when it lands.
   function rivizato() {
@@ -595,21 +597,29 @@
     if (!ok) return;
     var ePara = !pdfTani.raportuar;
     pdfTani.raportuar = n;
-    raportoPdf(fillestar);
+    // One tall page opened at a caught sentence lands once: its top, said before the sentence is there, would be a place the reader never was at.
+    if (fillestar && pdfTani.eGjate && pdfTani.synimi) pdfTani.pritet = setTimeout(function () { raportoPdf(true); }, 1500); else raportoPdf(fillestar);
     if (ePara && mbiFaqe) pasKuadrit().then(function () { return mbiFaqe.shikoSkanimin(n); }).catch(shenim);
   }
   function raportoPdf(fillestar) {
+    clearTimeout(pdfTani.pritet); pdfTani.pritet = null;
     var n = pdfTani.raportuar, maks = pdfEl.scrollHeight - pdfEl.clientHeight, gj = gjendja.gjithsej;
     var m = { t: 'pozicioni', lloji: 'pdf', faqja: n, cfi: null, perqind: gj > 1 ? (n - 1) / (gj - 1) : pdfTani.eGjate && pdfEl.scrollTop < maks - 2 ? pdfEl.scrollTop / maks : 1, faqeGjithsej: gj };
+    // How much of its way one screen is: every place in it has the same page number, so the app counts screens there instead of pages (rule 117).
+    if (pdfTani.eGjate && maks > 0) m.ekrani = pdfEl.clientHeight / maks;
     if (fillestar) m.fillestar = true; else shenoKercimin(m);
     dergo(m);
   }
-  // The one tall page: its place is said again when the reader's scrolling has settled.
+  // The one tall page: its place is said again when the reader's scrolling has settled, or a jump is about to leave it.
   var kohaEVendit = null;
+  function thuajVendin() {
+    clearTimeout(kohaEVendit);
+    if (pdfTani.eGjate && Math.abs(pdfEl.scrollTop - pdfTani.lart) >= 1) { pdfTani.lart = pdfEl.scrollTop; raportoPdf(false); }
+  }
   pdfEl.addEventListener('scroll', function () {
     if (!pdfTani.eGjate) return;
     clearTimeout(kohaEVendit);
-    kohaEVendit = setTimeout(function () { if (pdfTani.eGjate && Math.abs(pdfEl.scrollTop - pdfTani.lart) >= 1) { pdfTani.lart = pdfEl.scrollTop; raportoPdf(false); } }, 500);
+    kohaEVendit = setTimeout(thuajVendin, 500);
   }, { passive: true });
   async function hapPdf(bytes, nga, fjalekalim) {
     gjendja.lloji = 'pdf';
@@ -932,7 +942,7 @@
     var si = m.si === 'shko' || m.si === 'kthim' ? m.si : 'shiko';
     var lista = typeof m.kapitulli === 'number' && gjendja.kapitujt ? gjendja.kapitujt : null;
     if (lista) { lista.then(function (l) { var k = l[m.kapitulli]; if (!k) return; if (k.f) kercejPdf(k.f, si, { pika: k.pika, kapitulli: m.kapitulli }); else kercejEpub(k.synimi, si); }).catch(shenim); return; }
-    if (gjendja.lloji === 'pdf') { if (m.faqja) kercejPdf(m.faqja, si, { ide: m.ide }); return; }
+    if (gjendja.lloji === 'pdf') { if (m.faqja) kercejPdf(m.faqja, si, { ide: m.ide, sa: m.perqind }); return; }
     if (!gjendja.rendition) return;
     if (m.cfi) kercejEpub(m.cfi, si);
     else if (typeof m.perqind === 'number') {
@@ -946,12 +956,16 @@
       if (ku) kercejEpub(ku, si);
     }
   }
-  // `ku`: where on the page. The way back finds the page scrolled as it was left; any other jump starts at the top when nothing better is known.
+  // `ku`: where on the page. The way back finds the page scrolled as it was left (one tall page: at `sa`, the share of it that the app kept, which
+  // also holds after several jumps and in a book opened at an idea); any other jump starts at the top when nothing better is known.
   function kercejPdf(n, si, ku) {
     var k = ku || {}, kuti = pdfEl.firstElementChild, tani = kuti && vendiNen(kuti, 0, 0);
     n = Math.min(gjendja.gjithsej, Math.max(1, Math.round(n) || 1));
+    var sa = pdfTani.eGjate && typeof k.sa === 'number' ? Math.min(1, Math.max(0, k.sa)) : null;
+    thuajVendin();
+    if (sa !== null) pdfTani.hapja.sa = sa;
     if (si !== 'kthim' && tani) pdfTani.vendet[gjendja.faqjaVizatuar] = tani.sy;
-    pdfTani.synimi = { n: n, ide: k.ide, pika: k.pika, sy: si === 'kthim' ? pdfTani.vendet[n] : undefined };
+    pdfTani.synimi = { n: n, ide: k.ide, pika: k.pika, sy: si === 'kthim' && sa === null ? pdfTani.vendet[n] : undefined };
     pdfTani.kapitulli = typeof k.kapitulli === 'number' ? { nr: k.kapitulli, f: n } : null;
     gjendja.kercimi = si;
     shkoPdf(n).catch(function (e) { gjendja.kercimi = null; pdfTani.synimi = null; shenim(e); });
