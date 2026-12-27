@@ -1,4 +1,4 @@
-// 1.21.0, the figure in words: a store that did not open, what ended after its place was closed (rule 204), the stone's sentences, and the chosen name
+// 1.23.0, the figure in words: a store that did not open, what ended after its place was closed (rule 204), the stone's sentences, and the chosen name
 // while sentences pass over it.
 import { ariIFigures, lajmiIShkarkimit, qielliIFigures, rreshtiILajmeve, rreshtiMeZe } from '../src/bota/logjikaEMendimeve';
 import type { LajmiIFigures, TeDhenatEFigures } from '../src/bota/logjikaEMendimeve';

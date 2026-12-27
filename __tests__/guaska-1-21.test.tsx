@@ -1,4 +1,4 @@
-// 1.21.0, the shell (App.tsx) with stand-ins for every screen: downloads that belong to the app, returns that keep their place, the day that changes at
+// 1.23.0, the shell (App.tsx) with stand-ins for every screen: downloads that belong to the app, returns that keep their place, the day that changes at
 // midnight, the plan of the reminder when the phone is locked, and the ways the first steps and a book without a file open.
 import React, { act } from 'react';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
@@ -57,7 +57,7 @@ const gati = (titulli: string, o: object = {}) => ({ lloji: 'gati', celesi: titu
 const lajmet = () => mockBota.lajmet.map((l: any) => l.teksti);
 const IDEJA = { ide: { id: 'i1', teksti: 'Fjalia', vendi: 'zemra' }, titulliLibrit: 'L', rikujtim: {} };
 
-ueb('1.21.0, the shell', () => {
+ueb('1.23.0, the shell', () => {
   beforeEach(() => {
     mockVendet = {}; mockDritare = { width: 390, height: 844, scale: 2, fontScale: 1 }; mockShkarkimet.mockClear(); mockPlani.mockClear(); degjues = [];
     jest.useFakeTimers({ now: new Date('2026-12-24T22:58:00.000Z') }); // 23:58 in Tirana

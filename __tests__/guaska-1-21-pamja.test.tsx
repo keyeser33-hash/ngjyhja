@@ -1,4 +1,4 @@
-// 1.21.0, the parts every place is built from, on the web build with a stand-in for the sizes jsdom does not give: the guard against a second touch
+// 1.23.0, the parts every place is built from, on the web build with a stand-in for the sizes jsdom does not give: the guard against a second touch
 // (rules 99 and 209), a sheet that does not fit, its bottom edge, a pair of buttons, a row on a narrow phone, the edge of a text field.
 import React, { act } from 'react';
 import { AccessibilityInfo, Animated, Platform, StyleSheet, Text } from 'react-native';

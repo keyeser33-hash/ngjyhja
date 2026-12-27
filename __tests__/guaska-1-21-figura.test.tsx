@@ -1,4 +1,4 @@
-// 1.21.0, the screen of the figure over a stand-in for the scene's page: what ended after its place was closed waits for its turn in the sky, a store
+// 1.23.0, the screen of the figure over a stand-in for the scene's page: what ended after its place was closed waits for its turn in the sky, a store
 // that did not open is said, and the list that fades away still answers the finger that is already on its way.
 import React, { act } from 'react';
 import { AccessibilityInfo, Animated, Platform } from 'react-native';
