@@ -102,7 +102,8 @@ ueb('a PDF in the reader', () => {
       await vizato(d, { onMbyll: mbyllur }); await thote({ t: 'faqja_gati' });
       expect(dergesa('hap')[0]).toMatchObject({ fjalekalim: true });
       await thote({ t: 'fjalekalim', gabuar: false });
-      const f = gjej('fusha-fjalekalimit') as HTMLInputElement; expect(f.type).toBe('password'); expect(gjej('gabim-fjalekalimi')).toBeNull();
+      expect([gjej('gjendje-ngarkim'), kutia.textContent?.includes('Po hapet')]).toEqual([null, false]); // nothing opens until they answer, also for who only listens
+      const f = gjej('fusha-fjalekalimit') as HTMLInputElement; expect(f.getAttribute('aria-label')).toBe('Fjalëkalimi i këtij PDF-i'); expect(f.type).toBe('password'); expect(gjej('gabim-fjalekalimi')).toBeNull();
       expect(gjej('btn-hape')!.getAttribute('aria-disabled')).toBe('true');
       await kaloShpejt(200_000); expect([gjej('gjendje-gabim'), gjej('fusha-fjalekalimit') !== null]).toEqual([null, true]); // looking for the password is no failure to open
       await shkruaj('fusha-fjalekalimit', 'gabim'); await prek('btn-hape'); expect(dergesa('fjalekalimi')).toEqual([{ t: 'fjalekalimi', v: 'gabim' }]);
@@ -135,11 +136,12 @@ ueb('a PDF in the reader', () => {
   });
 
   test('letters that cannot be read: the pill says so and catches nothing', async () => {
-    const d = await hap(depo()); await thote({ ...zgjedhja, teksti: 'JM VKL LP PH', palexueshme: true });
-    expect(gjej('fjalia-e-palexueshme')!.textContent).toBe('Shkronjat e kësaj PDF-je nuk lexohen dot, ndaj fjalia nuk kapet.');
+    const d = await hap(depo({ pref: { kapjaUMesua: undefined } })); await thote({ ...zgjedhja, teksti: 'JM VKL LP PH', palexueshme: true });
+    expect(gjej('fjalia-e-palexueshme')!.textContent).toBe('Shkronjat e këtij PDF-i nuk lexohen dot, ndaj fjalia nuk kapet.');
     expect(gjej('kap-zemra')).toBeNull(); expect(d.gj.idete).toEqual([]);
+    expect(gjej('keshilla-vendi')).toBeNull();
     await prek('btn-hiq-zgjedhjen'); expect(gjej('shiriti-kapjes')).toBeNull(); expect(dergesa('pastroZgjedhjen')).toHaveLength(1);
-    await thote(zgjedhja); await prek('kap-zemra'); expect(d.gj.idete).toHaveLength(1); // the next one is an ordinary one
+    await thote(zgjedhja); expect(gjej('keshilla-vendi')).not.toBeNull(); await prek('kap-zemra'); expect(d.gj.idete).toHaveLength(1); // the next one is an ordinary one, with its advice
   });
 
   test('two fingers: the zoom is stored, shown in "Aa", and stays for the next book', async () => {
@@ -159,11 +161,30 @@ ueb('a PDF in the reader', () => {
     await shkruaj('fusha-numri', '30'); await prek('btn-shko-numri'); expect(dergesa('shko')).toEqual([{ t: 'shko', si: 'shko', faqja: 38 }]);
     await thote(faqe(38, { kercim: 'shko' })); expect(gjej('btn-kthimi')!.textContent).toBe('Kthehu te faqja 12');
     await prek('btn-kthimi'); expect(dergesa('shko').at(-1)).toMatchObject({ si: 'kthim', faqja: 20 }); // the place itself is the sheet
+    await thote(faqe(20, { kercim: 'kthim' })); await kaloShpejt(70_000); await thote(faqe(21)); await prek('btn-mbaro'); // and the closing card
+    expect(gjej('karta-seances')!.textContent).toContain('nga f. 12 në f. 13');
+  });
+
+  describe('one tall page', () => {
+    const nje = (sa: number, o: any = {}) => ({ t: 'pozicioni', lloji: 'pdf', faqja: 1, cfi: null, perqind: sa, faqeGjithsej: 1, ekrani: 0.1, ...o });
+    const ruajtur = { liberId: 'L', faqja: 1, cfi: null, perqind: 0.6, ndryshuar: TANI }, ide = { ...IDE, faqja: 1 };
+    test('an idea looked at from 60%: 60% stays stored, and «Kthehu ku ishe» leads there', async () => {
+      const d = await hap(depo({ poz: ruajtur, idete: [ide] }), {}, { faqeGjithsej: 1 }); await thote(nje(0.6, { fillestar: true }));
+      await prek('btn-idete'); await prek('ide-i1'); await thote(nje(0.02, { kercim: 'shiko' })); await thote(nje(0.05)); await kalo(1100);
+      expect([d.gj.poz.perqind, gjej('btn-kthimi')?.textContent]).toEqual([0.6, 'Kthehu ku ishe']);
+      await prek('btn-kthimi'); expect(dergesa('shko').at(-1)).toEqual({ t: 'shko', si: 'kthim', faqja: 1, perqind: 0.6 });
+      await thote(nje(0.6, { kercim: 'kthim' })); expect(gjej('btn-kthimi')).toBeNull(); await thote(nje(0.64)); await kalo(1100); expect(d.gj.poz.perqind).toBe(0.64);
+    });
+    test('opened at an idea from Thesari: a little scrolling there stores nothing', async () => {
+      const d = depo({ poz: ruajtur, idete: [ide] }); await hap(d, { te: { faqja: 1, ide: 'i1' } }, { faqeGjithsej: 1 });
+      await thote(nje(0.02, { fillestar: true })); await thote(nje(0.035)); await kalo(1100); expect([d.gj.poz.perqind, gjej('btn-kthimi')?.textContent]).toEqual([0.6, 'Kthehu ku ishe']);
+      for (const x of [0.12, 0.2, 0.28]) await thote(nje(x)); await kalo(1100); expect(d.gj.poz.perqind).toBe(0.28); // read on there
+    });
   });
 
   test('the caught sentences go to the page, a tap in the list names the one to show, and from Thesari the book opens at it', async () => {
-    const d = depo({ idete: [IDE] }); await vizato(d, { te: { faqja: 7 } }); await thote({ t: 'faqja_gati' });
-    expect(dergesa('hap')[0].nga).toEqual({ faqja: 7, ide: true }); await thote({ t: 'gati', lloji: 'pdf', faqeGjithsej: 200 });
+    const d = depo({ idete: [IDE] }); await vizato(d, { te: { faqja: 7, ide: 'i1' } }); await thote({ t: 'faqja_gati' });
+    expect(dergesa('hap')[0].nga).toEqual({ faqja: 7, ide: 'i1' }); await thote({ t: 'gati', lloji: 'pdf', faqeGjithsej: 200 });
     expect(dergesa('shenjat').at(-1).lista).toEqual([{ id: 'i1', faqja: 7, teksti: IDE.teksti, ngjyra: expect.any(String) }]);
     await prek('btn-idete'); await prek('ide-i1'); expect(dergesa('shko')).toEqual([{ t: 'shko', si: 'shiko', faqja: 7, ide: 'i1' }]);
   });

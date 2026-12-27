@@ -454,9 +454,9 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
       }
       // Until a jump has become reading (rule 117), `pozRef` stays the place the reader left: that is what every save writes, and where the
       // session ended.
-      const r = pasVendit(kthimiRef.current, pozRef.current, { pz, fillestar: m.fillestar, kercim: m.kercim });
+      const r = pasVendit(kthimiRef.current, pozRef.current, { pz, fillestar: m.fillestar, kercim: m.kercim, ekrani: m.ekrani });
       vendosKthimin(r.kthimi);
-      if (m.kercim) thuaj([vendiPerShirit(m, etiketatRef.current), r.kthimi?.vendi ? `${tekstiIKthimit(r.kthimi.vendi, m.perqind, etiketatRef.current)}: butoni poshtë` : ''].filter(Boolean).join('. '));
+      if (m.kercim) thuaj([vendiPerShirit(m, etiketatRef.current), r.kthimi?.vendi ? `${tekstiIKthimit(r.kthimi.vendi, m.perqind, etiketatRef.current, m.faqeGjithsej === 1)}: butoni poshtë` : ''].filter(Boolean).join('. '));
       udhetimi.current = udhetimiPasPozicionit(udhetimi.current, m, ruajturNeHapje.current, r.lexim);
       if (!r.lexim) return;
       pozRef.current = pz;
@@ -802,7 +802,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
       perfundimi([vendiRuajtur, ruajSeancen(true)]); // saved once, when the card appears; "Mbyll librin" does not save again
       setPaneliHapur(false); setIdeteHapur(false); setVeprimet(null); setPermbajtjaHapur(false); setShenimiId(null); fshiSkajin();
       ikur.current = false;
-      setKarta({ ...tekstetESeances({ sekonda, lloji: llojiRef.current, udhetimi: udhetimi.current, ide: ideNeSeance.current }), sa: ideNeSeance.current, mbarimi: ofrohetMbarimi(pozRef.current, mbaruar) });
+      setKarta({ ...tekstetESeances({ sekonda, lloji: llojiRef.current, udhetimi: udhetimi.current, ide: ideNeSeance.current, etiketat: etiketatRef.current }), sa: ideNeSeance.current, mbarimi: ofrohetMbarimi(pozRef.current, mbaruar) });
       return;
     }
     void ruajSeancen(true); onMbyll();
@@ -857,7 +857,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
     : onBiblioteka && zgjidhetNeBiblioteke(gabimi ?? '') ? { tekst: 'Hap Bibliotekën', testID: 'btn-biblioteka', onPress: () => onBiblioteka(liberId) } : null;
   const kthehet = gati && kthimi?.vendi ? kthimi.vendi : null;
   // The way back shares the row with "Aa" while it stands; on a phone too narrow for both, "Aa" waits.
-  const tekstiKthimit = kthehet ? tekstiIKthimit(kthehet, poz?.perqind ?? null, etiketat) : '';
+  const tekstiKthimit = kthehet ? tekstiIKthimit(kthehet, poz?.perqind ?? null, etiketat, poz?.faqeGjithsej === 1) : '';
   const vendiPerAa = hynNeDyRreshta(tekstiKthimit, gjeresia - 2 * HAPESIRA.m - 3 * (PREKJA_MIN + HAPESIRA.s), Math.min(SHKALLA_MAKS, fontScale));
 
   return (
@@ -912,7 +912,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
             {keshillaERripit !== null && <KeshillaEKapjes hapi={keshillaERripit} erret={cil.tema === 'erret'} onMbyll={() => { setRripi(false); if (keshillaERripit === 'fjalia') mesuaKapjen(); }} />}
           </View>
         )}
-        {faza === 'ngarkim' && (
+        {faza === 'ngarkim' && fjalekalimi === null && (
           <View style={[st.mbulese, st.mbulesePerbrenda]} testID="gjendje-ngarkim">
             {/* a still page while the book opens: lines of text to come, no spinner */}
             <View style={st.flete} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>

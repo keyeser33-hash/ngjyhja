@@ -8,7 +8,7 @@ import {
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, VENDET, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
 import { PRAGU_I_MBARIMIT } from '../kontrata/plani';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, RREZE } from '../kontrata/tema';
-import { etiketatNga, vendiIPdf, type Etiketat } from './pdf';
+import { etiketatNga, numriIFaqes, vendiIPdf, type Etiketat } from './pdf';
 
 // The shared sentences live in src/kontrata/ndihmese.ts; they stay importable from here under the same names.
 export { GABIM_JO_LIBER, GABIM_SHUME_I_MADH };
@@ -26,7 +26,8 @@ export type MesazhNgaFaqja =
   | { t: 'faqja_gati' }
   /** `etiketat` (PDF): the numbers printed in the book, one for each sheet, only when it has its own (pdf.ts). */
   | { t: 'gati'; lloji: LlojiSkedarit; faqeGjithsej: number | null; etiketat?: string[] }
-  | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true; /** The first report after a jump. */ kercim?: LlojiIKercimit }
+  | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true; /** The first report after a jump. */ kercim?: LlojiIKercimit;
+      /** A PDF of one tall page: how much of its way one screen is (kthimi.ts counts screens there). */ ekrani?: number }
   /** `kuti` (concept 6): where the selection sits in the reading area, when the page could measure it. Sent again while a PDF scrolls. */
   /** `fjalia` (rule 132): the selection is shorter than the sentence it lies in. `vazhdon`: that sentence (or the text, once extended) also
    *  takes words of the PDF page after, before, or both. `prere`: it is longer than what is kept, and `teksti` is only its beginning. */
@@ -62,7 +63,7 @@ export type MesazhPerFaqen =
    *  there. `nga.ide`: opened at a caught sentence. `fjalekalim`: this app can ask for a password. */
   | { t: 'hap'; lloji: LlojiSkedarit; nga?: VendiIHapjes; fjalekalim?: true }
   | { t: 'faqja'; drejt: 'para' | 'mbrapa' }
-  /** A jump: to a page (PDF), a place, a chapter by its number in the last `permbajtja`, or a share of an EPUB. `ide`: the caught sentence to bring into view on that page. */
+  /** A jump: to a page (PDF), a place, a chapter by its number in the last `permbajtja`, or a share of an EPUB (or, on the way back, of one tall PDF page). `ide`: the caught sentence to bring into view on that page. */
   | { t: 'shko'; si: LlojiIKercimit; ide?: string; faqja?: number; cfi?: string; kapitulli?: number; perqind?: number }
   /** Extend the selection to the whole sentence; the page reports the new selection as always. */
   | { t: 'gjithFjalia' }
@@ -89,7 +90,7 @@ export const FJALIA_U_ZGJODH = 'U zgjodh e gjithë fjalia.';
 export type ShenjeEIdes = { id: string; ngjyra: string } & ({ cfi: string } | { faqja: number; teksti: string });
 
 /** Where the page opens a book. */
-export type VendiIHapjes = { faqja?: number; cfi?: string; perqind?: number; /** At a caught sentence of that page: the first one there. */ ide?: true };
+export type VendiIHapjes = { faqja?: number; cfi?: string; perqind?: number; /** At this caught sentence of that page; true: nobody said which, so the one that stands highest. */ ide?: string | true };
 
 export const MADHESIA_PJESES = 256 * 1024; // base64 characters per bridge message
 export const GJATESIA_MAKS_ZGJEDHJES = 1000;
@@ -149,7 +150,8 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
       const perqind = numriOseNull(m.perqind);
       if (!lloji || perqind === null) return null;
       return { t: 'pozicioni', lloji, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), perqind: kufizo01(perqind), faqeGjithsej: numriOseNull(m.faqeGjithsej), ...(m.fillestar === true ? { fillestar: true as const } : {}),
-        ...(m.kercim === 'shiko' || m.kercim === 'shko' || m.kercim === 'kthim' ? { kercim: m.kercim } : {}) };
+        ...(m.kercim === 'shiko' || m.kercim === 'shko' || m.kercim === 'kthim' ? { kercim: m.kercim } : {}),
+        ...(typeof m.ekrani === 'number' && Number.isFinite(m.ekrani) && m.ekrani > 0 ? { ekrani: m.ekrani } : {}) };
     }
     case 'zgjedhja': {
       if (typeof m.teksti !== 'string') return null;
@@ -641,23 +643,24 @@ export function cilaMbyllet(s: { shenimi: boolean; veprimet?: boolean; idete: bo
   return null;
 }
 
-/** Where a tap on an idea goes, or the way back: the 'shko' message for a page (PDF) or CFI (EPUB), or null when there is no usable place. */
-export function mesazhiShko(i: Pick<Ide, 'faqja' | 'cfi'>, si: LlojiIKercimit = 'shiko'): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
-  if (typeof i.faqja === 'number' && Number.isFinite(i.faqja) && i.faqja >= 1) return { t: 'shko', si, faqja: Math.floor(i.faqja) };
+/** Where a tap on an idea goes, or the way back: the 'shko' message for a page (PDF) or CFI (EPUB), or null when there is no usable place.
+ *  The way back to a first page also brings its share: a PDF of one tall page is left and found somewhere down it. */
+export function mesazhiShko(i: Pick<Ide, 'faqja' | 'cfi'> & { perqind?: number }, si: LlojiIKercimit = 'shiko'): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
+  if (typeof i.faqja === 'number' && Number.isFinite(i.faqja) && i.faqja >= 1) return { t: 'shko', si, faqja: Math.floor(i.faqja), ...(si === 'kthim' && i.faqja < 2 && i.perqind !== undefined ? { perqind: i.perqind } : {}) };
   if (typeof i.cfi === 'string' && i.cfi.length > 0) return { t: 'shko', si, cfi: i.cfi };
   return null;
 }
 
-/** The place a book opens at when the screen was given `te` (from Thesari): a PDF page or an EPUB CFI, no percent (so no calibration).
+/** The place a book opens at when the screen was given `te` (from Thesari): a PDF page (and which caught sentence of it) or an EPUB CFI, no percent (so no calibration).
  *  A `te` that does not fit the book (a CFI for a PDF, a page for an EPUB, nothing usable) gives undefined: the caller then uses the saved place. */
-export function vendiNgaTe(te: { faqja?: number; cfi?: string } | undefined, lloji: LlojiSkedarit): VendiIHapjes | undefined {
+export function vendiNgaTe(te: { faqja?: number; cfi?: string; ide?: string } | undefined, lloji: LlojiSkedarit): VendiIHapjes | undefined {
   if (!te || typeof te !== 'object') return undefined;
-  if (lloji === 'pdf') return typeof te.faqja === 'number' && Number.isFinite(te.faqja) && te.faqja >= 1 ? { faqja: Math.floor(te.faqja), ide: true } : undefined;
+  if (lloji === 'pdf') return typeof te.faqja === 'number' && Number.isFinite(te.faqja) && te.faqja >= 1 ? { faqja: Math.floor(te.faqja), ide: te.ide || true } : undefined;
   return typeof te.cfi === 'string' && te.cfi.length > 0 ? { cfi: te.cfi } : undefined;
 }
 
 /** Where the page opens: `te` when it fits the book, else the saved place (with its percent for the EPUB calibration, lesson 31). */
-export function vendiIHapjes(te: { faqja?: number; cfi?: string } | undefined, p: Pozicioni | null, lloji: LlojiSkedarit): VendiIHapjes | undefined {
+export function vendiIHapjes(te: { faqja?: number; cfi?: string; ide?: string } | undefined, p: Pozicioni | null, lloji: LlojiSkedarit): VendiIHapjes | undefined {
   return vendiNgaTe(te, lloji) ?? ngaPozicioni(p, lloji);
 }
 
@@ -740,16 +743,16 @@ export function ndertoSeancen(p: { id: string; liberId: string; filloi: number; 
   };
 }
 
-/** Texts of the closing card. "18 min" (never under a minute here), "nga 34% në 41%" (PDF with known pages: "nga f. 12 në f. 20";
- *  the place alone when it did not move), "2 ide" or null. */
-export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | null; udhetimi: UdhetimiISeances; ide: number }): { koha: string; rruga: string; ide: string | null } {
+/** Texts of the closing card. "18 min" (never under a minute here), "nga 34% në 41%" (PDF with known pages: "nga f. 12 në f. 20", by the
+ *  numbers printed in the book when it has them; the place alone when it did not move), "2 ide" or null. */
+export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | null; udhetimi: UdhetimiISeances; ide: number; etiketat?: Etiketat }): { koha: string; rruga: string; ide: string | null } {
   const u = p.udhetimi;
   const nga = u.nga ?? 0, deri = u.deri ?? nga;
   const meFaqe = p.lloji === 'pdf' && u.ngaFaqja !== null && (u.deriFaqja ?? u.ngaFaqja) !== null;
   // one tall page read further down: its number says nothing, the percent does
   const njeFaqe = meFaqe && u.ngaFaqja === (u.deriFaqja ?? u.ngaFaqja) && nePerqind(nga) !== nePerqind(deri);
   const [prej, tek] = meFaqe && !njeFaqe
-    ? [`f. ${u.ngaFaqja}`, `f. ${u.deriFaqja ?? u.ngaFaqja}`]
+    ? [u.ngaFaqja, u.deriFaqja ?? u.ngaFaqja].map((x) => `f. ${numriIFaqes(p.etiketat ?? null, x as number)}`)
     : [`${nePerqind(nga)}%`, `${nePerqind(deri)}%`];
   const rruga = prej === tek ? tek : `nga ${prej} në ${tek}`;
   return { koha: p.sekonda < 60 ? 'nën 1 min' : `${Math.floor(p.sekonda / 60)} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };

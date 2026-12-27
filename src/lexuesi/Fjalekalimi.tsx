@@ -20,7 +20,7 @@ export function PyetjaEFjalekalimit(p: { gabuar: boolean; zene: boolean; ngjyrat
       <View style={s.kutia}>
         <Text style={[s.titulli, { color: n.teksti }]} accessibilityRole="header">{FJALEKALIMI.titulli}</Text>
         <TextInput ref={fusha} value={vlera} onChangeText={setVlera} onSubmitEditing={hap} secureTextEntry autoFocus autoCapitalize="none" autoCorrect={false} autoComplete="off" textContentType="none" importantForAutofill="no"
-          returnKeyType="go" submitBehavior="submit" maxLength={200} accessibilityLabel="Fjalëkalimi i këtij PDF" placeholder="Fjalëkalimi" placeholderTextColor={n.zbehte}
+          returnKeyType="go" submitBehavior="submit" maxLength={200} accessibilityLabel={FJALEKALIMI.fusha} placeholder="Fjalëkalimi" placeholderTextColor={n.zbehte}
           style={[s.fusha, { color: n.teksti, borderColor: gabuar ? n.teksti : n.vija }]} testID="fusha-fjalekalimit" />
         {gabuar && <Text style={[s.gabimi, { color: n.teksti }]} testID="gabim-fjalekalimi">{FJALEKALIMI.gabuar}</Text>}
         <View style={s.butonat}>

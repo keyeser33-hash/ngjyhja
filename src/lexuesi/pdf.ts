@@ -33,8 +33,8 @@ export function vetemShifra(e: Etiketat): boolean { return !e || e.every((x) => 
 /** A book of pictures: said where the gesture would have been taught. */
 export const LIBER_I_SKANUAR = { titulli: 'Ky libër është i skanuar.', teksti: 'Faqet janë fotografi, ndaj fjalitë nuk zgjidhen dot këtu.' } as const;
 /** A font without its table of letters: the selection is a row of signs, and storing it would be a sentence nobody can read. */
-export const SHKRONJA_TE_PALEXUESHME = 'Shkronjat e kësaj PDF-je nuk lexohen dot, ndaj fjalia nuk kapet.';
+export const SHKRONJA_TE_PALEXUESHME = 'Shkronjat e këtij PDF-i nuk lexohen dot, ndaj fjalia nuk kapet.';
 export const FJALEKALIMI = {
-  titulli: 'Ky PDF është i kyçur.', teksti: 'Fjalëkalimi nuk ruhet në telefon, ndaj kërkohet sa herë që hapet libri.',
+  titulli: 'Ky PDF është i kyçur.', fusha: 'Fjalëkalimi i këtij PDF-i', teksti: 'Fjalëkalimi nuk ruhet në telefon, ndaj kërkohet sa herë që hapet libri.',
   gabuar: 'Fjalëkalimi nuk është i saktë. Provo përsëri.',
 } as const;
