@@ -29,8 +29,8 @@ describe('rreshtatERikthimit', () => {
     expect(ASGJE_E_RE).toBe('Asgjë e re: gjithçka ishte tashmë në telefon.');
   });
   it('adds the file-less line only when books came back without a file', () => {
-    expect(rreshtatERikthimit(p({ libra: 3, libraPaSkedar: 2 }))).toEqual(['U shtuan 3 libra.', "2 libra janë pa skedar: hapi te Biblioteka për t'i shtuar."]);
-    expect(rreshtatERikthimit(p({ libra: 1, libraPaSkedar: 1 }))[1]).toBe('1 libër është pa skedar: hapi te Biblioteka për ta shtuar.');
+    expect(rreshtatERikthimit(p({ libra: 3, libraPaSkedar: 2 }))).toEqual(['U shtuan 3 libra.', '2 libra janë pa skedar: hapi te Biblioteka për t’i shtuar.']);
+    expect(rreshtatERikthimit(p({ libra: 1, libraPaSkedar: 1 }))[1]).toBe('1 libër është pa skedar: hape te Biblioteka për ta shtuar.');
     expect(rreshtatERikthimit(p({ libra: 3 }))).toHaveLength(1);
   });
   it('mentions skipped rows without alarm', () => {
@@ -45,13 +45,13 @@ describe('tekstiIKopjesSeFundit', () => {
     expect(tekstiIKopjesSeFundit('jo-date')).toBe('Ende pa kopje');
   });
   it('shows the local day and month', () => {
-    expect(tekstiIKopjesSeFundit(new Date(2026, 11, 6, 12).toISOString())).toBe('Kopja e fundit: 6 dhj');
+    expect(tekstiIKopjesSeFundit(new Date(2026, 11, 6, 12).toISOString(), new Date(2026, 11, 27))).toBe('Kopja e fundit: 6 dhj');
   });
 });
 
 describe('fjaliaEKujteses', () => {
   it('names the time and the goal rule', () => {
-    expect(fjaliaEKujteses(ORA_BAZE_E_KUJTESES)).toBe("Çdo ditë në 20:00. Kur e ke arritur qëllimin e ditës, s'të kujton.");
+    expect(fjaliaEKujteses(ORA_BAZE_E_KUJTESES)).toBe('Çdo ditë rreth orës 20:00. Kur e ke arritur qëllimin e ditës, s’të kujton.');
     expect(fjaliaEKujteses({ ora: 7, minuta: 45 })).toContain('07:45');
   });
 });
@@ -79,9 +79,9 @@ describe('leja e kujtesës', () => {
   });
   it('refusal text: the first-steps text never shows in Cilësimet', () => {
     expect(pasKerkeses('pa-leje', 'hapat')).toEqual({ ndezur: false, mesazhi: LEJA_E_REFUZUAR });
-    expect(LEJA_E_REFUZUAR).toBe('Pa problem. Mund ta ndezësh më vonë te Cilësimet.');
+    expect(LEJA_E_REFUZUAR).toBe('S’ka problem. Mund ta ndezësh më vonë te Cilësimet.');
     expect(pasKerkeses('pa-leje')).toEqual({ ndezur: false, mesazhi: LEJA_E_REFUZUAR_NE_CILESIME });
-    expect(pasKerkeses('pa-leje', 'cilesimet').mesazhi).toBe("Njoftimet nuk u lejuan. Mund t'i lejosh te cilësimet e telefonit.");
+    expect(pasKerkeses('pa-leje', 'cilesimet').mesazhi).toBe('Njoftimet nuk u lejuan. Mund t’i lejosh te cilësimet e telefonit.');
   });
   it('shows the switch for a stored "on" only when the phone allows or errs', () => {
     expect(ndezurNeFakt(true, 'ok')).toBe(true);
