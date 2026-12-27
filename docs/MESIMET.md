@@ -231,3 +231,5 @@
 225. **Qielli i fotografuar kërkohet herën e parë që duhet.** Pamja e parë e një faqeje të re kishte qiellin e llogaritur dhe krahasimi ishte i pavlefshëm. Kaloji të gjitha orët një herë dhe prit, para se të bësh çiftet (`gje.py`).
 226. **Metali natën pasqyron errësirën.** Ari me pasqyrim të vërtetë doli i zi. I duhet edhe pak dritë e vetja dhe ngjyra e bojës pranë.
 227. **Zhurma në një shkallë të vetme duket rrjetë.** Gjykuesit panë "vrima të barabarta" te boja. Ndryshoje fortësinë e fijeve me një zhurmë tjetër, më të gjerë.
+228. **Tiparet e një fytyre prej uji i mban shkëlqimi, jo mbyllja.** Sa më shumë ngjyrë iu shtua kokës për t'u lexuar, aq më shumë dukej plastikë. Dy shkëlqime të qiellit dhe pak hije te gropat mjaftojnë.
+229. **Uji pa rrudha duket mjegull me ngjyrë.** Para gurit dukeshin njolla blu e jeshile. Rrudhat duhen më të imëta se ç'mendohet dhe pasqyrimi duhet të rritet me këndin, përndryshe ngjyra e thellësisë fiton.
