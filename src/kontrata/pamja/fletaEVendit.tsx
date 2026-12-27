@@ -18,7 +18,11 @@ const KREU_QE_TERHIQET = LARTESIA_E_DOREZES + PREKJA_MIN + HAPESIRA.l;
 const TERHEQJA_PER_MBYLLJE = 90;
 const NGRITJA_MS = 320;
 const ULJA_MS = 240;
-/** A place that has just come takes no touch for this long: the second of two quick touches belongs to what stood there before. */
+/** The handle is drawn low, so its touch goes on above the sheet's edge until it is as tall as any other control: a finger that lands a little high
+ *  enlarges the place too, instead of closing it. */
+const MBI_DOREZE = PREKJA_MIN - LARTESIA_E_DOREZES;
+/** What has just come takes no touch for this long, a place as well as the figure behind one that closes: the second of two quick touches belongs to
+ *  what stood there before. */
 export const PRITJA_E_PREKJES_MS = 350;
 
 /** Where the sheet stands, from the top of the screen, for a screen of `lartesia`. */
@@ -41,10 +45,14 @@ interface NeFlete {
   /** Distance from the top of the screen to the place, for what stands above the keyboard. */ kreu: number;
   /** A sheet of the place itself is open: a touch on the figure closes that one first, and this sheet stays still. Returns the way to undo it. */
   regjistro: (mbyll: () => void) => () => void;
+  /** A sheet of the place does not fit in the half that shows: the place opens fully. */ zgjero: () => void;
 }
 const Konteksti = createContext<NeFlete | null>(null);
 /** The sheet this screen stands in, or null when it fills the screen by itself (the first steps, reading). */
 export function useFletaEVendit(): NeFlete | null { return useContext(Konteksti); }
+/** How much of the phone's own bar the page around a sheet (`Fleta`) already keeps clear of: that sheet reaches down by it, to the edge of the
+ *  screen, and only its content stands above the bar. The shell says it for the reader too; 0 where the page itself runs to the edge. */
+export const SkajiPoshte = createContext(0);
 
 export function FletaEVendit(p: {
   /** The place to show; null closes the sheet. The last place stays drawn until it is out of sight. */ children: ReactNode | null;
@@ -69,12 +77,14 @@ export function FletaEVendit(p: {
   const brenda = useRef<(() => void)[]>([]);
   const [meFlete, setMeFlete] = useState(false);
 
-  const [iPrekshem, setIPrekshem] = useState<string | null>(null);
+  /** What stands in front (the place, or '' for the figure) and what already takes touches: while they differ, nothing does. */
+  const perpara = hapur ? celesi : '';
+  const [iPrekshem, setIPrekshem] = useState<string | null>(hapur ? null : '');
   useEffect(() => {
-    if (!hapur) { setIPrekshem(null); return undefined; }
-    const t = setTimeout(() => setIPrekshem(celesi), PRITJA_E_PREKJES_MS);
+    if (iPrekshem === perpara) return undefined;
+    const t = setTimeout(() => setIPrekshem(perpara), PRITJA_E_PREKJES_MS);
     return () => clearTimeout(t);
-  }, [hapur, celesi]);
+  }, [perpara, iPrekshem]);
 
   useEffect(() => { onErrur(meFlete); return () => onErrur(false); }, [meFlete, onErrur]);
 
@@ -152,30 +162,35 @@ export function FletaEVendit(p: {
     return () => { brenda.current = brenda.current.filter((x) => x !== mbyll); setMeFlete(brenda.current.length > 0); };
   }, []);
   const kreu = v.plote + LARTESIA_E_DOREZES;
-  const konteksti = useMemo(() => ({ mbyll: onMbyll, kreu, regjistro }), [onMbyll, kreu, regjistro]);
+  const zgjero = useCallback(() => onPlote(true), [onPlote]);
+  const konteksti = useMemo(() => ({ mbyll: onMbyll, kreu, regjistro, zgjero }), [onMbyll, kreu, regjistro, zgjero]);
 
-  if (!shfaqur && !hapur) return null;
+  const roja = iPrekshem === perpara ? null : <View testID="roja-e-prekjes" style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} accessible={false} importantForAccessibility="no" />;
+  if (!shfaqur && !hapur) return roja; // with less motion the sheet is gone at once; the wait is the same
   const mbiFigure = () => { const f = brenda.current[brenda.current.length - 1]; if (f) f(); else onMbyll(); };
   return (
     <View style={s.shtresa} pointerEvents="box-none">
       {hapur && (
         <Pressable style={({ pressed }) => [s.siperFletes, { height: v.gjysme + RREZE.l }, meFlete && s.errur, pressed && meFlete && SHTYPUR]} onPress={mbiFigure} accessibilityRole="button" accessibilityLabel={meFlete ? 'Mbyll' : 'Kthehu te figura'} />
       )}
+      {hapur && !plote && !meFlete && ( // the handle itself speaks to the screen reader
+        <Pressable testID="mbi-doreze" style={[s.mbiDoreze, { top: v.gjysme - MBI_DOREZE }]} onPress={zgjero} focusable={false} accessible={false} aria-hidden importantForAccessibility="no" />
+      )}
       <Animated.View style={[s.fleta, { height: lartesia, transform: [{ translateY: y }] }]} pointerEvents={hapur ? 'auto' : 'none'} accessibilityViewIsModal={hapur} onAccessibilityEscape={mbiFigure} {...terheqja.panHandlers}>
         <View style={{ height: lartesia - (eGjate ? v.plote : v.gjysme) }}>
           <Pressable
-            style={({ pressed }) => [s.doreza, pressed && SHTYPUR]} onPress={() => onPlote(!plote)} hitSlop={{ left: 0, right: 0, top: HAPESIRA.m, bottom: 0 }}
+            style={({ pressed }) => [s.doreza, pressed && SHTYPUR]} onPress={() => onPlote(!plote)}
             accessibilityRole="button" accessibilityLabel={plote ? 'Ngushto' : 'Zgjero'}
           >
             <View style={s.dorezaVija} />
           </Pressable>
           <View style={[s.vendi, { paddingBottom: p.poshte }]}>
-            <Konteksti.Provider value={konteksti}>{hapur ? p.children : eFundit.current}</Konteksti.Provider>
+            <Konteksti.Provider value={konteksti}><SkajiPoshte.Provider value={p.poshte}>{hapur ? p.children : eFundit.current}</SkajiPoshte.Provider></Konteksti.Provider>
           </View>
           {meFlete && <View style={s.dorezaErrur} pointerEvents="none" />}
         </View>
       </Animated.View>
-      {hapur && iPrekshem !== celesi && <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} accessible={false} importantForAccessibility="no" />}
+      {roja}
     </View>
   );
 }
@@ -183,6 +198,7 @@ export function FletaEVendit(p: {
 const s = StyleSheet.create({
   shtresa: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   siperFletes: { position: 'absolute', left: 0, right: 0, top: 0 },
+  mbiDoreze: { position: 'absolute', alignSelf: 'center', width: 120, height: MBI_DOREZE },
   errur: { backgroundColor: NGJYRA.xham },
   fleta: { position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: NGJYRA.nate, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l, overflow: 'hidden' },
   doreza: { height: LARTESIA_E_DOREZES, alignItems: 'center', justifyContent: 'center' },

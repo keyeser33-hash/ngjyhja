@@ -35,7 +35,7 @@ let rrenja: any, kutia: HTMLElement;
 const kalo = async (n = 6) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((z) => setTimeout(z, 5)); }); };
 const vizato = async (e: any) => { await act(async () => { rrenja.render(e); }); await kalo(); };
 const gjithe = (etiketa: RegExp) => [...kutia.querySelectorAll<HTMLElement>('[aria-label], [role="button"]')].filter((x) => etiketa.test(x.getAttribute('aria-label') ?? x.textContent ?? ''));
-const prek = async (etiketa: RegExp) => { const e = gjithe(etiketa)[0]; if (!e) throw new Error(`mungon ${etiketa}: ${kutia.textContent}`); await act(async () => { e.click(); }); await kalo(); };
+const prek = async (etiketa: RegExp) => { if (etiketa.source === '^Hiqe$') await kalo(80); /* a red button rests 350 ms first (rule 99) */ const e = gjithe(etiketa)[0]; if (!e) throw new Error(`mungon ${etiketa}: ${kutia.textContent}`); await act(async () => { e.click(); }); await kalo(); };
 const sheh = (t: string) => kutia.textContent!.includes(t);
 
 ueb('in the page', () => {

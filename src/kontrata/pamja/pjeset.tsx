@@ -1,16 +1,16 @@
 // Contract: the parts every place is built from (the polish pass, docs/DIZAJNI-lustrimi.md). Owner: orchestrator. One button, one chip,
 // one sheet, one group of rows, one way to say "loading" and "it did not open": screens compose these and keep only their own layout.
 // Every text here wraps or scales; every control is at least PREKJA_MIN tall; every press answers with SHTYPUR.
-import { Children, useEffect, useRef, useState } from 'react';
-import type { ReactElement, ReactNode, Ref } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { Children, cloneElement, isValidElement, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
+import { Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 import type { HostInstance, StyleProp, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHyrja, useLevizjaEReduktuar } from '../levizja';
 import { SHKALLA_E_RRESHTIT_TE_THYER, paProvoPerseri } from '../ndihmese';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../tema';
 import { useTheksi, useThene } from '../zeri';
-import { useFletaEVendit } from './fletaEVendit';
+import { PRITJA_E_PREKJES_MS, SkajiPoshte, useFletaEVendit } from './fletaEVendit';
 import { Ikona, PikaEBojes } from './ikonat';
 import type { EmriIIkones } from './ikonat';
 
@@ -19,7 +19,8 @@ import type { EmriIIkones } from './ikonat';
 export type LlojiIButonit = 'kryesor' | 'dytesor' | 'qete' | 'rrezik';
 
 /** One button. `kryesor` (cream) is the one thing to do here, at most one per view; `dytesor` stands beside it; `qete` is a plain line of
- *  text; `rrezik` removes something. `zene` says the work is running (the text should say it too). */
+ *  text; `rrezik` removes something: for the first moment it answers no touch, since it often appears right under the finger that asked for it, and
+ *  the second touch of a double one must not confirm (rule 209). `zene` says the work is running (the text should say it too). */
 export function Butoni(p: {
   tekst: string; onPress: () => void; lloji?: LlojiIButonit; ikona?: EmriIIkones; zene?: boolean; caktivizuar?: boolean;
   /** For the screen reader, when it needs more than the text. */ etiketa?: string; ndihme?: string; testID?: string; stili?: StyleProp<ViewStyle>;
@@ -28,9 +29,17 @@ export function Butoni(p: {
   const lloji = p.lloji ?? 'dytesor';
   const ndalur = p.caktivizuar === true || p.zene === true;
   const ngjyra = lloji === 'kryesor' ? NGJYRA.nate : lloji === 'rrezik' ? NGJYRA.gabim : NGJYRA.vije;
+  const rrezik = lloji === 'rrezik';
+  const degjon = useRef(!rrezik);
+  useEffect(() => { // by a timer, not by the clock, which the phone may change; again when a button that stood here becomes this one
+    degjon.current = !rrezik;
+    if (!rrezik) return undefined;
+    const t = setTimeout(() => { degjon.current = true; }, PRITJA_E_PREKJES_MS);
+    return () => clearTimeout(t);
+  }, [rrezik]);
   return (
     <Pressable
-      onPress={p.onPress}
+      onPress={() => { if (degjon.current) p.onPress(); }}
       disabled={ndalur}
       testID={p.testID}
       accessibilityRole="button"
@@ -126,8 +135,11 @@ export function Grupi(p: { children: ReactNode; stili?: StyleProp<ViewStyle> }):
   );
 }
 
-/** One row: an icon or anything small before it, a title with a line under it, a value (under the title when the text is large, so neither is
- *  crushed) or a control after it. With `onPress` the whole row
+/** Under this width at the normal text size a row has no room for its value beside its title: a small phone with text a little larger. */
+const GJERESIA_PER_VLEREN = 270;
+
+/** One row: an icon or anything small before it, a title with a line under it, a value (under the title when the text is large or the phone is
+ *  narrow, so neither is crushed) or a control after it. With `onPress` the whole row
  *  is the button and shows where it goes; `rrezik` for removing. The screen reader hears everything the row shows, unless `etiketa` says it
  *  better; with `emriTeKontrolli` the control after it carries the title, so the title is not read twice. */
 export function Rresht(p: {
@@ -137,7 +149,8 @@ export function Rresht(p: {
   /** The button itself, for putting the screen reader back on it. */ ref?: Ref<HostInstance>;
 }): ReactElement {
   const ngjyra = p.rrezik ? NGJYRA.gabim : p.qete ? NGJYRA.vijeZbehte : NGJYRA.vije;
-  const thyer = useWindowDimensions().fontScale >= SHKALLA_E_RRESHTIT_TE_THYER;
+  const { fontScale, width } = useWindowDimensions();
+  const thyer = fontScale >= SHKALLA_E_RRESHTIT_TE_THYER || width / fontScale < GJERESIA_PER_VLEREN;
   const brenda = (
     <>
       {p.ikona && <Ikona emri={p.ikona} madhesia={20} ngjyra={ngjyra} />}
@@ -192,32 +205,75 @@ export function VijaEEcurise(p: { pjesa: number; ngjyra?: string; trashesia?: nu
 /** A sheet from below over the place, with a dimmed backdrop that closes it. The screen keeps its own Android back (rule 15) and hides the
  *  page behind it from the screen reader. `tastiera`: it holds a text field, so it stays above the keyboard (lesson 48). It scrolls when
  *  the text is large, so nothing is ever cut; inside a place's sheet it says that it is open, so a touch on the figure closes it first; `fundi` stays below what scrolls (what a long list of choices is doing, and the way out).
- *  The screen reader lands on its title, and VoiceOver's own way back (two fingers, a quick Z) closes it. */
+ *  What does not fit in a half-open place opens it fully, once, so no choice stays out of sight without a sign (rule 209). The sheet reaches the
+ *  edge of the screen and its content stands above the phone's own bar.
+ *  The screen reader lands on its title, or on what it asks (`Pyetja`), and VoiceOver's own way back (two fingers, a quick Z) closes it. */
 export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet's own subject reads in the serif (a sentence, a book). */ children?: ReactNode; fundi?: ReactNode; tastiera?: boolean; rreshtaMaks?: number;
   /** The step of a sheet that asks one thing after another: a new one starts at the top of what scrolls (rule 209). */ hapi?: string | number }): ReactElement {
   const hyrja = useHyrja('poshte');
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const fletaEVendit = useFletaEVendit();
   const mbyllRef = useRef(p.onMbyll);
   mbyllRef.current = p.onMbyll;
   const regjistro = fletaEVendit?.regjistro;
   useEffect(() => regjistro?.(() => mbyllRef.current()), [regjistro]);
-  const titulliRef = useTheksi(p.titulli !== undefined);
+  const skaji = useContext(SkajiPoshte);
+  const siperTastieres = useTastieraLart(p.tastiera === true);
+  const nenShirit = siperTastieres ? 0 : bottom; // above the keyboard there is no bar to keep clear of
+
+  // Measured, not guessed: the content against the room it got. Once for each opening, so a place the reader makes small again stays so.
+  const zgjero = fletaEVendit?.zgjero;
+  const masa = useRef({ permbajtja: 0, vendi: 0, uZgjerua: false });
+  const mat = useCallback((m: { permbajtja?: number; vendi?: number }) => {
+    Object.assign(masa.current, m);
+    const { permbajtja, vendi, uZgjerua } = masa.current;
+    if (uZgjerua || vendi <= 0 || permbajtja <= vendi + 1) return;
+    masa.current.uZgjerua = true;
+    zgjero?.();
+  }, [zgjero]);
+  // Another step is measured by itself: the numbers of the one before it say nothing about it.
+  const hapiIMatur = useRef(p.hapi);
+  if (hapiIMatur.current !== p.hapi) { hapiIMatur.current = p.hapi; Object.assign(masa.current, { permbajtja: 0, vendi: 0 }); }
+
+  const meFund = p.fundi !== undefined;
   const brenda = (
     <>
       <Pressable style={({ pressed }) => [s.perdja, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
-      <Animated.View style={[s.fleta, hyrja]} accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
-        <ScrollView key={p.hapi} style={s.fletaRrjedha} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" bounces={false}>
-          {p.titulli !== undefined && <Text ref={titulliRef} style={s.fletaTitulli} accessibilityRole="header" numberOfLines={p.rreshtaMaks ?? 3}>{p.titulli}</Text>}
+      <Animated.View style={[s.fleta, fletaEVendit ? s.fletaNeVend : s.fletaVetem, hyrja]} accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
+        <ScrollView
+          key={p.hapi} style={s.fletaRrjedha} contentContainerStyle={[s.fletaPermbajtja, !meFund && { paddingBottom: HAPESIRA.l + nenShirit }]} keyboardShouldPersistTaps="handled" bounces={false}
+          onLayout={(e) => mat({ vendi: e.nativeEvent.layout.height })} onContentSizeChange={(_g, lartesia) => mat({ permbajtja: lartesia })}
+        >
+          {p.titulli !== undefined && <TitulliIFletes tekst={p.titulli} rreshtaMaks={p.rreshtaMaks ?? 3} />}
           {p.children}
         </ScrollView>
-        {p.fundi !== undefined && <View style={s.fletaFundi}>{p.fundi}</View>}
+        {meFund && <View style={[s.fletaFundi, { paddingBottom: HAPESIRA.l + nenShirit }]}>{p.fundi}</View>}
       </Animated.View>
     </>
   );
+  const mbulesa = [s.mbulesa, { bottom: -skaji }];
   return p.tastiera
-    ? <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={fletaEVendit?.kreu ?? top} style={s.mbulesa}>{brenda}</KeyboardAvoidingView>
-    : <View style={s.mbulesa}>{brenda}</View>;
+    ? <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={fletaEVendit?.kreu ?? top} style={mbulesa}>{brenda}</KeyboardAvoidingView>
+    : <View style={mbulesa}>{brenda}</View>;
+}
+
+/** The title of a sheet's step. Mounted again with each step, so the screen reader is brought to it, and to a question under it after that. */
+function TitulliIFletes(p: { tekst: string; rreshtaMaks: number }): ReactElement {
+  const ref = useTheksi();
+  return <Text ref={ref} style={s.fletaTitulli} accessibilityRole="header" numberOfLines={p.rreshtaMaks}>{p.tekst}</Text>;
+}
+
+/** Is the phone's keyboard up? Asked only by a sheet that holds a text field. */
+function useTastieraLart(duhet: boolean): boolean {
+  const [lart, setLart] = useState(() => duhet && Platform.OS !== 'web' && Keyboard.isVisible());
+  useEffect(() => {
+    if (!duhet || Platform.OS === 'web') return undefined;
+    const ios = Platform.OS === 'ios';
+    const a = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setLart(true));
+    const b = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setLart(false));
+    return () => { a.remove(); b.remove(); };
+  }, [duhet]);
+  return lart;
 }
 
 /** What a sheet asks before something is removed or replaced. The screen reader goes to it, also when the sheet was already open. */
@@ -234,11 +290,12 @@ export function Shpjegim(p: { children: ReactNode; stili?: StyleProp<ViewStyle> 
 /** Half of a pair at the normal text size: two of them and the gap fit in a sheet on a 320 px phone. */
 const GJYSMA = 120;
 
-/** Two buttons side by side; they stack when the text is too large for one line. */
+/** Two buttons side by side, of one height; they stack when the text is too large for one line. */
 export function Cifti(p: { children: ReactNode }): ReactElement {
   const { fontScale } = useWindowDimensions();
   const gjysma = { flexGrow: 1, flexBasis: Math.round(GJYSMA * Math.max(1, fontScale)) };
-  return <View style={s.cifti}>{Children.toArray(p.children).map((f, j) => <View key={j} style={gjysma}>{f}</View>)}</View>;
+  const neCift = (f: ReactNode) => (isValidElement<ComponentProps<typeof Butoni>>(f) && f.type === Butoni ? cloneElement(f, { stili: [s.neCift, f.props.stili] }) : f);
+  return <View style={s.cifti}>{Children.toArray(p.children).map((f, j) => <View key={j} style={gjysma}>{neCift(f)}</View>)}</View>;
 }
 
 // ---- Loading, and what did not open
@@ -304,7 +361,7 @@ export const faqja = StyleSheet.create({
   /** A sentence from a book. */
   fjalia: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.l, lineHeight: 28 },
   cipat: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s },
-  fusheTeksti: { minHeight: PREKJA_MIN, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, backgroundColor: NGJYRA.nate, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.m },
+  fusheTeksti: { minHeight: PREKJA_MIN, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.m, backgroundColor: NGJYRA.nate, borderRadius: RREZE.m, borderWidth: 1, borderColor: NGJYRA.vijeFushe, paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.m },
 });
 
 const s = StyleSheet.create({
@@ -334,13 +391,17 @@ const s = StyleSheet.create({
   shteguPlot: { borderRadius: RREZE.rreth },
   mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   perdja: { ...StyleSheet.absoluteFill, backgroundColor: NGJYRA.xham },
-  fleta: { flexGrow: 0, maxHeight: '88%', width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l },
+  fleta: { flexGrow: 0, width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', backgroundColor: NGJYRA.nateLart, borderTopLeftRadius: RREZE.l, borderTopRightRadius: RREZE.l },
+  /** Inside a place's sheet: all of its room but a strip on top, which still closes it. */
+  fletaNeVend: { flexShrink: 1, minHeight: 0, marginTop: HAPESIRA.xl },
+  fletaVetem: { maxHeight: '88%' },
   fletaRrjedha: { flexGrow: 0, flexShrink: 1 },
   fletaFundi: { gap: HAPESIRA.m, paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.m, paddingBottom: HAPESIRA.l, borderTopWidth: 1, borderTopColor: NGJYRA.ndarese },
   fletaPermbajtja: { paddingHorizontal: HAPESIRA.xl, paddingTop: HAPESIRA.xl, paddingBottom: HAPESIRA.l, gap: HAPESIRA.m },
   fletaTitulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 25 },
   shpjegim: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.s, lineHeight: 21 },
   cifti: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s + 2 },
+  neCift: { flexGrow: 1, paddingHorizontal: HAPESIRA.m },
   pritja: { gap: HAPESIRA.xl },
   pritjaRafti: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.xl, justifyContent: 'space-around' },
   bllokKarta: { height: 148, borderRadius: RREZE.l, backgroundColor: NGJYRA.nateLart },
