@@ -85,6 +85,7 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
   useEffect(() => { onVendi?.(filtri === 'te-gjitha' ? null : filtri, pyetja.trim()); }, [filtri, pyetja, onVendi]);
   /** The sentence that led to a book: the list opens at it, once. */
   const [kthimi, setKthimi] = useState<Id | null>(p.ideja ?? null);
+  const [ngaLibri] = useState(p.ideja !== undefined);
   // Another search or another place starts at its first sentence, not where the last list was left.
   const listaRef = useRef<FlatListInstance>(null);
   const kerkuar = pyetja.trim();
@@ -215,11 +216,9 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
   const fundi = teKthimi > 0 ? vendiIRreshtit(listaESiperfaqes, listaESiperfaqes.length - 1) : null;
   // Drawn from that sentence on only when the list is longer than any window it can stand in: a list that then cannot move never draws what is above.
   const ngaFjalia = fundi !== null && fundi.offset + fundi.length > height;
-  const vendosur = useRef(false);
   const vendosTeFjalia = () => {
-    if (teKthimi <= 0 || vendosur.current) return;
-    vendosur.current = true;
-    listaRef.current?.scrollToOffset({ offset: Math.max(0, vendiIRreshtit(listaESiperfaqes, teKthimi).offset - MBI_FJALINE), animated: false });
+    if (teKthimi > 0) listaRef.current?.scrollToOffset({ offset: Math.max(0, vendiIRreshtit(listaESiperfaqes, teKthimi).offset - MBI_FJALINE), animated: false });
+    if (kthimi !== null) setKthimi(null); // once: from here on the list belongs to the finger
   };
   const mbyllKopjen = () => {
     setKopjaMbyllur(true);
@@ -322,7 +321,7 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
             initialNumToRender={8}
             initialScrollIndex={ngaFjalia ? teKthimi : undefined}
             onContentSizeChange={vendosTeFjalia}
-            getItemLayout={p.ideja === undefined ? undefined : vendiIRreshtit}
+            getItemLayout={ngaLibri ? vendiIRreshtit : undefined}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
