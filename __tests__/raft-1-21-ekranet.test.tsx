@@ -265,9 +265,23 @@ ueb('1.21.0: Libra falas and the plan', () => {
       n.depo.shtoVazo.mockRejectedValueOnce(new GabimDepoje('Nuk u ruajt. Provo përsëri.'));
       mockZgjidh.mockResolvedValueOnce({ canceled: false, assets: [{ name: 'Im' }] });
       await prek('Shto nga telefoni');
-      expect(teksti()).toContain('«Im» është në raft, por nuk u vendos këtu.');
+      expect(teksti()).toContain('«Im» është në raft, por nuk u vendos në plan.');
       await prek('Shto «Im»');
       expect(n.vazot).toHaveLength(1);
+    });
+    test('the place is left while the file is being added: it still lands there, and the figure says it', async () => {
+      const n = ndertimi(), onLajmi = jest.fn();
+      let po: any; const prano = n.depo.pranoSkedarin.getMockImplementation();
+      n.depo.pranoSkedarin.mockImplementationOnce((s: any) => new Promise((f) => { po = async () => f(await prano(s)); }));
+      await vizato(n.fusha('mendja', { onLajmi }));
+      await shto('Nga rafti');
+      mockZgjidh.mockResolvedValueOnce({ canceled: false, assets: [{ name: 'Im' }] });
+      await prek('Shto nga telefoni');
+      expect(teksti()).toContain('Po shtohet…');
+      await vizato(<></>);
+      await po(); await kalo();
+      expect(n.vazot[0]).toMatchObject({ liberId: 'tel', vazo: { fusha: 'mendja', nendarja: 'qetesia' } });
+      expect(onLajmi).toHaveBeenCalledWith({ teksti: '«Im» u shtua te Mendja · Qetësia.', gabim: false });
     });
     test('a title for later gets its book from the shelf, in its place', async () => {
       const n = ndertimi({ libra: [libri('a')], vazot: [vazo('v', null)] });

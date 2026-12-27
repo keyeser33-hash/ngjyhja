@@ -4,6 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import type { Depo, LiberNeRaft } from '../kontrata/depo';
 import { hiqDraftin } from '../kontrata/draftet';
 import type { Id, Liber } from '../kontrata/modeli';
+import type { LajmiPerFiguren } from '../kontrata/navigimi';
 import { fushaMeKod, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, emriIGjuhes, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
 import type { FundiIShkarkimit, Shkarkimet } from '../kontrata/shkarkimet';
@@ -36,7 +37,8 @@ type Fleta =
 
 const KURUAR = RAFTI_I_KURUAR.map((x) => ({ titulli: x.titulli, librat: [...x.librat] }));
 
-export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; fusha: KodiFushes; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
+export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; fusha: KodiFushes; onLexo: (liberId: Id) => void; onMbrapa: () => void;
+  /** A file of the phone reached the shelf, or did not, after the place was closed: the shell says it at the figure (rule 204). */ onLajmi?: (l: LajmiPerFiguren) => void }): JSX.Element {
   const { depo, rafti, fusha, onLexo, onMbrapa } = p;
   const f = fushaMeKod(fusha);
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
@@ -46,6 +48,8 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
   /** What just happened and the list does not show by itself, or what did not go through and has no row. */
   const [lajmi, setLajmi] = useState<LajmiNeEkran | null>(null);
   const gjalle = useRef(true);
+  const onLajmi = useRef(p.onLajmi);
+  onLajmi.current = p.onLajmi;
   const ngarkimi = useRef(0);
   const zeneRef = useRef(false); // set at once, so a second tap before the next render does nothing (lesson 18)
   const zgjidhet = useRef(false); // the phone's list of files is open
@@ -99,7 +103,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
   }, [ngarko]);
 
   /** A file of the phone, straight to the place the sheet stands for: first on the shelf, then there (`vendos` says how it is told). The file was
-   *  chosen, so both writes go on even if the place is left meanwhile. */
+   *  chosen, so both writes go on even if the place is left meanwhile, and then the figure says how they ended. */
   const ngaTelefoni = useCallback(async (vendos: (liber: Liber) => Promise<string>) => {
     if (zeneRef.current || zgjidhet.current) return;
     zgjidhet.current = true; // apart from the busy mark: a list of files that never answers must not lock the sheet
@@ -119,22 +123,23 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
     if (r.canceled || !r.assets || r.assets.length === 0 || zeneRef.current) return;
     zeneRef.current = true;
     if (gjalle.current) { setZene(true); thuaj(MESAZHET_E_PLANIT.poShtohet); }
+    const deshtoi = (teksti: string): void => { if (gjalle.current) setGabimiFletes(teksti); else onLajmi.current?.({ teksti, gabim: true }); };
     try {
       const { liber } = await depo.pranoSkedarin(await pergatitSkedarin(r.assets[0]));
       try {
         const teksti = await vendos(liber);
-        if (!gjalle.current) return;
+        if (!gjalle.current) { onLajmi.current?.({ teksti, gabim: false }); return; }
         setFleta(null);
         setLajmi({ teksti, liber: { id: liber.id, titulli: liber.titulli } });
         thuaj(teksti);
       } catch (e) {
         console.warn('libri nuk u vendos', e);
-        if (gjalle.current) setGabimiFletes(`«${liber.titulli}» është në raft, por nuk u vendos këtu. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`);
+        deshtoi(`«${liber.titulli}» është në raft, por nuk u vendos në plan. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`);
       }
       if (gjalle.current) await ngarko(false);
     } catch (e) {
       console.warn('skedari nuk u shtua', e);
-      if (gjalle.current) setGabimiFletes(mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShtimi));
+      deshtoi(mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShtimi));
     } finally {
       zeneRef.current = false;
       if (gjalle.current) setZene(false);
