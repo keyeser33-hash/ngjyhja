@@ -340,7 +340,7 @@ export function mbrapaNeQellim(hapur: boolean, zene: boolean): { konsumo: boolea
 
 import type { Kur, Plan } from '../kontrata/modeli';
 import type { PlanNeRruge } from '../kontrata/depo';
-import { afatiNga, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
+import { afatiNga, ditaEAfatit, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
 
 export const PA_LIBER = 'Pa libër';
 export const FJALIA_U_HOQ = 'Fjalia u hoq nga Thesari';
@@ -348,7 +348,6 @@ export const KONFIRMIMI_I_VEPRIMIT = 'Ta heq këtë veprim?';
 export const U_SHTUA_TE_RRUGA = 'U shtua te Rruga';
 export const GABIM_VEPRIMI = 'Veprimi nuk u ruajt. Provo përsëri.';
 export const GABIM_RRUGA = 'Rruga nuk u hap. Provo përsëri.';
-export const BOSH_RRUGA = 'Rruga nis me një veprim. Te Thesari, zgjidh një fjali dhe «Ktheje në veprim».';
 
 /** The deadline chips in the order they are shown. */
 export const AFATET: readonly { z: ZgjedhjaEAfatit; emri: string }[] = [
@@ -368,33 +367,42 @@ function dikaDite(a: Date, b: Date): number {
   return Math.round((y - x) / 86400000);
 }
 
-function dataValide(k: Kur | null): Date | null {
+/** The day of a stored deadline (rule 203: never the stored moment), or null for none and for an unreadable one. */
+function ditaValide(k: Kur | null): Date | null {
   if (typeof k !== 'string') return null;
-  const d = new Date(k);
+  const d = ditaEAfatit(k);
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
-/** "deri sot" / "deri nesër" / "deri të premten" (rest of this week, up to Sunday) / "deri më 12 dhj";
- *  a past deadline that is not done: "afati ishte më 3 dhj". Nothing (empty) for no deadline, an unreadable one, or a past one already done. */
-export function tekstiIAfatit(afati: Kur | null, kryer: boolean, tani: Date): string {
-  const d = dataValide(afati);
-  if (d === null || kryer) return ''; // a done action needs no deadline any more
+/** A deadline as a date: "12 dhj", with the year when it is another one ("20 dhj 2025"). A day that is close ahead needs none: "3 jan". */
+export function dataEAfatit(afati: Kur, tani: Date): string {
+  const d = ditaValide(afati);
+  if (d === null) return '';
   const dite = dikaDite(tani, d);
-  if (dite < 0) return `afati ishte më ${dataShkurter(d.toISOString())}`;
+  return dite > 0 && dite < 180 ? dataShkurter(d.getTime()) : dataMeVit(d.getTime(), tani);
+}
+
+/** "deri sot" / "deri nesër" / "deri të premten" (rest of this week, up to Sunday) / "deri më 12 dhj";
+ *  a past deadline that is not done: "afati ishte më 3 dhj", with the year when it was another one. Nothing (empty) for no deadline, an unreadable one, or a past one already done. */
+export function tekstiIAfatit(afati: Kur | null, kryer: boolean, tani: Date): string {
+  const d = ditaValide(afati);
+  if (afati === null || d === null || kryer) return ''; // a done action needs no deadline any more
+  const dite = dikaDite(tani, d);
+  if (dite < 0) return `afati ishte më ${dataEAfatit(afati, tani)}`;
   if (dite === 0) return 'deri sot';
   if (dite === 1) return 'deri nesër';
   const deriNeDiel = (7 - tani.getDay()) % 7;
   if (dite <= deriNeDiel) return deriNeDite(d);
-  return `deri më ${dataShkurter(d.toISOString())}`;
+  return `deri më ${dataEAfatit(afati, tani)}`;
 }
 
 /** Which chip an existing deadline matches (same local day), 'pa' for none, or 'mbaj' when it matches no chip (keep it as it is). */
 export function zgjedhjaFillestare(afati: Kur | null, tani: Date): ZgjedhjaEAfatit | 'mbaj' {
   if (afati === null) return 'pa';
-  const d = dataValide(afati);
+  const d = ditaValide(afati);
   if (d === null) return 'pa';
   for (const z of ['sot', 'neser', 'javen'] as const) {
-    const a = dataValide(afatiNga(z, tani));
+    const a = ditaValide(afatiNga(z, tani));
     if (a !== null && dikaDite(a, d) === 0) return z;
   }
   return 'mbaj';

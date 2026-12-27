@@ -10,9 +10,9 @@ function pl(id: string, afati: string | null, o: { kryer?: boolean; liberId?: st
 const ENJTE = new Date(2026, 11, 24, 10); // Thursday; the week ends Sunday the 27th
 const asgje = new Map<string, boolean>();
 
-test('open actions up to Sunday and past ones, the earliest first; none without a deadline, later or done', () => {
+test('open actions up to Sunday, the earliest first, then the past ones; none without a deadline, later or done', () => {
   const l = [pl('diel', fund(27)), pl('hene', fund(28)), pl('pa', null), pl('sot', fund(24)), pl('vjeter', fund(3)), pl('bere', fund(24), { kryer: true }), pl('prishur', 'jo datë')];
-  expect(veprimetEJaves(l, ENJTE, asgje).map((p) => p.plan.id)).toEqual(['vjeter', 'sot', 'diel']);
+  expect(veprimetEJaves(l, ENJTE, asgje).map((p) => p.plan.id)).toEqual(['sot', 'diel', 'vjeter']);
   expect(veprimetEJaves([], ENJTE, asgje)).toEqual([]);
 });
 

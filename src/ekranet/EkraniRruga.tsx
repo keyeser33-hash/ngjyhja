@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type JSX, type RefObject } from 'react';
+import { BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import type { FlatListInstance, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type LiberNeRaft, type PlanNeRruge } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Id, Plan } from '../kontrata/modeli';
 import type { KthimiNeRruge, VendiNeLiber } from '../kontrata/navigimi';
 import { useDitaERe } from '../kontrata/dita';
+import { bashkoPerZe, ditaVendore } from '../kontrata/ndihmese';
 import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Pyetja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { FletaEVeprimit } from './FletaEVeprimit';
@@ -13,9 +15,11 @@ import { Koka } from './Koka';
 import { BOSH_RRUGA_E_RE } from './kopjaBosh';
 import {
   FJALIA_U_HOQ, GABIM_RRUGA, KONFIRMIMI_I_VEPRIMIT, guraEVeprimeve, mbrapaNeRruge, mbushjaEGurit, permbledhjaERruges,
-  tekstiIAfatit, tekstiIGurit, tekstiISotPret, tekstiQellimit, vendiPerVeprim, type FletaERruges, type Guri,
+  tekstiIAfatit, tekstiIGurit, tekstiISotPret, vendiPerVeprim, type FletaERruges, type Guri,
 } from './logjika';
-import { PER_KETE_JAVE, mePrekjen, renditGurat, veprimetEJaves, type Preket } from './logjikaERruges';
+import { PER_KETE_JAVE, boshPaFjali, guriINisjes, mePrekjen, renditGurat, rreshtatERruges, veprimetEJaves, vleraESotme, type Preket, type RreshtiIRruges } from './logjikaERruges';
+
+const celesiIRreshtit = (r: RreshtiIRruges): string => r.celesi;
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; lista: PlanNeRruge[] };
 
@@ -32,22 +36,35 @@ const GURET = [
 const DERDHJA = 8;
 /** The row of a stone and its book, so the title sits at the middle of the stone. */
 const GURI_REND = 52;
+/** So much of the sentence behind an action is drawn; a touch opens the rest in place. */
+const RRESHTA_TE_BURIMIT = 3, RRESHTI_I_BURIMIT = 21;
+/** The rows drawn at once: a full screen of the lowest of them. */
+const RRESHTA_NE_FILLIM = 14;
+/** The scroll has stopped once no news of it came for this long. */
+const QETESIA_E_RRESHQITJES_MS = 150;
 const GABIM_VEPRIMI = 'Ndryshimi nuk u ruajt. Provo përsëri.';
 const GABIM_RIFRESKIMI = 'Ndryshimi u bë, por lista nuk u rifreskua. Provo përsëri.';
+/** The store says why a write failed (a full phone, rule 142); anything else gets the plain sentence. */
+const pseNuk = (e: unknown, tjeter: string): string => (e instanceof GabimDepoje && e.mesazhi ? e.mesazhi : tjeter);
 
 export function EkraniRruga(p: { depo: Depo;
   /** What stood here before a book was opened, and the word to the shell when it changes (rule 205). */ kthimi?: KthimiNeRruge | null; onKthimi?: (k: KthimiNeRruge) => void;
   /** Is there any caught sentence? null: not known. With none, the empty place leads to the book in hand, or to Biblioteka (rule 210). */ kaIde?: boolean | null; vazhdo?: LiberNeRaft | null; onVazhdo?: (liberId: Id) => void; onBiblioteka?: () => void;
   onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void;
   /** Today's reading and the ideas that wait: the first row of the place, the way to Sot on any day. */ sot: { minuta: number; qellimi: number } | null; sotPret: number; onSot: () => void }): JSX.Element {
-  const { depo, onHapTe, onMbrapa, onThesari } = p;
+  const { depo, onHapTe, onMbrapa, onThesari, onKthimi } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
-  /** The open stone; `undefined` until the person opens or closes one, and then the first stone (the newest book) stands open. */
-  const [zgjedhur, setZgjedhur] = useState<string | null | undefined>(undefined);
+  const [kthimi] = useState(() => p.kthimi ?? null); // only what this visit began with
+  /** The open stone; null: none. `undefined` until the first list says which one stands open (`guriINisjes`). */
+  const [zgjedhur, setZgjedhur] = useState<string | null | undefined>(kthimi?.guri);
   const [fleta, setFleta] = useState<FletaERruges | null>(null);
-  const [siShkoi, setSiShkoi] = useState('');
+  /** The words of "Si shkoi?", written by its field and read on "Ruaj": as state here they would draw the whole path again at each letter. */
+  const siShkoi = useRef('');
   const [draftKthyer, setDraftKthyer] = useState(false); // "Si shkoi?" opened with words that were never saved
+  /** A save or a removal of the open sheet is running. */
   const [zene, setZene] = useState(false);
+  /** The action whose tick is being written. */
+  const [poShenohet, setPoShenohet] = useState<Id | null>(null);
   const [mesazhi, setMesazhi] = useState<string | null>(null);
   /** A change was made, but the list on the screen is still the one before it. */
   const [eVjeter, setEVjeter] = useState(false);
@@ -62,19 +79,18 @@ export function EkraniRruga(p: { depo: Depo;
 
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
-  // "Now" for the deadline texts: renew when the app comes back to the foreground (so "deri sot" does not outlive midnight).
-  useEffect(() => {
-    const ab = AppState.addEventListener('change', (st) => { if (st === 'active') setTani(new Date()); });
-    return () => ab.remove();
-  }, []);
-
   const ngarko = useCallback(async (dukshem: boolean) => {
     const nr = ++ngarkimi.current;
     if (dukshem) setGjendja({ lloji: 'ngarkim' });
     setEVjeter(false); // a new try: when it fails too, that is said again
     try {
       const lista = await depo.listoPlanet();
-      if (gjalle.current && nr === ngarkimi.current) { setGjendja({ lloji: 'gati', lista }); setTani(new Date()); }
+      if (gjalle.current && nr === ngarkimi.current) {
+        const ora = new Date();
+        setGjendja({ lloji: 'gati', lista });
+        setTani((x) => (ditaVendore(x) === ditaVendore(ora) ? x : ora)); // only the day matters here
+        setZgjedhur((z) => (z === undefined ? guriINisjes(lista, ora) : z));
+      }
     } catch (e) {
       console.warn('listoPlanet dështoi', e);
       if (gjalle.current && nr === ngarkimi.current) {
@@ -86,7 +102,31 @@ export function EkraniRruga(p: { depo: Depo;
   }, [depo]);
 
   useEffect(() => { void ngarko(true); }, [ngarko]);
-  useDitaERe(() => setPreket(new Map())); // what was done yesterday no longer stands in "Për këtë javë"
+  // Another day, also with the page open: "deri sot" does not outlive midnight, and what was done yesterday leaves "Për këtë javë". A sheet that is open keeps its words.
+  useDitaERe(() => { setTani(new Date()); setPreket(new Map()); });
+
+  // ---- The place as it stands, for the way back from a book (rule 205)
+  const listaRef = useRef<FlatListInstance>(null);
+  const y = useRef(kthimi?.y ?? 0);
+  const teY = useRef(kthimi?.y ?? 0); // where the page goes once it is drawn; 0: nowhere
+  const guriRef = useRef(zgjedhur);
+  guriRef.current = zgjedhur;
+  const ora = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const thuajKthimin = useCallback(() => {
+    clearTimeout(ora.current);
+    if (guriRef.current !== undefined) onKthimi?.({ guri: guriRef.current, y: y.current });
+  }, [onKthimi]);
+  useEffect(() => { thuajKthimin(); }, [zgjedhur, thuajKthimin]);
+  useEffect(() => () => clearTimeout(ora.current), []);
+  const rreshqiti = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    y.current = Math.max(0, Math.round(e.nativeEvent.contentOffset.y));
+    clearTimeout(ora.current);
+    ora.current = setTimeout(thuajKthimin, QETESIA_E_RRESHQITJES_MS);
+  }, [thuajKthimin]);
+  const uVizatua = useCallback(() => {
+    if (teY.current > 0) listaRef.current?.scrollToOffset({ offset: teY.current, animated: false });
+    teY.current = 0;
+  }, []);
 
   const mbyllFleten = useCallback(() => {
     if (zeneRef.current) return;
@@ -107,48 +147,56 @@ export function EkraniRruga(p: { depo: Depo;
 
   const teSiShkoi = useCallback((pl: Plan) => {
     const d = merrDraftin('siShkoi', pl.id);
-    setSiShkoi(d?.teksti ?? pl.siShkoi ?? ''); setDraftKthyer(d !== null); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl });
+    siShkoi.current = d?.teksti ?? pl.siShkoi ?? '';
+    setDraftKthyer(d !== null); setGabimiIFletes(null); setFleta({ lloji: 'sishkoi', plan: pl });
   }, []);
+
+  /** What was just written shows at once; the list is read again behind it, and the next touch does not wait for that. */
+  const mePlanin = useCallback((id: Id, n: Partial<Plan>) => {
+    setGjendja((g) => (g.lloji === 'gati' ? { ...g, lista: g.lista.map((x) => (x.plan.id === id ? { ...x, plan: { ...x.plan, ...n } } : x)) } : g));
+    void ngarko(false);
+  }, [ngarko]);
 
   const shenoKryer = useCallback(async (pl: Plan) => {
     if (zeneRef.current) return;
     zeneRef.current = true;
-    setZene(true);
+    setPoShenohet(pl.id);
     setMesazhi(null);
-    const taniKryer = pl.kryer === null;
+    const kryer = pl.kryer === null ? new Date().toISOString() : null;
     try {
-      await depo.shenoKryer(pl.id, taniKryer ? new Date().toISOString() : null);
+      await depo.shenoKryer(pl.id, kryer);
       if (!gjalle.current) return;
-      setPreket((x) => mePrekjen(x, pl.id, taniKryer));
-      await ngarko(false);
+      setPreket((x) => mePrekjen(x, pl.id, kryer !== null));
+      mePlanin(pl.id, { kryer });
       // Open "Si shkoi?" only if the user has not opened another sheet while the write was slow.
-      if (gjalle.current && taniKryer && fletaRef.current === null) teSiShkoi(pl);
+      if (kryer !== null && fletaRef.current === null) teSiShkoi(pl);
     } catch (e) {
       console.warn('shenoKryer dështoi', e);
-      if (gjalle.current) setMesazhi(e instanceof GabimDepoje && e.mesazhi ? e.mesazhi : GABIM_VEPRIMI);
+      if (gjalle.current) setMesazhi(pseNuk(e, GABIM_VEPRIMI));
     } finally {
       zeneRef.current = false;
-      if (gjalle.current) setZene(false);
+      if (gjalle.current) setPoShenohet(null);
     }
-  }, [depo, ngarko]);
+  }, [depo, mePlanin, teSiShkoi]);
 
-  const ruajSiShkoi = useCallback(async (id: Id, tekst: string) => {
+  const ruajSiShkoi = useCallback(async (id: Id) => {
     if (zeneRef.current) return;
     zeneRef.current = true;
     setZene(true);
     setGabimiIFletes(null);
+    const tekst = siShkoi.current.trim() === '' ? null : siShkoi.current;
     try {
-      await depo.ruajSiShkoi(id, tekst.trim() === '' ? null : tekst);
+      await depo.ruajSiShkoi(id, tekst);
       hiqDraftin('siShkoi', id);
-      if (gjalle.current) { setFleta(null); await ngarko(false); }
+      if (gjalle.current) { setFleta(null); mePlanin(id, { siShkoi: tekst === null ? null : tekst.trim() }); }
     } catch (e) {
       console.warn('ruajSiShkoi dështoi', e);
-      if (gjalle.current) setGabimiIFletes(e instanceof GabimDepoje && e.mesazhi ? e.mesazhi : 'Nuk u ruajt. Provo përsëri.');
+      if (gjalle.current) setGabimiIFletes(pseNuk(e, 'Nuk u ruajt. Provo përsëri.'));
     } finally {
       zeneRef.current = false;
       if (gjalle.current) setZene(false);
     }
-  }, [depo, ngarko]);
+  }, [depo, mePlanin]);
 
   const hiq = useCallback(async (id: Id) => {
     if (zeneRef.current) return;
@@ -160,11 +208,11 @@ export function EkraniRruga(p: { depo: Depo;
       if (gjalle.current) {
         setFleta(null); setMesazhi(null);
         setGjendja((g) => (g.lloji === 'gati' ? { ...g, lista: g.lista.filter((x) => x.plan.id !== id) } : g)); // gone, whatever the next read says
-        await ngarko(false);
+        void ngarko(false);
       }
     } catch (e) {
       console.warn('fshiPlan dështoi', e);
-      if (gjalle.current) { setFleta(null); setMesazhi('Veprimi nuk u hoq. Provo përsëri.'); }
+      if (gjalle.current) { setFleta(null); setMesazhi(pseNuk(e, 'Veprimi nuk u hoq. Provo përsëri.')); }
     } finally {
       zeneRef.current = false;
       if (gjalle.current) setZene(false);
@@ -174,16 +222,39 @@ export function EkraniRruga(p: { depo: Depo;
   const lista = gjendja.lloji === 'gati' ? gjendja.lista : null;
   const gurat = useMemo(() => renditGurat(guraEVeprimeve(lista ?? []), preket), [lista, preket]);
   const javes = useMemo(() => veprimetEJaves(lista ?? [], tani, preket), [lista, tani, preket]);
-  const hapur = zgjedhur === undefined ? gurat[0]?.celesi ?? null : zgjedhur;
+  const rreshtat = useMemo(() => rreshtatERruges(javes, gurat, zgjedhur ?? null), [javes, gurat, zgjedhur]);
+  const permbledhja = useMemo(() => permbledhjaERruges(lista ?? []), [lista]);
   const mbyllEdit = useCallback(() => setFleta(null), []);
   const rifresko = useCallback(() => { void ngarko(false); }, [ngarko]);
+  const prekGurin = useCallback((celesi: string) => setZgjedhur((z) => (z === celesi ? null : celesi)), []);
+  const teVeprimet = useCallback((pn: PlanNeRruge) => { setMesazhi(null); setFleta({ lloji: 'veprime', p: pn }); }, []);
+  const hapTe = useCallback((liberId: Id, te: VendiNeLiber) => { thuajKthimin(); onHapTe(liberId, te); }, [thuajKthimin, onHapTe]);
 
-  const rreshtiISotem = (
+  const { sot, sotPret, onSot } = p;
+  const rreshtiISotem = useMemo(() => (
     <Grupi>
-      <Rresht ikona="sot" titulli="Sot" nentitulli={tekstiISotPret(p.sotPret)} vlera={p.sot && tekstiQellimit(p.sot.minuta, p.sot.qellimi)} shigjete onPress={p.onSot} />
+      <Rresht ikona="sot" titulli="Sot" nentitulli={tekstiISotPret(sotPret)} vlera={sot && vleraESotme(sot)} shigjete onPress={onSot} />
     </Grupi>
-  );
-  const teVeprimet = (pn: PlanNeRruge) => { setMesazhi(null); setFleta({ lloji: 'veprime', p: pn }); };
+  ), [sot, sotPret, onSot]);
+  const vizatoRreshtin = useCallback(({ item: r }: { item: RreshtiIRruges }) => {
+    if (r.lloji === 'java') return <View style={s.java}><Seksion titulli={PER_KETE_JAVE} /></View>;
+    if (r.lloji === 'permbledhja') return <Permbledhja tekst={permbledhja} />;
+    if (r.lloji === 'guri') return <GuriNeShteg celesi={r.g.celesi} titulli={r.g.titulli} tekst={tekstiIGurit(r.g)} pjesa={r.g.pjesa} forma={r.nr % GURET.length} fundi={r.iFundit} hapur={r.hapur} onPrek={prekGurin} />;
+    const { pn } = r;
+    const v = <Veprimi pn={pn} afati={tekstiIAfatit(pn.plan.afati, pn.plan.kryer !== null, tani)} zene={poShenohet === pn.plan.id} onKryer={shenoKryer} onVeprime={teVeprimet} />;
+    if (r.shtegu === 'pa') return v;
+    return (
+      <View style={s.guriRresht}>
+        <View style={s.shtegu}>{r.shtegu === 'vije' && <View style={[s.vija, r.mbyll ? s.vijaMbyll : s.vijaVazhdon]} />}</View>
+        <View style={[s.guriPermbajtja, !r.mbyll && s.paFund]}>{v}</View>
+      </View>
+    );
+  }, [permbledhja, tani, poShenohet, prekGurin, shenoKryer, teVeprimet]);
+
+  const neDore = p.vazhdo ?? null;
+  const pafjali = boshPaFjali(p.kaIde, neDore?.liber.titulli ?? null);
+  const perpara = pafjali === null ? onThesari : neDore === null ? p.onBiblioteka : p.onVazhdo && (() => p.onVazhdo?.(neDore.liber.id));
+  const teThesari = pafjali === null || perpara === undefined;
   const titulliIFletes = fleta === null ? undefined : fleta.lloji === 'sishkoi' ? 'Si shkoi?' : fleta.p.plan.veprimi;
 
   return (
@@ -193,89 +264,78 @@ export function EkraniRruga(p: { depo: Depo;
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet Rruga…" /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={GABIM_RRUGA} onProvo={() => void ngarko(true)} neQender />}
         {gjendja.lloji === 'gati' && mesazhi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={mesazhi} /></View>}
-        {gjendja.lloji === 'gati' && eVjeter && <View style={faqja.nenKoke}><Gabimi tekst={GABIM_RIFRESKIMI} onProvo={() => void ngarko(false)} /></View>}
+        {/* not behind a sheet: it speaks when it comes, and the reader may be writing there */}
+        {gjendja.lloji === 'gati' && eVjeter && !fletaHapur && <View style={faqja.nenKoke}><Gabimi tekst={GABIM_RIFRESKIMI} onProvo={() => void ngarko(false)} /></View>}
         {!(gjendja.lloji === 'gati' && gjendja.lista.length > 0) && <View style={s.sot}>{rreshtiISotem}</View>}
         {gjendja.lloji === 'gati' && gjendja.lista.length === 0 && (
-          <Bosh titulli={BOSH_RRUGA_E_RE.titulli} teksti={BOSH_RRUGA_E_RE.teksti} veprimi={{ etiketa: BOSH_RRUGA_E_RE.veprimi, onPress: onThesari }} />
+          <Bosh
+            titulli={BOSH_RRUGA_E_RE.titulli}
+            teksti={teThesari ? BOSH_RRUGA_E_RE.teksti : pafjali.teksti}
+            veprimi={{ etiketa: teThesari ? BOSH_RRUGA_E_RE.veprimi : pafjali.veprimi, onPress: perpara ?? onThesari }}
+          />
         )}
         {gjendja.lloji === 'gati' && gjendja.lista.length > 0 && (
-          <ScrollView contentContainerStyle={[faqja.permbajtja, s.rruga]}>
-            {rreshtiISotem}
-            {javes.length > 0 && (
-              <View style={s.java}>
-                <Seksion titulli={PER_KETE_JAVE}>
-                  <View>{javes.map((pn) => <Veprimi key={pn.plan.id} pn={pn} tani={tani} zene={zene} onKryer={(pl) => void shenoKryer(pl)} onVeprime={teVeprimet} />)}</View>
-                </Seksion>
-              </View>
-            )}
-            <Text style={[faqja.vogel, s.permbledhja]} accessibilityLiveRegion="polite">{permbledhjaERruges(gjendja.lista)}</Text>
-            {gurat.map((g, k) => (
-              <GuriNeShteg
-                key={g.celesi}
-                g={g}
-                forma={GURET[k % GURET.length]}
-                fundi={k === gurat.length - 1}
-                hapur={hapur === g.celesi}
-                tani={tani}
-                zene={zene}
-                onPrek={() => setZgjedhur(hapur === g.celesi ? null : g.celesi)}
-                onKryer={(pl) => void shenoKryer(pl)}
-                onVeprime={teVeprimet}
-              />
-            ))}
-          </ScrollView>
+          <FlatList
+            ref={listaRef}
+            data={rreshtat}
+            keyExtractor={celesiIRreshtit}
+            renderItem={vizatoRreshtin}
+            ListHeaderComponent={rreshtiISotem}
+            contentContainerStyle={s.rruga}
+            // Back from a book the rows down to where the page stood are drawn at once, so that it can stand there again.
+            initialNumToRender={RRESHTA_NE_FILLIM + Math.ceil((kthimi?.y ?? 0) / GURI_REND)}
+            windowSize={7}
+            onScroll={rreshqiti}
+            onContentSizeChange={uVizatua}
+          />
         )}
       </View>
 
       {fleta !== null && fleta.lloji !== 'ndrysho' && (
-        <Fleta onMbyll={mbyllFleten} titulli={titulliIFletes} tastiera>
+        <Fleta
+          onMbyll={mbyllFleten}
+          titulli={titulliIFletes}
+          hapi={fleta.lloji}
+          tastiera
+          fundi={(
+            <>
+              {fleta.lloji === 'sishkoi' && gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
+              {fleta.lloji === 'veprime' && <Butoni tekst="Anulo" onPress={mbyllFleten} />}
+              {fleta.lloji === 'konfirmo' && (
+                <Cifti>
+                  <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
+                  <Butoni tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.p.plan.id)} zene={zene} />
+                </Cifti>
+              )}
+              {fleta.lloji === 'sishkoi' && (
+                <Cifti>
+                  {fleta.plan.siShkoi === null
+                    ? <Butoni tekst="Më vonë" onPress={mbyllFleten} caktivizuar={zene} />
+                    : <Butoni tekst="Anulo" onPress={() => { hiqDraftin('siShkoi', fleta.plan.id); mbyllFleten(); }} caktivizuar={zene} />}
+                  <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajSiShkoi(fleta.plan.id)} zene={zene} />
+                </Cifti>
+              )}
+            </>
+          )}
+        >
           {fleta.lloji === 'veprime' && (() => {
             const pn = fleta.p;
             const te = vendiPerVeprim(pn);
             return (
-              <>
-                <View>
-                  {pn.plan.kryer !== null && <Rresht ikona="shenimi" titulli="Si shkoi?" onPress={() => teSiShkoi(pn.plan)} />}
-                  <Rresht ikona="ndrysho" titulli="Ndrysho" etiketa="Ndrysho veprimin" onPress={() => setFleta({ lloji: 'ndrysho', p: pn })} />
-                  {te !== null && pn.liberId !== null && <Rresht ikona="libri" titulli="Hap te libri" onPress={() => onHapTe(pn.liberId as Id, te)} />}
-                  <Rresht ikona="hiq" titulli="Hiqe" etiketa="Hiqe veprimin" rrezik onPress={() => setFleta({ lloji: 'konfirmo', p: pn })} />
-                </View>
-                <Butoni tekst="Anulo" onPress={mbyllFleten} />
-              </>
+              <View>
+                {pn.plan.kryer !== null && <Rresht ikona="shenimi" titulli="Si shkoi?" onPress={() => teSiShkoi(pn.plan)} />}
+                <Rresht ikona="ndrysho" titulli="Ndrysho" etiketa="Ndrysho veprimin" onPress={() => setFleta({ lloji: 'ndrysho', p: pn })} />
+                {te !== null && pn.liberId !== null && <Rresht ikona="libri" titulli="Hap te libri" onPress={() => hapTe(pn.liberId as Id, te)} />}
+                <Rresht ikona="hiq" titulli="Hiqe" etiketa="Hiqe veprimin" rrezik onPress={() => setFleta({ lloji: 'konfirmo', p: pn })} />
+              </View>
             );
           })()}
-          {fleta.lloji === 'konfirmo' && (
-            <>
-              <Pyetja tekst={KONFIRMIMI_I_VEPRIMIT} />
-              <Cifti>
-                <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
-                <Butoni tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.p.plan.id)} zene={zene} />
-              </Cifti>
-            </>
-          )}
+          {fleta.lloji === 'konfirmo' && <Pyetja tekst={KONFIRMIMI_I_VEPRIMIT} />}
           {fleta.lloji === 'sishkoi' && (
             <>
               <Shpjegim>{fleta.plan.veprimi}</Shpjegim>
-              <TextInput
-                value={siShkoi}
-                onChangeText={(t) => { setSiShkoi(t); mbajDraftin('siShkoi', fleta.plan.id, { teksti: t }, fleta.plan.siShkoi); }}
-                multiline
-                maxLength={GJATESIA_MAKS_SHENIMIT}
-                placeholder="Një fjalë a dy, nëse do…"
-                placeholderTextColor={NGJYRA.vijeZbehte}
-                accessibilityLabel="Si shkoi?"
-                editable={!zene}
-                autoFocus
-                style={[faqja.fusheTeksti, s.fushe]}
-              />
+              <FushaESiShkoi key={fleta.plan.id} plan={fleta.plan} teksti={siShkoi} zene={zene} />
               {draftKthyer && gabimiIFletes === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
-              {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
-              <Cifti>
-                {fleta.plan.siShkoi === null
-                  ? <Butoni tekst="Më vonë" onPress={mbyllFleten} caktivizuar={zene} />
-                  : <Butoni tekst="Anulo" onPress={() => { hiqDraftin('siShkoi', fleta.plan.id); mbyllFleten(); }} caktivizuar={zene} />}
-                <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajSiShkoi(fleta.plan.id, siShkoi)} zene={zene} />
-              </Cifti>
             </>
           )}
         </Fleta>
@@ -293,15 +353,36 @@ export function EkraniRruga(p: { depo: Depo;
   );
 }
 
-/** One stone on the path: it fills from below as the actions of its book are done, and opens to show them. */
-function GuriNeShteg(p: {
-  g: Guri; forma: (typeof GURET)[number]; fundi: boolean; hapur: boolean; tani: Date; zene: boolean;
-  onPrek: () => void; onKryer: (pl: Plan) => void; onVeprime: (pn: PlanNeRruge) => void;
+/** The field of "Si shkoi?" keeps its letters to itself and leaves them in `teksti` for "Ruaj": nothing behind it is drawn again while it is written in. */
+function FushaESiShkoi(p: { plan: Plan; teksti: RefObject<string>; zene: boolean }): JSX.Element {
+  const [shkruar, setShkruar] = useState(p.teksti.current);
+  return (
+    <TextInput
+      value={shkruar}
+      onChangeText={(t) => { setShkruar(t); p.teksti.current = t; mbajDraftin('siShkoi', p.plan.id, { teksti: t }, p.plan.siShkoi); }}
+      multiline
+      maxLength={GJATESIA_MAKS_SHENIMIT}
+      placeholder="Një fjalë a dy, nëse do…"
+      placeholderTextColor={NGJYRA.vijeZbehte}
+      accessibilityLabel="Si shkoi?"
+      editable={!p.zene}
+      autoFocus
+      style={[faqja.fusheTeksti, s.fushe]}
+    />
+  );
+}
+
+const Permbledhja = memo(function Permbledhja(p: { tekst: string }): JSX.Element {
+  return <Text style={[faqja.vogel, s.permbledhja]} accessibilityLiveRegion="polite" accessibilityLabel={bashkoPerZe(p.tekst)}>{p.tekst}</Text>;
+});
+
+/** One stone on the path and its book: it fills from below as the actions of the book are done, and opens to show them in the rows under it. */
+const GuriNeShteg = memo(function GuriNeShteg(p: {
+  celesi: string; titulli: string; /** "2 nga 3". */ tekst: string; pjesa: number; forma: number; fundi: boolean; hapur: boolean; onPrek: (celesi: string) => void;
 }): JSX.Element {
-  const { g } = p;
-  const { w, h, r, k } = p.forma;
-  const mbushja = mbushjaEGurit(g.pjesa, h);
-  const tekstGurit = tekstiIGurit(g);
+  const { w, h, r, k } = GURET[p.forma];
+  const mbushja = mbushjaEGurit(p.pjesa, h);
+  const bera = `${p.tekst} të bëra`;
   return (
     <View style={s.guriRresht}>
       <View style={s.shtegu}>
@@ -311,32 +392,30 @@ function GuriNeShteg(p: {
             {mbushja > 0 && <View style={[s.mbushja, { height: mbushja + DERDHJA, transform: [{ rotate: `${-k}deg` }] }]} />}
           </View>
         </View>
-        {!p.fundi && <View style={s.vija} />}
+        {!p.fundi && <View style={[s.vija, p.hapur && s.vijaVazhdon]} />}
       </View>
-      <View style={s.guriPermbajtja}>
+      <View style={[s.guriPermbajtja, p.hapur && s.paFund]}>
         <Pressable
-          onPress={p.onPrek}
+          onPress={() => p.onPrek(p.celesi)}
           accessibilityRole="button"
-          accessibilityLabel={`Guri i librit ${g.titulli}, ${tekstGurit}`}
+          accessibilityLabel={`Guri i librit ${p.titulli}, ${bera}`}
           accessibilityState={{ expanded: p.hapur }}
           style={({ pressed }) => [s.guriTitulli, pressed && SHTYPUR]}
         >
           <View style={s.guriEmri}>
-            <Text style={s.titulli}>{g.titulli}</Text>
-            <Text style={faqja.vogel}>{`${tekstGurit} të bëra`}</Text>
+            <Text style={s.titulli}>{p.titulli}</Text>
+            <Text style={faqja.vogel}>{bera}</Text>
           </View>
           <Ikona emri={p.hapur ? 'poshte' : 'para'} madhesia={16} ngjyra={NGJYRA.vijeZbehte} />
         </Pressable>
-        {p.hapur && g.veprimet.map((pn) => <Veprimi key={pn.plan.id} pn={pn} tani={p.tani} zene={p.zene} onKryer={p.onKryer} onVeprime={p.onVeprime} />)}
       </View>
     </View>
   );
-}
+});
 
-function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: Plan) => void; onVeprime: (pn: PlanNeRruge) => void }): JSX.Element {
+const Veprimi = memo(function Veprimi(p: { pn: PlanNeRruge; /** "deri sot", or nothing. */ afati: string; zene: boolean; onKryer: (pl: Plan) => void; onVeprime: (pn: PlanNeRruge) => void }): JSX.Element {
   const { pn } = p;
   const kryer = pn.plan.kryer !== null;
-  const afati = tekstiIAfatit(pn.plan.afati, kryer, p.tani);
   return (
     <View style={s.veprimi}>
       <Pressable
@@ -351,19 +430,41 @@ function Veprimi(p: { pn: PlanNeRruge; tani: Date; zene: boolean; onKryer: (pl: 
       </Pressable>
       <View style={s.veprimiTeksti}>
         <Text style={[faqja.teksti, kryer && s.bere]}>{pn.plan.veprimi}</Text>
-        {afati !== '' && <Text style={s.afati}>{afati}</Text>}
-        <Text style={s.burimi} numberOfLines={2}>{pn.ide === null ? FJALIA_U_HOQ : pn.ide.teksti}</Text>
+        {p.afati !== '' && <Text style={s.afati}>{p.afati}</Text>}
+        {pn.ide === null ? <Text style={s.burimi}>{FJALIA_U_HOQ}</Text> : <Burimi teksti={pn.ide.teksti} />}
         {kryer && !!pn.plan.siShkoi && <Text style={faqja.vogel}>{`Si shkoi: ${pn.plan.siShkoi}`}</Text>}
       </View>
-      <ButonIkone ikona="tripika" etiketa={`Veprime për «${pn.plan.veprimi}»`} onPress={() => p.onVeprime(pn)} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />
+      <ButonIkone ikona="tripika" etiketa={`Më shumë për «${pn.plan.veprimi}»`} onPress={() => p.onVeprime(pn)} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.tripika} />
     </View>
+  );
+});
+
+/** The sentence an action came from. One that fills its lines may go on: then a touch opens it whole in place, and another closes it. */
+function Burimi(p: { teksti: string }): JSX.Element {
+  const { fontScale } = useWindowDimensions();
+  const [mbush, setMbush] = useState(false);
+  const [hapur, setHapur] = useState(false);
+  const teksti = (
+    <Text
+      style={s.burimi}
+      numberOfLines={hapur ? undefined : RRESHTA_TE_BURIMIT}
+      onLayout={(e) => { if (!hapur) setMbush(e.nativeEvent.layout.height > (RRESHTA_TE_BURIMIT - 0.7) * RRESHTI_I_BURIMIT * fontScale); }}
+    >
+      {p.teksti}
+    </Text>
+  );
+  if (!mbush) return teksti;
+  return (
+    <Pressable onPress={() => setHapur((x) => !x)} hitSlop={{ top: HAPESIRA.xs, bottom: HAPESIRA.xs }} accessibilityRole="button" accessibilityState={{ expanded: hapur }} style={({ pressed }) => pressed && SHTYPUR}>
+      {teksti}
+    </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  rruga: { gap: 0 },
+  rruga: { ...StyleSheet.flatten(faqja.permbajtja), gap: 0 },
   sot: { width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', paddingHorizontal: HAPESIRA.l, paddingTop: HAPESIRA.s, paddingBottom: HAPESIRA.l },
-  java: { paddingTop: HAPESIRA.xl },
+  java: { paddingTop: HAPESIRA.xl, paddingBottom: HAPESIRA.m },
   permbledhja: { paddingVertical: HAPESIRA.xl },
   guriRresht: { flexDirection: 'row', gap: HAPESIRA.l },
   shtegu: { width: GURI, alignItems: 'center' },
@@ -371,7 +472,11 @@ const s = StyleSheet.create({
   guri: { borderWidth: 1.5, borderColor: NGJYRA.vijeHolle, backgroundColor: NGJYRA.nateLart, overflow: 'hidden', justifyContent: 'flex-end' },
   mbushja: { position: 'absolute', left: -DERDHJA, right: -DERDHJA, bottom: -DERDHJA, backgroundColor: NGJYRA.duart },
   vija: { flex: 1, width: 2, marginVertical: HAPESIRA.xs, borderRadius: 1, backgroundColor: NGJYRA.vijeHolle },
+  /** The path beside the rows of an open stone: pieces that meet. */
+  vijaVazhdon: { marginVertical: 0, borderRadius: 0 },
+  vijaMbyll: { marginTop: 0 },
   guriPermbajtja: { flex: 1, minWidth: 0, paddingBottom: HAPESIRA.xxl },
+  paFund: { paddingBottom: 0 },
   guriTitulli: { minHeight: GURI_REND, flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, paddingBottom: HAPESIRA.xs },
   guriEmri: { flex: 1, minWidth: 0, gap: 2 },
   titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 24 },
@@ -382,7 +487,7 @@ const s = StyleSheet.create({
   veprimiTeksti: { flex: 1, minWidth: 0, gap: HAPESIRA.xs, paddingVertical: HAPESIRA.m },
   bere: { color: NGJYRA.vijeZbehte },
   afati: { color: NGJYRA.horizont, fontSize: SHKRONJA.madhesi.s, lineHeight: 20 },
-  burimi: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.s, lineHeight: 21 },
+  burimi: { color: NGJYRA.vijeZbehte, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.s, lineHeight: RRESHTI_I_BURIMIT },
   tripika: { marginRight: -HAPESIRA.m },
   fushe: { minHeight: 96, textAlignVertical: 'top' },
 });

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_VEPRIMIT, type Depo } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Id, Kur, Plan } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
-import type { ZgjedhjaEAfatit } from '../kontrata/ndihmese';
+import { SHKALLA_E_RRESHTIT_TE_THYER, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
 import { Butoni, Cifti, Cipa, Fleta, Njoftimi, PikaEBojes, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import {
-  AFATET, GABIM_VEPRIMI, U_SHTUA_TE_RRUGA, afatiPerRuajtje, dataShkurter, mbrapaNeFleteVeprimi, zgjedhjaFillestare,
+  AFATET, GABIM_VEPRIMI, U_SHTUA_TE_RRUGA, afatiPerRuajtje, dataEAfatit, mbrapaNeFleteVeprimi, zgjedhjaFillestare,
 } from './logjika';
+import { tekstiIVeprimeveTeTjera } from './logjikaERruges';
 import { emriIVendit } from './logjikaEVendeve';
 
 const KOHA_E_KONFIRMIMIT_MS = 900;
@@ -28,10 +29,11 @@ export function FletaEVeprimit(p: {
   const llojiIDraftit = plan ? 'plani' : 'veprimi', idEDraftit = plan ? plan.id : ide.id;
   const [drafti] = useState(() => merrDraftin(llojiIDraftit, idEDraftit));
   const [teksti, setTeksti] = useState(drafti?.teksti ?? plan?.veprimi ?? '');
-  const [tani] = useState(() => new Date()); // one "now" for preselecting and saving
+  const [tani] = useState(() => new Date()); // for the chip that stands chosen; a chosen one is counted from the moment of "Ruaj"
   const [zgjedhja, setZgjedhja] = useState<ZgjedhjaEAfatit | 'mbaj'>(() => afatiIDraftit(drafti?.afati) ?? (plan ? zgjedhjaFillestare(plan.afati, tani) : 'javen'));
   const [prekur, setPrekur] = useState(afatiIDraftit(drafti?.afati) !== null);
-  const afatiPaChip = plan !== undefined && plan.afati !== null && zgjedhjaFillestare(plan.afati, tani) === 'mbaj';
+  const afatiPaChip = plan !== undefined && plan.afati !== null && zgjedhjaFillestare(plan.afati, tani) === 'mbaj' ? dataEAfatit(plan.afati, tani) : '';
+  const iMadh = useWindowDimensions().fontScale >= SHKALLA_E_RRESHTIT_TE_THYER;
   const [zene, setZene] = useState(false);
   const [gabimi, setGabimi] = useState<string | null>(null);
   const [ruajtur, setRuajtur] = useState(false);
@@ -43,6 +45,21 @@ export function FletaEVeprimit(p: {
     gjalle.current = true;
     return () => { gjalle.current = false; if (kohez.current) clearTimeout(kohez.current); };
   }, []);
+
+  /** The actions this sentence already has, said once beside a new one. It comes before the first letter or not at all: later it would push the
+   *  field away from under the writing. A failed read says nothing. */
+  const [teTjerat, setTeTjerat] = useState<string | null>(null);
+  const shkruar = useRef(false);
+  const iRi = plan === undefined;
+  useEffect(() => {
+    if (!iRi) return undefined;
+    let vlen = true;
+    (async () => {
+      const t = tekstiIVeprimeveTeTjera(await depo.listoPlanet(), ide.id);
+      if (vlen && !shkruar.current) setTeTjerat(t);
+    })().catch((e: unknown) => console.warn('veprimet e fjalisë', e));
+    return () => { vlen = false; };
+  }, [depo, ide.id, iRi]);
 
   const mbyll = useCallback(() => { if (!zeneRef.current) onMbyll(); }, [onMbyll]);
 
@@ -56,7 +73,7 @@ export function FletaEVeprimit(p: {
     return () => ab.remove();
   }, [onMbyll]);
 
-  const ndryshoTekstin = (t: string) => { setTeksti(t); mbajDraftin(llojiIDraftit, idEDraftit, { teksti: t, ...(prekur ? { afati: zgjedhja } : {}) }, plan?.veprimi ?? null); };
+  const ndryshoTekstin = (t: string) => { shkruar.current = true; setTeksti(t); mbajDraftin(llojiIDraftit, idEDraftit, { teksti: t, ...(prekur ? { afati: zgjedhja } : {}) }, plan?.veprimi ?? null); };
   const ndryshoAfatin = (z: ZgjedhjaEAfatit | 'mbaj') => { setZgjedhja(z); setPrekur(true); mbajDraftin(llojiIDraftit, idEDraftit, { teksti, afati: z }, plan?.veprimi ?? null); };
   const anulo = () => { if (zeneRef.current) return; hiqDraftin(llojiIDraftit, idEDraftit); onMbyll(); };
 
@@ -67,7 +84,7 @@ export function FletaEVeprimit(p: {
     setZene(true);
     setGabimi(null);
     try {
-      const afati: Kur | null = afatiPerRuajtje(zgjedhja, prekur || !plan, plan?.afati ?? null, tani);
+      const afati: Kur | null = afatiPerRuajtje(zgjedhja, prekur || !plan, plan?.afati ?? null, new Date()); // "Sot" is the day of this touch, also when the sheet stood open overnight
       if (plan) await depo.ndryshoPlanin(plan.id, { veprimi: teksti, afati });
       else await depo.shtoPlan({ ideId: ide.id, veprimi: teksti, afati });
       hiqDraftin(llojiIDraftit, idEDraftit);
@@ -84,14 +101,31 @@ export function FletaEVeprimit(p: {
       zeneRef.current = false;
       if (gjalle.current) setZene(false);
     }
-  }, [depo, ide.id, plan, teksti, zgjedhja, prekur, tani, onMbyll, onRuajtur, llojiIDraftit, idEDraftit]);
+  }, [depo, ide.id, plan, teksti, zgjedhja, prekur, onMbyll, onRuajtur, llojiIDraftit, idEDraftit]);
 
   if (ruajtur) {
     return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim} accessibilityRole="alert">{U_SHTUA_TE_RRUGA}</Text></Fleta>;
   }
   return (
-    <Fleta onMbyll={mbyll} titulli={ide.teksti} rreshtaMaks={4} tastiera>
+    // With the keyboard up the field must stay in sight: large text, or the line about the other actions, leaves less room for the sentence;
+    // with large text that line stands under the choices instead.
+    <Fleta
+      onMbyll={mbyll}
+      titulli={ide.teksti}
+      rreshtaMaks={iMadh ? 2 : teTjerat !== null ? 3 : 4}
+      tastiera
+      fundi={(
+        <>
+          {gabimi !== null && <Njoftimi tekst={gabimi} />}
+          <Cifti>
+            <Butoni tekst="Anulo" onPress={anulo} caktivizuar={zene} />
+            <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
+          </Cifti>
+        </>
+      )}
+    >
       {ide.vendi !== null && <View style={s.vendi}><PikaEBojes ngjyra={NGJYRA_E_VENDIT[ide.vendi]} /><Text style={faqja.vogel}>{emriIVendit(ide.vendi)}</Text></View>}
+      {teTjerat !== null && !iMadh && <Shpjegim>{teTjerat}</Shpjegim>}
       <TextInput
         value={teksti}
         onChangeText={ndryshoTekstin}
@@ -106,19 +140,15 @@ export function FletaEVeprimit(p: {
         style={faqja.fusheTeksti}
       />
       <View style={faqja.cipat} accessibilityRole="radiogroup">
-        {afatiPaChip && plan?.afati ? (
-          <Cipa tekst={`Deri më ${dataShkurter(plan.afati)}`} etiketa={`Afati aktual, ${dataShkurter(plan.afati)}`} zgjedhur={zgjedhja === 'mbaj'} caktivizuar={zene} onPress={() => ndryshoAfatin('mbaj')} />
+        {afatiPaChip !== '' ? (
+          <Cipa tekst={`Deri më ${afatiPaChip}`} etiketa={`Afati aktual, ${afatiPaChip}`} zgjedhur={zgjedhja === 'mbaj'} caktivizuar={zene} onPress={() => ndryshoAfatin('mbaj')} />
         ) : null}
         {AFATET.map(({ z, emri }) => (
           <Cipa key={z} tekst={emri} etiketa={`Afati: ${emri}`} zgjedhur={z === zgjedhja} caktivizuar={zene} onPress={() => ndryshoAfatin(z)} />
         ))}
       </View>
+      {teTjerat !== null && iMadh && <Shpjegim>{teTjerat}</Shpjegim>}
       {drafti !== null && gabimi === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
-      {gabimi !== null && <Njoftimi tekst={gabimi} />}
-      <Cifti>
-        <Butoni tekst="Anulo" onPress={anulo} caktivizuar={zene} />
-        <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
-      </Cifti>
     </Fleta>
   );
 }
