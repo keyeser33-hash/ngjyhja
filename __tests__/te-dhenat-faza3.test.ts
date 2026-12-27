@@ -57,7 +57,7 @@ describe('te-dhenat faza 3: reviews', () => {
   });
   test('tjetra is the earliest future time, also when sot is not empty', () => {
     const r = llogaritRikujtimet([
-      rr('a', '2026-03-01T00:00:00.000Z', { hapi: 1, radha: '2026-03-20T00:00:00.000Z' }),
+      rr('a', '2026-03-01T00:00:00.000Z', { hapi: 1, radha: '2026-03-17T00:00:00.000Z' }),
       rr('b', '2026-03-01T00:00:00.000Z', { hapi: 2, radha: '2026-03-15T00:00:00.000Z' }),
       rr('c', '2026-03-01T00:00:00.000Z', { hapi: 0, radha: '2026-03-09T00:00:00.000Z' }),
     ], tani);

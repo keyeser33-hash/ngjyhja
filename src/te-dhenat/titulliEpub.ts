@@ -2,7 +2,7 @@
 // (z-lib.org)" becomes "Meditime", Mark Aureli (rule 125). A book that says nothing usable keeps the name of its file.
 import { GJATESIA_MAKS_AUTORIT, GJATESIA_MAKS_TITULLIT } from '../kontrata/depo';
 import { pritNe } from './logjika';
-import { hyrjetEZip, lexoHyrjen, tekstiUtf16, tekstiUtf8, type LexuesiIPjeseve } from './zip';
+import { ZipIDemtuar, hyrjetEZip, lexoHyrjen, tekstiUtf16, tekstiUtf8, type HyrjaEZip, type LexuesiIPjeseve } from './zip';
 
 export interface TeDhenatEEpub { titulli: string | null; autori: string | null; }
 
@@ -13,12 +13,17 @@ const AUTORE_MAKS = 3;
 const PERSHKRIMI_MAKS = 256 * 1024;
 const RRESHTI_MAKS = 4 * 1024;
 
+const KONTEJNERI = 'META-INF/container.xml';
+/** A file of the archive by its name; the case of the letters is forgiven. */
+const gjejHyrjen = (hyrjet: readonly HyrjaEZip[], emri: string): HyrjaEZip | undefined =>
+  hyrjet.find((h) => h.emri === emri) ?? hyrjet.find((h) => h.emri.toLowerCase() === emri.toLowerCase());
+
 /** Never throws: null when the file is not a readable EPUB. */
 export async function lexoTeDhenatEEpub(l: LexuesiIPjeseve): Promise<TeDhenatEEpub | null> {
   try {
     const hyrjet = await hyrjetEZip(l);
-    const gjej = (emri: string) => hyrjet.find((h) => h.emri === emri) ?? hyrjet.find((h) => h.emri.toLowerCase() === emri.toLowerCase());
-    const kontejneri = gjej('META-INF/container.xml');
+    const gjej = (emri: string) => gjejHyrjen(hyrjet, emri);
+    const kontejneri = gjej(KONTEJNERI);
     if (!kontejneri) return null;
     const shtegu = /<(?:[\w.-]+:)?rootfile\s[^<>]*?\bfull-path\s*=\s*["']([^"'<>]+)["']/i.exec(paKomente(teksti(await lexoHyrjen(l, kontejneri, KONTEJNERI_MAKS))))?.[1];
     if (!shtegu) return null;
@@ -29,6 +34,30 @@ export async function lexoTeDhenatEEpub(l: LexuesiIPjeseve): Promise<TeDhenatEEp
     console.warn('titulli i EPUB-it nuk u lexua', e);
     return null;
   }
+}
+
+/** Why an EPUB cannot be a book on this shelf: the archive is broken or says nowhere where the book begins, or a shop has locked its pages. */
+export type PengesaEEpub = 'demtuar' | 'kycur';
+/** Never throws. null also when nothing certain can be said (a read that failed, a form this code does not know): such a file is not called damaged. */
+export async function pengesaEEpubit(l: LexuesiIPjeseve): Promise<PengesaEEpub | null> {
+  try {
+    const hyrjet = await hyrjetEZip(l);
+    if (!gjejHyrjen(hyrjet, KONTEJNERI)) return 'demtuar';
+    const kycet = gjejHyrjen(hyrjet, 'META-INF/encryption.xml');
+    return kycet && kaFaqeTeKycura(teksti(await lexoHyrjen(l, kycet, PAKETA_MAKS))) ? 'kycur' : null;
+  } catch (e) {
+    console.warn('EPUB-i nuk u kontrollua', e);
+    return e instanceof ZipIDemtuar ? 'demtuar' : null;
+  }
+}
+/** The two ways to scramble a font inside a book that is otherwise open; a reader of books undoes them or does without the font. Names, not addresses
+ *  that the app opens: kept without "http://". */
+const FSHEHJE_SHKRONJASH = ['www.idpf.org/2008/embedding', 'ns.adobe.com/pdf/enc#RC'];
+const FAQE_LIBRI = /\.(?:x?html?|xml)(?:[?#]|$)/i;
+function kaFaqeTeKycura(kycet: string): boolean {
+  const atributiI = (x: string, emri: string, cili: string) => atributi(new RegExp(`<(?:[\\w.-]+:)?${emri}(\\s[^<>]*)>`, 'i').exec(x)?.[1] ?? '', cili) ?? '';
+  return elementet(paKomente(kycet), 'EncryptedData')
+    .some(({ brenda }) => FAQE_LIBRI.test(atributiI(brenda, 'CipherReference', 'URI')) && !FSHEHJE_SHKRONJASH.includes(atributiI(brenda, 'EncryptionMethod', 'Algorithm').replace(/^http:\/\//, '')));
 }
 
 /** EPUB allows UTF-8 and UTF-16; the first bytes tell them apart. */

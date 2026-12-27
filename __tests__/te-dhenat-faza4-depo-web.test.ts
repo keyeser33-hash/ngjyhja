@@ -169,7 +169,7 @@ describe('depo web faza 4: upgrade from a version 3 database', () => {
     expect((await d.listoLibrat()).map((l) => l.liber.id)).toEqual(['v3']);
     expect(await d.lexoSkedarin('v3')).toBe(PDF);
     expect((await d.listoIdete()).map((x) => x.ide.id)).toEqual(['i3']);
-    expect((await d.rikujtimet('2026-01-05T00:00:00.000Z')).tjetra).toBe('2026-02-01T00:00:00.000Z');
+    expect((await d.rikujtimet('2026-01-26T00:00:00.000Z')).tjetra).toBe('2026-02-01T00:00:00.000Z');
     expect(await d.listoSeancat('2026-03-01T00:00:00.000Z')).toHaveLength(1);
     expect(await d.listoPlanet()).toEqual([]);
     const p = await d.shtoPlan({ ideId: 'i3', veprimi: 'Bëje', afati: null });

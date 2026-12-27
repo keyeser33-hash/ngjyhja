@@ -185,7 +185,7 @@ describe('depo web faza 3: upgrade from a version 2 database', () => {
     const r = await d.rikujtimet('2026-01-05T00:00:00.000Z');
     expect(r.sot.map((x) => x.ide.id)).toEqual(['i2']);
     await d.ruajRikujtimin({ ideId: 'i2', hapi: 1, radhaTjeter: '2026-02-01T00:00:00.000Z' });
-    expect((await d.rikujtimet('2026-01-05T00:00:00.000Z')).tjetra).toBe('2026-02-01T00:00:00.000Z');
+    expect((await d.rikujtimet('2026-01-26T00:00:00.000Z')).tjetra).toBe('2026-02-01T00:00:00.000Z');
     await d.ruajSeancen({ id: 's', liberId: 'v2', filloi: '2026-03-01T10:00:00.000Z', mbaroi: '2026-03-01T10:10:00.000Z', sekonda: 600, ngaPerqind: 0.4, deriPerqind: 0.5, ide: 0 });
     expect(await d.listoSeancat('2026-03-01T00:00:00.000Z')).toHaveLength(1);
     expect(await d.merrQellimin()).toBe(20);
