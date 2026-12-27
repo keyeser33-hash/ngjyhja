@@ -112,12 +112,21 @@ ueb('1.23.0, the shell', () => {
     expect(lajmet()).toEqual(['«C» nuk u shkarkua. Nuk ka internet.']);
   });
 
-  test('a file let go while it was being added is told at the figure too', async () => {
-    await ndiz(depo());
+  test('a file let go while it was being added is told at the figure too, whichever door it came through', async () => {
+    const d = depo();
+    await ndiz(d);
     await bej(() => mockVendet.mberritja.onLajmi({ teksti: '«Libri im» u shtua në raft.', gabim: false }));
     await hapVendin({ ku: 'biblioteka' });
     await bej(() => mockVendet.biblioteka.onLajmi({ teksti: 'Libri nuk u shtua.', gabim: true }));
-    expect(lajmet()).toEqual(['«Libri im» u shtua në raft.', 'Libri nuk u shtua.']);
+    await bej(() => mockVendet.biblioteka.onMbrapa());
+    await hapVendin({ ku: 'plani' });
+    await bej(() => mockVendet.plani.onFusha('X'));
+    const { onLajmi } = mockVendet.fusha;
+    await hapVendin({ ku: 'bota' });
+    const lexuar = d.lexuar;
+    await bej(() => onLajmi({ teksti: '«Etika» u vendos te Mendja.', gabim: false }));
+    expect(d.lexuar).toBeGreaterThan(lexuar); // the number of books at the figure is read again
+    expect(lajmet()).toEqual(['«Libri im» u shtua në raft.', 'Libri nuk u shtua.', '«Etika» u vendos te Mendja.']);
   });
 
   test.each([['rruga', { guri: 'g1', y: 800 }], ['rafti', { kerkimi: 'platon', y: 900 }]] as const)('%s after a book: as it was left; opened any other way: from its beginning', async (ku, si) => {

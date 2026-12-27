@@ -44,7 +44,19 @@ describe('what ended after its place was closed', () => {
     expect(r).toEqual({ teksti: '«Etika e Nikomakut» nuk u shkarkua.', poshte: 'Nuk ka internet. Provo përsëri kur të jesh në linjë.', vendi: null });
     expect(rreshtiMeZe(r)).toBe('«Etika e Nikomakut» nuk u shkarkua. Nuk ka internet. Provo përsëri kur të jesh në linjë.');
     expect(rreshtiILajmeve([L('«Rreth punës. Një libër i vogël» nuk u shkarkua. Nuk ka internet tani.', { gabim: true })])!.rreshti.teksti).toBe('«Rreth punës. Një libër i vogël» nuk u shkarkua.');
-    expect(rreshtiILajmeve([L(`«${'fjalë '.repeat(40)}» u shtua në raft.`)])!.rreshti.teksti.length).toBeLessThanOrEqual(GJATESIA_MAKS_NE_QIELL);
+  });
+  test('a long title gets shorter, never what happened to the book, for the eye and for the ear', () => {
+    const GJATE = 'On the Origin of Species By Means of Natural Selection: Or, the Preservation of Favoured Races in the Struggle for Life'; // 119 characters
+    const SHKURT = '«On the Origin of Species By Means of…»';
+    const thuhet = (l: LajmiIFigures) => { const r = rreshtiILajmeve([l])!.rreshti; expect(r.teksti.length).toBeLessThanOrEqual(GJATESIA_MAKS_NE_QIELL); return [r.teksti, rreshtiMeZe(r)]; };
+    const njesoj = (t: string) => [t, t];
+    expect(thuhet(lajmiIShkarkimit(gati(GJATE))!)).toEqual(njesoj(`${SHKURT} u shtua në raft.`));
+    expect(thuhet(lajmiIShkarkimit(gati(GJATE, { vendi: { fusha: 'x', nendarja: 'y' }, vendosur: false }))!)).toEqual(njesoj(`${SHKURT} u shtua në raft, por nuk u vendos në plan.`));
+    expect(thuhet(lajmiIShkarkimit({ lloji: 'gabim', celesi: 'a', titulli: GJATE, mesazhi: 'Nuk ka internet.' })!)).toEqual([`${SHKURT} nuk u shkarkua.`, `${SHKURT} nuk u shkarkua. Nuk ka internet.`]);
+    // a title with quotes of its own, and the lines that come whole from other screens
+    expect(thuhet(lajmiIShkarkimit(gati(`Rreth «Kanunit» ${'dhe zakonit '.repeat(12)}`))!)[0]).toMatch(/ u shtua në raft\.$/);
+    for (const fundi of ['u shtua në raft.', 'është tashmë në raft.', 'është në raft, por nuk u vendos në plan.']) expect(thuhet(L(`«${GJATE}» ${fundi}`))).toEqual(njesoj(`${SHKURT} ${fundi}`));
+    expect(thuhet(L(`Nuk u shtua «${'emër i gjatë '.repeat(12)}.pdf»: skedari është i dëmtuar.`, { gabim: true }))[1]).toMatch(/^Nuk u shtua «emër .*…»: skedari është i dëmtuar\.$/);
   });
 });
 

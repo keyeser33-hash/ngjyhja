@@ -114,24 +114,24 @@ export function rreshtiICastit(n: NgjarjaEFigures, bere: readonly string[], ePar
 /** Something that ended after its place was closed (rule 204). `liber`: a downloaded book, so several of them are said as one number. */
 export interface LajmiIFigures extends LajmiPerFiguren { liber?: true }
 
-/** How a download that nobody was looking at ended, or null when the reader stopped it. */
+/** How a download that nobody was looking at ended, or null when the reader stopped it. The title is what gets shorter, never what happened. */
 export function lajmiIShkarkimit(f: FundiIShkarkimit): LajmiIFigures | null {
   switch (f.lloji) {
     case 'ndalur': return null;
-    case 'gabim': return { teksti: `«${f.titulli}» nuk u shkarkua. ${f.mesazhi}`, gabim: true };
+    case 'gabim': return { teksti: `«${titull(f.titulli)}» nuk u shkarkua. ${f.mesazhi}`, gabim: true };
     case 'gati': return f.vendi && !f.vendosur
-      ? { teksti: `«${f.liber.titulli}» u shtua në raft, por nuk u vendos në plan.`, gabim: true }
-      : { teksti: `«${f.liber.titulli}» u shtua në raft.`, gabim: false, liber: true };
+      ? { teksti: `«${titull(f.liber.titulli)}» u shtua në raft, por nuk u vendos në plan.`, gabim: true }
+      : { teksti: `«${titull(f.liber.titulli)}» u shtua në raft.`, gabim: false, liber: true };
   }
 }
 
 /** The next line for the sky among those that wait, and which of them it says: one by one, except the downloaded books, which are counted together.
- *  A long one has its first sentence large and the rest under it, so neither is cut. */
+ *  A long one has its first sentence large and the rest under it, and the titles in it are shortened, so what happened is never what is cut. */
 export function rreshtiILajmeve(lajmet: readonly LajmiIFigures[]): { rreshti: RreshtiICastit; marre: readonly LajmiIFigures[] } | null {
   if (lajmet.length === 0) return null;
   const librat = lajmet[0].liber ? lajmet.filter((l) => l.liber) : [];
   if (librat.length > 1) return { rreshti: { teksti: `${librat.length} libra u shtuan në raft.`, poshte: '', vendi: null }, marre: librat };
-  const t = lajmet[0].teksti;
+  const t = lajmet[0].teksti.replace(/«([^«»]+)»/g, (_, titulli: string) => `«${titull(titulli)}»`);
   const pjeset = t.length > LAJMI_I_GJATE ? /^((?:«[^»]*»|[^«])+?[.!?…:])\s+(.+)$/s.exec(t) : null; // never inside a title
   return { rreshti: { teksti: prit(pjeset?.[1] ?? t, GJATESIA_MAKS_NE_QIELL), poshte: pjeset?.[2] ?? '', vendi: null }, marre: [lajmet[0]] };
 }
