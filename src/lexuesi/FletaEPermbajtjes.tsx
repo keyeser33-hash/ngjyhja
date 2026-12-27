@@ -9,6 +9,8 @@ import { useTheksi } from '../kontrata/zeri';
 import type { LlojiSkedarit, MesazhPerFaqen } from './logjika';
 import { PA_KAPITUJ, mesazhiPerNumrin, type RreshtiIPermbajtjes } from './permbajtja';
 
+/** Below this width at the normal text size the field's long hint would be cut, and what is cut are the limits. */
+const GJERESIA_PER_FJALET = 350;
 /** The rows are measured before Android has put them on the screen, and a list that is still short cannot scroll. */
 const VONESA_E_RRJEDHES_MS = 100;
 type Shko = Extract<MesazhPerFaqen, { t: 'shko' }>;
@@ -24,9 +26,10 @@ export function FletaEPermbajtjes(p: {
   const m = mesazhiPerNumrin(numri, p.lloji, p.faqeGjithsej);
   const shko = () => { if (m) p.onNumri(m); };
   const emriIFushes = p.lloji === 'epub' ? 'Përqindja, 0 deri 100' : p.faqeGjithsej !== null ? `Faqja, 1 deri ${p.faqeGjithsej}` : 'Faqja';
-  const { fontScale } = useWindowDimensions();
-  const madh = fontScale > SHKALLA_MAKS; // very large text: the field takes a row of its own, and its hint only the numbers
-  const kufijte = p.lloji === 'epub' ? '0 deri 100%' : p.faqeGjithsej !== null ? `1 deri ${p.faqeGjithsej}` : '';
+  const { fontScale, width } = useWindowDimensions();
+  const madh = fontScale > SHKALLA_MAKS; // very large text: the field takes a row of its own
+  const ngushte = width / Math.max(1, fontScale) < GJERESIA_PER_FJALET; // and there, as on a narrow phone, its hint is only the numbers
+  const kufijte = p.lloji === 'epub' ? '0 deri 100%' : p.faqeGjithsej !== null ? `1 deri ${p.faqeGjithsej}` : emriIFushes;
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={p.siper} style={s.mbulesa} testID="fleta-permbajtjes" accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
       <Pressable accessibilityRole="button" accessibilityLabel="Mbyll përmbajtjen" accessible={false} importantForAccessibility="no" style={s.perde} onPress={p.onMbyll} />
@@ -37,7 +40,7 @@ export function FletaEPermbajtjes(p: {
         </View>
         <View style={s.numri}>
           <TextInput value={numri} onChangeText={setNumri} keyboardType="number-pad" inputMode="numeric" returnKeyType="go" maxLength={7} onSubmitEditing={shko}
-            accessibilityLabel={emriIFushes} placeholder={madh ? kufijte : emriIFushes} placeholderTextColor={NGJYRA.vijeZbehte} style={[faqja.fusheTeksti, s.fusha, madh && s.fushaEGjere]} testID="fusha-numri" />
+            accessibilityLabel={emriIFushes} placeholder={ngushte ? kufijte : emriIFushes} placeholderTextColor={NGJYRA.vijeZbehte} style={[faqja.fusheTeksti, s.fusha, madh && s.fushaEGjere]} testID="fusha-numri" />
           <Butoni tekst="Shko" etiketa={p.lloji === 'epub' ? 'Shko te kjo përqindje' : 'Shko te kjo faqe'} onPress={shko} caktivizuar={m === null} testID="btn-shko-numri" />
         </View>
         <ScrollView ref={rrjedha} style={s.lista} contentContainerStyle={s.listaPerbrenda} keyboardShouldPersistTaps="handled">
