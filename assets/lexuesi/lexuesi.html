@@ -36,7 +36,9 @@ body.erret #pdf canvas{filter:invert(1) hue-rotate(180deg) brightness(.86) contr
 .textLayer.selecting .endOfContent{top:0}
 #pdf .lidhja{position:absolute;z-index:2;display:block;-webkit-touch-callout:none;border-radius:4px}
 #pdf .lidhja:focus-visible{outline:2px solid var(--teksti,currentColor);outline-offset:1px}
-#pdf .shenja{position:absolute;opacity:.3;border-radius:2px;pointer-events:none}
+/* over the picture, but the letters keep their full strength: the colour only darkens the paper, or lights the night */
+#pdf .shenja{position:absolute;opacity:.35;border-radius:2px;pointer-events:none;mix-blend-mode:multiply}
+body.erret #pdf .shenja{mix-blend-mode:screen}
 #pdf canvas.foto{display:none;position:absolute}
 body.erret #pdf canvas.foto{display:block;filter:brightness(.85);mix-blend-mode:normal}
 </style></head>
