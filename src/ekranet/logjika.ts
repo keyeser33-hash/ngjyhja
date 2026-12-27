@@ -60,6 +60,8 @@ export function ngjyraEShishes(vendi: Vendi | null | undefined): string {
 
 export const MESAZHET = {
   gabimShtimi: 'Libri nuk u shtua. Provo përsëri.',
+  /** The phone's file list gave nothing back, and does not say because of which file. */
+  gabimZgjedhjeje: 'Asnjë skedar nuk u shtua. Provo përsëri, ose zgjidh më pak skedarë njëherësh.',
   gabimHeqjeje: 'Libri nuk u hoq. Provo përsëri.',
   gabimNgarkimi: 'Rafti nuk u hap. Provo përsëri.',
   shtimiNeRrjedhe: 'Po shtohet libri…',

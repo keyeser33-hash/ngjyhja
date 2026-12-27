@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { TextInputInstance } from 'react-native';
 import { GJATESIA_MAKS_AUTORIT, GJATESIA_MAKS_TITULLIT, GabimDepoje, type Depo } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Liber } from '../kontrata/modeli';
 import { Butoni, Cifti, Fleta, Njoftimi, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA } from '../kontrata/tema';
+import { thuaj } from '../kontrata/zeri';
 
 export const GABIM_EMRI = 'Titulli nuk u ruajt. Provo përsëri.';
 export const TITULLI_BOSH = 'Shkruaj titullin e librit.';
+
+/** Lower than this, counted at the normal text size, the phone has no room for the keyboard, a field and two buttons that stand still: there the
+ *  buttons scroll under the fields, so the reader sees what is being typed. */
+const LARTESIA_PER_FUNDIN = 360;
 
 /** The name of a book in the reader's own words (rule 125): two fields, the title and the author. The screen closes it on Android back
  *  (while it saves, back does nothing) and hides the page behind it. `onRuajtur` gets the book as it is stored now. */
@@ -22,9 +27,11 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
   const titulli = tShkruar ?? liber.titulli, autori = aShkruar ?? autoriTani;
   const [zene, setZene] = useState(false);
   const [gabimi, setGabimi] = useState<string | null>(null);
+  const { height, fontScale } = useWindowDimensions();
+  const qendrojne = height / fontScale >= LARTESIA_PER_FUNDIN;
   const zeneRef = useRef(false); // set synchronously (lesson 18)
   const gjalle = useRef(true);
-  const tjetri = useRef<TextInputInstance>(null);
+  const ipari = useRef<TextInputInstance>(null), tjetri = useRef<TextInputInstance>(null);
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
   // Asked before the screen's own listener, which would close the sheet: a failed save must still find it open.
   useEffect(() => {
@@ -41,7 +48,11 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
   };
   const ruaj = async () => {
     if (zeneRef.current) return;
-    if (titulli.trim() === '') { setGabimi(TITULLI_BOSH); return; }
+    if (titulli.trim() === '') {
+      setGabimi(TITULLI_BOSH);
+      if (qendrojne) { thuaj(TITULLI_BOSH); ipari.current?.focus(); } // it may have been scrolled away; `Njoftimi` over the buttons says itself
+      return;
+    }
     zeneRef.current = true;
     setZene(true); setGabimi(null);
     try {
@@ -57,25 +68,28 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
     }
   };
 
+  // Beside buttons that stand still, what is missing is said in the place of the name of its field, so it takes no room from the field itself.
+  const teFusha = qendrojne && gabimi === TITULLI_BOSH;
+  const butonat = (
+    <>
+      {gabimi !== null && !teFusha && <Njoftimi tekst={gabimi} />}
+      <Cifti>
+        <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('emri', liber.id); p.onMbyll(); }} caktivizuar={zene} />
+        <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
+      </Cifti>
+    </>
+  );
   return (
     <Fleta
       onMbyll={() => { if (!zeneRef.current) p.onMbyll(); }}
       titulli="Titulli dhe autori"
       tastiera
-      fundi={(
-        <>
-          {gabimi !== null && <Njoftimi tekst={gabimi} />}
-          <Cifti>
-            <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('emri', liber.id); p.onMbyll(); }} caktivizuar={zene} />
-            <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
-          </Cifti>
-        </>
-      )}
+      fundi={qendrojne ? butonat : undefined}
     >
       <View style={s.fusha}>
-        <Text style={faqja.vogel}>Titulli</Text>
+        {teFusha ? <Text style={[faqja.vogel, s.gabim]} accessibilityRole="alert">{gabimi}</Text> : <Text style={faqja.vogel}>Titulli</Text>}
         <TextInput
-          value={titulli} onChangeText={(t) => { setTShkruar(t); mbaj(t, aShkruar); }} maxLength={GJATESIA_MAKS_TITULLIT} accessibilityLabel="Titulli i librit"
+          ref={ipari} value={titulli} onChangeText={(t) => { setTShkruar(t); mbaj(t, aShkruar); }} maxLength={GJATESIA_MAKS_TITULLIT} accessibilityLabel="Titulli i librit"
           editable={!zene} autoFocus selectTextOnFocus={drafti === null} autoCorrect={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => tjetri.current?.focus()} style={faqja.fusheTeksti}
         />
       </View>
@@ -87,8 +101,9 @@ export function FletaEEmrit(p: { depo: Depo; liber: Liber; onMbyll: () => void; 
         />
       </View>
       {drafti !== null && gabimi === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
+      {!qendrojne && butonat}
     </Fleta>
   );
 }
 
-const s = StyleSheet.create({ fusha: { gap: HAPESIRA.xs + 2 } });
+const s = StyleSheet.create({ fusha: { gap: HAPESIRA.xs + 2 }, gabim: { color: NGJYRA.gabim } });

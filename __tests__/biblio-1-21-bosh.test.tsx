@@ -20,10 +20,11 @@ ueb('the empty place', () => {
     const f = [...kutia.querySelectorAll<HTMLElement>('*')].map((x) => getComputedStyle(x).width).find((w) => w === '128px' || w === '72px');
     return f === undefined ? null : parseInt(f, 10);
   };
-  test('whole on a tall phone, small on the usual ones, none there with larger text', async () => {
+  test('whole on a tall phone, small on the usual ones, none there with larger text or on a very low phone', async () => {
     expect(await pamja(915, 1)).toBe(128);
-    for (const h of [844, 800, 640, 568]) expect([h, await pamja(h, 1)]).toEqual([h, 72]);
+    for (const h of [844, 800, 640]) expect([h, await pamja(h, 1)]).toEqual([h, 72]);
     expect(await pamja(844, 1.1)).toBe(72);
     for (const k of [1.15, 1.3, 2]) expect([k, await pamja(800, k)]).toEqual([k, null]);
+    expect(await pamja(568, 1)).toBeNull();
   });
 });

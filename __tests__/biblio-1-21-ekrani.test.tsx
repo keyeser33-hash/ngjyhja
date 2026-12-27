@@ -1,9 +1,10 @@
 // Biblioteka of 1.21.0 as the reader meets it, with a stand-in for the store: "E mbarova" for any book, the + button with one file or many and with
 // the place closed meanwhile (rules 204 and 207), the sheet of a book without a file (rule 206), and a book from another app that was let go.
 import React, { act } from 'react';
-import { AccessibilityInfo, BackHandler, Linking, Platform } from 'react-native';
+import { AccessibilityInfo, BackHandler, Dimensions, Linking, Platform } from 'react-native';
 import { GabimDepoje } from '../src/kontrata/depo';
 import { GABIM_JO_LIBER } from '../src/kontrata/ndihmese';
+import { GABIM_LEXIMI } from '../src/ekranet/logjikaEBibliotekes';
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -13,7 +14,7 @@ const mockZgjidh = jest.fn(), mockPastro = jest.fn(), mockPoshte = { bottom: 0 }
 jest.mock('../src/kontrata/zeri', () => ({ ...jest.requireActual('../src/kontrata/zeri'), thuaj: (t: any) => { if (t) mockThene.push(t); }, useTheksi: () => ({ current: null }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, ...mockPoshte }) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: (...a: any[]) => mockZgjidh(...a) }));
-jest.mock('../src/ekranet/skedari', () => ({ pergatitSkedarin: async (a: any) => ({ emri: a.name, madhesia: 1, base64: 'x' }), hiqMbetjetEZgjedhesit: () => mockPastro() }));
+jest.mock('../src/ekranet/skedari', () => ({ pergatitSkedarin: async (a: any) => ({ emri: a.name, madhesia: 1, uri: a.uri }), hiqMbetjetEZgjedhesit: () => mockPastro() }));
 
 const ueb = Platform.OS === 'web' && typeof document !== 'undefined' ? describe : describe.skip;
 let rrenja: any, kutia: HTMLElement;
@@ -82,6 +83,35 @@ ueb('1.21.0', () => {
       expect(depo.shenoTeLexuar).toHaveBeenCalledTimes(1);
       v.zgjidh(); await kalo();
     });
+    // The next book in hand takes the same place at once: the second of two quick touches must neither mark it nor open it.
+    test('a second touch 300 ms later touches nothing; after the wait everything answers again', async () => {
+      const hapur: string[] = [];
+      const depo = depoja([liber('Deti', {}, 0.99), liber('Hija', {}, 0.99), liber('Lumi', {}, 0.99)]);
+      await vizato(ekrani(depo, { onHap: (id: string) => hapur.push(id) }));
+      const shpejt = async (etiketa: string) => { await act(async () => { me(etiketa)!.click(); }); };
+      await shpejt('E mbarova «Deti»'); await kalo(300);
+      expect(teksti()).toContain('«Deti» u shënua si i lexuar.');
+      await shpejt('E mbarova «Hija»'); await shpejt('Hap «Hija», 99%, ende pa ide'); await shpejt('Hap «Lumi», 99%, ende pa ide'); await shpejt('Më shumë për «Hija»');
+      await kalo();
+      expect(depo.shenoTeLexuar).toHaveBeenCalledTimes(1); expect(hapur).toEqual([]); expect(me('Anulo')).toBeNull();
+      await kalo(200);
+      await shpejt('Hap «Hija», 99%, ende pa ide');
+      expect(hapur).toEqual(['Hija']);
+      await shpejt('E mbarova «Hija»'); await kalo();
+      expect(depo.shenoTeLexuar).toHaveBeenCalledTimes(2);
+    });
+    test('from the sheet the page waits too; a failure there leaves the sheet free at once', async () => {
+      const hapur: string[] = []; let gabim = true;
+      const depo = depoja([liber('Deti'), liber('Hija')], { shenoTeLexuar: jest.fn(async () => { if (gabim) throw new GabimDepoje('Libri nuk u shënua. Provo përsëri.'); }) });
+      await vizato(ekrani(depo, { onHap: (id: string) => hapur.push(id) }));
+      await prek('Më shumë për «Deti»');
+      await act(async () => { me('E mbarova')!.click(); }); await kalo();
+      gabim = false;
+      await act(async () => { me('E mbarova')!.click(); }); await kalo(100);
+      expect(depo.shenoTeLexuar).toHaveBeenCalledTimes(2); expect(me('Anulo')).toBeNull();
+      await act(async () => { me('Hap «Hija», pa nisur, ende pa ide')!.click(); });
+      expect(hapur).toEqual([]);
+    });
   });
 
   describe('the + button', () => {
@@ -147,6 +177,48 @@ ueb('1.21.0', () => {
       expect(teksti()).not.toContain(GABIM_JO_LIBER);
       expect(onLajmi).not.toHaveBeenCalled();
     });
+    test('Android gives the addresses, not copies: one that cannot be read is named and the rest go in (elsewhere the list copies)', async () => {
+      const libra: any[] = [liber('Hija'), liber('Meditime', { skedari: null })], uri = (n: string) => `content://com.google.android.apps.docs.storage/document/${n}`;
+      mockZgjidh.mockResolvedValue({ canceled: false, assets: ['a', 'b', 'c'].map((n) => ({ name: `${n}.epub`, uri: uri(n), size: 1 })) });
+      const pranoSkedarin = jest.fn(async (s: any) => { if (s.emri === 'b.epub') throw new GabimDepoje(GABIM_LEXIMI, 'offline'); libra.push(liber(s.emri)); return { liber: libra[libra.length - 1].liber, iRi: true }; });
+      const vendosSkedarin = jest.fn(async () => { throw new GabimDepoje(GABIM_LEXIMI, 'offline'); });
+      await vizato(ekrani(depoja(libra, { pranoSkedarin, vendosSkedarin })));
+      await prek('Shto një libër');
+      expect(mockZgjidh.mock.calls[0][0]).toMatchObject({ copyToCacheDirectory: true });
+      pranoSkedarin.mockClear(); libra.length = 2;
+      jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: () => undefined } as any);
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+      try {
+        await prek('Shto një libër');
+        expect(mockZgjidh.mock.calls[1][0]).toMatchObject({ copyToCacheDirectory: false, multiple: true });
+        expect(pranoSkedarin.mock.calls.map(([s]) => s.uri)).toEqual(['a', 'b', 'c'].map(uri));
+        expect(teksti()).toContain('2 libra u shtuan në raft. Nuk u shtua «b.epub»: ky skedar nuk mund të hapet. Ruaje në telefon, pastaj provo përsëri.');
+        await prek('Më shumë për «Meditime»'); await prek('Zgjidh skedarin');
+        expect(mockZgjidh.mock.calls[2][0]).toMatchObject({ copyToCacheDirectory: false, multiple: false });
+        expect(teksti()).toContain('Ky skedar nuk mund të hapet. Ruaje në telefon, pastaj provo përsëri.');
+      } finally { Object.defineProperty(Platform, 'OS', { configurable: true, value: 'web' }); }
+    });
+    test('the closing line takes a part of the screen at most, and goes with its cross or when a sheet opens', async () => {
+      jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 2 });
+      mockZgjidh.mockResolvedValue(skedaret(...Array.from({ length: 7 }, () => 'Lista e librave që dua të lexoj - korrigjuar.docx')));
+      await vizato(ekrani(depoja([liber('Hija')], { pranoSkedarin: async () => { throw new GabimDepoje(GABIM_JO_LIBER); } })));
+      await prek('Shto një libër');
+      const u = '7 skedarë nuk u shtuan, sepse nuk janë PDF ose EPUB: ';
+      expect(teksti()).toContain(`${u}«Lista e librave që…gjuar.docx», «Lista e librave që…gjuar.docx» dhe 5 të tjerë.`);
+      const rreshti = [...kutia.querySelectorAll<HTMLElement>('[role="alert"]')].find((x) => x.textContent!.startsWith(u))!;
+      let x: HTMLElement | null = rreshti;
+      while (x && x.style.maxHeight === '') x = x.parentElement;
+      expect(x?.style.maxHeight).toBe('193px'); // 34% of 568
+      const pas = kutia.querySelector<HTMLElement>('[aria-label="Më shumë për «Hija»"]')!;
+      await act(async () => { me('Mbyll njoftimin')!.click(); }); await act(async () => { pas.click(); }); // the page moved up under the finger
+      expect(teksti()).not.toContain('nuk u shtuan'); expect(me('Anulo')).toBeNull();
+      await kalo(500);
+      mockZgjidh.mockRejectedValue(new Error('x'));
+      await prek('Shto një libër');
+      expect(teksti()).toContain('Asnjë skedar nuk u shtua. Provo përsëri, ose zgjidh më pak skedarë njëherësh.');
+      await prek('Më shumë për «Hija»');
+      expect(teksti()).not.toContain('Asnjë skedar nuk u shtua.');
+    });
     test('a full phone: the file list fails, its half copies go, and the line says how much to free', async () => {
       mockZgjidh.mockRejectedValue(new Error('IOException: write failed: ENOSPC (No space left on device)'));
       await vizato(ekrani(depoja([liber('Hija')])));
@@ -182,10 +254,53 @@ ueb('1.21.0', () => {
       const depo = depoja([liber('Hija')], { shtoVazo: async () => ({}) });
       await vizato(ekrani(depo));
       await prek('Shto një libër');
-      expect(teksti()).toContain('Libri nuk u shtua.');
+      expect(teksti()).toContain('Asnjë skedar nuk u shtua.');
       await prek('Më shumë për «Hija»'); await prek('Vendose në një fushë'); await prek('Mendja, Qetësia');
       expect(teksti()).toContain('«Hija» u vendos te Mendja · Qetësia.');
       expect(mockThene.filter((t) => t.includes('u vendos'))).toHaveLength(1);
+    });
+    test('a file given to a book, or downloaded for it, is said on the page in place of the older line; a name that differs is asked instead', async () => {
+      const libra = [liber('Hija'), liber('Meditime', { skedari: null }), liber('Falas', { skedari: null, burimi: 'gutenberg:1' })];
+      let neSkedar: string | null = null;
+      mockZgjidh.mockResolvedValue(skedaret('Meditime.epub'));
+      const depo = depoja(libra, { shtoVazo: async () => ({}), vendosSkedarin: async () => { libra[1] = liber('Meditime'); }, zevendesoSkedarin: async () => undefined, titulliNeSkedar: async () => neSkedar });
+      await vizato(ekrani(depo, { rafti: { shkarkoPerseri: async () => { libra[2] = liber('Falas', { burimi: 'gutenberg:1' }); } } }));
+      await prek('Më shumë për «Hija»'); await prek('Vendose në një fushë'); await prek('Mendja, Qetësia');
+      await prek('Më shumë për «Meditime»'); await prek('Zgjidh skedarin');
+      expect(teksti()).toContain('Skedari u shtua te «Meditime».'); expect(teksti()).not.toContain('u vendos te');
+      await prek('Më shumë për «Falas»'); await prek('Shkarko përsëri');
+      expect(teksti()).toContain('«Falas» u shkarkua dhe është gati.'); expect(teksti()).not.toContain('Skedari u shtua');
+      neSkedar = 'Gjenerali i ushtrisë së vdekur'; mockZgjidh.mockResolvedValue(skedaret('gjenerali.epub'));
+      await prek('Më shumë për «Meditime»'); await prek('Zgjidh një skedar tjetër');
+      expect(teksti()).toContain('Gjenerali i ushtrisë së vdekur'); expect(teksti()).not.toContain('Skedari u shtua te');
+    });
+    test('an empty title is said in the place of the name of its field; the buttons stand still, and scroll only where they would push the field out', async () => {
+      const { FletaEEmrit } = require('../src/ekranet/FletaEEmrit');
+      const depo = { ndryshoLibrin: async () => { throw new GabimDepoje('Titulli nuk u ruajt. Provo përsëri.'); } };
+      const dalja = async (height: number, fontScale: number) => {
+        jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 360, height, scale: 2, fontScale });
+        await vizato(<FletaEEmrit key={`${height}-${fontScale}`} depo={depo} liber={{ ...liber('Hija').liber }} onMbyll={() => undefined} onRuajtur={() => undefined} />);
+        const fusha = me('Titulli i librit') as HTMLInputElement;
+        let rrjedha: HTMLElement = fusha;
+        while (!rrjedha.contains(me('Autori i librit'))) rrjedha = rrjedha.parentElement!; // what scrolls holds both fields
+        rrjedha = rrjedha.parentElement!;
+        return { fusha, brenda: rrjedha.contains(me('Ruaj')) };
+      };
+      expect((await dalja(568, 2)).brenda).toBe(true);
+      const { fusha, brenda } = await dalja(640, 1.6);
+      expect(brenda).toBe(false);
+      await prek('Ruaj');
+      expect(teksti()).toContain('Titulli nuk u ruajt.');
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(fusha, ''); fusha.dispatchEvent(new Event('input', { bubbles: true })); });
+      (me('Autori i librit') as HTMLInputElement).focus();
+      await prek('Ruaj');
+      expect(document.activeElement).toBe(fusha);
+      expect(fusha.parentElement!.textContent).toBe('Shkruaj titullin e librit.');
+      expect(mockThene).toContain('Shkruaj titullin e librit.');
+      const poshte = await dalja(568, 2);
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(poshte.fusha, ''); poshte.fusha.dispatchEvent(new Event('input', { bubbles: true })); });
+      await prek('Ruaj'); // here it stands over the buttons that were just touched
+      expect(poshte.fusha.parentElement!.textContent).toBe('Titulli'); expect(teksti()).toContain('Shkruaj titullin e librit.');
     });
   });
 
@@ -214,6 +329,18 @@ ueb('1.21.0', () => {
       expect(lajme).toEqual([{ teksti: '«Meditime» u shtua në raft.', gabim: false }, { teksti: 'Nuk u shtua «Libri 2.epub»: ky skedar nuk është PDF ose EPUB.', gabim: true }]);
       await dergo(3); v[2].zgjidh({ liber: { id: 'L3', titulli: 'Hija' }, iRi: true }); await kalo();
       expect(hapur).toEqual(['L3']); expect(lajme).toHaveLength(2);
+    });
+    test('let go, and it went to a book that was waiting for it: said so, not "already on the shelf"', async () => {
+      const { dergo, mbrapa } = nis();
+      const lajme: any[] = [], libra = [liber('Meditime', { skedari: null }), liber('Hija')];
+      const v = [vonese(), vonese(), vonese()]; let i = 0, lista: any = async () => libra.map((x) => ({ ...x }));
+      await vizato(pjesa({ listoLibrat: () => lista(), pranoSkedarin: () => v[i++].p }, { onHap: () => undefined, onLajmi: (l: any) => lajme.push(l.teksti) }));
+      await dergo(1); await mbrapa();
+      libra[0] = liber('Meditime'); v[0].zgjidh({ liber: libra[0].liber, iRi: false }); await kalo();
+      await dergo(2); await mbrapa(); v[1].zgjidh({ liber: libra[1].liber, iRi: false }); await kalo();
+      lista = async () => { throw new Error('x'); };
+      await dergo(3); await mbrapa(); v[2].zgjidh({ liber: libra[1].liber, iRi: false }); await kalo();
+      expect(lajme).toEqual(['Skedari u shtua te «Meditime».', '«Hija» është tashmë në raft.', '«Hija» është tashmë në raft.']);
     });
     test('the same file sent twice while it goes in is taken once', async () => {
       const { dergo } = nis();
