@@ -93,3 +93,24 @@ Karta e Andit: "Po, përgatit gurin e skanuar". Burimi: Namaqualand Boulder 03, 
 Pesë raunde krahasimi pa dijeni (agjentë, jo njerëz). Guri i ri fitoi 8 nga 10, 4 nga 8, 6 nga 10 dhe 6 nga 20; pas ndreqjeve, versioni i fundit fitoi 12 nga 20, me 3 barazime. [V] Faqja e skenës shkon nga 988 në 1 234 mijë bajt. Me softuer një pamje me ujë kërkon 424 dhe 452 ms (më e shpejta dhe mesatarja), nga 572 dhe 649; në telefon e panjohur. [V]
 
 Mbeten: nga afër kokrriza duket pak e tërhequr anash; në agim dhe në mbrëmje guri është i errët; buza e ujit nuk ka shkumë kur deti është i qetë. [S]
+
+## 1.17.0: deti i vërtetë dhe hollësitë (27 dhjetor 2026)
+
+Fjala e Andit: "bej plan qe ti ndertosh te gjitha ne detaje". Asnjë skedar i jashtëm; gjithçka llogaritet.
+
+| Çfarë | Te 1.16.0 | Nga 1.17.0 |
+|---|---|---|
+| Deti | gjashtë vargje valësh me zhurmë mbi to | rreth 5 470 valë, secila me shpejtësinë e vet |
+| Uji para gurit | i errët dhe i rrafshët | rrudha të vogla që mbajnë qiellin dhe një hije të figurës |
+| Guri nga afër | pak i tërhequr | kokrrizë graniti disa milimetra |
+| Guri në agim dhe muzg | i errët | merr më shumë dritë nga qielli |
+| Boja natën | nuk ndriçonte asgjë | ngjyros gurin pranë saj |
+| Ku guri prek ujin | pa shenjë në det të qetë | fije shkume e këputur |
+| Retë e fotografuara | të palëvizshme | rrëshqasin ngadalë |
+| Forma e lehtë | deti, guri dhe qielli i vet | e pandryshuar |
+
+Gjykues pa dijeni (agjentë, jo njerëz), gjashtë pamje, katër gjykues për çdo raund. Guri i ri fitoi 22 nga 24. Deti humbi raundin e parë (9 nga 24) dhe u ndërtua ndryshe. Në raundin e fundit deti i ri fitoi 20 nga 24 dhe pamja e plotë 19 nga 24, me një barazim. Humbjet janë të gjitha te Kremtimi, kur fryn era: aty katër gjykuesit pëlqyen detin e vjetër, më të qetë. [V] Pas këtij raundi u zbut vetëm ngjyra e figurës te pasqyrimi mbi ujë; kjo u pa nga unë, jo nga gjykuesit. [V]
+
+Me softuer një pamje me ujë kërkon 366 dhe 402 ms (më e shpejta dhe mesatarja), nga 376 dhe 391: pa ngadalësim të matshëm. Llogaritja e valëve merr rreth 3 ms, më së shumti tridhjetë herë në sekondë; në telefon e panjohur. Faqja e skenës shkon nga 1 234 në 1 248 mijë bajt. [V]
+
+Mbeten: kreshtat dalin pak të rregullta; në errësirë uji para gurit është i zi; vijat e arit te guri duken të vizatuara; në muzg trupi duket më shumë si plastikë sesa si ujë. [S]

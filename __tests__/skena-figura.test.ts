@@ -1,4 +1,4 @@
-// What the app counts on inside the scene's own file since its edits with the owner's yes (22 to 25 Dec 2026, rules 3, 110 to 115, 143 and 146 to 155): the
+// What the app counts on inside the scene's own file since its edits with the owner's yes (22 to 27 Dec 2026, rules 3, 110 to 115, 143 and 146 to 174): the
 // rings of the books, the posture of each state, ink that only grows, and that the names and the light follow a bowed head. The scene itself is looked at in a browser.
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
@@ -339,5 +339,57 @@ describe('the scanned rock (rules 165 to 168)', () => {
     expect(SKENA).toContain('if(topn>.5){');
     expect(SKENA).toContain("!LITE && scanT ? '#define SCAN\\n' : ''");
     expect(SKENA).toContain('#define SEAT(g) (g*.76)');
+  });
+});
+
+describe('the sea of thousands of waves (rules 169 to 174)', () => {
+  // the scene's own arithmetic, run with a graphics card that only keeps what it is handed
+  const prov = (v: { seaA?: number; RM?: boolean; time?: number; temp?: number }) => {
+    const kodi = `${nje(/const SEAN = 128[^\n]*\n/)[0]}${nje(/function seaMake\(\) \{[\s\S]*?\n\}\n/)[0]}${nje(/function fft1\([\s\S]*?\n\}\n/)[0]}${nje(/function fft2\([\s\S]*?\n\}\n/)[0]}${nje(/function seaStep\(\) \{[\s\S]*?\n\}\n/)[0]}`;
+    const ngarkuar: Float32Array[] = []; let heret = 0;
+    const gl = new Proxy({}, { get: (_, k) => (k === 'getExtension' ? () => null : k === 'texSubImage3D' ? (...a: unknown[]) => { ngarkuar[a[4] as number] = Float32Array.from(a[10] as Float32Array); heret++; } : () => ({})) });
+    const bota = Function('gl', 'clamp', 'v', `let seaA = v.seaA, RM = v.RM, time = v.time, unit = 0; const md = { temp: v.temp }; ${kodi}
+      return { hap: t => { time = t; seaStep(); }, SM: () => SM, L: SEAL, N: SEAN, RI: SEARI };`)(gl, (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)), { seaA: 0.03, RM: false, time: 0, temp: 0, ...v });
+    return { bota, ngarkuar, heret: () => heret };
+  };
+
+  test('the transform gives the plain sum of the waves, and thousands of them', () => {
+    const { bota } = prov({}); bota.hap(3.7);
+    const SM = bota.SM(), z = 0.03 / 0.065;
+    expect(SM[0].n + SM[1].n).toBeGreaterThan(5000);
+    const hs = 0.03 * (0.33 - 0.19 * 0.5 * z), p = [hs * hs * (1 - z), hs * hs * z, (bota.RI * z ** 0.35 * (1 - 0.62 * z)) ** 2];
+    for (const c of [0, 1]) for (const [X, Y] of [[3, 5], [60, 100], [127, 1]]) {
+      const g = SM[c]; let s = 0;
+      for (let i = 0; i < g.n; i++) s += 2 * Math.sqrt(g.a[0][i] ** 2 * p[0] + g.a[1][i] ** 2 * p[1] + g.a[2][i] ** 2 * p[2]) * Math.cos((g.kx[i] * X + g.kz[i] * Y) * bota.L[c] / bota.N + g.ph[i] - g.w[i] * 3.7);
+      expect((c ? SM.im : SM.re)[Y * bota.N + X]).toBeCloseTo(s, 5);
+    }
+  });
+
+  test('every wave runs as deep water lets it, short ones as ripples', () => {
+    const { bota } = prov({}); bota.hap(1);
+    for (const g of bota.SM()) for (let i = 0; i < g.n; i += 97) expect(Math.abs(g.w[i])).toBeCloseTo(Math.sqrt(9.8 * g.k[i] + 7.4e-5 * g.k[i] ** 3), 3);
+  });
+
+  test('worked out at most thirty times a second, and once only when motion is reduced', () => {
+    const a = prov({}); for (let i = 1; i <= 60; i++) a.bota.hap(i / 60);
+    expect(a.heret() / 2).toBeLessThanOrEqual(31);
+    expect(a.heret() / 2).toBeGreaterThan(20);
+    const b = prov({ RM: true }); for (let i = 1; i <= 60; i++) b.bota.hap(i / 60);
+    expect(b.heret() / 2).toBe(1);
+  });
+
+  test('every number handed to the card is a number, in a calm and in a storm', () => {
+    for (const seaA of [0.0025, 0.012, 0.065, 0.2]) { const { bota, ngarkuar } = prov({ seaA }); bota.hap(9); for (const u of ngarkuar) expect(u.every(Number.isFinite)).toBe(true); }
+  });
+
+  test('only the full scene has it, and only while there is a sea to see', () => {
+    expect(SKENA).toContain('if (!SM || envNow.gk < .5 || envNow.gT < 1) seaStep();');
+    expect(SKENA).toMatch(/#else\n\/\/ THE SEA\./);
+    expect(SKENA).toContain('on ? q.low : 0, RM ? 0 : .34 * Math.sin(time * .0075)');   // the clouds stand still when motion is reduced
+  });
+
+  test('the ink lights the rock only in the dark', () => {
+    expect(SKENA).toMatch(/if\(uDark>\.01 && r<\.62\)\{ vec3 gi=/);
+    expect(SKENA).toContain('fg+=gi*uGlow*uDark*');
   });
 });
