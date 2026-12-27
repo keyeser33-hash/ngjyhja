@@ -62,31 +62,41 @@ export function pseIku(i: IdeNeThesar, filtri: FiltriThesarit, pyetja: string): 
 
 // ---- Back from a book: the list opens at the sentence that led there (rule 205)
 
-/** The height of each row as it was last drawn, with the words it held then: a sentence corrected since has another height. */
-export interface MatjetERreshtave { /** The width and the text size they were drawn at. */ per: string; /** Goes up with every change. */ nr: number; /** What stands over the first row. */ kreu: number; rreshtat: Map<Id, { h: number; teksti: string; shenimi: string | null }> }
+/** The height of each row as it was last drawn. A sentence corrected since keeps its last one: it stands in sight then, and another height is told at once. */
+export interface MatjetERreshtave { /** The width and the text size they were drawn at. */ per: string; /** Goes up with every change. */ nr: number; /** What stands over the first row. */ kreu: number; rreshtat: Map<Id, number> }
 export interface VendiIRreshtit { index: number; length: number; offset: number }
 
-/** Remembers one row, or with `i` null what stands over the first one. Another width or text size starts from nothing. */
-export function matRreshtin(m: MatjetERreshtave, per: string, i: IdeNeThesar | null, h: number): void {
+/** Remembers one row, or with `id` null what stands over the first one. True when that is news. Another width or text size starts from nothing. */
+export function matRreshtin(m: MatjetERreshtave, per: string, id: Id | null, h: number): boolean {
   if (m.per !== per) { m.per = per; m.nr += 1; m.kreu = 0; m.rreshtat.clear(); }
-  if (i === null) { if (m.kreu !== h) { m.kreu = h; m.nr += 1; } return; }
-  const { id, teksti, shenimi } = i.ide, r = m.rreshtat.get(id);
-  if (r && r.h === h && r.teksti === teksti && r.shenimi === shenimi) return;
-  m.rreshtat.set(id, { h, teksti, shenimi });
+  if ((id === null ? m.kreu : m.rreshtat.get(id)) === h) return false;
+  if (id === null) m.kreu = h; else m.rreshtat.set(id, h);
   m.nr += 1;
+  return true;
 }
 
 /** A row before any was drawn: three lines of a sentence and the line under them. */
 const RRESHT_I_PAMATUR = 140;
-/** Where each row of `lista` begins and how tall it is, with the line under it (`vija`; the last has none); `meKreu`: something stands over the first. A row that was never drawn as it is now
- *  gets the middle height of the others: only then the rows above the sentence settle while they come into sight. */
-export function vendetERreshtave(lista: readonly IdeNeThesar[], m: MatjetERreshtave, per: string, meKreu: boolean, vija: number): VendiIRreshtit[] {
-  const h = lista.map(({ ide }) => { const r = m.per === per ? m.rreshtat.get(ide.id) : undefined; return r && r.teksti === ide.teksti && r.shenimi === ide.shenimi ? r.h : null; });
-  const njohur = h.filter((x) => x !== null);
-  const mes = njohur.length === 0 ? RRESHT_I_PAMATUR : njohur.reduce((a, x) => a + x, 0) / njohur.length;
+/** How tall a row that was never drawn will be (a sentence caught in the book just now): by the length of its words, as the rows that were drawn tell
+ *  it. Made once for each return: the list leaves that much room for the row until it comes into sight, so the answer must not change. */
+export function vleresuesi(lista: readonly IdeNeThesar[], m: MatjetERreshtave, per: string): (i: IdeNeThesar) => number {
+  const gjatesia = ({ ide }: IdeNeThesar) => ide.teksti.length + (ide.shenimi?.length ?? 0);
+  const matur = lista.flatMap((i) => { const h = m.per === per ? m.rreshtat.get(i.ide.id) : undefined; return h === undefined ? [] : [{ g: gjatesia(i), h }]; });
+  if (matur.length === 0) return () => RRESHT_I_PAMATUR;
+  const mes = (f: (x: { g: number; h: number }) => number) => matur.reduce((a, x) => a + f(x), 0) / matur.length;
+  const g = mes((x) => x.g), h = mes((x) => x.h), hapja = mes((x) => (x.g - g) ** 2);
+  const perShkronje = hapja === 0 ? 0 : Math.max(0, mes((x) => (x.g - g) * (x.h - h)) / hapja); // the straight line closest to all of them
+  const ulet = matur.reduce((a, x) => Math.min(a, x.h), Infinity);
+  return (i) => Math.max(ulet, h + perShkronje * (gjatesia(i) - g));
+}
+
+/** Where each row of `lista` begins and how tall it is, with the line under it (`vija`; the last has none); `meKreu`: something stands over the
+ *  first. `vlera` answers for a row that was never drawn. */
+export function vendetERreshtave(lista: readonly IdeNeThesar[], m: MatjetERreshtave, per: string, meKreu: boolean, vija: number, vlera: (i: IdeNeThesar) => number): VendiIRreshtit[] {
   let offset = meKreu && m.per === per ? m.kreu : 0;
-  return h.map((x, index) => {
-    const v = { index, length: (x ?? mes) + (index < h.length - 1 ? vija : 0), offset };
+  return lista.map((i, index) => {
+    const h = (m.per === per ? m.rreshtat.get(i.ide.id) : undefined) ?? vlera(i);
+    const v = { index, length: h + (index < lista.length - 1 ? vija : 0), offset };
     offset += v.length;
     return v;
   });

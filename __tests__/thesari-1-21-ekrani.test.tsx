@@ -77,6 +77,46 @@ ueb('Thesari 1.21.0', () => {
         await vizato(ekrani(depoja(shume(60)), o)); expect(teksti()).toContain('Fjalia i0Koka'); await vizato(<></>);
       }
     });
+    describe('the list stands at the sentence, also with new ones above it (a phone does not hold the place by itself)', () => {
+      const rreshti = (fillimi: string) => { let e: any = [...kutia.querySelectorAll<HTMLElement>('[role=button]')].find((x) => x.getAttribute('aria-label')?.startsWith(fillimi)) ?? null; while (e && !e.__reactLayoutHandler) e = e.parentElement; return e; };
+      const lista = () => { let e: any = rreshti('Rreshti k'); while (!/auto|scroll/.test(getComputedStyle(e).overflowY)) e = e.parentElement; return e; };
+      const matet = async (e: any, height: number) => { await act(async () => { e.__reactLayoutHandler({ nativeEvent: { layout: { x: 0, y: 0, width: 358, height } } }); }); await kalo(200); };
+      const permbajtjaU = (height: number) => matet(lista().firstElementChild, height); // as a phone does: the whole first, then the rows in it
+      const leviz = async (y: number) => { Object.entries({ scrollTop: y, scrollHeight: 9000, offsetHeight: 700 }).forEach(([k, value]) => Object.defineProperty(lista(), k, { value, configurable: true })); await act(async () => { lista().dispatchEvent(new Event('scroll')); }); await kalo(200); };
+      /** Rows of 100, a line of 1 between them. The reader opens a book from `ideja`, catches two long sentences there, and is back. */
+      let here = 0; // the heights are remembered by the sentence: each test has its own
+      const kthehu = async (ideja: number) => {
+        const v = `v${here++}-`, idete = Array.from({ length: 60 }, (_, k) => ide(`${v}${k}`, { teksti: `Rreshti k${k}` })), depo = depoja(idete), s = shko();
+        await vizato(ekrani(depo));
+        for (let k = 0; k < 8; k++) await matet(rreshti(`Rreshti k${k}.`), 100);
+        await vizato(<></>);
+        idete.unshift(ide(`${v}r0`, { teksti: 'E re r0' }), ide(`${v}r1`, { teksti: 'E re r1' }));
+        await vizato(ekrani(depo, { ideja: `${v}${ideja}` })); s.mockClear();
+        return () => s.mock.calls.map((x: any) => x[0].offset);
+      };
+      test('each change above it, of the whole or of one row, places it again', async () => {
+        const ku = await kthehu(3);
+        await permbajtjaU(6200); expect(ku()).toEqual([5 * 101 - 64]);
+        await matet(lista(), 700); await leviz(5 * 101 - 64);
+        expect(teksti()).toContain('E re r0'); // the window reaches the new ones: only now is their height known
+        await matet(rreshti('E re r0'), 600); await matet(rreshti('E re r1'), 400);
+        expect(ku().at(-1)).toBe(601 + 401 + 3 * 101 - 64);
+        const sa = ku().length; await matet(rreshti('E re r1'), 400); expect(ku()).toHaveLength(sa); // nothing new, nothing asked
+      });
+      test('moved by anything else (a finger, a wheel, the screen reader), it is left alone', async () => {
+        const ku = await kthehu(3);
+        await permbajtjaU(6200); await matet(lista(), 700); await leviz(5 * 101); await leviz(5 * 101 - 64); // where the list itself goes, and where it was asked to
+        await matet(rreshti('E re r0'), 600); const sa = ku().length; expect(sa).toBeGreaterThan(1);
+        await leviz(200); await matet(rreshti('E re r1'), 400); await permbajtjaU(7000);
+        expect(ku()).toHaveLength(sa);
+      });
+      test('and the rows on top are not drawn all at once when it is let go of: they would push it away', async () => {
+        const ku = await kthehu(50);
+        await permbajtjaU(6200); expect(ku()).toEqual([52 * 101 - 64]);
+        await matet(lista(), 700); await leviz(52 * 101 - 64); await leviz(52 * 101 - 300);
+        expect(teksti()).toContain('Rreshti k50'); expect(teksti()).not.toContain('E re r0');
+      });
+    });
     test('a short list is drawn whole: one that cannot move would never draw what is above', async () => {
       await vizato(ekrani(depoja(shume(4)), { ideja: 'i3' }));
       for (const i of [0, 1, 2, 3]) expect(teksti()).toContain(`Fjalia i${i}`);
@@ -139,7 +179,7 @@ ueb('Thesari 1.21.0', () => {
     expect(teksti()).toContain('Ta heq këtë fjali bashkë me shënimin tënd? Nuk kthehen më.');
     const titulli = [...kutia.querySelectorAll<HTMLElement>('[role=heading]')].find((x) => x.textContent === 'Fjalia a')!;
     expect(titulli.getAttribute('style')).toContain('-webkit-line-clamp: 4'); // who removes a sentence sees which one (pamja-14)
-    await prek('Hiqe');
+    await kalo(400); await prek('Hiqe'); // a button that removes takes no touch at first (rule 209)
     expect(depo.fshiIde).toHaveBeenCalledWith('a'); expect(mockThene).toContain('Fjalia u hoq.');
     mbajDraftin('shenimi', 'b', { teksti: 'i paruajtur' }, null);
     await prek('Më shumë për «Fjalia b»'); await prek('Hiqe fjalinë');
@@ -150,10 +190,33 @@ ueb('Thesari 1.21.0', () => {
     expect(teksti()).toContain('Ta heq këtë fjali nga Thesari? Nuk kthehet më.');
   });
 
-  test('large text: only the way out stands under what scrolls, the other button ends the text (rule 209)', () => {
-    const { ndajButonat } = require('../src/ekranet/FletaENdryshimit');
-    expect(ndajButonat(1, <i />, <b />).brenda).toBeNull();
-    expect(ndajButonat(1.6, <i />, <b />, 'Gabim').fundi).toEqual(<i />);
+  test('both buttons stand under what scrolls at every text size, the one that keeps the words too (rule 209)', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 320, configurable: true });
+    const { Dimensions } = require('react-native');
+    jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 2 });
+    const rrjedh = (e: Element | null) => { for (let x = e; x && x !== kutia; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowY)) return true; return false; };
+    const buton = (t: string) => [...kutia.querySelectorAll<HTMLElement>('[role=button]')].find((x) => x.textContent === t)!;
+    await vizato(ekrani(depoja([ide('a', { shenimi: 'Gjyshi' })])));
+    for (const [hapi, dyti] of [['Ndrysho fjalinë', 'Ruaj'], ['Ndrysho shënimin', 'Ruaj'], ['Hiqe fjalinë', 'Hiqe']]) {
+      await prek('Më shumë për «Fjalia a»');
+      expect(rrjedh(me('Hiqe fjalinë'))).toBe(true);
+      await act(async () => { (me(hapi) ?? buton(hapi)).click(); }); await kalo();
+      for (const t of [dyti, 'Anulo']) expect([hapi, t, rrjedh(buton(t))]).toEqual([hapi, t, false]);
+      await act(async () => { buton('Anulo').click(); }); await kalo();
+    }
+  });
+
+  test('a second quick touch belongs to what stood there: a sheet, each of its steps and the list behind it take none at first', async () => {
+    const roja = () => kutia.querySelector('[data-testid=roja-e-prekjes]');
+    await vizato(ekrani(depoja([ide('a')])));
+    expect(roja()).toBeNull();
+    await prek('Më shumë për «Fjalia a»');
+    expect(roja()).not.toBeNull(); expect(roja()!.parentElement!.lastElementChild).toBe(roja()); // over everything the page shows
+    await kalo(400); expect(roja()).toBeNull();
+    await prek('Hiqe fjalinë'); expect(roja()).not.toBeNull(); await kalo(400); expect(roja()).toBeNull();
+    await act(async () => { [...kutia.querySelectorAll<HTMLElement>('[role=button]')].find((x) => x.textContent === 'Anulo')!.click(); }); await kalo();
+    expect(roja()).not.toBeNull(); await kalo(400); expect(roja()).toBeNull(); // nor does the sentence behind "Anulo"
+    await prek('Më shumë për «Fjalia a»'); await kalo(400); await prek('Ndrysho fjalinë'); expect(roja()).not.toBeNull();
   });
 
   test('empty: the book in hand is the way forward, otherwise Biblioteka (rule 210)', async () => {

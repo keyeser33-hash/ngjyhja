@@ -123,9 +123,9 @@ function eshteTe(gjurma: string, fjala: string): boolean {
   const pa = fjala.replace(/'/g, '');
   return pa !== fjala && pa !== '' && gjurma.split(/[^\p{L}\p{N}]+/u).includes(pa);
 }
-/** The signs around a typed word: two spaces become a full stop on a phone's keyboard, and a dash stands between an author and a title. The
- *  signs inside a word stay ("vetë-mbështetja"), and so does the apostrophe, which has its own rule above. */
-const SHENJAT_ANASH = /^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu;
+/** The punctuation around a typed word: two spaces become a full stop on a phone's keyboard, and a dash stands between an author and a title. The
+ *  signs inside a word stay ("vetë-mbështetja"), and so do an emoji of a note, "C++", and the apostrophe, which has its own rule above. */
+const SHENJAT_ANASH = /^[^\P{P}']+|[^\P{P}']+$/gu;
 /** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written, or only signs, finds everything. */
 export function kerkoIdete(idete: readonly IdeNeThesar[], gjurmet: readonly string[], pyetja: string): IdeNeThesar[] {
   const fjalet = perKerkim(pyetja).split(' ').map((f) => f.replace(SHENJAT_ANASH, '')).filter(Boolean);
