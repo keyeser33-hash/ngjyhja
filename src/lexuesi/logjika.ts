@@ -6,6 +6,7 @@ import {
   type CilesimetLeximit, type TemaLeximit,
 } from '../kontrata/depo';
 import { BAJTE_PER_LLOJIN, GABIM_JO_LIBER, GABIM_SHUME_I_MADH, VENDET, kufizo01, llojiNgaKoka, nePerqind } from '../kontrata/ndihmese';
+import { PRAGU_I_MBARIMIT } from '../kontrata/plani';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, RREZE } from '../kontrata/tema';
 
 // The shared sentences live in src/kontrata/ndihmese.ts; they stay importable from here under the same names.
@@ -26,8 +27,8 @@ export type MesazhNgaFaqja =
   | { t: 'pozicioni'; lloji: LlojiSkedarit; faqja: number | null; cfi: string | null; perqind: number; faqeGjithsej: number | null; fillestar?: true; /** The first report after a jump. */ kercim?: LlojiIKercimit }
   /** `kuti` (concept 6): where the selection sits in the reading area, when the page could measure it. Sent again while a PDF scrolls. */
   /** `fjalia` (rule 132): the selection is shorter than the sentence it lies in. `vazhdon`: that sentence (or the text, once extended) also
-   *  takes words of the PDF page after, before, or both. */
-  | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes; fjalia?: true; vazhdon?: Vazhdimi }
+   *  takes words of the PDF page after, before, or both. `prere`: it is longer than what is kept, and `teksti` is only its beginning. */
+  | { t: 'zgjedhja'; teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes; fjalia?: true; vazhdon?: Vazhdimi; prere?: true }
   /** The selection became empty (main document or any EPUB content document). */
   | { t: 'zgjedhja_hiqet' }
   /** Concept 6: a PDF page scrolled with nothing selected; whatever stood next to a sentence no longer does. */
@@ -67,7 +68,8 @@ export type Vazhdimi = 'para' | 'pas' | 'dyja';
 /** What the pill says when the sentence is not all on this page. */
 export function tekstiIVazhdimit(v: Vazhdimi): string {
   if (v === 'pas') return 'Vazhdon te faqja tjetër, merret e tëra.';
-  return v === 'para' ? 'Nis te faqja para, merret e tëra.' : 'Nis te faqja para dhe vazhdon te tjetra, merret e tëra.';
+  // never "faqja para": on the same screen the button "Para" goes to the next page
+  return v === 'para' ? 'Nis te faqja e mëparshme, merret e tëra.' : 'Nis te faqja e mëparshme dhe vazhdon te tjetra, merret e tëra.';
 }
 export const FJALIA_U_ZGJODH = 'U zgjodh e gjithë fjalia.';
 
@@ -104,11 +106,16 @@ function kapitulliNga(v: unknown): Kapitulli | null {
   return { titulli, niveli: niveli === null ? 0 : Math.min(4, Math.max(0, Math.floor(niveli))), faqja: faqja !== null && faqja >= 1 ? Math.floor(faqja) : null };
 }
 
-/** Collapse whitespace, trim, cap the length. */
+const nenjeRresht = (teksti: string): string => teksti.replace(/\s+/g, ' ').trim();
+/** Collapse whitespace, trim, cap the length: after a whole word, never inside one (text without spaces is cut at the limit). */
 export function pastroZgjedhjen(teksti: string): string {
-  const t = teksti.replace(/\s+/g, ' ').trim();
-  return t.length > GJATESIA_MAKS_ZGJEDHJES ? t.slice(0, GJATESIA_MAKS_ZGJEDHJES) : t;
+  const t = nenjeRresht(teksti);
+  if (t.length <= GJATESIA_MAKS_ZGJEDHJES) return t;
+  const fundi = t.lastIndexOf(' ', GJATESIA_MAKS_ZGJEDHJES);
+  return t.slice(0, fundi > 0 ? fundi : GJATESIA_MAKS_ZGJEDHJES);
 }
+/** What the pill says when the selection is longer than what is kept: the colour on the page covers all of it. */
+export const ZGJEDHJA_U_PRE = `Ruhen vetëm ${GJATESIA_MAKS_ZGJEDHJES} shkronjat e para.`;
 
 /** Parse what the reader page sent (a JSON string or an already parsed object). Returns null for anything that is not ours or is malformed. */
 export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
@@ -131,7 +138,8 @@ export function parsoMesazhin(raw: unknown): MesazhNgaFaqja | null {
       if (typeof m.teksti !== 'string') return null;
       const teksti = pastroZgjedhjen(m.teksti);
       const kuti = kutiaNga(m.kuti);
-      const shtese = { ...(kuti ? { kuti } : {}), ...(m.fjalia === true ? { fjalia: true as const } : {}), ...(m.vazhdon === 'para' || m.vazhdon === 'pas' || m.vazhdon === 'dyja' ? { vazhdon: m.vazhdon as Vazhdimi } : {}) };
+      const shtese = { ...(kuti ? { kuti } : {}), ...(m.fjalia === true ? { fjalia: true as const } : {}), ...(m.vazhdon === 'para' || m.vazhdon === 'pas' || m.vazhdon === 'dyja' ? { vazhdon: m.vazhdon as Vazhdimi } : {}),
+        ...(nenjeRresht(m.teksti).length > GJATESIA_MAKS_ZGJEDHJES ? { prere: true as const } : {}) };
       return teksti ? { t: 'zgjedhja', teksti, faqja: numriOseNull(m.faqja), cfi: tekstiOseNull(m.cfi), ...shtese } : null;
     }
     case 'zgjedhja_hiqet': return { t: 'zgjedhja_hiqet' };
@@ -215,15 +223,24 @@ export function tekstiPozicionit(m: Extract<MesazhNgaFaqja, { t: 'pozicioni' }> 
 }
 
 export const MADHESIA_MAKS_BAJTE = MADHESIA_MAKS_LIBRIT; // largest book we open (the contract's limit)
-/** A file the shelf calls an EPUB that is not a real one (a plain zip that older versions accepted). Nothing to retry: the book has to go. */
-export const GABIM_EPUB_I_PAVLEFSHEM = 'Ky skedar nuk është libër EPUB i vlefshëm. Hiqe nga rafti dhe shto një tjetër.';
-export const GABIM_FJALEKALIM = 'Ky PDF është i mbrojtur me fjalëkalim dhe nuk mund të hapet këtu.';
-export const GABIM_I_DEMTUAR = 'Ky skedar duket i dëmtuar dhe nuk u hap.';
+// The file itself is the trouble: trying again gives the same sentence, so each of these says the way out. Another file, not another book: the
+// place, the sentences and the actions stay (rule 137).
+const SKEDAR_TJETER = 'Te Biblioteka, prek tri pikat e librit dhe «Zgjidh një skedar tjetër».';
+/** A file the shelf calls an EPUB that is not a real one (a plain zip that older versions accepted). */
+export const GABIM_EPUB_I_PAVLEFSHEM = `Ky skedar nuk hapet si EPUB. ${SKEDAR_TJETER}`;
+export const GABIM_I_DEMTUAR = `Ky skedar është i dëmtuar. ${SKEDAR_TJETER}`;
+export const GABIM_FJALEKALIM = 'Ky PDF kërkon fjalëkalim dhe nuk hapet këtu. Ruaje pa fjalëkalim, pastaj te Biblioteka zgjidh skedarin e ri.';
+/** A free book has no file of the reader's to choose: it comes again from where it came. */
+export const GABIM_FALAS_I_DEMTUAR = 'Skedari i këtij libri është i dëmtuar. Te Biblioteka, hiqe nga rafti dhe shkarkoje përsëri.';
+/** The sentence about a bad file, for the book it belongs to. */
+export function gabimiPerLibrin(mesazhi: string, falas: boolean): string {
+  return falas && [GABIM_EPUB_I_PAVLEFSHEM, GABIM_I_DEMTUAR].includes(mesazhi) ? GABIM_FALAS_I_DEMTUAR : mesazhi;
+}
 export const GABIM_LEXUESI_MBYLLUR = 'Lexuesi u mbyll nga telefoni, ndoshta libri është shumë i madh. Provo përsëri.';
 export const GABIM_FAQJA = 'Lexuesi nuk u përgatit. Provo përsëri.';
 export const GABIM_AFATI = 'Libri po vonon shumë për t\u2019u hapur. Provo përsëri.';
 export const GABIM_PERGJITHSHEM = 'Libri nuk u hap. Provo përsëri.';
-const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
+const GABIMET_SHQIP = new Set([GABIM_SHUME_I_MADH, GABIM_JO_LIBER, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_FALAS_I_DEMTUAR, GABIM_LEXUESI_MBYLLUR, GABIM_FAQJA, GABIM_AFATI, GABIM_PERGJITHSHEM]);
 
 /** Size cap. `madhesiaBajte` is the picker's size (null/undefined when unknown); `gjatesiaB64` is the base64 length after reading (null before reading). Returns the Albanian message when over the cap, else null. */
 export function kontrolloMadhesine(madhesiaBajte: number | null | undefined, gjatesiaB64: number | null = null): string | null {
@@ -234,9 +251,14 @@ export function kontrolloMadhesine(madhesiaBajte: number | null | undefined, gja
   return null;
 }
 
-/** Is a retry worth offering? Not when the file itself is not a book (the user has to remove it), and not when there is no file to read. */
+/** Is a retry worth offering? Not when the file itself is the trouble, and not when there is no file to read. GABIM_SHUME_I_MADH stays: it also
+ *  stands for a phone short of memory, where a second try can help. */
 export function mundetProvohet(mesazhi: string): boolean {
-  return ![GABIM_EPUB_I_PAVLEFSHEM, GABIM_JO_LIBER, GABIM_PA_SKEDAR, GABIM_LIBER_LETRE].includes(mesazhi);
+  return ![GABIM_JO_LIBER, GABIM_LIBER_LETRE].includes(mesazhi) && !zgjidhetNeBiblioteke(mesazhi);
+}
+/** The book's own sheet in Biblioteka is the way out: that is where it gets a file, another file, or is taken off the shelf (rule 206). */
+export function zgjidhetNeBiblioteke(mesazhi: string): boolean {
+  return [GABIM_PA_SKEDAR, GABIM_EPUB_I_PAVLEFSHEM, GABIM_I_DEMTUAR, GABIM_FJALEKALIM, GABIM_FALAS_I_DEMTUAR].includes(mesazhi);
 }
 
 /** The raw detail of a failure (for console.warn only, never shown to the user). */
@@ -430,13 +452,36 @@ export function tekstiNumritTeIdeve(n: number): string {
 export function tekstiNjoftimit(v: Vendi): string {
   return `U kap te ${emriVendit(v)}`;
 }
+/** What the notice says, in its two lines. `nga` (the sentence had been caught before, so nothing new was stored): null when it lives in this very
+ *  place, else the place it came from. No ink then: no new drop falls (rule 133). */
+export function tekstetENjoftimit(v: Vendi, nga?: Vendi | null): { titulli: string; nentitulli: string } {
+  if (nga === undefined) return { titulli: tekstiNjoftimit(v), nentitulli: tekstiBojes(v) };
+  return nga === null ? { titulli: `Është tashmë te ${emriVendit(v)}`, nentitulli: 'Këtë fjali e ke kapur më parë.' }
+    : { titulli: `Kaloi te ${emriVendit(v)}`, nentitulli: `Më parë ishte te ${emriVendit(nga)}.` };
+}
+/** Is this selection a sentence that was caught already: the same words at the same place of the book? */
+export function eshteEKapur(i: Pick<Ide, 'teksti' | 'faqja' | 'cfi'>, z: { teksti: string; faqja: number | null; cfi: string | null }): boolean {
+  return i.teksti === z.teksti && (z.cfi !== null ? i.cfi === z.cfi : z.faqja !== null && i.faqja === z.faqja);
+}
 export const AFATI_NJOFTIMIT_MS = 5000;
 /** With a screen reader the notice must first be found, swipe by swipe, before "Zhbëj" can be pressed. */
 export const AFATI_NJOFTIMIT_ME_ZE_MS = 45_000;
-/** Said aloud when a page button has no page to turn to. */
+/** Shown and said aloud when a page button has no page to turn to. */
 export function tekstiISkajit(drejt: 'para' | 'mbrapa'): string {
   return drejt === 'para' ? 'Je te fundi i librit.' : 'Je te fillimi i librit.';
 }
+/** How long that line stands; with "E mbarova" beside it, longer. */
+export const AFATI_I_SKAJIT_MS = 4000;
+export const AFATI_I_MBARIMIT_MS = 10_000;
+/** "E mbarova" (rule 38: the app offers, only the reader says it): from PRAGU_I_MBARIMIT on, by the place that counts as reading, never by a jump
+ *  (rule 117), and only while the book is not marked. */
+export function ofrohetMbarimi(vendi: Pick<Pozicioni, 'perqind'> | null, mbaruar: boolean): boolean {
+  return !mbaruar && vendi !== null && vendi.perqind >= PRAGU_I_MBARIMIT;
+}
+export const BUTONI_I_MBARIMIT = 'E mbarova';
+/** The same words as in the plan. */
+export function tekstiIMbarimit(titulli: string): string { return `«${titulli}» u shënua si i lexuar.`; }
+export const GABIM_MBARIMI = 'Libri nuk u shënua. Provo përsëri.';
 export const GABIM_KAPJA = 'Fjalia nuk u kap. Provo përsëri.';
 /** A write that failed: the store's own sentence when it has one (a full phone says how much to free, rule 142), else ours. */
 export function mesazhiIShkrimit(e: unknown, baze: string): string {
@@ -451,6 +496,21 @@ export const GABIM_LEXIMI = 'Leximi nuk u ruajt.';
 export const LEXIMI_U_RUAJT = 'Leximi u ruajt.';
 export const GABIM_ZHBERJA = 'Fjalia nuk u hoq. Provo përsëri.';
 export const GABIM_SHENIMI = 'Shënimi nuk u ruajt. Provo përsëri.';
+
+// ---- One caught sentence, from the list of this book
+
+export const FJALIA_U_HOQ = 'Fjalia u hoq.';
+export function njoftimIKalimit(v: Vendi): string { return `Fjalia kaloi te ${emriVendit(v)}.`; }
+/** Before a sentence is taken away: everything that goes with it. Its actions stay (rule 28). */
+export function pyetjaEHeqjes(i: Pick<Ide, 'shenimi'>): string {
+  return i.shenimi ? 'Ta heq këtë fjali bashkë me shënimin tënd? Nuk kthehen më.' : 'Ta heq këtë fjali nga Thesari? Nuk kthehet më.';
+}
+/** The beginning of a sentence, for the name of a button that belongs to it. */
+export function fillimiIFjalise(teksti: string, maks = 60): string {
+  if (teksti.length <= maks) return teksti;
+  const fundi = teksti.lastIndexOf(' ', maks);
+  return `${teksti.slice(0, fundi > 0 ? fundi : maks).replace(/[\s.,;:!?…]+$/, '')}…`;
+}
 
 // ---- Concept 6 (20 Dec 2026): the capture pill next to the sentence, and the notice with the small figure
 
@@ -532,10 +592,11 @@ export function shenjatNgaIdete(idete: ReadonlyArray<Pick<Ide, 'id' | 'vendi' | 
   return jashte;
 }
 
-/** What the "back" button closes first. One at a time: the note sheet, the ideas or the contents sheet, the capture bar, the "Aa" panel. Null when none is open (the shell takes the step). */
-export type PjesaQeMbyllet = 'shenimi' | 'idete' | 'permbajtja' | 'shiriti' | 'paneli';
-export function cilaMbyllet(s: { shenimi: boolean; idete: boolean; permbajtja?: boolean; shiriti: boolean; paneli: boolean }): PjesaQeMbyllet | null {
+/** What the "back" button closes first. One at a time: the note sheet, the sheet of one idea, the ideas or the contents sheet, the capture bar, the "Aa" panel. Null when none is open (the shell takes the step). */
+export type PjesaQeMbyllet = 'shenimi' | 'veprimet' | 'idete' | 'permbajtja' | 'shiriti' | 'paneli';
+export function cilaMbyllet(s: { shenimi: boolean; veprimet?: boolean; idete: boolean; permbajtja?: boolean; shiriti: boolean; paneli: boolean }): PjesaQeMbyllet | null {
   if (s.shenimi) return 'shenimi';
+  if (s.veprimet) return 'veprimet';
   if (s.idete) return 'idete';
   if (s.permbajtja) return 'permbajtja';
   if (s.shiriti) return 'shiriti';
@@ -575,6 +636,8 @@ export function vendiIKercimit(p: Pick<Pozicioni, 'faqja' | 'cfi'>): string {
 
 /** After this long without a page move or a capture, time stops counting until the next activity. */
 export const SEANCA_IDLE_MS = 300_000;
+/** While someone reads, the session is stored at most this often: an app that dies loses a minute, not the whole evening. */
+export const RUAJTJA_E_SEANCES_MS = 60_000;
 /** From this many active seconds on, "Mbaro" shows the closing card instead of closing at once. */
 export const SEANCA_KARTA_MIN_SEKONDA = 60;
 
@@ -648,7 +711,7 @@ export function tekstetESeances(p: { sekonda: number; lloji: LlojiSkedarit | nul
   const meFaqe = p.lloji === 'pdf' && u.ngaFaqja !== null && (u.deriFaqja ?? u.ngaFaqja) !== null;
   const [prej, tek] = meFaqe
     ? [`f. ${u.ngaFaqja}`, `f. ${u.deriFaqja ?? u.ngaFaqja}`]
-    : [`${Math.round(kufizo01(nga) * 100)}%`, `${Math.round(kufizo01(deri) * 100)}%`];
+    : [`${nePerqind(nga)}%`, `${nePerqind(deri)}%`];
   const rruga = prej === tek ? tek : `nga ${prej} në ${tek}`;
   return { koha: p.sekonda < 60 ? 'nën 1 min' : `${Math.floor(p.sekonda / 60)} min`, rruga, ide: p.ide > 0 ? `${p.ide} ide` : null };
 }

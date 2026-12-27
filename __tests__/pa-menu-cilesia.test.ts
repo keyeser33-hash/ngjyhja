@@ -3,7 +3,7 @@
 import { RINISJA_PAS_RENIES_MS, rinisetVete } from '../src/bota/logjika';
 import { TITULLI_I_LISTES, TITUJT_E_HAPAVE, njoftimIHapit, titulliIHapit } from '../src/ekranet/logjikaEHapave';
 import {
-  AFATI_NJOFTIMIT_ME_ZE_MS, AFATI_NJOFTIMIT_MS, GABIM_EPUB_I_PAVLEFSHEM, GABIM_LIBER_LETRE, GABIM_PA_SKEDAR, GABIM_PERGJITHSHEM, mundetProvohet, parsoMesazhin, tekstiISkajit,
+  AFATI_NJOFTIMIT_ME_ZE_MS, AFATI_NJOFTIMIT_MS, GABIM_EPUB_I_PAVLEFSHEM, GABIM_FALAS_I_DEMTUAR, GABIM_FJALEKALIM, GABIM_I_DEMTUAR, GABIM_LIBER_LETRE, GABIM_PA_SKEDAR, GABIM_PERGJITHSHEM, mundetProvohet, parsoMesazhin, tekstiISkajit,
   cilesimetEHapjes, cilesimetPasNdryshimit, nisTani,
 } from '../src/lexuesi/logjika';
 import { kufizoCilesimet, pareCilesimet } from '../src/te-dhenat/logjika';
@@ -35,7 +35,7 @@ describe('lexuesi', () => {
   });
   test('trying again is offered only where it can help', () => {
     expect(mundetProvohet(GABIM_PERGJITHSHEM)).toBe(true);
-    for (const m of [GABIM_PA_SKEDAR, GABIM_LIBER_LETRE, GABIM_EPUB_I_PAVLEFSHEM]) expect(mundetProvohet(m)).toBe(false);
+    for (const m of [GABIM_PA_SKEDAR, GABIM_LIBER_LETRE, GABIM_EPUB_I_PAVLEFSHEM, GABIM_I_DEMTUAR, GABIM_FJALEKALIM, GABIM_FALAS_I_DEMTUAR]) expect(mundetProvohet(m)).toBe(false);
   });
   test('the notice of a capture waits much longer for someone who has to find its button by ear', () => {
     expect(AFATI_NJOFTIMIT_ME_ZE_MS).toBeGreaterThanOrEqual(30_000);
