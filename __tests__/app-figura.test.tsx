@@ -30,7 +30,7 @@ jest.mock('../src/ekranet', () => {
     EkraniRaftiFalas: bej('rafti'), EkraniRruga: bej('rruga'), EkraniSot: bej('sot'), EkraniThesari: bej('thesari'), Koka: () => null, MberritjaELibrit: bej('mberritja'), libriNeDore: () => null, ndajSkedarin: async () => undefined, ruajNjeKopje: async () => undefined };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
-jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}) }));
+jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}), krijoShkarkimet: () => ({ degjo: () => () => undefined }) }));
 jest.mock('../src/kujtesa', () => ({ krijoKujtesen: () => ({ gjendja: async () => 'ok' }), sinkronizoKujtesen: async () => 'ok' }));
 let mockDepo: any;
 jest.mock('../src/te-dhenat', () => ({ hapDepon: async () => mockDepo, bazaPerRuajtje: async () => null, krijoRegjistrin: () => ({ shto: () => undefined, lista: async () => [], pastro: async () => undefined }) }));
