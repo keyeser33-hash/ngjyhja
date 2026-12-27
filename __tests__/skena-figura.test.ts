@@ -389,7 +389,7 @@ describe('the sea of thousands of waves (rules 169 to 174)', () => {
   });
 
   test('the ink lights the rock only in the dark', () => {
-    expect(SKENA).toMatch(/if\(uDark>\.01 && r<\.62\)\{ vec3 gi=/);
+    expect(SKENA).toMatch(/if\(uDark>\.01 && r<\.62 && ed9>0\.\)\{ vec3 gi=/);
     expect(SKENA).toContain('fg+=gi*uGlow*uDark*');
   });
 });
@@ -483,5 +483,40 @@ describe('a body of clear water, calm ink and breaks mended with gold (1.24.0)',
 
   test('no return yet: no gold on the rock and no samples spent', () => {
     expect(SKENA.split('if(uSeamC[0].w<=0.) return 0.;')).toHaveLength(3);
+  });
+});
+
+describe('a face that bends the light, gold as metal, foam at the lip of the rock (1.25.0)', () => {
+  test('the head bends what stands behind it only as water, never as ice', () => {
+    expect(SKENA).toContain('env(normalize(rd-lt*1.25)),.85*(1.-ice))');
+    expect(SKENA).toContain('smoothstep(.76,.8,o.y)*(1.-ice))');
+  });
+
+  test('gold tells sky from sea, on the rock, on the body and on the far side', () => {
+    expect(SKENA).toContain('mix(.35,1.5,smoothstep(-.25,.75,ry))');
+    expect(SKENA).toContain('mix(.22,1.75,smoothstep(-.3,.7,ry))');
+    expect(SKENA).toContain('float tipB, gB=seam(oe,tipB);');
+  });
+
+  test('the light scene keeps its flat far seam', () => {
+    const i = SKENA.indexOf('float tipB; outc=mix(outc,vec3(.62,.46,.19)');
+    expect(SKENA.slice(SKENA.lastIndexOf('#if', i), i)).toMatch(/^#ifdef LITE\n\s*$/);
+  });
+
+  test('foam on the rock stays at the lip of the water, and never where it is frozen', () => {
+    const cl = SKENA.match(/cl=\((\.\d+)\+(\.\d+)\*/);
+    expect(Number(cl?.[1]) + Number(cl?.[2])).toBeLessThan(0.03);
+    expect(SKENA).toContain('clg=WETK*(1.-cold)*');
+  });
+
+  test('the sea lights the shaded side of the rock only where it is liquid', () => {
+    const i = SKENA.indexOf('up+=WETK*sd*(');
+    expect(i).toBeGreaterThan(0);
+    expect(SKENA.slice(i, SKENA.indexOf('\n', i))).toContain('*(1.-clamp(-uTemp,0.,1.))');
+  });
+
+  test('the light of the ink on the rock fades before its edge', () => {
+    expect(SKENA).toContain('tint=mix(vec3(1.),tint,ed9)');
+    expect(SKENA).toContain('fg+=gi*uGlow*uDark*.42*ed9');
   });
 });

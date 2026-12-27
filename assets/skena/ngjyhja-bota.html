@@ -1852,8 +1852,9 @@ vec3 stoneFull(vec3 p, inout vec3 n, vec3 rd, out float rw){
 #else
     ao=clamp(1.-2.6*((.02-map(p+vec3(0.,.02,0.)))+(.06-map(p+vec3(0.,.06,0.)))*.8+(.13-map(p+vec3(0.,.13,0.)))*.5),.35,1.);
     ao*=mix(.42,1.,smoothstep(.0,.036,map(p+vec3(0.,.008,0.))));           // right where the skin lies on the rock no sky comes in at all
-    if(uDark>.01 && r<.62){ vec3 gi=vec3(0.); for(int i=0;i<7;i++){ float a7=float(i)*2.4+r*3., h7=.05+.058*float(i); vec3 e=inkG(pose(p*vec3(1.-.09*float(i),1.,1.-.09*float(i))+vec3(cos(a7)*h7*.45,h7,sin(a7)*h7*.45))); float s7=dot(e,vec3(.3333)); gi+=exp(-e/max(s7,1e-3))*(1.-exp(-s7*.5))/(1.+h7*h7*14.); }
-      fg+=gi*uGlow*uDark*.42; }                                            // in the dark the ink is a lamp: the stone round the figure takes its colour, green by the hands, amber under the belly
+    float ed9=smoothstep(.5,.8,ny)*smoothstep(-.015,.03,p.y+.03-.03*(T3(uNoise,o*2.1+.4).r-.5)); tint=mix(vec3(1.),tint,ed9);
+    if(uDark>.01 && r<.62 && ed9>0.){ vec3 gi=vec3(0.); for(int i=0;i<7;i++){ float a7=float(i)*2.4+r*3., h7=.05+.058*float(i); vec3 e=inkG(pose(p*vec3(1.-.09*float(i),1.,1.-.09*float(i))+vec3(cos(a7)*h7*.45,h7,sin(a7)*h7*.45))); float s7=dot(e,vec3(.3333)); gi+=exp(-e/max(s7,1e-3))*(1.-exp(-s7*.5))/(1.+h7*h7*14.); }
+      fg+=gi*uGlow*uDark*.42*ed9*smoothstep(.62,.5,r); }                                            // in the dark the ink is a lamp: the stone round the figure takes its colour, green by the hands, amber under the belly
 #endif
     float wb=uWet, near=smoothstep(.73,.5,r), pud=wb*near*(1.-cold);       // water leaves the stone wet around it; ice leaves it frosted
     alb*=1.-.3*pud;
@@ -1886,12 +1887,18 @@ vec3 stoneFull(vec3 p, inout vec3 n, vec3 rd, out float rw){
     alb*=1.-.45*wet; n=normalize(n+bmp*.5*(1.-.6*wet));
 #else
     vec4 wq=T3(uNoise,o*3.1+.7);
-    float hw=p.y-WL-seaH(p.xz,1.), wet=WETK*smoothstep(.034+uSea.x*2.2+.04*wq.r*wq.r,.008,hw)*(1.-.5*cold), damp=WETK*smoothstep(.1+uSea.x*3.+.11*wq.g,.03,hw);   // wet where the water has just been, damp above it, dry higher: the edge is never a straight line
+    float hw=p.y-WL-seaH(p.xz,1.), wet=WETK*smoothstep(.050+uSea.x*2.6+.10*wq.r*wq.r,.012,hw)*(1.-.5*cold), damp=WETK*smoothstep(.1+uSea.x*3.+.11*wq.g,.03,hw);   // wet where the water has just been, damp above it, dry higher: the edge is never a straight line
     alb*=(1.-.55*wet)*(1.-.4*damp);
+    float swh=(.012+.10*wq.g*wq.g+uSea.x*2.)*(.35+.65*smoothstep(-.4,.5,dot(normalize(o.xz+1e-4),vec2(.45,.89)))), sw=WETK*(1.-cold)*smoothstep(swh,swh*.25,hw);   // how high the last wave climbed here
+    vec4 sq=T3(uNoise,vec3(o.x*9.,o.y*1.9,o.z*9.)+wq.gbr*.35), sr=T3(uNoise,o*23.+wq.rgb*1.2), st=T3(uNoise,o*61.+.3);
+    float runs=sw*smoothstep(.56,.68,sq.g), cl=(.004+.022*smoothstep(.45,.7,wq.b))*(.5+uSea.z), clg=WETK*(1.-cold)*smoothstep(cl,cl*.1,hw+(sr.g-.5)*.018+(st.r-.5)*.008)*smoothstep(.40,.56,sr.b*.7+st.g*.3)*smoothstep(.36,.56,sq.b);   // foam only at the lip itself, heaped where a wave struck, gone where none did
+    wet=max(wet,max(sw*.55,runs));
     alb=mix(alb,alb*vec3(.6,.74,.5),WETK*smoothstep(.02,-.012,hw)*.55);     // a dark green line of growth just where it stays under
     n=normalize(n+bmp*.5*(1.-.25*wet)+vec3(0.,cos(o.y*34.+T3(uNoise,o*.55+.21).g*6.+o.x*1.3)*.04,0.)+toWorld(gq.rgb-.5)*.34*(1.-.5*wet));   // the beds stand out a little; pores under them
     alb*=.84+.32*gq.a;                                                    // and a grain the eye finds even in shade
+    alb=mix(alb,vec3(.72,.76,.77),clg*.7);
     wet*=.4+.6*gq.a;                                                      // wet rock is still rough: water fills its pores, it does not polish it
+    wet=max(wet,runs*.9)*(1.-clg);
 #endif
     gls=wet;
   }
@@ -1925,11 +1932,16 @@ vec3 stoneFull(vec3 p, inout vec3 n, vec3 rd, out float rw){
 #ifdef SCAN
   amb*=1.+LOWL*(.7+.5*max(n.y,0.));                                         // at dawn and dusk the eye opens to the whole sky: the rock stands dark against it, never as a hole
 #endif
+#ifndef LITE
+  if(WETK>.01){ float hs=p.y-WL, sd=(1.-smoothstep(.35,.75,n.y))*exp(-max(hs,0.)*5.);
+    vec2 qd=vec2(dot(p.xz,vec2(.9,-.45)),p.y*1.35); vec3 q8=T3(uNoise,vec3(qd*2.1,uSea.w*.06)).rgb-.5; float a8=1.-abs(2.*T3(uNoise,vec3(qd*2.3+q8.xy*.8,uSea.w*.11+.3)).g-1.), b8=1.-abs(2.*T3(uNoise,vec3(qd*4.1-q8.yz*.7,uSea.w*.14)).r-1.);
+    up+=WETK*sd*((uSkyH*.36+uSkyZ*.20)*(.75+.5*q8.x)*mix(1.,.55,uDark)+LC*max(LD.y,0.)*(.22+.5*pow(max(a8*.9,.5*(a8+b8)),4.))*smoothstep(.3,.6,q8.z+.5)*.8)*(1.-clamp(-uTemp,0.,1.)); }
+#endif
   vec3 c=alb*(amb*ao+up+LC*1.6*(ndl*sh+ca)*tint+fg);   // the sky is brighter on the sun's side, so faces differ by which way they look; a lava field lights the foot from below
   if(gls>.01){ vec3 rr=reflect(rd,n); c=mix(c,env(rr),(.02+.98*pow(1.-max(dot(-rd,n),0.),5.))*gls)+LC*pow(max(dot(rr,LD),0.),90.)*gls*1.5; }   // wet rock shines: it holds the sky and the light
   { float gt, gg=stoneGold(o,gt); if(gg>.001 || gt>.001){ const vec3 gold=vec3(1.,.74,.3); vec3 rr=reflect(rd,n);
 #ifndef LITE
-    vec3 ng=normalize(n+toWorld(gSl)); rr=reflect(rd,ng); rr.y=abs(rr.y); vec3 er=env(rr); er=mix(er,vec3(dot(er,vec3(.3,.6,.1))),.6); float ng1=max(dot(ng,LD),0.)*sh, fz=pow(1.-max(dot(-rd,ng),0.),5.);
+    vec3 ng=normalize(n+toWorld(gSl)); rr=reflect(rd,ng); float ry=rr.y; rr.y=abs(rr.y); vec3 er=env(rr); er=mix(er,vec3(dot(er,vec3(.3,.6,.1))),.6)*mix(.35,1.5,smoothstep(-.25,.75,ry)); float ng1=max(dot(ng,LD),0.)*sh, fz=pow(1.-max(dot(-rd,ng),0.),5.);
     c=mix(c,mix(gold,vec3(1.),fz*.6)*(er*(.35+.65*ao)*(1.+LOWL*.5)*.85+amb*ao*(.2+.5*uDark)*(.7+.6*ng.y)+mix(fg,vec3(dot(fg,vec3(.33))),.6)*.7)+LC*gold*(ng1*.35+pow(max(dot(rr,LD),0.),26.)*sh*3.),gg)+gold*gt*1.6; } if(gRim>.001) c*=1.-.62*min(gRim,1.2); }
 #else
     c=mix(c,gold*(amb*ao*.5+LC*1.1*ndl*sh)+gold*env(rr)*.4+LC*gold*pow(max(dot(rr,LD),0.),40.)*1.4,gg)+gold*gt*1.6; } }
@@ -2256,7 +2268,7 @@ vec3 glass(vec3 ro, vec3 rd, float t){
       if(m>.002){
         float wsp=T3(uNoise,fl*3.4+vec3(0.,uFlow*.03,0.)).r;                          // threads finer than the volume can hold
 #ifndef LITE
-        if(wtr>.5){ float hh=smoothstep(.72,.82,fl.y); vec3 fq=fl*mix(vec3(2.3,.95,2.3),vec3(1.9,.9,1.9),hh); if(hh>0.) fq+=(T3(uNoise,fl*5.+vec3(0.,uFlow*.005,.3)).rgb-.5)*.22*hh; float rg=1.-abs(2.*T3(uNoise,fq+vec3(.2,uFlow*.0036,.6)).g-1.); float wm=smoothstep(.38,.62,T3(uNoise,fl*vec3(1.1,.7,1.1)+vec3(.4,.2,.8)).b); wsp=mix(wsp,mix(.18,.30,hh)+mix(.62,.42,hh)*smoothstep(mix(.62,.60,hh),1.,rg),mix(.12+.62*wm,.95,hh)*(1.-ice)); }   // threads: bright where two waters met, clear between; here a loose cloud, there drawn out long, never one even net
+        if(wtr>.5){ float hh=smoothstep(.72,.82,fl.y); vec3 fq=fl*mix(vec3(2.3,.95,2.3),vec3(1.9,.9,1.9),hh); if(hh>0.) fq+=(T3(uNoise,fl*5.+vec3(0.,uFlow*.005,.3)).rgb-.5)*.22*hh; float rg=1.-abs(2.*T3(uNoise,fq+vec3(.2,uFlow*.0036,.6)).g-1.); float wm=smoothstep(.38,.62,T3(uNoise,fl*vec3(1.1,.7,1.1)+vec3(.4,.2,.8)).b); wsp=mix(wsp,mix(.18,.37,hh)+mix(.62,.33,hh)*smoothstep(mix(.62,.50,hh),1.,rg),mix(.12+.62*wm,.95,hh)*(1.-ice)); }   // threads: bright where two waters met, clear between; here a loose cloud, there drawn out long, never one even net
 #endif
         float k=mix(1.,smoothstep(.3,.7,wsp)*2.,.55+.18*ice+.25*liq)*(1.+.3*ice*(1.-uDark))*smoothstep(.009,.021,-d)*st*(sg==0 ? 1. : .45);
         float lit=1.;
@@ -2311,7 +2323,13 @@ vec3 glass(vec3 ro, vec3 rd, float t){
 #endif
       outc=mix(outc,stc,stn);                                               // the rock is seen through the body without a hard edge where it ends
     }
+#ifdef LITE
     float tipB; outc=mix(outc,vec3(.62,.46,.19),seam(oe,tipB)*mix(.85,.6,wtr));              // a seam on the far side shows through the body
+#else
+    float tipB, gB=seam(oe,tipB);
+    if(gB>.001){ vec3 nq=normalize(toWorld(gSl)*1.4-n1), rq=reflect(dir,nq); float ry=rq.y; rq.y=abs(rq.y); vec3 eq=env(rq); eq=mix(eq,vec3(dot(eq,vec3(.3,.6,.1))),.6);   // the same metal, seen from within
+      outc=mix(outc*mix(1.,.8,gB),vec3(1.,.74,.3)*(eq*1.15*mix(.45,1.7,smoothstep(-.4,.6,ry))+mix(.17,.13,uDark)*max(.75+.9*nq.y,.25))+LC*vec3(1.,.74,.3)*pow(max(dot(rq,LD),0.),24.)*.5,gB*mix(.85,.72,wtr)); }
+#endif
     float sp=smoothstep(1.7,2.35,ior)*fb;                                    // diamond: each face flashes or goes dark as the figure turns
     if(sp>.01){ float tw=hash(vec2(fid1*91.7,floor(dot(dir,n1)*6.))); outc*=mix(1.,.28+1.35*tw*tw,sp); }
     break;
@@ -2340,7 +2358,7 @@ vec3 glass(vec3 ro, vec3 rd, float t){
 #endif
   float crk=ice>.01 && o0.y<.78 ? flaws(o0,toObj(rd),lo)*ice : 0.;                    // the face stays clear
   if(wtr>.5){                                                                // every limb is a lens too: its lower edge gathers the sky and its upper edge the sea, softly, so it is asked of the smooth form and not of the bent ray
-    vec3 lt=ns-rd*dot(ns,rd), xi=normalize(rd-lt*.85); float hs=max(smoothstep(.7,.78,o.y),ice); outc=mix(outc,(hs<1. ? env(xi)*(1.-hs) : vec3(0.))+(hs>0. ? mix(skyS(xi),AMB*1.15+LC*.12,ice*.35*(1.-uDark))*hs : vec3(0.)),mix(.68,.5,uDark)*smoothstep(.25,.95,length(lt))*mix(1.,.45,smoothstep(.74,.8,o.y)));
+    vec3 lt=ns-rd*dot(ns,rd), xi=normalize(rd-lt*.85); float hs=max(smoothstep(.7,.78,o.y),ice); outc=mix(outc,(hs<1. ? env(xi)*(1.-hs) : vec3(0.))+(hs>0. ? mix(mix(skyS(xi),env(normalize(rd-lt*1.25)),.85*(1.-ice)),AMB*1.15+LC*.12,ice*.35*(1.-uDark))*hs : vec3(0.)),mix(.68,.5,uDark)*mix(smoothstep(.25,.95,length(lt)),smoothstep(.02,.45,length(lt))*(1.-.15*ice),smoothstep(.76,.8,o.y)*(1.-ice))*mix(1.,mix(.84,.45,ice),smoothstep(.74,.8,o.y)));
   }
 #ifndef LITE
   if(wtr>.5){ float eg9=1.-clamp(dot(-rd,ns),0.,1.); outc*=mix(vec3(1.),mix(vec3(.42,.54,.62),vec3(1.),smoothstep(.9,1.,eg9)),smoothstep(.42,.82,eg9)*(1.-ice)*(1.-.5*uDark)); }   // near its edge a drop sends the eye far off to the side, into its own depth: a dark band just inside a bright rim, the mark by which water is known
@@ -2421,9 +2439,9 @@ vec3 glass(vec3 ro, vec3 rd, float t){
 #ifdef LITE
     col=mix(col,gold*(.22+.85*refl)+KL*gold*pow(max(dot(n,Hh),0.),48.)*1.3,sg)+gold*tipG*1.6;
 #else
-    vec3 ng=normalize(n+toWorld(gSl)), rr=reflect(rd,ng); rr.y=abs(rr.y); vec3 er=env(rr); er=mix(er,vec3(dot(er,vec3(.3,.6,.1))),.6);
+    vec3 ng=normalize(n+toWorld(gSl)*1.25), rr=reflect(rd,ng); float ry=rr.y; rr.y=abs(rr.y); vec3 er=env(rr); er=mix(er,vec3(dot(er,vec3(.3,.6,.1))),.6)*mix(.22,1.75,smoothstep(-.3,.7,ry));
     col*=1.-.3*gRim;
-    col=mix(col,mix(gold,vec3(1.),pow(1.-max(dot(-rd,ng),0.),5.)*.6)*(er*1.05+refl*.25+mix(.10,.15,uDark)*(.75+.5*ng.y)+S*uGlow*uDark*.25)+KL*gold*(pow(max(dot(ng,Hh),0.),60.)*2.2+max(dot(ng,Hh),0.)*.12),sg)+gold*tipG*1.6;
+    col=mix(col,mix(gold,vec3(1.),pow(1.-max(dot(-rd,ng),0.),5.)*.6)*(er*1.05+refl*.2+mix(.05,.10,uDark)*max(.5+.9*ng.y,.1)+S*uGlow*uDark*.25)+KL*gold*(pow(max(dot(ng,Hh),0.),60.)*2.2+max(dot(ng,Hh),0.)*.12),sg)+gold*tipG*1.6;
 #endif
   }
   { vec3 rg=(vec3(o.y)-uRings)/.019; float g=dot(exp(-rg*rg),vec3(1.))+.22*dot(exp(-rg*rg*.06),vec3(1.)); col+=mix(vec3(1.,.7,.3),vec3(.95,.55,.16),smoothstep(.76,.86,o.y))*g*mix(1.,.75,smoothstep(.76,.86,o.y))*(.3+.7*pow(1.-cosi,.9))*mix(1.,.72,uDark); }   // the rings of a finished book: gold and soft, brightest at the edge of the glass
@@ -2719,7 +2737,7 @@ void main(){
         fo=clamp(fo,0.,1.)*(1.-frz);
 #ifndef LITE
         if(rr<.05){ float bt=T3(uNoise,vec3(pw.xz*2.3,uSea.w*.05)).b, bu=T3(uNoise,vec3(pw.xz*8.3,uSea.w*.07)).r*.55+T3(uNoise,vec3(pw.xz*29.,uSea.w*.12)).g*.45, wd=(.004+.05*bt*bt)*(.4+1.2*smoothstep(.4,.62,bu)); fo=max(fo,(smoothstep(wd,wd*.2,rr)*(.04+.66*smoothstep(.44,.6,bu))+.3*smoothstep(.05,.0,rr)*smoothstep(.62,.74,bu))*smoothstep(.36,.6,bt)*(.75+.25*smoothstep(.02,.4,uSea.z))*(1.-frz)); }   // even a calm sea works at the rock: a broken thread of bubbles where they meet, here thick, there gone
-        body*=(.72+.5*smoothstep(-1.1,1.3,cr))*mix(1.,.62,nd)*(1.+1.6*dot(wn.xz,LD.xz)); body+=down*vec3(.004,.05,.05)*smoothstep(.2,1.4,cr)*(.3+.7*max(dot(rd.xz,LD.xz),0.));   // a crest is thin and lets the light through, green; a trough is deep and dark; the side that leans to the light takes more of it
+        body*=(.72+.5*smoothstep(-1.1,1.3,cr))*mix(1.,.62,nd)*(1.+1.6*dot(wn.xz,LD.xz)); body+=down*mix(vec3(.006,.080,.074)*smoothstep(.1,1.3,cr),vec3(.004,.05,.05)*smoothstep(.2,1.4,cr),uDark)*(.3+.7*max(dot(rd.xz,LD.xz),0.));   // a crest is thin and lets the light through, green; a trough is deep and dark; the side that leans to the light takes more of it
         { if(nq>.02) body*=1.+nq*.16*clamp(seaTx(seaB(pw.xz+rf.xz*.1)*uSeaS.y*2.1,1.).r*150.,-1.,1.8)*(.35+.65*smoothstep(-.05,.3,LD.y)); }   // near the eye one sees into the water: every ripple above is a small lens, and the light it gathers hangs under it
 #endif
 #ifndef LITE
@@ -2727,7 +2745,13 @@ void main(){
           float edge=smoothstep(reach,reach*.15,rr); fo=max(fo,edge*smoothstep(.86-.1*edge,1.01-.03*edge,max(lace,fin*.96))*(.12+.5*edge)*(.35+1.3*smoothstep(.4,.62,wq9.g))*mix(.22*smoothstep(.05,.0,rr),1.,smoothstep(.08,.3,LD.y)*(1.-uDark))*(1.-frz));   // a net of bubbles left by the last wave, thinning outward
           float sh9=smoothstep(.13,.0,rr); body*=1.-.55*sh9; F*=1.-.45*sh9; }      // so near the stone the water mirrors the stone, not the sky
 #endif
+#ifdef LITE
         body=mix(body,mix(lum,vec3(dot(lum,vec3(.3333)))*1.1,.45),fo*.85); F*=1.-fo*.8;
+#else
+        vec3 fw=mix(lum,vec3(dot(lum,vec3(.3333)))*1.1,.45); float fh=1.;
+        if(fo>.02 && nq>.02){ vec3 qf=vec3(pw.xz*19.,uSea.w*.05); vec2 lx=normalize(LD.xz+1e-4)*.35; fh=clamp(.95+2.6*(T3(uNoise,qf).g-T3(uNoise,qf+vec3(lx,0.)).g),.45,1.7); fw*=mix(1.,mix(1.4,1.15,uDark)*fh,nq); }
+        body=mix(body,fw,smoothstep(.0,.8,fo)*.88); F*=1.-fo*.85;
+#endif
         if(frz>.01){ body=mix(body,lum*(.5+.34*T3(uNoise,vec3(pw.xz*.6,.4)).r),frz*.82); F*=1.-.62*frz; }   // frozen, it is a dull pale sheet that holds only a ghost of the sky
         float shw=1.;
 #ifndef LITE

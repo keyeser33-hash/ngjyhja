@@ -180,3 +180,22 @@ Pesë raunde gjykimi pa dijeni kundër 1.22.0 (agjentë, jo njerëz). Versioni i
 Me softuer dy matje me ujë, me radhë të kundërt, nuk e treguan më të ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 254 në 1 257 mijë bajt. [V]
 
 Mbeten: te koka vrimat e bojës kanë skaj të fortë në muzg; përthyerja nuk e kthen horizontin përmbys si në ujë të vërtetë; ari natën është i shuar. [S]
+
+## 1.25.0: fytyra që përthyen dritën, ari si metal, buza e gurit (27 dhjetor 2026)
+
+| Çfarë | Te 1.24.0 | Nga 1.25.0 |
+|---|---|---|
+| Fytyra | një ngjyrë e njëtrajtshme | e përthyen dritën si thjerrë uji: qielli dhe deti shihen të përthyer |
+| Boja te koka në muzg | vrima me skaj të fortë | fije më të buta |
+| Ari i trupit dhe i gurit | okër i njëtrajtshëm | i ndritshëm nga qielli, i errët nga deti |
+| Damari i pasmë | shirit i rrafshët | i njëjti metal, i hollë dhe i shuar brenda ujit |
+| Faqja e gurit në hije | brez i zi | gur me kokrrizë, i ndriçuar nga deti |
+| Drita e bojës mbi gur | e prerë me skaj | shuhet butë |
+| Buza e gurit | vijë e prerë | shkumë e thyer te vija e ujit, gur i lagur mbi të |
+| Forma e lehtë | e vetja | pa ndryshim |
+
+Gjykimi i fundit pa dijeni kundër 1.24.0 (katër agjentë, jo njerëz): pamja e plotë 24 nga 24, koka me arin 16 nga 16, guri me ujin 16 nga 16. Një ujë i ri para gurit humbi më parë 12 nga 16 dhe u hoq; shkuma që ngjitej mbi gur humbi 10 nga 16 dhe u shkurtua. [V]
+
+Me softuer dy matje, me radhë të kundërt, nuk e treguan më të ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 257 në 1 260 mijë bajt. [V]
+
+Mbeten: uji para gurit me vija të turbullta; fytyra ende si plastikë, pa horizont të përmbysur; ari në dritë të ulët pa shkëndija të vogla. [S]
