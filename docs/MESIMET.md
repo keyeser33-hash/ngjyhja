@@ -227,3 +227,7 @@
 221. **Forcimi i një zone duhet kufizuar te ajo zonë.** Pasqyrimi më i fortë, i menduar për ujin para gurit, arriti edhe pas figurës dhe kreshtat u bënë metalike. Kufiri vihet me këndin e shikimit, jo vetëm me largësinë.
 222. **Figura pasqyrohet nga vala, jo nga çdo rrudhë.** Përndryshe ngjyrat e saj dalin mbi ujë si njolla me buzë të forta.
 223. **`scriptPath` ka përparësi mbi `script`.** Një raund gjykimi u nis me të dyja dhe pa pamjet e vjetra. Kërkoji çdo gjyqtari të shkruajë dosjen që lexoi.
+224. **Njolla që shfaqet kur kalon një valë nuk duket te një pamje e vetme.** Një "pellg" blu me kontur brenda kofshës u pa rastësisht. Kur diçka lëviz, shih të paktën tetë çaste radhazi.
+225. **Qielli i fotografuar kërkohet herën e parë që duhet.** Pamja e parë e një faqeje të re kishte qiellin e llogaritur dhe krahasimi ishte i pavlefshëm. Kaloji të gjitha orët një herë dhe prit, para se të bësh çiftet (`gje.py`).
+226. **Metali natën pasqyron errësirën.** Ari me pasqyrim të vërtetë doli i zi. I duhet edhe pak dritë e vetja dhe ngjyra e bojës pranë.
+227. **Zhurma në një shkallë të vetme duket rrjetë.** Gjykuesit panë "vrima të barabarta" te boja. Ndryshoje fortësinë e fijeve me një zhurmë tjetër, më të gjerë.
