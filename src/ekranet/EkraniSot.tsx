@@ -23,8 +23,8 @@ import { NGA_FILLIMI, tekstiKohes } from './logjikaEHistorise';
 import { emriIVendit } from './logjikaEVendeve';
 import { rreshtiIGurit } from './logjikaEGurit';
 import {
-  AFATI_ZHBERJES_ME_ZE_MS, AFATI_ZHBERJES_MS, EDHE_PAK, GABIM_ZHBERJA, KU_ESHTE_ZHBEJ, MADHESITE_E_FJALISE, MJAFTON_PER_SOT, PERGJIGJJA_U_ZHBE,
-  TE_TJERAT_VIJNE, ZHBEJ, arsyejaOse, ditaEIdese, eshteHeret, listaPasZhberjes, madhesiaEFjalise, njoftimiIDites, tekstiIKthimit, type DitaEIdese,
+  AFATI_ZHBERJES_ME_ZE_MS, AFATI_ZHBERJES_MS, EDHE_PAK, E_MESOVE, GABIM_ZHBERJA, KU_ESHTE_ZHBEJ, MADHESITE_E_FJALISE, MJAFTON_PER_SOT, PERGJIGJJA_U_ZHBE,
+  TE_TJERAT_VIJNE, ZHBEJ, arsyejaOse, ditaEIdese, eshteHeret, listaPasZhberjes, madhesiaEFjalise, njoftimiIDites, rreshtiITitullit, tekstiIKthimit, type DitaEIdese,
 } from './logjikaESotit';
 
 type Leximi = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; qellimi: number; dita: DitaELeximit };
@@ -185,7 +185,10 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       if (gjalle.current) thuaj(`${teksti} ${KU_ESHTE_ZHBEJ} ${njoftimiIDites(tani, porcioniRef.current, new Date())}`);
     } catch (e) {
       console.warn('ruajRikujtimin dështoi', e);
-      if (gjalle.current) setGabimiIRikujtimit({ teksti: arsyejaOse(e, GABIM_RIKUJTIMI), neKarte: rrotullimi.current > vendiIIdese.current });
+      if (!gjalle.current) return;
+      const neKarte = rrotullimi.current > vendiIIdese.current;
+      setGabimiIRikujtimit({ teksti: arsyejaOse(e, GABIM_RIKUJTIMI), neKarte });
+      if (!neKarte) setZhberja(null); // beside the failure "Zhbëj" would look like the way out of it, and take back the good answer before it
     } finally {
       rikujtimiRef.current = false;
       if (gjalle.current) setZeneIdete(false);
@@ -288,11 +291,11 @@ export function EkraniSot(p: { depo: Depo; vazhdo: LiberNeRaft | null; onVazhdo:
       {fleta && (
         <Fleta
           onMbyll={mbyllFleten} titulli="Qëllimi ditor"
-          fundi={<>
-            {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
-            <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />
-          </>}
+          // A failure is said over the choices, which have to be pressed again, and the sheet goes back up to it. A screen reader hears it where it stands.
+          hapi={meZe ? undefined : gabimiIFletes ?? undefined}
+          fundi={<Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />}
         >
+          {gabimiIFletes !== null && <Njoftimi tekst={gabimiIFletes} />}
           <ChipetEQellimit qellimi={leximi.lloji === 'gati' ? leximi.qellimi : QELLIMI_BAZE} zene={zene} onZgjidh={(m) => void zgjidhQellimin(m)} />
         </Fleta>
       )}
@@ -331,7 +334,7 @@ function PjesaEIdese(p: {
   if (i.lloji === 'ngarkim' || dita === null) return <Pritja etiketa="Po hapen idetë…" forma="karta" />;
   return (
     <View style={s.pjesaEIdese} onLayout={(e) => p.onVendi(e.nativeEvent.layout.y)}>
-      <KreuIIdese numri={dita.lloji === 'ide' ? dita.numri : null} zhberja={p.zhberja} gabimi={p.gabimiTeTitulli} zene={p.zene} onZhbej={p.onZhbej} />
+      <KreuIIdese pret={dita.lloji === 'ide'} numri={dita.lloji === 'ide' ? dita.numri : null} zhberja={p.zhberja} gabimi={p.gabimiTeTitulli} zene={p.zene} onZhbej={p.onZhbej} />
       {dita.lloji === 'bosh' && <Text style={s.guri}>{tekstiBoshIIdeve(i.r)}</Text>}
       {dita.lloji === 'mjafton' && (
         <View style={[s.karta, s.mjafton]}>
@@ -347,31 +350,38 @@ function PjesaEIdese(p: {
 
 /** The title of the idea's place, and in the same row what the last answer did and the way to undo it, or why it was not saved. It stands over
  *  the card, far from the two answers, and the row is as tall without it as with it, so nothing under a finger moves when it comes and goes.
- *  Where the text is large it takes a line of its own, and that line is kept from the first answer on. */
-function KreuIIdese(p: { numri: string | null; zhberja: Zhberja | null; gabimi: string | null; zene: boolean; onZhbej: () => void }): JSX.Element {
-  const { fontScale } = useWindowDimensions();
-  const [lartesia, setLartesia] = useState<number>(PREKJA_MIN);
-  const { zhberja, gabimi } = p;
+ *  Where the text is large it stands under the title, in the place of "2 nga 5". `pret`: there is a sentence to answer. */
+function KreuIIdese(p: { pret: boolean; numri: string | null; zhberja: Zhberja | null; gabimi: string | null; zene: boolean; onZhbej: () => void }): JSX.Element {
+  const { width, fontScale } = useWindowDimensions();
+  const { pret, zhberja, gabimi } = p;
   useThene(gabimi);
-  const teksti = gabimi ?? zhberja?.teksti;
+  // Kept from the first sentence on, also when none is left: "Zhbëj" of the last answer goes away over "Edhe pak".
+  const mbahet = useRef(pret);
+  mbahet.current ||= pret;
+  const vendi = rreshtiITitullit(Math.min(width, PERMBAJTJA_MAKS) - 2 * HAPESIRA.l, Math.max(1, fontScale));
+  const poshte = vendi.poshte && mbahet.current;
+  // What took more room than that (a long failure, a phone with wider letters) keeps it.
+  const [lartesia, setLartesia] = useState(0);
+  const teksti = gabimi ?? (zhberja?.teksti === E_MESOVE ? vendi.eMesove : zhberja?.teksti);
   return (
-    <View style={[s.kreu, { minHeight: lartesia }]} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (teksti !== undefined) setLartesia((x) => Math.max(x, h)); }}>
-      <View style={s.kreuTitulli}>
+    <View
+      style={[s.kreu, poshte && s.kreuPoshte, { minHeight: Math.max(PREKJA_MIN, lartesia, mbahet.current ? vendi.lartesia : 0) }]}
+      onLayout={(e) => { const h = e.nativeEvent.layout.height; if (teksti !== undefined) setLartesia((x) => Math.max(x, h)); }}
+    >
+      <View>
         <Text style={s.titulli} accessibilityRole="header">Ideja e ditës</Text>
-        {p.numri !== null && <Text style={faqja.vogel}>{p.numri}</Text>}
+        {p.numri !== null && !(poshte && teksti !== undefined) && <Text style={faqja.vogel}>{p.numri}</Text>}
       </View>
       {teksti !== undefined && (
-        <View style={[s.zhberja, { flexBasis: Math.round(VENDI_I_ZHBERJES * Math.max(1, fontScale)) }]}>
+        <View style={[s.zhberja, poshte && s.zhberjaPoshte]}>
           {/* the last two words stay on one line: "3 jan." */}
-          <Text style={[faqja.vogel, s.zhberjaTekst, gabimi !== null && s.gabimi]} accessibilityRole={gabimi === null ? undefined : 'alert'}>{teksti.replace(/(\S+ \S+) (\S+)$/, '$1\u00a0$2')}</Text>
+          <Text style={[faqja.vogel, s.zhberjaTekst, poshte && s.zhberjaTekstPoshte, gabimi !== null && s.gabimi]} accessibilityRole={gabimi === null ? undefined : 'alert'}>{teksti.replace(/(\S+ \S+) (\S+)$/, '$1\u00a0$2')}</Text>
           {zhberja !== null && <Butoni tekst={ZHBEJ} etiketa="Zhbëj përgjigjen" onPress={p.onZhbej} zene={p.zene} stili={s.zhberjaButoni} />}
         </View>
       )}
     </View>
   );
 }
-/** The least room for "Kthehet nesër." in two lines and the button beside it, at the normal text size. */
-const VENDI_I_ZHBERJES = 150;
 
 function KartaEIdese(p: {
   ide: IdePerRikujtim; zene: boolean; gabimi: string | null; onRikujto: (eMbajMend: boolean) => void;
@@ -449,10 +459,12 @@ const s = StyleSheet.create({
   titulli: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 24 },
   /** The title row has room of its own over the title, so the part stands a little closer to what is above it. */
   pjesaEIdese: { marginTop: -HAPESIRA.s, gap: HAPESIRA.xs },
-  kreu: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', alignItems: 'center', columnGap: HAPESIRA.m, rowGap: HAPESIRA.xs },
-  kreuTitulli: { minHeight: PREKJA_MIN, justifyContent: 'center' },
+  kreu: { flexDirection: 'row', alignItems: 'center', columnGap: HAPESIRA.m },
+  kreuPoshte: { flexDirection: 'column', alignItems: 'stretch' },
   zhberja: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: HAPESIRA.s },
+  zhberjaPoshte: { minHeight: PREKJA_MIN },
   zhberjaTekst: { flexShrink: 1, textAlign: 'right' },
+  zhberjaTekstPoshte: { flexGrow: 1, textAlign: 'left' },
   gabimi: { color: NGJYRA.gabim },
   zhberjaButoni: { paddingHorizontal: HAPESIRA.m, flexShrink: 0 },
   pjesaEJaves: { gap: HAPESIRA.xs },

@@ -1,6 +1,6 @@
 // 1.21.0, Sot under the finger: a second touch reaches nothing that has just come, "Zhbëj" stands in the title row, what went wrong says why.
 import React, { act } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 import { GabimDepoje, type IdePerRikujtim } from '../src/kontrata/depo';
 import type { Rikujtim, Seanca } from '../src/kontrata/modeli';
 import type { Porcioni } from '../src/kontrata/porcioni';
@@ -42,6 +42,7 @@ function depoE(te: IdePerRikujtim[], seancat: Seanca[] = []) {
 }
 
 ueb('Sot', () => {
+  const ekrani = (width: number, fontScale: number) => { jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 2, fontScale }); };
   const hapur: string[] = [];
   const historia = jest.fn();
   beforeEach(() => {
@@ -49,6 +50,7 @@ ueb('Sot', () => {
     jest.useFakeTimers({ now: new Date('2026-12-24T09:00:00.000Z') });
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation((() => ({ remove() {} })) as any);
+    ekrani(390, 1);
     kutia = document.body.appendChild(document.createElement('div'));
     rrenja = require('react-dom/client').createRoot(kutia);
   });
@@ -130,6 +132,35 @@ ueb('Sot', () => {
     expect(gjithe(ZHBEJ)).toHaveLength(1);
   });
 
+  test.each([['normal text', 390, 1], ['larger text on a small phone', 360, 1.3], ['the largest text', 320, 2]])('the title row has the same room before an answer, after it, when it was not saved and once "Zhbëj" is gone: %s', async (_e, width, fontScale) => {
+    ekrani(width, fontScale);
+    const poshte = fontScale > 1;
+    const kreu = () => [...kutia.querySelectorAll('[role="heading"]')].find((x) => x.textContent === 'Ideja e ditës')!.parentElement!.parentElement!;
+    const d = depoE([ide(0), { ...ide(1), rikujtim: { ideId: 'i1', hapi: 4, radhaTjeter: '2026-12-02T10:00:00.000Z' } }, ide(2)]);
+    await vizato(sot(d));
+    const para = kreu().style.minHeight;
+    expect(parseInt(para, 10)).toBeGreaterThanOrEqual(48);
+    const njesoj = () => expect(kreu().style.minHeight).toBe(para);
+    expect(kreu().textContent).toBe('Ideja e ditës1 nga 3');
+    await prek('Përsërite', 460); njesoj();
+    // under the title it stands in the place of the count; beside it both are seen
+    expect(kreu().textContent!.replace(/\u00a0/g, ' ')).toBe(`Ideja e ditës${poshte ? '' : '2 nga 3'}Kthehet nesër.Zhbëj`);
+    await kalo(5100); njesoj();
+    expect(kreu().textContent).toBe('Ideja e ditës2 nga 3');
+    await prek('E mbaj mend', 460); njesoj();
+    expect(kreu().textContent!.replace(/\u00a0/g, ' ')).toContain(fontScale === 2 ? 'E mësove.Zhbëj' : 'E mësove. Fjalia mbetet te Thesari.Zhbëj');
+    expect(mockThene.at(-1)).toMatch(/^E mësove\. Fjalia mbetet te Thesari\. /);
+    // "Zhbëj" never stands beside the failure of another answer
+    d.gabimi = new Error('disku');
+    await prek('E mbaj mend'); njesoj();
+    expect(kreu().textContent!.replace(/\u00a0/g, ' ')).toBe(`Ideja e ditës${poshte ? '' : '3 nga 3'}Nuk u ruajt. Provo përsëri.`);
+    expect(gjithe(ZHBEJ)).toHaveLength(0);
+    d.gabimi = null;
+    await prek('E mbaj mend', 460); njesoj();
+    expect(gjithe(ZHBEJ)).toHaveLength(1);
+    await kalo(5100); njesoj();
+  });
+
   test("the reader's own note comes back with the sentence, under the two answers", async () => {
     await vizato(sot(depoE([ide(0, 'Gjyshi e thoshte përmendsh.')])));
     const t = kutia.textContent!;
@@ -156,7 +187,11 @@ ueb('Sot', () => {
     expect(sheh(PA_VEND)).toBe(false);
     await prek(/^Qëllimi, 20 minuta/);
     await prek('30 minuta në ditë');
-    expect(sheh(PA_VEND)).toBe(true);
+    // over the choices, which are pressed again, and not in the part under them that never scrolls
+    const [gabimi, zgjedhja] = [[...kutia.querySelectorAll('[role="alert"]')].find((x) => x.textContent === PA_VEND)!, gjithe('30 minuta në ditë')[0]];
+    expect(gabimi.compareDocumentPosition(zgjedhja) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(gabimi.parentElement!.contains(zgjedhja)).toBe(true);
+    expect(gabimi.parentElement!.contains(gjithe('Anulo')[0])).toBe(false);
   });
 
   test('the next sentence is seen from its beginning when the page stood further down, and only then', async () => {
@@ -180,6 +215,17 @@ ueb('Sot', () => {
     expect(shkoi).toHaveLength(1);
     expect(shkoi[0]).toMatchObject({ top: 0 });
     delete (HTMLElement.prototype as any).scroll;
+  });
+
+  test('Historia draws the last year first and the older months after it', async () => {
+    const seancat = Array.from({ length: 36 }, (_, k): Seanca => { const m = new Date(2026, 11 - k, 5, 10).toISOString(); return { id: `s${k}`, liberId: 'l', filloi: m, mbaroi: m, sekonda: 900, ngaPerqind: 0, deriPerqind: 0, ide: 0 }; });
+    const bosh = async () => [];
+    const d = { listoSeancat: async () => seancat, listoLibrat: bosh, listoIdete: bosh, listoVazot: bosh, listoPlanet: bosh, numeroPlanetEKryera: async () => 0, merrGjurmetELeximit: async () => null };
+    const { EkraniHistoria } = require('../src/ekranet/EkraniHistoria');
+    const pare: number[] = []; // how many months stand on the page at each commit
+    const muajt = () => [...kutia.querySelectorAll('[role="heading"]')].filter((x) => / 20\d\d$/.test(x.textContent!)).length;
+    await vizato(<React.Profiler id="h" onRender={() => pare.push(muajt())}><EkraniHistoria depo={d as any} onMbrapa={() => undefined} /></React.Profiler>);
+    expect(pare.filter((n, k) => n > 0 && n !== pare[k - 1])).toEqual([12, 36]);
   });
 
   test('the title of the week opens the history; the sessions are read from the first one', async () => {
