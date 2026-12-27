@@ -7,7 +7,8 @@ import { diteRresht, minutatEJaves, minutatESotme, pasRikujtimitLista, shtyllatE
 import { rreshtiIGurit } from '../src/ekranet/logjikaEGurit';
 import { MUAJT_SE_PARI, javetEHistorise, muajtEHistorise, muajtSePari, numratEHistorise, rreshtiILibrit, rreshtiIMbaruar } from '../src/ekranet/logjikaEHistorise';
 import {
-  E_MESOVE, GABIM_ZHBERJA, MADHESITE_E_FJALISE, PRITJA_PAS_NDRYSHIMIT_MS, arsyejaOse, eshteHeret, madhesiaEFjalise, njoftimiIDites, tekstiIKthimit,
+  E_MESOVE, E_MESOVE_SHKURT, GABIM_ZHBERJA, MADHESITE_E_FJALISE, PRITJA_PAS_NDRYSHIMIT_MS, arsyejaOse, eshteHeret, madhesiaEFjalise, njoftimiIDites, rreshtiITitullit,
+  tekstiIKthimit,
 } from '../src/ekranet/logjikaESotit';
 
 let n = 0;
@@ -108,6 +109,25 @@ test('a longer sentence stands smaller, so that it takes about the room of a sho
   expect(madhesiaEFjalise(89, 320 - 68, 1)).toBe('mesme');
   expect(madhesiaEFjalise(60, gjeresia, 2)).toBe('leximi');
   expect(MADHESITE_E_FJALISE.leximi.fontSize).toBeLessThan(MADHESITE_E_FJALISE.madhe.fontSize);
+});
+
+describe('the room of the title row, known before the first answer', () => {
+  const ne = (w: number, k: number) => rreshtiITitullit(w - 32, k);
+  test('beside the title where it fits, and under it with larger text', () => {
+    expect(ne(390, 1)).toEqual({ poshte: false, lartesia: 48, eMesove: E_MESOVE });
+    expect(ne(360, 1)).toEqual({ poshte: false, lartesia: 48, eMesove: E_MESOVE });
+    expect(ne(320, 1)).toEqual({ poshte: false, lartesia: 60, eMesove: E_MESOVE }); // three lines beside the button
+    expect([ne(320, 1.15), ne(360, 1.3), ne(390, 1.4), ne(390, 1.6), ne(390, 2)].map((x) => x.poshte)).toEqual([true, true, true, true, true]);
+    expect(ne(360, 1.3)).toEqual({ poshte: true, lartesia: 84, eMesove: E_MESOVE });
+    expect(ne(320, 2)).toEqual({ poshte: true, lartesia: 128, eMesove: E_MESOVE_SHKURT });
+  });
+  test('it holds the title with its count and never more than the title with two small lines', () => {
+    for (const w of [320, 360, 390, 412, 672]) for (let k = 1; k <= 2.01; k += 0.05) {
+      const { lartesia } = ne(w, k);
+      expect(lartesia).toBeGreaterThanOrEqual(Math.max(48, 44 * k));
+      expect(lartesia).toBeLessThanOrEqual(Math.ceil(24 * k + Math.max(48, 40 * k)));
+    }
+  });
 });
 
 describe('"Guri yt" promises no drop that brings nothing (rule 140)', () => {
