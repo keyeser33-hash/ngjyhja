@@ -41,9 +41,9 @@ describe('Thesari logic', () => {
     expect(vendiPerHapje(ide())).toBeNull();
   });
   test('empty texts', () => {
-    expect(tekstiIThesaritBosh('te-gjitha')).toBe('Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton.');
-    expect(tekstiIThesaritBosh('zemra')).toBe('Asnjë ide te Zemra ende.');
-    expect(tekstiIThesaritBosh('duart')).toBe('Asnjë ide te Duart ende.');
+    expect(tekstiIThesaritBosh('te-gjitha')).toBe('Thesari është bosh. Kur lexon, mbaj shtypur një fjalë, prek «Gjithë fjalinë» dhe zgjidh ku jeton.');
+    expect(tekstiIThesaritBosh('zemra')).toBe('Ende asnjë fjali te Zemra.');
+    expect(tekstiIThesaritBosh('duart')).toBe('Ende asnjë fjali te Duart.');
   });
   test('back closes an open sheet, is consumed, but waits while saving', () => {
     const f = { lloji: 'shenim' as const, ide: ide().ide };
@@ -95,7 +95,8 @@ describe('search in Thesari (rule 124)', () => {
   test('nothing written finds everything, in the same order; signs are signs, not a pattern', () => {
     expect(gjej('')).toEqual(['a', 'b', 'c']);
     expect(gjej('   ')).toEqual(['a', 'b', 'c']);
-    expect(gjej('.*')).toEqual([]);
+    expect(gjej('.*')).toEqual(['a', 'b', 'c']); // nothing but signs is nothing written
+    expect(gjej('z.*a')).toEqual([]);
     expect(perKerkim('  Ç’kemi\n Ëndrra ')).toBe("c'kemi endrra");
   });
   test('what is said about it', () => {
@@ -103,7 +104,7 @@ describe('search in Thesari (rule 124)', () => {
     expect(njoftimIKerkimit(3)).toBe('3 fjali.');
     expect(tekstiIThesaritBosh('te-gjitha', ' dritë ')).toBe('Asnjë fjali me «dritë». Kërkimi shikon fjalinë, shënimin, titullin dhe autorin.');
     expect(tekstiIThesaritBosh('zemra', 'dritë')).toBe('Asnjë fjali me «dritë» te Zemra.');
-    expect(tekstiIThesaritBosh('zemra', '  ')).toBe('Asnjë ide te Zemra ende.');
+    expect(tekstiIThesaritBosh('zemra', '  ')).toBe('Ende asnjë fjali te Zemra.');
   });
 });
 
