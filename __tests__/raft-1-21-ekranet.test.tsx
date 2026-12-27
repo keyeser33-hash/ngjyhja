@@ -1,9 +1,10 @@
 // Libra falas, the plan and a field of it as the reader meets them in 1.21.0, with a stand-in for the store and for the web: downloads that go on when
 // the place is left, "Ndalo", what is said at the end, the search on our own shelf, the way back from a book, and the sheets of a field.
 import { act } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Dimensions, Platform } from 'react-native';
 import { hiqDraftin, merrDraftin, DRAFTI_U_KTHYE } from '../src/kontrata/draftet';
 import { GabimDepoje } from '../src/kontrata/depo';
+import { PRITJA_E_PREKJES_MS } from '../src/kontrata/pamja';
 import { krijoShkarkimet } from '../src/rafti/shkarkimet';
 
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-require-imports */
@@ -20,11 +21,21 @@ let rrenja: any, kutia: HTMLElement;
 const kalo = async (ms = 20) => { for (let i = 0; i < ms; i += 10) await act(async () => { jest.advanceTimersByTime(10); for (let j = 0; j < 30; j++) await Promise.resolve(); }); };
 const vizato = async (e: any) => { await act(async () => { rrenja.render(e); }); await kalo(); };
 const me = (etiketa: string) => [...kutia.querySelectorAll<HTMLElement>('[aria-label],[role="button"]')].find((x) => (x.getAttribute('aria-label') ?? x.textContent) === etiketa) ?? null;
-const prek = async (etiketa: string) => { const e = me(etiketa); if (!e) throw new Error(`mungon "${etiketa}": ${kutia.textContent}`); await act(async () => { e.click(); }); await kalo(); };
+const prek = async (etiketa: string) => { const e = me(etiketa); if (!e) throw new Error(`mungon "${etiketa}": ${kutia.textContent}`); if (/^Hiqe/.test(etiketa)) await act(async () => { jest.advanceTimersByTime(380); }); /* a button that removes answers no touch at first (rule 209) */ await act(async () => { e.click(); }); await kalo(); };
 const shkruaj = async (etiketa: string, t: string) => {
   const e = me(etiketa) as HTMLInputElement;
   await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value')!.set!.call(e, t); e.dispatchEvent(new Event('input', { bubbles: true })); });
   await kalo();
+};
+/** After the moment in which a button that took another one's place answers no touch (rule 209). */
+const prekPasPak = async (etiketa: string) => { await kalo(PRITJA_E_PREKJES_MS + 20); await prek(etiketa); };
+const dritare = (width: number, height: number, fontScale: number) => { jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height, scale: 2, fontScale }); };
+/** Does what holds this text scroll? */
+const rreshqet = (t: string) => {
+  let e: Element | null = [...kutia.querySelectorAll('*')].filter((x) => x.textContent?.includes(t)).pop() ?? null;
+  if (!e) throw new Error(`mungon "${t}"`);
+  for (; e && e !== kutia; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY)) return true;
+  return false;
 };
 const vlera = (etiketa: string) => (me(etiketa) as HTMLInputElement | null)?.value;
 const teksti = () => kutia.textContent ?? '';
@@ -111,7 +122,7 @@ ueb('1.21.0: Libra falas and the plan', () => {
       await vizato(n.rafti({ onKthimi: (k: any) => { kthimi = k; } }));
       await shkruaj('Kërko titull ose autor', 'Emerson'); await prek('Kërko');
       await prek('Shkarko «Essays Nine»'); await n.ardhur('gutenberg:9');
-      await prek('Lexo «Essays Nine»');
+      await prekPasPak('Lexo «Essays Nine»');
       expect(onLexo).toHaveBeenCalledWith('f-gutenberg:9');
       expect(kthimi).toMatchObject({ teksti: 'Emerson', burimi: 'gutenberg', kerkuar: { pyetja: 'Emerson', libra: gjetur } });
       await vizato(<></>);
@@ -128,6 +139,79 @@ ueb('1.21.0: Libra falas and the plan', () => {
       await shkruaj('Kërko titull ose autor', 'Emerson'); await prek('Kërko');
       expect(kthimi).toMatchObject({ teksti: 'Emerson', kerkuar: null });
     });
+    test.each([['failed', 'Nuk u lidh dot me Gutenberg. Kontrollo internetin.'], ['was still running', 'Kërkimi te Gutenberg nuk mbaroi.']])('back from a book of our own shelf when the search %s: our hits, the word and the reason stand, and only a touch asks again', async (si, arsyeja) => {
+      const n = ndertimi({ libra: [libri('m', { titulli: 'Meditations', burimi: MEDITATIONS })] });
+      n.rrjeti.kerko.mockImplementation(() => (si === 'failed' ? Promise.reject(new GabimDepoje(arsyeja)) : new Promise(() => undefined)));
+      let kthimi: any = null;
+      await vizato(n.rafti({ onKthimi: (k: any) => { kthimi = k; } }));
+      await shkruaj('Kërko titull ose autor', 'Marcus'); await prek('Kërko');
+      await prek('Lexo «Meditations»');
+      await vizato(<></>);
+      await vizato(n.rafti({ kthimi, onKthimi: (k: any) => { kthimi = k; } }));
+      expect(vlera('Kërko titull ose autor')).toBe('Marcus');
+      expect(teksti()).toContain('Nga rafti ynë');
+      expect(me('Lexo «Meditations»')).not.toBeNull();
+      expect(teksti()).not.toContain('Parajsa');
+      expect(teksti()).toContain(arsyeja);
+      expect(n.rrjeti.kerko).toHaveBeenCalledTimes(1);
+      // a second book from there comes back the same
+      await prek('Lexo «Meditations»'); await vizato(<></>); await vizato(n.rafti({ kthimi }));
+      expect(teksti()).toContain(arsyeja);
+      n.rrjeti.kerko.mockResolvedValue([]);
+      await prek('Provo përsëri');
+      expect(n.rrjeti.kerko).toHaveBeenLastCalledWith('gutenberg', 'Marcus', expect.anything());
+      expect(teksti()).toContain('Asnjë libër me «Marcus» te Gutenberg.');
+    });
+    test('what the source is doing stands over our own hits and does not scroll away; with little room it is first in the list', async () => {
+      const para = (a: string, b: string) => { const t = teksti(); expect(t).toContain(a); expect(t.indexOf(a)).toBeLessThan(t.indexOf(b)); };
+      for (const [lart, k, brenda] of [[844, 1, false], [568, 1, true], [844, 1.6, true]] as const) {
+        dritare(390, lart, k);
+        const n = ndertimi();
+        let po: any, jo: any;
+        n.rrjeti.kerko.mockImplementation(() => new Promise((a, b) => { po = a; jo = b; }));
+        await vizato(<></>); await vizato(n.rafti());
+        await shkruaj('Kërko titull ose autor', 'Naim'); await prek('Kërko');
+        para('Po kërkohet te Gutenberg…', 'Nga rafti ynë');
+        expect(rreshqet('Po kërkohet te Gutenberg…')).toBe(brenda);
+        jo(new GabimDepoje('Gutenberg nuk u përgjigj. Provo përsëri më vonë.')); await kalo();
+        para('Gutenberg nuk u përgjigj.', 'Nga rafti ynë'); para('Provo përsëri', 'Nga rafti ynë');
+        await prek('Provo përsëri'); po([]); await kalo();
+        para('Asnjë libër me «Naim» te Gutenberg.', 'Nga rafti ynë'); para('Kërko te Wikisource', 'Nga rafti ynë');
+        expect(rreshqet('Asnjë libër me «Naim»')).toBe(brenda);
+        await prek('Kërko te Wikisource'); po([{ celesi: 'wikisource:mul:X', burimi: 'wikisource', titulli: 'X', autori: null, gjuha: null, faqja: '' }]); await kalo();
+        para('U gjet 1 libër te Wikisource.', 'Nga rafti ynë');
+        expect(mockThene.at(-1)).toBe('U gjet 1 libër te Wikisource.');
+      }
+    });
+    test('a double touch on "Shkarko" does not stop the download it started, nor does one on "Ndalo" start it again', async () => {
+      const n = ndertimi();
+      await vizato(n.rafti());
+      await prek('Shkarko «Meditations»'); await prek('Ndalo shkarkimin e «Meditations»'); await kalo(300); await prek('Ndalo shkarkimin e «Meditations»');
+      expect(teksti()).toContain('Po shkarkohet…');
+      await kalo(100); await prek('Ndalo shkarkimin e «Meditations»');
+      expect(teksti()).not.toContain('Po shkarkohet…');
+      await prek('Shkarko «Meditations»');
+      expect(n.rrjeti.shkarko).toHaveBeenCalledTimes(1);
+      await prekPasPak('Shkarko «Meditations»');
+      expect(n.rrjeti.shkarko).toHaveBeenCalledTimes(2);
+      await n.ardhur(MEDITATIONS); await prek('Lexo «Meditations»'); // the touch was for "Ndalo"
+      expect(onLexo).not.toHaveBeenCalled();
+      await prekPasPak('Lexo «Meditations»');
+      expect(onLexo).toHaveBeenCalledTimes(1);
+    });
+    test('the notice leaves the list its room: under the header on a tall screen, first in the list on a small one or with large text', async () => {
+      for (const [w, h, k, brenda] of [[390, 844, 1, false], [320, 568, 1, true], [320, 568, 2, true], [360, 800, 2, true]] as const) {
+        dritare(w, h, k);
+        const n = ndertimi();
+        await vizato(<></>); await vizato(n.rafti());
+        await prek('Shkarko «Meditations»');
+        await shkruaj('Kërko titull ose autor', 'Emerson'); await prek('Kërko');
+        await n.ardhur(MEDITATIONS);
+        expect(teksti().match(/«Meditations» u shtua në raft\./g)).toHaveLength(1);
+        expect(rreshqet('«Meditations» u shtua në raft.')).toBe(brenda);
+        expect(me('Lexo «Meditations»')).not.toBeNull();
+      }
+    });
     test('a download goes on when the place is left, shows as on the way when one comes back, and can be stopped alone', async () => {
       const n = ndertimi();
       await vizato(n.rafti());
@@ -136,7 +220,7 @@ ueb('1.21.0: Libra falas and the plan', () => {
       await vizato(<></>);
       await vizato(n.rafti());
       expect(teksti().match(/Po shkarkohet…/g)).toHaveLength(2);
-      await prek('Ndalo shkarkimin e «Minor Dialogues»');
+      await prekPasPak('Ndalo shkarkimin e «Minor Dialogues»');
       expect(mockThene).toContain('Shkarkimi u ndal.');
       expect(me('Shkarko «Minor Dialogues»')).not.toBeNull();
       await n.ardhur(MEDITATIONS);
@@ -169,9 +253,9 @@ ueb('1.21.0: Libra falas and the plan', () => {
       await vizato(n.plani());
       await prek('Shkarko «Meditations»');
       expect(teksti()).toContain('Po shkarkohet…');
-      await prek('Ndalo shkarkimin e «Meditations»');
+      await prekPasPak('Ndalo shkarkimin e «Meditations»');
       expect(n.vazot).toHaveLength(0);
-      await prek('Shkarko «Meditations»'); await n.ardhur(MEDITATIONS);
+      await prekPasPak('Shkarko «Meditations»'); await n.ardhur(MEDITATIONS);
       expect(teksti()).not.toContain('Fillo me një fushë.');
       expect(teksti()).toContain('«Meditations» u shtua në raft dhe te Mendja.');
       expect(mockThene).toContain('«Meditations» u shtua në raft dhe te Mendja.');
@@ -196,9 +280,37 @@ ueb('1.21.0: Libra falas and the plan', () => {
       await vizato(n.plani());
       await prek('Shkarko «Meditations»'); await n.deshtoi(MEDITATIONS, 'Gutenberg nuk u përgjigj. Provo përsëri më vonë.');
       expect(me('Provo ta shkarkosh përsëri «Meditations»')).not.toBeNull();
-      await prek('Provo ta shkarkosh përsëri «Meditations»'); await n.deshtoi(MEDITATIONS, 'Ky libër është shumë i madh për tani (kufiri është 40 MB).');
+      await prekPasPak('Provo ta shkarkosh përsëri «Meditations»'); await n.deshtoi(MEDITATIONS, 'Ky libër është shumë i madh për tani (kufiri është 40 MB).');
       expect(me('Shkarko «Meditations»')).not.toBeNull();
       expect(teksti()).not.toContain('Provo përsëri');
+    });
+    test('a double touch does not stop the download of a card; the notice goes with the page when there is little room', async () => {
+      for (const [h, k, brenda] of [[844, 1, false], [568, 2, true]] as const) {
+        dritare(390, h, k);
+        const n = ndertimi();
+        await vizato(<></>); await vizato(n.plani());
+        await prek('Shkarko «Meditations»'); await prek('Ndalo shkarkimin e «Meditations»');
+        expect(teksti()).toContain('Po shkarkohet…');
+        await n.ardhur(MEDITATIONS);
+        expect(teksti().match(/u shtua në raft dhe te Mendja\./g)).toHaveLength(1);
+        expect(rreshqet('u shtua në raft dhe te Mendja.')).toBe(brenda);
+        await vizato(n.fusha());
+        await prek('Më shumë për «Meditations»'); await prek('Hiqe nga fusha'); await prek('Hiqe nga fusha');
+        expect(rreshqet('u hoq nga fusha')).toBe(brenda);
+      }
+    });
+    test('the second touch of a double one on "E mbarova" opens nothing that comes in its place; after a failure the button says that it is another try', async () => {
+      const n = ndertimi({ libra: [libri('a', {}, 0.98)], vazot: [vazo('v', 'a')] }), onFusha = jest.fn();
+      await vizato(n.plani({ onFusha }));
+      n.depo.shenoTeLexuar.mockRejectedValueOnce(new GabimDepoje('Nuk u ruajt. Provo përsëri.'));
+      await prek('E mbarova «Libri a»');
+      await prekPasPak('Provo përsëri: E mbarova «Libri a»');
+      expect(teksti()).not.toContain('Je te fundi');
+      const mendja = [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].find((x) => x.getAttribute('aria-label')?.startsWith('Mendja.'))!;
+      await act(async () => { mendja.click(); });
+      expect(onFusha).not.toHaveBeenCalled();
+      await kalo(400); await act(async () => { mendja.click(); });
+      expect(onFusha).toHaveBeenCalledWith('mendja');
     });
     test('"E mbarova" from the plan marks the book, says it, and the card goes', async () => {
       const n = ndertimi({ libra: [libri('a', {}, 0.98)], vazot: [vazo('v', 'a')] });
@@ -290,6 +402,36 @@ ueb('1.21.0: Libra falas and the plan', () => {
       expect(n.depo.lidhVazon).toHaveBeenCalledWith('v', 'a');
       expect(teksti()).toContain('«Titulli im» u lidh me «Libri a».');
       expect(me('Lexo «Libri a»')).not.toBeNull();
+    });
+    test('a file chosen for a title for later whose book has its own place: the sheet says where it stands, and nothing moves', async () => {
+      const n = ndertimi({ libra: [libri('a', { titulli: 'Meditime' })], vazot: [vazo('w', 'a', { fusha: 'paraja', nendarja: 'kursimi' }), vazo('v', null)] });
+      n.depo.pranoSkedarin.mockImplementation(async () => ({ liber: n.libra[0].liber, iRi: false }));
+      await vizato(n.fusha());
+      await prek('Më shumë për «Titulli im»'); await prek('Zgjidh librin nga rafti');
+      mockZgjidh.mockResolvedValueOnce({ canceled: false, assets: [{ name: 'Im' }] });
+      await prek('Shto nga telefoni');
+      expect(teksti()).toContain('«Meditime» ka tashmë një vend te Paraja · Kursimi.');
+      expect(teksti()).not.toContain('nuk u vendos');
+      expect(n.depo.lidhVazon).not.toHaveBeenCalled();
+      expect(n.vazot.map((v: any) => [v.liberId, v.vazo.fusha])).toEqual([['a', 'paraja'], [null, 'mendja']]);
+    });
+    test('a book asked for in Libra falas has no place: its field says so at the end, and how to put it there', async () => {
+      const n = ndertimi();
+      await vizato(n.rafti()); await prek('Shkarko «Minor Dialogues»');
+      await vizato(n.fusha());
+      expect(teksti()).toContain('Po shkarkohet…');
+      await n.ardhur(n.rrjeti.shkarko.mock.calls[0][0].celesi);
+      expect(n.vazot).toHaveLength(0);
+      expect(teksti()).toContain('«Minor Dialogues» u shtua në raft. Vendose këtu nga «Shto», «Nga rafti».');
+      await shto('Nga rafti'); await prek('Shto «Minor Dialogues»');
+      expect(n.vazot).toHaveLength(1);
+    });
+    test('another try in the sheet is called so', async () => {
+      const n = ndertimi();
+      await vizato(n.fusha());
+      await shto('Libra falas për këtë fushë'); await prek('Shkarko dhe shto «Meditations»');
+      await n.deshtoi(MEDITATIONS, 'Gutenberg nuk u përgjigj. Provo përsëri më vonë.');
+      expect(me('Provo ta shkarkosh përsëri «Meditations»')?.textContent).toBe('Provo përsëri');
     });
     test('its words can be written again, and wait when the sheet goes away', async () => {
       const n = ndertimi({ vazot: [vazo('v', null)] });

@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from 'react';
-import { ActivityIndicator, Keyboard, Linking, Platform, SectionList, StyleSheet, Text, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Keyboard, Linking, Platform, SectionList, StyleSheet, Text, TextInput, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { type Depo } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
 import type { KthimiNeRaft } from '../kontrata/navigimi';
 import type { Shkarkimet } from '../kontrata/shkarkimet';
 import { RAFTI_I_KURUAR, emriIGjuhes, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
-import { ButonIkone, Butoni, Cipa, Gabimi, faqja } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cipa, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
+import { GjendjaEKerkimit } from './GjendjaEKerkimit';
 import { Koka } from './Koka';
-import { Lajmi } from './Lajmi';
+import { Lajmi, useLajmiRreshqet, useNgaKreu } from './Lajmi';
 import { NDALO } from './logjikaEShkarkimit';
 import { lajmiIFundit, type LajmiNeEkran } from './logjikaEPlanit';
 import { RreshtiILibrit } from './RreshtiILibrit';
 import {
-  BURIMET, EMRAT_E_BURIMEVE, KUFIRI_I_KERKIMIT, MESAZHET_E_RAFTIT, burimiTjeter, etiketaEButonit, gjendjaEKartes, kaTeTjere, kerkimiMeRezultate, kerkoNeRaftinTone, mesazhiIGabimit,
+  BURIMET, EMRAT_E_BURIMEVE, MESAZHET_E_RAFTIT, burimiTjeter, etiketaEButonit, gjendjaEKartes, kerkimiMeRezultate, kerkoNeRaftinTone, kufiriIKerkimit, mesazhiIGabimit,
   meLiberin, mundetPerseri, ndertoHartenERaftit, njoftimIKerkimit, njoftimINgaRafti, njoftimIShkarkimit, paTeRaftit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura,
-  eVjeter, tekstiPaRezultate, tekstiVetemTanet, type GjendjaEKartes, type HartaERaftit, type KerkimiIRaftit, type Kerkuar,
+  eVjeter, tekstiIPambaruar, type GjendjaEKartes, type HartaERaftit, type KerkimiIRaftit, type Kerkuar,
 } from './logjikaERaftit';
 import { perdorShkarkimet } from './perdorShkarkimet';
 
@@ -25,16 +26,22 @@ const SEKSIONET: Pjese[] = seksionetEShfaqura(RAFTI_I_KURUAR).map((x) => ({ titl
 const ASNJE: LiberFalas[] = [];
 /** More rows than either list has: back from a book, everything is drawn at once, so the place where the reader stood exists. */
 const TE_GJITHA = 200;
+/** What this screen adds to what the shell keeps for it: a search with no answer when a book was opened (it failed, or was still running). Our own
+ *  hits need no network, so they stand there again, with the reason and "Provo përsëri" above them. */
+interface KthimiKetu extends KthimiNeRaft { paPergjigje?: (Kerkuar & { mesazhi: string }) | null }
 
 export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; onLexo: (liberId: Id) => void; onMbrapa: () => void;
   /** What stood here before a book was opened, and the word to the shell when it changes (rule 205). */ kthimi?: KthimiNeRaft | null; onKthimi?: (k: KthimiNeRaft) => void }): JSX.Element {
   const { depo, rafti, onLexo, onMbrapa, onKthimi } = p;
-  const [fillimi] = useState(() => p.kthimi ?? null);
+  const [fillimi] = useState((): KthimiKetu | null => p.kthimi ?? null);
+  const [teNisur] = useState(() => fillimi?.kerkuar ?? fillimi?.paPergjigje ?? null);
   const [tekst, setTekst] = useState(fillimi?.teksti ?? '');
   const [burimi, setBurimi] = useState<BurimiFalas>(fillimi?.burimi ?? 'gutenberg');
   /** The search whose answer (or waiting, or failure) `kerkimi` is; null on the shelf of our choosing. A new one is a new list, from its top. */
-  const [kerkuar, setKerkuar] = useState<(Kerkuar & { nr: number }) | null>(fillimi?.kerkuar ? { pyetja: fillimi.kerkuar.pyetja, burimi: fillimi.kerkuar.burimi, nr: 0 } : null);
-  const [kerkimi, setKerkimi] = useState<KerkimiIRaftit>(fillimi?.kerkuar ? kerkimiMeRezultate(fillimi.kerkuar.libra) : { lloji: 'kuruar' });
+  const [kerkuar, setKerkuar] = useState<(Kerkuar & { nr: number }) | null>(teNisur && { pyetja: teNisur.pyetja, burimi: teNisur.burimi, nr: 0 });
+  const [kerkimi, setKerkimi] = useState<KerkimiIRaftit>(
+    fillimi?.kerkuar ? kerkimiMeRezultate(fillimi.kerkuar.libra) : fillimi?.paPergjigje ? { lloji: 'gabim', mesazhi: fillimi.paPergjigje.mesazhi } : { lloji: 'kuruar' },
+  );
   const [harta, setHarta] = useState<HartaERaftit>(new Map());
   const [lajmi, setLajmi] = useState<LajmiNeEkran | null>(null);
   const gjalle = useRef(true);
@@ -124,11 +131,15 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; /** Downloa
   const { gjendja, nis, ndalo } = shkarkimet;
   const shkarko = useCallback((l: LiberFalas) => { setLajmi(null); nis(l); }, [nis]);
 
-  // What stands here, for the way back from a book (rule 205). Only an answer that came is kept: nothing is asked of the network again.
-  const tani = useRef<Omit<KthimiNeRaft, 'y'>>({ teksti: '', burimi, kerkuar: null });
+  // What stands here, for the way back from a book (rule 205). Nothing is asked of the network again: an answer that came is kept as it came, and
+  // without one the search itself, with the reason.
+  const tani = useRef<Omit<KthimiKetu, 'y'>>({ teksti: '', burimi, kerkuar: null });
+  const erdhi = kerkimi.lloji === 'rezultate' ? kerkimi.libra : kerkimi.lloji === 'bosh' ? [] : null;
+  const k0 = kerkuar && { pyetja: kerkuar.pyetja, burimi: kerkuar.burimi };
   tani.current = {
     teksti: tekst, burimi,
-    kerkuar: kerkuar !== null && (kerkimi.lloji === 'rezultate' || kerkimi.lloji === 'bosh') ? { pyetja: kerkuar.pyetja, burimi: kerkuar.burimi, libra: kerkimi.lloji === 'rezultate' ? kerkimi.libra : [] } : null,
+    kerkuar: k0 && erdhi && { ...k0, libra: erdhi },
+    paPergjigje: k0 && !erdhi ? { ...k0, mesazhi: kerkimi.lloji === 'gabim' ? kerkimi.mesazhi : tekstiIPambaruar(k0.burimi) } : null,
   };
   const mbaj = useCallback(() => onKthimi?.({ ...tani.current, y: y.current }), [onKthimi]);
   useEffect(() => { mbaj(); }, [mbaj, tekst, burimi, kerkuar, kerkimi]);
@@ -144,27 +155,27 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; /** Downloa
 
   const kaPyetje = pyetjaEPastruar(tekst) !== '';
   const kembim = useMemo(() => ({ harta, gjendja }), [harta, gjendja]);
+  const kufiri = kufiriIKerkimit(kerkimi);
+  const rreshqet = useLajmiRreshqet();
+  const ngaKreu = () => listaRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  useNgaKreu(rreshqet ? lajmi : null, ngaKreu);
+  useNgaKreu(rreshqet && (kerkimi.lloji === 'gabim' || kerkimi.lloji === 'bosh' || (kerkimi.lloji === 'rezultate' && teGjetur.length === 0)) ? kerkimi : null, ngaKreu);
+  /** What the page says about itself, over the books: what just ended, and what the source is doing with the search. */
+  const siper = (
+    <>
+      <Lajmi lajmi={lajmi} onLexo={lexo} brenda={rreshqet} />
+      {kerkuar !== null && (
+        <GjendjaEKerkimit
+          kerkuar={kerkuar} kerkimi={kerkimi} tanet={tanet.length} teGjetur={teGjetur.length} brenda={rreshqet}
+          onProvo={() => void nisKerkimin(kerkuar.pyetja, kerkuar.burimi)}
+          onTjetri={() => { const b = burimiTjeter(kerkuar.burimi); setTekst(kerkuar.pyetja); setBurimi(b); void nisKerkimin(kerkuar.pyetja, b); }}
+        />
+      )}
+    </>
+  );
   const kapaku = (
     <View>
-      {kerkuar !== null && (kerkimi.lloji !== 'rezultate' || teGjetur.length === 0 || kaTeTjere(kerkimi)) && (
-        <View style={s.pergjigja}>
-          {/* a search the reader started and the web answers: it can take 15 s, so it says what it is doing (rule 63) */}
-          {kerkimi.lloji === 'ngarkim' && (
-            <View style={s.duke} accessible accessibilityLabel={MESAZHET_E_RAFTIT.poKerkohet} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
-              <ActivityIndicator color={NGJYRA.vije} />
-              <Text style={s.asgje}>{MESAZHET_E_RAFTIT.poKerkohet}</Text>
-            </View>
-          )}
-          {(kerkimi.lloji === 'bosh' || (kerkimi.lloji === 'rezultate' && teGjetur.length === 0)) && (
-            <View style={s.duke}>
-              <Text style={s.asgje}>{kerkimi.lloji === 'bosh' ? tekstiPaRezultate(kerkuar) : tekstiVetemTanet(kerkuar)}</Text>
-              <Butoni tekst={`Kërko te ${EMRAT_E_BURIMEVE[burimiTjeter(kerkuar.burimi)]}`} onPress={() => { const b = burimiTjeter(kerkuar.burimi); setTekst(kerkuar.pyetja); setBurimi(b); void nisKerkimin(kerkuar.pyetja, b); }} />
-            </View>
-          )}
-          {kerkimi.lloji === 'gabim' && <Gabimi tekst={kerkimi.mesazhi} onProvo={() => void nisKerkimin(kerkuar.pyetja, kerkuar.burimi)} />}
-          {kaTeTjere(kerkimi) && <Text style={faqja.vogel}>{KUFIRI_I_KERKIMIT}</Text>}
-        </View>
-      )}
+      {kufiri !== null && <Text style={[faqja.vogel, s.kufiri]}>{kufiri}</Text>}
       <Text style={[faqja.vogel, s.atribuimi]}>{MESAZHET_E_RAFTIT.atribuimi}</Text>
     </View>
   );
@@ -197,7 +208,7 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; /** Downloa
         )}
       </View>
 
-      <Lajmi lajmi={lajmi} onLexo={lexo} />
+      {!rreshqet && siper}
       {/* The keyboard goes away on scroll, and on iPhone the list leaves room for it, so the last cards can always be reached (lesson 43). */}
       <SectionList<LiberFalas, Pjese>
         key={kerkuar === null ? 'kuruar' : `kerkimi-${kerkuar.nr}`}
@@ -212,6 +223,7 @@ export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; /** Downloa
         automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
         contentContainerStyle={s.lista}
         ItemSeparatorComponent={Vija}
+        ListHeaderComponent={rreshqet ? siper : undefined}
         ListFooterComponent={kapaku}
         extraData={kembim}
         initialNumToRender={(fillimi?.y ?? 0) > 0 ? TE_GJITHA : undefined}
@@ -261,8 +273,6 @@ const s = StyleSheet.create({
   seksioni: { color: NGJYRA.vije, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p, lineHeight: 25, paddingTop: HAPESIRA.xl, paddingBottom: HAPESIRA.xs },
   vija: { height: 1, backgroundColor: NGJYRA.ndarese },
   veprimet: { flexDirection: 'row', flexWrap: 'wrap', gap: HAPESIRA.s },
-  duke: { alignItems: 'center', gap: HAPESIRA.m },
-  pergjigja: { paddingTop: HAPESIRA.xl },
-  asgje: { color: NGJYRA.vijeZbehte, fontSize: SHKRONJA.madhesi.m, lineHeight: 24, textAlign: 'center' },
+  kufiri: { paddingTop: HAPESIRA.xl },
   atribuimi: { paddingTop: HAPESIRA.xl },
 });

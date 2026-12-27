@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import type { Depo, LiberNeRaft } from '../kontrata/depo';
@@ -15,13 +15,13 @@ import { FletaEFushes } from './FletaEFushes';
 import { FletaEShtimit, celesiIDraftitVone, type HapiIShtimit } from './FletaEShtimit';
 import { FletaEVazos, type HapiIVazos } from './FletaEVazos';
 import { Koka } from './Koka';
-import { Lajmi } from './Lajmi';
+import { Lajmi, useLajmiRreshqet, useNgaKreu } from './Lajmi';
 import { RreshtiILibrit } from './RreshtiILibrit';
 import { NDALO } from './logjikaEShkarkimit';
 import { MESAZHET_E_RAFTIT, mundetPerseri, rreshtiAutorGjuhe } from './logjikaERaftit';
 import {
   MESAZHET_E_PLANIT, autoriIVazos, falasPerFushe, gjendjaEVazos, gjendjaPaSkedar, hartaELibrave, kaLiberNeRaft, lajmiIFundit, mesazhiIGabimit, njoftimIHeqjes,
-  njoftimILidhjes, njoftimINgaTelefoni, njoftimIShenimit, njoftimIShtimit, njoftimITitullit, njoftimIVendosjes, sugjeroMbarimin, tekstiIGjendjes, titulliIVazos, vazoELibrit,
+  njoftimILidhjes, njoftimINgaTelefoni, njoftimIShenimit, njoftimIShtimit, njoftimITitullit, njoftimIVendosjes, njoftimIVenditTeZene, sugjeroMbarimin, tekstiIGjendjes, titulliIVazos, vazoELibrit,
   vazotENendarjes, veprimiIVazos, type LajmiNeEkran,
 } from './logjikaEPlanit';
 import { perdorShkarkimet } from './perdorShkarkimet';
@@ -102,9 +102,9 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
     }
   }, [ngarko]);
 
-  /** A file of the phone, straight to the place the sheet stands for: first on the shelf, then there (`vendos` says how it is told). The file was
-   *  chosen, so both writes go on even if the place is left meanwhile, and then the figure says how they ended. */
-  const ngaTelefoni = useCallback(async (vendos: (liber: Liber) => Promise<string>) => {
+  /** A file of the phone, straight to the place the sheet stands for: first on the shelf, then there (`vendos` says how it is told, or why it
+   *  cannot stand there). The file was chosen, so both writes go on even if the place is left meanwhile, and then the figure says how they ended. */
+  const ngaTelefoni = useCallback(async (vendos: (liber: Liber) => Promise<string | { jo: string }>) => {
     if (zeneRef.current || zgjidhet.current) return;
     zgjidhet.current = true; // apart from the busy mark: a list of files that never answers must not lock the sheet
     setGabimiFletes(null);
@@ -128,10 +128,13 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
       const { liber } = await depo.pranoSkedarin(await pergatitSkedarin(r.assets[0]));
       try {
         const teksti = await vendos(liber);
-        if (!gjalle.current) { onLajmi.current?.({ teksti, gabim: false }); return; }
-        setFleta(null);
-        setLajmi({ teksti, liber: { id: liber.id, titulli: liber.titulli } });
-        thuaj(teksti);
+        if (typeof teksti !== 'string') deshtoi(teksti.jo);
+        else if (!gjalle.current) { onLajmi.current?.({ teksti, gabim: false }); return; }
+        else {
+          setFleta(null);
+          setLajmi({ teksti, liber: { id: liber.id, titulli: liber.titulli } });
+          thuaj(teksti);
+        }
       } catch (e) {
         console.warn('libri nuk u vendos', e);
         deshtoi(`«${liber.titulli}» është në raft, por nuk u vendos në plan. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`);
@@ -149,9 +152,11 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
   /** Whether the book has a row that tells its failure: in the open sheet, or in the field. */
   const kaRresht = (celesi: string): boolean => {
     if (!t || !harta) return false;
-    if (fleta?.lloji === 'shto' && fleta.hapi === 'falas' && falasPerFushe(KURUAR, fusha, t.vazot, harta).some((l) => l.celesi === celesi)) return true;
+    if (fleta?.lloji === 'shto' && fleta.hapi === 'falas' && eKesajFushe(celesi)) return true;
     return t.vazot.some((v) => { const x = v.vazo.fusha === fusha ? veprimiIVazos(v, harta, KURUAR) : null; return x?.lloji === 'shkarko' && x.liber.celesi === celesi; });
   };
+  /** One of our own books that belong here and are not in the plan yet. */
+  const eKesajFushe = (celesi: string): boolean => t !== null && harta !== null && falasPerFushe(KURUAR, fusha, t.vazot, harta).some((l) => l.celesi === celesi);
   const uMbyll = (fu: FundiIShkarkimit): void => {
     const sesioni = sesionet.current.get(fu.celesi);
     sesionet.current.delete(fu.celesi);
@@ -159,7 +164,7 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
     if (fu.lloji === 'gabim' && kaRresht(fu.celesi)) { thuaj(fu.mesazhi); return; }
     // Only the sheet this download came from, and only where it was asked: the reader may have opened another one while it ran, or be writing a title.
     if (fu.lloji === 'gati') setFleta((x) => (x?.lloji === 'shto' && x.sesioni === sesioni && x.hapi === 'falas' ? null : x));
-    const l = lajmiIFundit(fu);
+    const l = lajmiIFundit(fu, eKesajFushe(fu.celesi));
     setLajmi(l);
     if (l !== null && !l.gabim) thuaj(l.teksti); // a failure says itself
     if (fu.lloji === 'gati') void ngarko(false);
@@ -196,15 +201,20 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
     tekst: MESAZHET_E_PLANIT.poShkarkohet, etiketa: `Po shkarkohet «${l.titulli}»`, ndalo: NDALO, onNdalo: () => ndalo(l.celesi),
   });
 
+  const rreshqet = useLajmiRreshqet();
+  const faqjaRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useNgaKreu(rreshqet ? lajmi : null, () => faqjaRef.current?.scrollTo({ y: 0, animated: false }));
+
   return (
     <View style={faqja.ekrani}>
       <View style={faqja.pjesaKryesore} importantForAccessibility={fleta !== null ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={fleta !== null}>
         <Koka titulli={f?.emri ?? 'Fusha'} mbrapaTe="Plani" onMbrapa={onMbrapa} />
-        <Lajmi lajmi={lajmi} onLexo={onLexo} />
+        {!(rreshqet && t && f) && <Lajmi lajmi={lajmi} onLexo={onLexo} />}
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={MESAZHET_E_PLANIT.ngarkim} /></View>}
         {gjendja.lloji === 'gabim' && <Gabimi tekst={MESAZHET_E_PLANIT.gabimFushes} onProvo={() => void ngarko(true)} neQender />}
         {t && harta && f && (
-          <ScrollView contentContainerStyle={faqja.permbajtja}>
+          <ScrollView ref={faqjaRef} contentContainerStyle={faqja.permbajtja}>
+            {rreshqet && <Lajmi lajmi={lajmi} onLexo={onLexo} brenda />}
             {neArdhje.length > 0 && (
               <Grupi>
                 {neArdhje.map((l) => <RreshtiILibrit key={l.celesi} titulli={l.titulli} rreshta={[rreshtiAutorGjuhe(l.autori, emriIGjuhes(l.gjuha))]} poShkarkohet={poShkarkohet(l)} />)}
@@ -280,7 +290,12 @@ export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
             onMbaro={(lexuar) => { if (liberId !== null) void veprim(() => depo.shenoTeLexuar(liberId, lexuar ? new Date().toISOString() : null), njoftimIShenimit(titulli, lexuar), { neFlete: true }); }}
             onHiq={() => void veprim(() => depo.fshiVazo(vazo.id).then(() => hiqDraftin('emri', vazo.id)), njoftimIHeqjes(titulli, kaLiber), { neFlete: true, shfaq: true })}
             onLidh={(l) => void veprim(() => depo.lidhVazon(vazo.id, l.liber.id), njoftimILidhjes(titulli, l.liber.titulli), { neFlete: true, shfaq: true })}
-            onTelefoni={() => void ngaTelefoni((liber) => depo.lidhVazon(vazo.id, liber.id).then(() => njoftimILidhjes(titulli, liber.titulli)))}
+            onTelefoni={() => void ngaTelefoni(async (liber) => {
+              const vendi = vazoELibrit(await depo.listoVazot(), liber.id)?.vazo;
+              if (vendi) return { jo: njoftimIVenditTeZene(liber.titulli, vendi) };
+              await depo.lidhVazon(vazo.id, liber.id);
+              return njoftimILidhjes(titulli, liber.titulli);
+            })}
             onEmri={(ri, autori) => void veprim(() => depo.ndryshoVazon(vazo.id, { titulli: ri, autori }).then(() => hiqDraftin('emri', vazo.id)), njoftimITitullit(ri), { neFlete: true })}
           />
         );

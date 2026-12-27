@@ -435,13 +435,14 @@ export function njoftimIShkarkimit(titulli: string, gabimi: string | null, fusha
 }
 /** What a place says under its header for something that just happened; `liber`: it can be opened from there. */
 export interface LajmiNeEkran { teksti: string; gabim?: true; liber?: { id: Id; titulli: string } }
-/** The end of a download, for a page where its own row does not show it; null when the reader stopped it. */
-export function lajmiIFundit(f: FundiIShkarkimit): LajmiNeEkran | null {
+/** The end of a download, for a page where its own row does not show it; null when the reader stopped it. `ketu`: the page is the field the book
+ *  belongs to, where it was seen coming; asked for without a place (from Libra falas) it stays on the shelf, and the page says how it gets here. */
+export function lajmiIFundit(f: FundiIShkarkimit, ketu = false): LajmiNeEkran | null {
   if (f.lloji === 'ndalur') return null;
   if (f.lloji === 'gabim') return { teksti: `«${f.titulli}» nuk u shkarkua. ${f.mesazhi}`, gabim: true };
   const { id, titulli } = f.liber;
   if (f.vendi && !f.vendosur) return { teksti: `«${titulli}» u shtua në raft, por nuk u vendos te ${emriIFushes(f.vendi.fusha)}. Vendose nga «Shto», «Nga rafti».`, gabim: true };
-  return { teksti: njoftimIShkarkimit(titulli, null, f.vendi?.fusha ?? null), liber: { id, titulli } };
+  return { teksti: `${njoftimIShkarkimit(titulli, null, f.vendi?.fusha ?? null)}${ketu && !f.vendi ? ' Vendose këtu nga «Shto», «Nga rafti».' : ''}`, liber: { id, titulli } };
 }
 /** After "Shto nga telefoni": where the book is now, and where it was when it already had a place (one place per book, rule 36). */
 export function njoftimINgaTelefoni(titulli: string, vendi: { fusha: KodiFushes; nendarja: string }, para: { fusha: KodiFushes; nendarja: string } | null): string {
@@ -449,6 +450,10 @@ export function njoftimINgaTelefoni(titulli: string, vendi: { fusha: KodiFushes;
   if (para === null) return njoftimIShtimit(titulli, vendi.nendarja, vendi.fusha);
   const ishte = etiketaEVendit(para.fusha, para.nendarja);
   return ishte === ku ? `«${titulli}» është tashmë te ${ku}.` : `«${titulli}» kaloi nga ${ishte} te ${ku}.`;
+}
+/** The file chosen for a title that waits is a book that has its own place already: it stays there, and the title goes on waiting. */
+export function njoftimIVenditTeZene(titulli: string, vendi: { fusha: KodiFushes; nendarja: string }): string {
+  return `«${titulli}» ka tashmë një vend te ${etiketaEVendit(vendi.fusha, vendi.nendarja)}.`;
 }
 /** A title that waited has its book now; the pot carries the book's own name from here on. */
 export function njoftimILidhjes(titulli: string, libri: string): string { return titulli === libri ? `«${titulli}» u lidh me librin në raft.` : `«${titulli}» u lidh me «${libri}».`; }

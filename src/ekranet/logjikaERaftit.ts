@@ -9,7 +9,6 @@ import { perKerkim } from './logjika';
 export const MESAZHET_E_RAFTIT = {
   gabimLidhjeje: 'Nuk u lidh dot. Provo përsëri.',
   gabimShkarkimi: 'Shkarkimi nuk u krye. Provo përsëri.',
-  poKerkohet: 'Po kërkohet…',
   poShkarkohet: 'Po shkarkohet…',
   uNdal: 'Shkarkimi u ndal.',
   ngaRaftiYne: 'Nga rafti ynë',
@@ -131,11 +130,20 @@ export function tekstiPaRezultate(k: Kerkuar): string {
   const provo = k.burimi === 'gutenberg' ? 'titullin në anglisht' : 'një fjalë të titullit';
   return `Asnjë libër me «${k.pyetja}» te ${EMRI_I_BURIMIT[k.burimi]}. Provo mbiemrin e autorit ose ${provo}.`;
 }
-/** Under a list that was cut: a missing title does not mean that the book is not there. */
-export const KUFIRI_I_KERKIMIT = `Këta janë ${KERKIMI_MAKS} të parët. Shto një fjalë që ta ngushtosh.`;
-export function kaTeTjere(k: KerkimiIRaftit): boolean { return k.lloji === 'rezultate' && k.libra.length >= KERKIMI_MAKS; }
+/** Under a long list: a missing title does not mean that the book is not there. A full one was cut. One a little shorter may have been too: the
+ *  source counts what is left out here (an audio book, one with no EPUB) among those it sends, and how many it sent is not known. */
+export function kufiriIKerkimit(k: KerkimiIRaftit): string | null {
+  if (k.lloji !== 'rezultate' || k.libra.length < KERKIMI_MAKS / 2) return null;
+  return `${k.libra.length >= KERKIMI_MAKS ? `Këta janë ${KERKIMI_MAKS} të parët.` : 'Mund të ketë edhe të tjerë.'} Shto një fjalë që ta ngushtosh.`;
+}
 /** Everything that came stands in our own shelf already. */
 export function tekstiVetemTanet(k: Kerkuar): string { return `${EMRI_I_BURIMIT[k.burimi]} nuk ka libra të tjerë me «${k.pyetja}».`; }
+
+/** What the source is doing or did, over our own hits (the list of the source is below them, out of sight). */
+export function tekstiDukeKerkuar(k: Kerkuar): string { return `Po kërkohet te ${EMRI_I_BURIMIT[k.burimi]}…`; }
+export function tekstiISaUGjeten(n: number, k: Kerkuar): string { return `${n === 1 ? 'U gjet' : 'U gjetën'} ${SA_LIBRA(n)} te ${EMRI_I_BURIMIT[k.burimi]}.`; }
+/** Back from a book opened while the web was still being asked: nothing is asked again by itself (rule 205). */
+export function tekstiIPambaruar(b: BurimiFalas): string { return `Kërkimi te ${EMRI_I_BURIMIT[b]} nuk mbaroi.`; }
 
 /** Said when the search starts and our own shelf has already answered. */
 export function njoftimINgaRafti(sa: number): string | null { return sa === 0 ? null : `${MESAZHET_E_RAFTIT.ngaRaftiYne}: ${SA_LIBRA(sa)}.`; }
@@ -146,7 +154,7 @@ export function njoftimIKerkimit(k: KerkimiIRaftit, kerkuar: Kerkuar, ngaRafti: 
     case 'rezultate': {
       const n = paTeRaftit(k.libra, ngaRafti).length;
       if (n === 0) return tekstiVetemTanet(kerkuar);
-      return `${n === 1 ? 'U gjet 1 libër.' : `U gjetën ${n} libra.`}${kaTeTjere(k) ? ` ${KUFIRI_I_KERKIMIT}` : ''}`;
+      return [ngaRafti.length > 0 ? tekstiISaUGjeten(n, kerkuar) : n === 1 ? 'U gjet 1 libër.' : `U gjetën ${n} libra.`, kufiriIKerkimit(k)].filter(Boolean).join(' ');
     }
     case 'bosh': return tekstiPaRezultate(kerkuar);
     case 'gabim': return k.mesazhi;

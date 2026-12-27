@@ -10,7 +10,7 @@ import type { Vazo, VazoNeFushe } from '../src/kontrata/plani';
 import { KERKIMI_MAKS, RAFTI_I_KURUAR, type LiberFalas } from '../src/kontrata/rafti';
 import * as P from '../src/ekranet/logjikaEPlanit';
 import * as R from '../src/ekranet/logjikaERaftit';
-import { emriIAutorit, gabimNukGjendet, titulliNgaKatalogu } from '../src/rafti/logjika';
+import { emriIAutorit, gabimNukGjendet, liberaNgaGutendex, titulliNgaKatalogu } from '../src/rafti/logjika';
 import { krijoRaftinMe, type Platforma } from '../src/rafti/rafti';
 
 const EPUB = new Uint8Array(readFileSync(join(__dirname, '..', 'assets', 'lexuesi', 'shembull.epub')));
@@ -140,12 +140,18 @@ describe('the search in Libra falas', () => {
     expect(R.tekstiPaRezultate({ ...k, burimi: 'wikisource' })).toBe('Asnjë libër me «Seneka» te Wikisource. Provo mbiemrin e autorit ose një fjalë të titullit.');
     expect(R.njoftimIKerkimit({ lloji: 'bosh' }, k)).toBe(R.tekstiPaRezultate(k));
   });
-  test('a list that was cut says so, one that was not does not (biblioteka-19, te-dhenat-5)', () => {
+  test('a list that was cut says so, a long one that may have been says so too, a short one does not (biblioteka-19, te-dhenat-5)', () => {
     const libra = Array.from({ length: KERKIMI_MAKS }, (_, i): LiberFalas => ({ celesi: `gutenberg:${i + 1}`, burimi: 'gutenberg', titulli: `L${i}`, autori: null, gjuha: 'en', faqja: '' }));
     expect(R.njoftimIKerkimit({ lloji: 'rezultate', libra }, k)).toBe(`U gjetën ${KERKIMI_MAKS} libra. Këta janë ${KERKIMI_MAKS} të parët. Shto një fjalë që ta ngushtosh.`);
-    expect(R.kaTeTjere({ lloji: 'rezultate', libra: libra.slice(1) })).toBe(false);
+    const nga = (o: Record<string, unknown>[]) => R.kufiriIKerkimit({ lloji: 'rezultate', libra: liberaNgaGutendex({ count: 1200, results: o }) ?? [] });
+    const raw = libra.map((l, i) => ({ id: i + 1, title: l.titulli, authors: [], languages: ['en'], copyright: false, formats: { 'application/epub+zip': 'x' } }));
+    expect(nga(raw)).toMatch(/^Këta janë 32 të parët/);
+    // one of the 32 answers of the source is an audio book and is left out: the list is shorter, and cut all the same
+    expect(nga([{ ...raw[0], formats: { 'audio/mpeg': 'x' } }, ...raw.slice(1)])).toBe('Mund të ketë edhe të tjerë. Shto një fjalë që ta ngushtosh.');
+    expect(nga(raw.slice(0, 3))).toBeNull();
+    expect(R.kufiriIKerkimit({ lloji: 'bosh' })).toBeNull();
     // what stands in our own shelf above is not counted twice
-    expect(R.njoftimIKerkimit({ lloji: 'rezultate', libra: libra.slice(0, 3) }, k, libra.slice(0, 1))).toBe('U gjetën 2 libra.');
+    expect(R.njoftimIKerkimit({ lloji: 'rezultate', libra: libra.slice(0, 3) }, k, libra.slice(0, 1))).toBe('U gjetën 2 libra te Gutenberg.');
   });
   test('"Provo përsëri" stands only where it can help (biblioteka-33)', () => {
     expect(R.mundetPerseri('Gutenberg nuk u përgjigj. Provo përsëri më vonë.')).toBe(true);
@@ -192,7 +198,9 @@ describe('the plan', () => {
   test('what a download ended with, in words', () => {
     const l = { id: '1', titulli: 'X' } as Liber, vendi = { fusha: 'mendja', nendarja: 'qetesia' } as const;
     expect(P.lajmiIFundit({ lloji: 'gati', celesi: 'c', liber: l, vendosur: false })).toEqual({ teksti: '«X» u shtua në raft.', liber: { id: '1', titulli: 'X' } });
-    expect(P.lajmiIFundit({ lloji: 'gati', celesi: 'c', liber: l, vendi, vendosur: true })?.teksti).toBe('«X» u shtua në raft dhe te Mendja.');
+    expect(P.lajmiIFundit({ lloji: 'gati', celesi: 'c', liber: l, vendi, vendosur: true }, true)?.teksti).toBe('«X» u shtua në raft dhe te Mendja.');
+    // seen coming in its field, and asked for without a place: the field says how it gets there
+    expect(P.lajmiIFundit({ lloji: 'gati', celesi: 'c', liber: l, vendosur: false }, true)?.teksti).toBe('«X» u shtua në raft. Vendose këtu nga «Shto», «Nga rafti».');
     expect(P.lajmiIFundit({ lloji: 'gati', celesi: 'c', liber: l, vendi, vendosur: false })).toMatchObject({ gabim: true, teksti: expect.stringContaining('nuk u vendos te Mendja') });
     expect(P.lajmiIFundit({ lloji: 'gabim', celesi: 'c', titulli: 'X', mesazhi: 'M.' })).toEqual({ teksti: '«X» nuk u shkarkua. M.', gabim: true });
     expect(P.lajmiIFundit({ lloji: 'ndalur', celesi: 'c' })).toBeNull();
