@@ -9,15 +9,18 @@ import { Butoni, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, VijaEEcurise,
 import { HAPESIRA, NGJYRA, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { Koka } from './Koka';
-import { meShkarkim, type ShkarkimiIKartes } from './logjikaERaftit';
+import { Lajmi } from './Lajmi';
+import { NDALO } from './logjikaEShkarkimit';
+import { MESAZHET_E_RAFTIT, meShkarkim, mundetPerseri, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
-  MESAZHET_E_PLANIT, etiketaEFushes, etiketaEVendit, fushaEHapur, hartaELibrave, mesazhiIGabimit, ngaPerSeancat, njoftimIShkarkimit, numratPerFushe,
-  pjesaELexuarEFushes, rekomandimet, tekstiINumrave, type VeprimiIKartes,
+  MESAZHET_E_PLANIT, etiketaEFushes, etiketaEVendit, fushaEHapur, hartaELibrave, lajmiIFundit, mesazhiIGabimit, ngaPerSeancat, njoftimIShenimit, numratPerFushe,
+  pjesaELexuarEFushes, rekomandimet, tekstiINumrave, type LajmiNeEkran, type VeprimiIKartes,
 } from './logjikaEPlanit';
+import { perdorShkarkimet } from './perdorShkarkimet';
 
-/** One label per card action, saying the verb once: "Vazhdo «X»", "Lexo «X»", "Shkarko «X»". */
+/** One label per card action, saying the verb once: "Vazhdo «X»", "Lexo «X»", "Shkarko «X»", "E mbarova «X»". */
 function etiketaEKartes(v: VeprimiIKartes, gabim: boolean): string {
-  if (v.lloji === 'lexo') return `${v.etiketa} «${v.titulli}»`;
+  if (v.lloji === 'lexo' || v.lloji === 'mbaro') return `${v.etiketa} «${v.titulli}»`;
   if (v.lloji === 'vendos') return `${gabim ? 'Provo përsëri: vendose' : 'Vendose'} te ${etiketaEVendit(v.shtoNe.fusha, v.shtoNe.nendarja).split(' · ').join(', ')} dhe lexo «${v.titulli}»`;
   return gabim ? `Provo ta shkarkosh përsëri «${v.liber.titulli}»` : `Shkarko «${v.liber.titulli}»`;
 }
@@ -26,20 +29,21 @@ interface TeDhenat { vazot: VazoNeFushe[]; libra: LiberNeRaft[]; idete: IdeNeThe
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; t: TeDhenat };
 type Shkarkimi = Extract<VeprimiIKartes, { lloji: 'shkarko' }>;
 type Vendosja = Extract<VeprimiIKartes, { lloji: 'vendos' }>;
+type Mbarimi = Extract<VeprimiIKartes, { lloji: 'mbaro' }>;
+/** The card's own write (a place, the read mark), apart from the downloads. */
+const celesiIShkrimit = (v: Vendosja | Mbarimi): string => `${v.lloji}:${v.liberId}`;
 
 export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; onFusha: (f: KodiFushes) => void; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
   const { depo, rafti, onFusha, onLexo, onMbrapa } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
-  const [shkarkimet, setShkarkimet] = useState<Record<string, ShkarkimiIKartes | undefined>>({});
+  const [shkrimet, setShkrimet] = useState<Record<string, ShkarkimiIKartes | undefined>>({});
+  /** What just ended, with "Lexo" for a new book: its card is often gone by then. */
+  const [lajmi, setLajmi] = useState<LajmiNeEkran | null>(null);
   const gjalle = useRef(true);
   const ngarkimi = useRef(0);
-  const abortet = useRef(new Map<string, AbortController>());
+  const shkruhen = useRef(new Set<string>()); // set at once, so a second tap before the next render does nothing (lesson 18)
 
-  useEffect(() => {
-    gjalle.current = true;
-    const m = abortet.current;
-    return () => { gjalle.current = false; for (const c of m.values()) c.abort(); m.clear(); };
-  }, []);
+  useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
   const ngarko = useCallback(async (dukshem: boolean) => {
     const nr = ++ngarkimi.current;
@@ -68,62 +72,46 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
 
   useEffect(() => { void ngarko(true); }, [ngarko]);
 
-  /** A card for a shelf book that stands in no pot: put it in its place first, then open it. A failed write opens nothing. */
-  const vendosELexo = useCallback(async (v: Vendosja) => {
-    const celesi = `v:${v.liberId}`;
-    if (abortet.current.has(celesi)) return;
-    const ac = new AbortController();
-    abortet.current.set(celesi, ac);
-    setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'shkarkim' }));
+  /** One write of a card: busy lock, the failure in the card, then what follows. */
+  const shkruaj = useCallback(async (v: Vendosja | Mbarimi, bej: () => Promise<unknown>, pas: () => void) => {
+    const celesi = celesiIShkrimit(v);
+    if (shkruhen.current.has(celesi)) return;
+    shkruhen.current.add(celesi);
+    setLajmi(null);
+    setShkrimet((r) => meShkarkim(r, celesi, { lloji: 'shkarkim' }));
     try {
-      await depo.shtoVazo({ fusha: v.shtoNe.fusha, nendarja: v.shtoNe.nendarja, liberId: v.liberId });
+      await bej();
       if (!gjalle.current) return;
-      setShkarkimet((r) => meShkarkim(r, celesi, null));
-      onLexo(v.liberId);
+      setShkrimet((r) => meShkarkim(r, celesi, null));
+      pas();
     } catch (e) {
-      console.warn('vazoja nuk u shtua', e);
+      console.warn('karta nuk u ruajt', e);
       if (!gjalle.current) return;
-      const mesazhi = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes);
-      setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
+      setShkrimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi: mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes) }));
     } finally {
-      if (abortet.current.get(celesi) === ac) abortet.current.delete(celesi);
+      shkruhen.current.delete(celesi);
     }
-  }, [depo, onLexo]);
+  }, []);
 
-  const shkarko = useCallback(async (v: Shkarkimi) => {
-    const celesi = v.liber.celesi;
-    if (abortet.current.has(celesi)) return;
-    const ac = new AbortController();
-    abortet.current.set(celesi, ac);
-    setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'shkarkim' }));
-    try {
-      const liber = await rafti.shkarko(v.liber, ac.signal);
-      if (!gjalle.current) return;
-      if (v.shtoNe) {
-        try {
-          await depo.shtoVazo({ fusha: v.shtoNe.fusha, nendarja: v.shtoNe.nendarja, liberId: liber.id });
-        } catch (e) {
-          if (!gjalle.current) return;
-          console.warn('vazoja nuk u shtua', e);
-          const mesazhi = `«${v.liber.titulli}» u shtua në raft, por nuk u vendos në fushë. ${mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimRuajtjes)}`;
-          setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
-              void ngarko(false);
-          return;
-        }
-      }
-      if (!gjalle.current) return;
-      setShkarkimet((r) => meShkarkim(r, celesi, null));
-      thuaj(njoftimIShkarkimit(v.liber.titulli, null, v.shtoNe?.fusha ?? null));
-      await ngarko(false);
-    } catch (e) {
-      if (!gjalle.current || ac.signal.aborted) return;
-      console.warn('shkarkimi dështoi', e);
-      const mesazhi = mesazhiIGabimit(e, MESAZHET_E_PLANIT.gabimShkarkimi);
-      setShkarkimet((r) => meShkarkim(r, celesi, { lloji: 'gabim', mesazhi }));
-    } finally {
-      if (abortet.current.get(celesi) === ac) abortet.current.delete(celesi);
-    }
-  }, [depo, rafti, ngarko]);
+  /** A card for a shelf book that stands in no pot: put it in its place first, then open it. A failed write opens nothing. */
+  const vendosELexo = (v: Vendosja) => void shkruaj(v, () => depo.shtoVazo({ fusha: v.shtoNe.fusha, nendarja: v.shtoNe.nendarja, liberId: v.liberId }), () => onLexo(v.liberId));
+  const mbaro = (v: Mbarimi) => void shkruaj(v, () => depo.shenoTeLexuar(v.liberId, new Date().toISOString()), () => {
+    const teksti = njoftimIShenimit(v.titulli, true);
+    setLajmi({ teksti });
+    thuaj(teksti);
+    void ngarko(false);
+  });
+
+  const kartatRef = useRef<readonly VeprimiIKartes[]>([]);
+  const shkarkimet = perdorShkarkimet({ shkarkimet: p.shkarkimet, rafti, depo }, (f) => {
+    if (f.lloji === 'ndalur') { thuaj(MESAZHET_E_RAFTIT.uNdal); return; }
+    if (f.lloji === 'gabim' && kartatRef.current.some((v) => v.lloji === 'shkarko' && v.liber.celesi === f.celesi)) return; // its card says it
+    const l = lajmiIFundit(f);
+    setLajmi(l);
+    if (l !== null && !l.gabim) thuaj(l.teksti); // a failure says itself
+    if (f.lloji === 'gati') void ngarko(false);
+  });
+  const shkarko = (v: Shkarkimi) => { setLajmi(null); shkarkimet.nis(v.liber, v.shtoNe ?? undefined); };
 
   const t = gjendja.lloji === 'gati' ? gjendja.t : null;
   const harta = useMemo(() => (t ? hartaELibrave(t.libra) : null), [t]);
@@ -132,10 +120,12 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
     () => (t ? rekomandimet({ vazot: t.vazot, libra: t.libra, idete: t.idete, seancat: t.seancat, kuruar: RAFTI_I_KURUAR.map((x) => ({ titulli: x.titulli, librat: [...x.librat] })), tani: t.tani }) : []),
     [t],
   );
+  kartatRef.current = kartat.flatMap((k) => (k.veprimi ? [k.veprimi] : []));
 
   return (
     <View style={faqja.ekrani}>
       <Koka titulli="Plani i zhvillimit" mbrapaTe="Biblioteka" onMbrapa={onMbrapa} />
+      <Lajmi lajmi={lajmi} onLexo={onLexo} />
       {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={MESAZHET_E_PLANIT.ngarkim} sa={6} /></View>}
       {gjendja.lloji === 'gabim' && <Gabimi tekst={MESAZHET_E_PLANIT.gabimNgarkimi} onProvo={() => void ngarko(true)} neQender />}
       {t && numrat && (
@@ -145,25 +135,31 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
               <Grupi>
                 {kartat.map((k, j) => {
                   const v = k.veprimi;
-                  const g = v?.lloji === 'shkarko' ? shkarkimet[v.liber.celesi] : v?.lloji === 'vendos' ? shkarkimet[`v:${v.liberId}`] : undefined;
-                  const shkarkim = g?.lloji === 'shkarkim';
+                  const g = v === null || v.lloji === 'lexo' ? undefined : v.lloji === 'shkarko' ? shkarkimet.gjendja(v.liber.celesi) : shkrimet[celesiIShkrimit(v)];
+                  const poShkarkohet = v?.lloji === 'shkarko' && g?.lloji === 'shkarkim';
+                  const gabim = g?.lloji === 'gabim' ? g.mesazhi : null;
                   return (
                     <View key={k.celesi} style={s.keshilla}>
                       <Text style={s.keshillaTekst}>{k.tekst}</Text>
                       {k.rreshti2 !== null && <Text style={faqja.vogel}>{k.rreshti2}</Text>}
-                      {g?.lloji === 'gabim' && <Njoftimi tekst={g.mesazhi} />}
+                      {gabim !== null && <Njoftimi tekst={gabim} />}
+                      {poShkarkohet && (
+                        <View style={s.duke} accessible accessibilityLabel={`Po shkarkohet «${v.liber.titulli}»`} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
+                          <ActivityIndicator size="small" color={NGJYRA.vije} />
+                          <Text style={faqja.vogel}>{MESAZHET_E_PLANIT.poShkarkohet}</Text>
+                        </View>
+                      )}
                       <View style={s.veprimet}>
-                        {v !== null && (
+                        {poShkarkohet ? <Butoni tekst={NDALO} etiketa={`Ndalo shkarkimin e «${v.liber.titulli}»`} onPress={() => shkarkimet.ndalo(v.liber.celesi)} /> : v !== null && (
                           <Butoni
                             // One cream button on the page: the first suggestion's.
                             lloji={j === 0 ? 'kryesor' : 'dytesor'}
-                            tekst={shkarkim ? MESAZHET_E_PLANIT.poShkarkohet : g?.lloji === 'gabim' ? 'Provo përsëri' : v.etiketa}
-                            etiketa={etiketaEKartes(v, g?.lloji === 'gabim')}
-                            zene={shkarkim}
-                            onPress={() => (v.lloji === 'lexo' ? onLexo(v.liberId) : v.lloji === 'vendos' ? void vendosELexo(v) : void shkarko(v))}
+                            tekst={g?.lloji === 'shkarkim' ? MESAZHET_E_PLANIT.poRuhet : gabim !== null && mundetPerseri(gabim) ? 'Provo përsëri' : v.etiketa}
+                            etiketa={etiketaEKartes(v, gabim !== null && mundetPerseri(gabim))}
+                            zene={g?.lloji === 'shkarkim'}
+                            onPress={() => { if (v.lloji === 'lexo') onLexo(v.liberId); else if (v.lloji === 'vendos') vendosELexo(v); else if (v.lloji === 'mbaro') mbaro(v); else shkarko(v); }}
                           />
                         )}
-                        {shkarkim && <ActivityIndicator color={NGJYRA.vije} />}
                         <Butoni lloji="qete" tekst="Hape fushën" etiketa={`Hape fushën ${FUSHAT.find((f) => f.kodi === k.fusha)?.emri ?? ''}`} onPress={() => onFusha(k.fusha)} />
                       </View>
                     </View>
@@ -203,5 +199,6 @@ const s = StyleSheet.create({
   keshilla: { gap: HAPESIRA.xs, paddingVertical: HAPESIRA.l },
   keshillaTekst: { color: NGJYRA.vije, fontFamily: SHKRONJA.serif, fontSize: SHKRONJA.madhesi.p, lineHeight: 26 },
   veprimet: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: HAPESIRA.s, marginTop: HAPESIRA.s },
+  duke: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, marginTop: HAPESIRA.s },
   shiriti: { width: 44 },
 });

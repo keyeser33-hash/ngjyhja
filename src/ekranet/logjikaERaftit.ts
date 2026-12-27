@@ -2,20 +2,28 @@
 import { GabimDepoje, type LiberNeRaft } from '../kontrata/depo';
 import { eshtePaSkedar } from '../kontrata/kopja';
 import type { Id } from '../kontrata/modeli';
-import { EMRI_I_BURIMIT, type BurimiFalas, type LiberFalas, type SeksionIRaftit } from '../kontrata/rafti';
+import { GABIM_SHUME_I_MADH } from '../kontrata/ndihmese';
+import { EMRI_I_BURIMIT, KERKIMI_MAKS, type BurimiFalas, type LiberFalas, type SeksionIRaftit } from '../kontrata/rafti';
+import { perKerkim } from './logjika';
 
 export const MESAZHET_E_RAFTIT = {
   gabimLidhjeje: 'Nuk u lidh dot. Provo përsëri.',
   gabimShkarkimi: 'Shkarkimi nuk u krye. Provo përsëri.',
-  asgjeNukUGjet: 'Asnjë libër nuk u gjet.',
   poKerkohet: 'Po kërkohet…',
   poShkarkohet: 'Po shkarkohet…',
+  uNdal: 'Shkarkimi u ndal.',
+  ngaRaftiYne: 'Nga rafti ynë',
   // Gutenberg's `copyright: false` is the US status: the curated shelf is public domain in Albania too, a search result may not be.
   atribuimi: 'Librat vijnë nga Project Gutenberg dhe Wikisource. Rafti i zgjedhur ka vetëm libra në domen publik; për një libër të kërkuar, kontrollo ligjin e vendit tënd.',
 } as const;
 
 export const EMRAT_E_BURIMEVE: Record<BurimiFalas, string> = EMRI_I_BURIMIT;
 export const BURIMET: readonly BurimiFalas[] = ['gutenberg', 'wikisource'];
+export const burimiTjeter = (b: BurimiFalas): BurimiFalas => (b === 'gutenberg' ? 'wikisource' : 'gutenberg');
+/** Where a key comes from: "gutenberg:2680", "wikisource:mul:Parajsa". */
+export function burimiNgaCelesi(celesi: string): BurimiFalas | null {
+  return BURIMET.find((b) => celesi.startsWith(`${b}:`)) ?? null;
+}
 
 /** key (`LiberFalas.celesi`) -> id of the book on the shelf. */
 export type HartaERaftit = ReadonlyMap<string, Id>;
@@ -69,6 +77,11 @@ export function mesazhiIGabimit(e: unknown, rezerva: string = MESAZHET_E_RAFTIT.
   return rezerva;
 }
 
+/** Can another try help (rule 90)? Not when the file is over the limit, is gone from its source, or was never one we can ask for. */
+export function mundetPerseri(mesazhi: string): boolean {
+  return mesazhi !== GABIM_SHUME_I_MADH && !/^Ky libër nuk (?:gjendet më te|mund të shkarkohet)/.test(mesazhi);
+}
+
 /** "Marcus Aurelius · anglisht"; missing parts are left out; null when both are missing. */
 export function rreshtiAutorGjuhe(autori: string | null, emriIGjuhes: string | null): string | null {
   const pjeset = [autori?.trim(), emriIGjuhes?.trim()].filter((x): x is string => !!x);
@@ -85,7 +98,7 @@ export function etiketaEButonit(g: GjendjaEKartes, titulli: string): string {
   }
 }
 
-/** What the search area shows. `pyetja` null means "no search": the curated shelf. */
+/** What the search area shows. */
 export type KerkimiIRaftit =
   | { lloji: 'kuruar' }
   | { lloji: 'ngarkim' }
@@ -93,11 +106,49 @@ export type KerkimiIRaftit =
   | { lloji: 'bosh' }
   | { lloji: 'gabim'; mesazhi: string };
 
-/** What a screen reader is told when a search ends (iPhone has no live regions); null while loading or on the curated shelf. */
-export function njoftimIKerkimit(k: KerkimiIRaftit): string | null {
+/** The words that were searched, and where. */
+export interface Kerkuar { pyetja: string; burimi: BurimiFalas }
+
+const fjalet = (t: string): string[] => perKerkim(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Books of our own shelf whose title or author has every searched word, each at the start of a word ("nai" finds Naim). They need no network,
+ *  and the shelf writes names as Albanian does (Seneka, Ciceroni), which the catalogues do not know. */
+export function kerkoNeRaftinTone(seksionet: readonly SeksionIRaftit[], pyetja: string): LiberFalas[] {
+  const kerkohen = fjalet(pyetja);
+  if (kerkohen.length === 0) return [];
+  return seksionet.flatMap((x) => x.librat).filter((l) => {
+    const te = fjalet(`${l.titulli} ${l.autori ?? ''}`);
+    return kerkohen.every((f) => te.some((x) => x.startsWith(f)));
+  });
+}
+/** What the source found and our own shelf does not already show above it. */
+export function paTeRaftit(libra: readonly LiberFalas[], ngaRafti: readonly LiberFalas[]): LiberFalas[] {
+  return libra.filter((l) => !ngaRafti.some((x) => x.celesi === l.celesi));
+}
+
+const SA_LIBRA = (n: number): string => (n === 1 ? '1 libër' : `${n} libra`);
+/** An empty answer says where it looked and what to try: the catalogue holds English titles, so an Albanian one finds nothing there. */
+export function tekstiPaRezultate(k: Kerkuar): string {
+  const provo = k.burimi === 'gutenberg' ? 'titullin në anglisht' : 'një fjalë të titullit';
+  return `Asnjë libër me «${k.pyetja}» te ${EMRI_I_BURIMIT[k.burimi]}. Provo mbiemrin e autorit ose ${provo}.`;
+}
+/** Under a list that was cut: a missing title does not mean that the book is not there. */
+export const KUFIRI_I_KERKIMIT = `Këta janë ${KERKIMI_MAKS} të parët. Shto një fjalë që ta ngushtosh.`;
+export function kaTeTjere(k: KerkimiIRaftit): boolean { return k.lloji === 'rezultate' && k.libra.length >= KERKIMI_MAKS; }
+/** Everything that came stands in our own shelf already. */
+export function tekstiVetemTanet(k: Kerkuar): string { return `${EMRI_I_BURIMIT[k.burimi]} nuk ka libra të tjerë me «${k.pyetja}».`; }
+
+/** Said when the search starts and our own shelf has already answered. */
+export function njoftimINgaRafti(sa: number): string | null { return sa === 0 ? null : `${MESAZHET_E_RAFTIT.ngaRaftiYne}: ${SA_LIBRA(sa)}.`; }
+/** What a screen reader is told when a search ends (iPhone has no live regions), in the words that show; null while loading or on the curated
+ *  shelf. `ngaRafti`: the books that already stand above, from our own shelf. */
+export function njoftimIKerkimit(k: KerkimiIRaftit, kerkuar: Kerkuar, ngaRafti: readonly LiberFalas[] = []): string | null {
   switch (k.lloji) {
-    case 'rezultate': return k.libra.length === 1 ? 'U gjet 1 libër.' : `U gjetën ${k.libra.length} libra.`;
-    case 'bosh': return MESAZHET_E_RAFTIT.asgjeNukUGjet;
+    case 'rezultate': {
+      const n = paTeRaftit(k.libra, ngaRafti).length;
+      if (n === 0) return tekstiVetemTanet(kerkuar);
+      return `${n === 1 ? 'U gjet 1 libër.' : `U gjetën ${n} libra.`}${kaTeTjere(k) ? ` ${KUFIRI_I_KERKIMIT}` : ''}`;
+    }
+    case 'bosh': return tekstiPaRezultate(kerkuar);
     case 'gabim': return k.mesazhi;
     default: return null;
   }

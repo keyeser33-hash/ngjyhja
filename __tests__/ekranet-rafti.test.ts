@@ -3,7 +3,7 @@ import type { LiberNeRaft } from '../src/kontrata/depo';
 import { RAFTI_I_KURUAR, type LiberFalas } from '../src/kontrata/rafti';
 import {
   MESAZHET_E_RAFTIT, eVjeter, etiketaEButonit, gjendjaEKartes, kerkimiMeRezultate, meLiberin, meShkarkim, mesazhiIGabimit,
-  ndertoHartenERaftit, njoftimIKerkimit, njoftimIShkarkimit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura,
+  ndertoHartenERaftit, njoftimIKerkimit, njoftimIShkarkimit, pyetjaEPastruar, rreshtiAutorGjuhe, seksionetEShfaqura, tekstiPaRezultate,
 } from '../src/ekranet/logjikaERaftit';
 
 // These test the screen's pure helpers only. The screen itself (stale answers, abort on leaving, independent downloads) is checked in the
@@ -54,12 +54,13 @@ describe('gjendja e kartës', () => {
     expect(etiketaEButonit({ lloji: 'gabim', mesazhi: 'm' }, 'T')).toBe('Provo ta shkarkosh përsëri «T»');
   });
   it('njoftimet për lexuesin e ekranit (iPhone nuk ka rajone të gjalla)', () => {
-    expect(njoftimIKerkimit({ lloji: 'rezultate', libra: [l1] })).toBe('U gjet 1 libër.');
-    expect(njoftimIKerkimit({ lloji: 'rezultate', libra: [l1, l2] })).toBe('U gjetën 2 libra.');
-    expect(njoftimIKerkimit({ lloji: 'bosh' })).toBe(MESAZHET_E_RAFTIT.asgjeNukUGjet);
-    expect(njoftimIKerkimit({ lloji: 'gabim', mesazhi: 'm' })).toBe('m');
-    expect(njoftimIKerkimit({ lloji: 'ngarkim' })).toBeNull();
-    expect(njoftimIKerkimit({ lloji: 'kuruar' })).toBeNull();
+    const k = { pyetja: 'Emerson', burimi: 'gutenberg' } as const;
+    expect(njoftimIKerkimit({ lloji: 'rezultate', libra: [l1] }, k)).toBe('U gjet 1 libër.');
+    expect(njoftimIKerkimit({ lloji: 'rezultate', libra: [l1, l2] }, k)).toBe('U gjetën 2 libra.');
+    expect(njoftimIKerkimit({ lloji: 'bosh' }, k)).toBe(tekstiPaRezultate(k));
+    expect(njoftimIKerkimit({ lloji: 'gabim', mesazhi: 'm' }, k)).toBe('m');
+    expect(njoftimIKerkimit({ lloji: 'ngarkim' }, k)).toBeNull();
+    expect(njoftimIKerkimit({ lloji: 'kuruar' }, k)).toBeNull();
     expect(njoftimIShkarkimit('T', null)).toBe('«T» u shtua në raft.');
     expect(njoftimIShkarkimit('T', 'gabim')).toBe('gabim');
   });
