@@ -153,7 +153,7 @@ ueb('1.10.0', () => {
       expect(teksti()).toContain('2 nga 3');
       v[1].hidh(new Error('lidhja')); await kalo();
       libra[2] = liber('C', { burimi: 'gutenberg:C' }); v[2].zgjidh(); await kalo();
-      expect(teksti()).toContain('2 libra u shkarkuan dhe janë gati. Nuk erdhi: «B».');
+      expect(teksti()).toContain('2 libra u shkarkuan dhe janë gati. Nuk u shkarkua: «B».');
       expect(me('Shkarko përsëri librat falas (1)')).not.toBeNull();
     });
     test('it can be stopped, and leaving the page stops it', async () => {

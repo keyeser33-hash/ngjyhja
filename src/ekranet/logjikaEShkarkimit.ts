@@ -39,6 +39,6 @@ export async function shkarkoNjeNgaNje(libra: readonly Liber[], veprimet: {
 export function fjaliaEPerfundimit(r: PerfundimiIShkarkimit): string {
   const erdhen = r.erdhen === 0 ? '' : r.erdhen === 1 ? '1 libër u shkarkua dhe është gati.' : `${r.erdhen} libra u shkarkuan dhe janë gati.`;
   const emrat = r.deshtuan.map((t) => `«${t}»`).join(', ');
-  const jo = r.deshtuan.length === 0 ? '' : `${r.deshtuan.length === 1 ? 'Nuk erdhi' : 'Nuk erdhën'}: ${emrat}.`;
+  const jo = r.deshtuan.length === 0 ? '' : `${r.deshtuan.length === 1 ? 'Nuk u shkarkua' : 'Nuk u shkarkuan'}: ${emrat}.`;
   return [r.ndalur ? 'Shkarkimi u ndal.' : '', erdhen, jo, r.deshtuan.length > 0 ? r.arsyeja ?? '' : ''].filter(Boolean).join(' ') || 'Asnjë libër nuk priste skedar.';
 }

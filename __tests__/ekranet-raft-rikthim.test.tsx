@@ -90,17 +90,17 @@ ueb('in the page', () => {
     expect([...gj.libra.keys()]).toEqual(['A', 'C']);
   });
 
-  test('"Nuk erdhi: «B»" leaves the page when B has come', async () => {
+  test('"Nuk u shkarkua: «B»" leaves the page when B has come', async () => {
     const { gj, ekrani } = rafti();
     await vizato(ekrani);
     await prek(/^Shkarko përsëri librat falas/);
     await lesho(gj, 'A'); await lesho(gj, 'B', false); await lesho(gj, 'C');
-    expect(sheh('Nuk erdhi: «B»')).toBe(true);
+    expect(sheh('Nuk u shkarkua: «B»')).toBe(true);
     await prek(/^Më shumë.*«?B»?/); await prek(/^Shkarko përsëri$/);
     await lesho(gj, 'B', false);
-    expect(sheh('Nuk erdhi: «B»')).toBe(true); // it is still true
+    expect(sheh('Nuk u shkarkua: «B»')).toBe(true); // it is still true
     await prek(/^Shkarko përsëri$/); await lesho(gj, 'B');
-    expect(sheh('Nuk erdhi: «B»')).toBe(false);
+    expect(sheh('Nuk u shkarkua: «B»')).toBe(false);
   });
 
   test('after a restore on a new phone the settings name the date of the file, and the figure takes the present as seen', async () => {

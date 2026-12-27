@@ -359,7 +359,7 @@ describe.each([['telefon', nativ], ['web', uebi]] as const)('rafti.shkarko (%s)'
   });
   test('HTTP error and no connection', async () => {
     const mk = (drejt: Parameters<typeof fetchFals>[0], libri: LiberFalas) => krijoRaftinMe(depoFals().depo, platforma, { fetch: fetchFals(drejt).f }).shkarko(libri);
-    expect((await gabimi(mk(() => ({ ok: false, status: 404 }), libriGutenberg()))).message).toBe('Gutenberg nuk u përgjigj. Provo përsëri më vonë.');
+    expect((await gabimi(mk(() => ({ ok: false, status: 404 }), libriGutenberg()))).message).toBe('Ky libër nuk gjendet më te Gutenberg.');
     expect((await gabimi(mk(() => ({ ok: false, status: 403 }), libriWiki()))).message).toBe('Wikisource nuk u përgjigj. Provo përsëri më vonë.');
     expect((await gabimi(mk(() => new TypeError('offline'), libriWiki()))).message).toBe('Nuk u lidh dot me Wikisource. Kontrollo internetin.');
   });
