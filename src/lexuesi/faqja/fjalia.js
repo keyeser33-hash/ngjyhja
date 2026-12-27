@@ -142,6 +142,8 @@
     jashte.forEach(function (x) { var f = x.rreshtat[x.rreshtat.length - 1]; x.shkurter = f.x1 < x1 - 6 * f.h; });
     return jashte;
   }
+  /** "Tiranë-" and "Prishtinë" on the next line: a pair of names broken at its own hyphen, which stays, with no space after it. */
+  function cift(a, b) { return /\p{L}[-\u2010]\s*$/u.test(a) && /^\s*\p{Lu}/u.test(b); }
   /** One string from the block's lines, and for every character where it came from: [item, offset], or null for a space put between lines.
    *  A word broken at the end of a line is joined again; a small number raised after a word (a footnote mark) is left out. */
   function bashko(rr) {
@@ -150,6 +152,7 @@
       if (nr > 0) {
         var vijon = /^[\s]*\p{Ll}/u.test(tekstiIRreshtit(r));
         if (vijon && /\p{L}[-\u2010\u00AD]\s*$/u.test(s)) { while (/\s$/.test(s)) { s = s.slice(0, -1); ku.pop(); } s = s.slice(0, -1); ku.pop(); }
+        else if (cift(s, tekstiIRreshtit(r))) { while (/\s$/.test(s)) { s = s.slice(0, -1); ku.pop(); } }
         else if (!/\s$/.test(s)) { s += ' '; ku.push(null); }
       }
       r.pjeset.forEach(function (p, j) {
@@ -214,7 +217,7 @@
     return { teksti: teksti, shkurter: shkurter, vazhdon: mbrapa && perpara ? 'dyja' : perpara ? 'pas' : mbrapa ? 'para' : null, nga: j.ku[i0], te: [j.ku[i1][0], j.ku[i1][1] + 1] };
   }
   function lidh(a, b) {
-    return /\p{L}[-\u2010\u00AD]\s*$/u.test(a) && /^\s*\p{Ll}/u.test(b) ? a.replace(/[-\u2010\u00AD]\s*$/, '') + b.replace(/^\s+/, '') : a.replace(/\s+$/, '') + ' ' + b.replace(/^\s+/, '');
+    return /\p{L}[-\u2010\u00AD]\s*$/u.test(a) && /^\s*\p{Ll}/u.test(b) ? a.replace(/[-\u2010\u00AD]\s*$/, '') + b.replace(/^\s+/, '') : a.replace(/\s+$/, '') + (cift(a, b) ? '' : ' ') + b.replace(/^\s+/, '');
   }
 
   rrenja.ngjFjalia = { MAKS: MAKS, pasFjale: pasFjale, fjalite: fjalite, fjalia: fjalia, mbaron: mbaron, paster: paster, rreshtat: rreshtat, trupi: trupi, blloqet: blloqet, bashko: bashko, fjaliaPdf: fjaliaPdf };

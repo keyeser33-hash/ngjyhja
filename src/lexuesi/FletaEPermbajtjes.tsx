@@ -7,6 +7,7 @@ import { ButonIkone, Butoni, Pritja, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { useTheksi } from '../kontrata/zeri';
 import type { LlojiSkedarit, MesazhPerFaqen } from './logjika';
+import { kufijteEFaqeve, numriIFaqes, vetemShifra, type Etiketat } from './pdf';
 import { PA_KAPITUJ, mesazhiPerNumrin, type RreshtiIPermbajtjes } from './permbajtja';
 
 /** Below this width at the normal text size the field's long hint would be cut, and what is cut are the limits. */
@@ -16,20 +17,21 @@ const VONESA_E_RRJEDHES_MS = 100;
 type Shko = Extract<MesazhPerFaqen, { t: 'shko' }>;
 
 export function FletaEPermbajtjes(p: {
-  /** Null while the page gathers them. */ rreshtat: RreshtiIPermbajtjes[] | null; lloji: LlojiSkedarit; faqeGjithsej: number | null; vendi: string;
+  /** Null while the page gathers them. */ rreshtat: RreshtiIPermbajtjes[] | null; lloji: LlojiSkedarit; faqeGjithsej: number | null; vendi: string; /** The numbers printed in the book (PDF). */ etiketat?: Etiketat;
   /** The top safe area, for the keyboard (lesson 48). */ siper: number; onKapitulli: (nr: number) => void; onNumri: (m: Shko) => void; onMbyll: () => void;
 }): JSX.Element {
   const hyrja = useHyrja('poshte');
   const titulliRef = useTheksi();
   const rrjedha = useRef<ScrollViewInstance>(null);
   const [numri, setNumri] = useState('');
-  const m = mesazhiPerNumrin(numri, p.lloji, p.faqeGjithsej);
+  const m = mesazhiPerNumrin(numri, p.lloji, p.faqeGjithsej, p.etiketat);
   const shko = () => { if (m) p.onNumri(m); };
-  const emriIFushes = p.lloji === 'epub' ? 'Përqindja, 0 deri 100' : p.faqeGjithsej !== null ? `Faqja, 1 deri ${p.faqeGjithsej}` : 'Faqja';
+  const emriIFushes = p.lloji === 'epub' ? 'Përqindja, 0 deri 100' : p.faqeGjithsej !== null ? `Faqja, ${kufijteEFaqeve(p.etiketat ?? null, p.faqeGjithsej)}` : 'Faqja';
+  const shifra = p.lloji === 'epub' || vetemShifra(p.etiketat ?? null); // a book that also counts with letters needs the whole keyboard
   const { fontScale, width } = useWindowDimensions();
   const madh = fontScale > SHKALLA_MAKS; // very large text: the field takes a row of its own
   const ngushte = width / Math.max(1, fontScale) < GJERESIA_PER_FJALET; // and there, as on a narrow phone, its hint is only the numbers
-  const kufijte = p.lloji === 'epub' ? '0 deri 100%' : p.faqeGjithsej !== null ? `1 deri ${p.faqeGjithsej}` : emriIFushes;
+  const kufijte = p.lloji === 'epub' ? '0 deri 100%' : p.faqeGjithsej !== null ? kufijteEFaqeve(p.etiketat ?? null, p.faqeGjithsej) : emriIFushes;
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={p.siper} style={s.mbulesa} testID="fleta-permbajtjes" accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
       <Pressable accessibilityRole="button" accessibilityLabel="Mbyll përmbajtjen" accessible={false} importantForAccessibility="no" style={s.perde} onPress={p.onMbyll} />
@@ -39,7 +41,7 @@ export function FletaEPermbajtjes(p: {
           <ButonIkone ikona="mbyll" etiketa="Mbyll përmbajtjen" testID="btn-mbyll-permbajtjen" onPress={p.onMbyll} pafund />
         </View>
         <View style={s.numri}>
-          <TextInput value={numri} onChangeText={setNumri} keyboardType="number-pad" inputMode="numeric" returnKeyType="go" maxLength={7} onSubmitEditing={shko}
+          <TextInput value={numri} onChangeText={setNumri} keyboardType={shifra ? 'number-pad' : 'default'} inputMode={shifra ? 'numeric' : 'text'} autoCapitalize="none" autoCorrect={false} returnKeyType="go" maxLength={shifra ? 7 : 12} onSubmitEditing={shko}
             accessibilityLabel={emriIFushes} placeholder={ngushte ? kufijte : emriIFushes} placeholderTextColor={NGJYRA.vijeZbehte} style={[faqja.fusheTeksti, s.fusha, madh && s.fushaEGjere]} testID="fusha-numri" />
           <Butoni tekst="Shko" etiketa={p.lloji === 'epub' ? 'Shko te kjo përqindje' : 'Shko te kjo faqe'} onPress={shko} caktivizuar={m === null} testID="btn-shko-numri" />
         </View>
@@ -47,13 +49,13 @@ export function FletaEPermbajtjes(p: {
           {p.rreshtat === null && <Pritja etiketa="Po mblidhen kapitujt…" sa={5} />}
           {p.rreshtat !== null && p.rreshtat.length === 0 && <Shpjegim>{PA_KAPITUJ}</Shpjegim>}
           {p.rreshtat?.map((k, i) => (
-            <Pressable key={k.nr} accessibilityRole="button" accessibilityLabel={[k.titulli, k.faqja !== null ? `faqja ${k.faqja}` : '', k.tani ? 'je këtu' : ''].filter(Boolean).join('. ')}
+            <Pressable key={k.nr} accessibilityRole="button" accessibilityLabel={[k.titulli, k.faqja !== null ? `faqja ${numriIFaqes(p.etiketat ?? null, k.faqja)}` : '', k.tani ? 'je këtu' : ''].filter(Boolean).join('. ')}
               accessibilityState={{ selected: k.tani }} testID={`kapitulli-${k.nr}`} onPress={() => p.onKapitulli(k.nr)}
               onLayout={k.tani && i > 2 ? (e) => { const y = Math.max(0, e.nativeEvent.layout.y - 2 * PREKJA_MIN); setTimeout(() => rrjedha.current?.scrollTo({ y, animated: false }), VONESA_E_RRJEDHES_MS); } : undefined}
               style={({ pressed }) => [s.kapitulli, i > 0 && s.meVije, { paddingLeft: k.niveli * HAPESIRA.l }, pressed && SHTYPUR]}>
               {k.tani && <View style={s.pika} />}
               <Text style={[s.emri, k.niveli > 0 && s.emriBrenda, k.tani && s.emriTani]}>{k.titulli}</Text>
-              {k.faqja !== null && <Text style={s.faqja}>{k.faqja}</Text>}
+              {k.faqja !== null && <Text style={s.faqja}>{numriIFaqes(p.etiketat ?? null, k.faqja)}</Text>}
             </Pressable>
           ))}
         </ScrollView>

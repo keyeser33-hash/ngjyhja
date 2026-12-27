@@ -4,6 +4,7 @@
 import type { Pozicioni } from '../kontrata/modeli';
 import { nePerqind } from '../kontrata/ndihmese';
 import { vendiIKercimit, type LlojiIKercimit } from './logjika';
+import { numriIFaqes, type Etiketat } from './pdf';
 
 export interface Kthimi {
   /** Where the reader was. Null when nobody knows (opened at an idea, with no saved place): nothing to go back to, and still nothing to save. */
@@ -45,8 +46,8 @@ export function pasVendit(k: Kthimi | null, para: Pozicioni | null, m: { pz: Poz
 }
 
 /** "Kthehu te 7%", "Kthehu te faqja 42"; the same number as the one above the page would lead nowhere, so then "Kthehu ku ishe". */
-export function tekstiIKthimit(vendi: Pick<Pozicioni, 'faqja' | 'perqind'>, perqindTani: number | null): string {
-  if (vendi.faqja !== null) return `Kthehu te faqja ${vendi.faqja}`;
+export function tekstiIKthimit(vendi: Pick<Pozicioni, 'faqja' | 'perqind'>, perqindTani: number | null, etiketat: Etiketat = null): string {
+  if (vendi.faqja !== null) return `Kthehu te faqja ${numriIFaqes(etiketat, vendi.faqja)}`;
   const p = nePerqind(vendi.perqind);
   return perqindTani !== null && nePerqind(perqindTani) === p ? 'Kthehu ku ishe' : `Kthehu te ${p}%`;
 }

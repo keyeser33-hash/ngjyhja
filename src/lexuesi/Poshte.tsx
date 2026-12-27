@@ -8,6 +8,7 @@ import { ButonIkone, Ikona, PikaEBojes } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { useThene } from '../kontrata/zeri';
 import { BUTONI_I_MBARIMIT, ngjyraEVendit } from './logjika';
+import { LIBER_I_SKANUAR } from './pdf';
 
 /** Everything of the pill that is not its words: ✕ and the room around them. */
 const GJERESIA_PA_TEKST_E_KTHIMIT = PREKJA_MIN + HAPESIRA.m + HAPESIRA.xs + 1;
@@ -57,19 +58,19 @@ export function NjoftimiIVogel(p: { tekst: string; gabimi: string | null; erret:
   );
 }
 
-/** `fjalia`: in a strip under a book in which nothing is selected. `vendi`: a word is selected and the
+/** `fjalia`: in a strip under a book in which nothing is selected; `skanuar`: there too, in a book of pictures, where that gesture finds nothing. `vendi`: a word is selected and the
  *  four places stand by it; what each one keeps. It takes no touch: the selection's handles may lie close to it. `shkurter`: the pill offers
  *  "Gjithë fjalinë", so that is the next step; without it the sentence may still be half chosen (the page could not find it). */
-export function KeshillaEKapjes(p: { hapi: 'fjalia'; erret: boolean; onMbyll: () => void } | { hapi: 'vendi'; shkurter: boolean; erret: boolean; top: number; onLartesia: (h: number) => void }): JSX.Element {
+export function KeshillaEKapjes(p: { hapi: 'fjalia' | 'skanuar'; erret: boolean; onMbyll: () => void } | { hapi: 'vendi'; shkurter: boolean; erret: boolean; top: number; onLartesia: (h: number) => void }): JSX.Element {
   const hyrja = useHyrja('poshte');
   return (
     <Animated.View style={[st.keshilla, p.hapi === 'vendi' ? [st.mbiFaqe, { top: p.top }] : st.neRrip, p.erret && st.sfondiErret, hyrja]} testID={`keshilla-${p.hapi}`}
       pointerEvents={p.hapi === 'vendi' ? 'none' : 'auto'} onLayout={(e: LayoutChangeEvent) => { if (p.hapi === 'vendi') p.onLartesia(e.nativeEvent.layout.height); }}>
-      {p.hapi === 'fjalia' ? (
+      {p.hapi !== 'vendi' ? (
         <View style={st.rreshti}>
           <View style={st.tekstet}>
-            <Text style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS}>Të preku një fjali?</Text>
-            <Text style={st.teksti} maxFontSizeMultiplier={SHKALLA_MAKS}>Mbaj shtypur një fjalë derisa të shënohet.</Text>
+            <Text style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.hapi === 'skanuar' ? LIBER_I_SKANUAR.titulli : 'Të preku një fjali?'}</Text>
+            <Text style={st.teksti} maxFontSizeMultiplier={SHKALLA_MAKS}>{p.hapi === 'skanuar' ? LIBER_I_SKANUAR.teksti : 'Mbaj shtypur një fjalë derisa të shënohet.'}</Text>
           </View>
           <ButonIkone ikona="mbyll" etiketa="Mbylle këshillën" testID="btn-mbyll-keshillen" onPress={p.onMbyll} pafund />
         </View>
