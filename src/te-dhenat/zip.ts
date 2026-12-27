@@ -6,6 +6,7 @@ export interface LexuesiIPjeseve { madhesia: number; lexo(nga: number, sa: numbe
 
 const FUNDI_MIN = 22; // the end record without a comment
 const KOMENTI_MAKS = 65_535;
+const HAPI_PRAPA = 1024 * 1024; // read at a time when the end record is not where it should be
 const LISTA_MAKS = 4 * 1024 * 1024; // the table of contents of the archive: about 40 000 files
 export interface HyrjaEZip { emri: string; menyra: number; ngjeshur: number; plote: number; ku: number; }
 
@@ -47,15 +48,23 @@ export function tekstiUtf16(b: Uint8Array, vogliPara: boolean): string {
   return t;
 }
 
+/** The end record: in the last 64 KB, or further back when a download or a shop left bytes after the archive. The reader (jszip) opens such a book, so it
+ *  is not called damaged before the whole file was searched. */
+async function gjejFundin(l: LexuesiIPjeseve): Promise<Uint8Array> {
+  if (l.madhesia < FUNDI_MIN) throw gabim('shumë i shkurtër');
+  for (let deri = l.madhesia, hapi = FUNDI_MIN + KOMENTI_MAKS; ; hapi = HAPI_PRAPA) {
+    const nga = Math.max(0, deri - hapi), b = await l.lexo(nga, deri - nga);
+    for (let i = b.length - FUNDI_MIN; i >= 0; i--) if (b[i] === 0x50 && u32(b, i) === 0x06054b50) return b.subarray(i, i + FUNDI_MIN);
+    if (b.length < deri - nga) throw gabim('fundi nuk u lexua');
+    if (nga === 0) throw new ZipIDemtuar('pa fund');
+    deri = nga + FUNDI_MIN - 1; // a record that begins just before this piece reaches into it
+  }
+}
+
 /** The files of the archive, from its table of contents at the end. ZIP64 (over 4 GB) is refused: no book here is over 40 MB. */
 export async function hyrjetEZip(l: LexuesiIPjeseve): Promise<HyrjaEZip[]> {
-  const sa = Math.min(l.madhesia, FUNDI_MIN + KOMENTI_MAKS);
-  if (sa < FUNDI_MIN) throw gabim('shumë i shkurtër');
-  const fundi = await l.lexo(l.madhesia - sa, sa);
-  let i = fundi.length - FUNDI_MIN;
-  while (i >= 0 && u32(fundi, i) !== 0x06054b50) i--;
-  if (i < 0) throw fundi.length < sa ? gabim('fundi nuk u lexua') : new ZipIDemtuar('pa fund');
-  const gjatesia = u32(fundi, i + 12), nisja = u32(fundi, i + 16);
+  const fundi = await gjejFundin(l);
+  const gjatesia = u32(fundi, 12), nisja = u32(fundi, 16);
   if (nisja === ZIP64 || gjatesia > LISTA_MAKS) throw gabim('lista shumë e madhe');
   if (nisja + gjatesia > l.madhesia) throw new ZipIDemtuar('lista jashtë skedarit');
   const b = await l.lexo(nisja, gjatesia);

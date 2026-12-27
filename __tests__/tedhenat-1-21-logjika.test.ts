@@ -1,7 +1,7 @@
 // Version 1.21.0, the pure logic of the store: the order of the shelf and of the reviews with a wrong clock, names from file names, a restore that
 // meets a book added by hand, and EPUBs that are damaged or locked by a shop.
 import { TITULLI_BOSH, eshteEmriISkedarit, libriQePretSkedarin, llogaritRikujtimet, pastroTitullin, planifikoRikthimin, renditLibrat, vazoQePret, type GjendjaERikthimit, type IdeMeRikujtim, type RreshtiLiber, type RreshtiVazo } from '../src/te-dhenat/logjika';
-import { pengesaEEpubit } from '../src/te-dhenat/titulliEpub';
+import { lexoTeDhenatEEpub, pengesaEEpubit } from '../src/te-dhenat/titulliEpub';
 import type { LiberNeRaft } from '../src/kontrata/depo';
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES } from '../src/kontrata/kopja';
 import { KONTEJNERI, bejEpub, bejZip, emri } from './epub-prove';
@@ -110,6 +110,37 @@ describe('planifikoRikthimin: the same own EPUB on both phones', () => {
     expect(p.permbledhja.vendetELena).toBe(2); // A and B; C stands at the same 30%, D is read here too, E had no place and gets one
     expect(p.pozicionet.map((r) => r.liber_id)).toEqual(['E']);
   });
+  describe('the read mark of the copy, when its book stands here as another row', () => {
+    const KUR = pas(-7);
+    const vendi = (liberId: string, perqind: number) => ({ liberId, faqja: null, cfi: 'x', perqind, ndryshuar: pas(-150) });
+    const plani = (burimi: string | null, p: Partial<GjendjaERikthimit> = {}, ketuP: Partial<RreshtiLiber> = {}) =>
+      planifikoRikthimin(kopje([libriKopje('K', { burimi, mbaruar: KUR })], { pozicionet: [vendi('K', 1)] }), ketu([rreshti('A', { burimi, ...ketuP })], p));
+    test.each([['by its name', null], ['by its key', 'gutenberg:2680']])('%s, never opened here: it takes the mark together with the place, and nothing was left', (_e, burimi) => {
+      const p = plani(burimi);
+      expect([p.libra, p.mbaruar, p.pozicionet.map((r) => [r.liber_id, r.perqind]), p.tehequrit]).toEqual([[], [{ id: 'A', kur: KUR }], [['A', 1]], null]);
+      expect(p.permbledhja).not.toHaveProperty('vendetELena');
+    });
+    test.each([['by its name', null, {}], ['by its key', 'gutenberg:2680', { burimi: 'gutenberg:2680' }]])('%s, opened here: it goes on unread from its own place, and its ring is kept beside it', (_e, burimi, celesi) => {
+      const p = plani(burimi, { pozicionet: [['A', 0.01]] });
+      expect([p.mbaruar, p.pozicionet, p.tehequrit]).toEqual([[], [], [{ id: 'A', mbaruar: KUR, ...celesi }]]);
+      expect(p.permbledhja.vendetELena).toBe(1);
+      const perseri = plani(burimi, { pozicionet: [['A', 0.01]], tehequrit: p.tehequrit as never });
+      expect([perseri.mbaruar, perseri.tehequrit]).toEqual([[], null]); // the same copy again
+    });
+    test('a mark or a ring that is here already stays the one there is', () => {
+      const ketuMbaruar = plani(null, {}, { mbaruar: pas(-1) });
+      expect([ketuMbaruar.mbaruar, ketuMbaruar.tehequrit]).toEqual([[], null]);
+      const meUnaze = plani(null, { tehequrit: [{ id: 'A', mbaruar: pas(-30) }] });
+      expect([meUnaze.mbaruar, meUnaze.tehequrit]).toEqual([[], null]);
+    });
+    test('the very book of the copy speaks for itself: marked unread here after the copy was made, it stays unread', () => {
+      for (const pozicionet of [[], [['K', 1]]] as [string, number][][]) {
+        const p = planifikoRikthimin(kopje([libriKopje('K', { mbaruar: KUR })], { pozicionet: [vendi('K', 1)] }), ketu([rreshti('K')], { pozicionet }));
+        expect([p.mbaruar, p.tehequrit]).toEqual([[], null]);
+        expect(p.permbledhja.vendetELena).toBe(pozicionet.length ? 1 : undefined); // without a place here there is none that stayed
+      }
+    });
+  });
   test('nothing left behind: the summary does not speak of it', () => {
     expect(planifikoRikthimin(kopje([libriKopje('A')]), ketu([rreshti('A')])).permbledhja).not.toHaveProperty('vendetELena');
   });
@@ -154,6 +185,18 @@ describe('pengesaEEpubit', () => {
   test('cut short, or without the file that says where the book begins: damaged', async () => {
     const b = bejEpub(emri('Meditime'));
     for (const x of [b.subarray(0, b.length >> 1), b.subarray(0, b.length - 30), bejZip([MIMETYPE])]) expect(await pengesaEEpubit(lexues(x))).toBe('demtuar');
+  });
+  test('bytes after the end of the archive, few or many: a whole book, as the reader itself finds; cut in half it is damaged all the same', async () => {
+    const b = bejEpub(emri('Meditime', 'Mark Aureli'));
+    const meBisht = (sa: number, pjesa = b) => { const x = new Uint8Array(pjesa.length + sa); x.set(pjesa); return x; };
+    const FUNDI = 65_557, HAPI = 1024 * 1024; // what is read first, and each step back after it: the end record also stands across a border
+    for (const sa of [1_000, 70_000, FUNDI - 22, FUNDI - 21, FUNDI - 10, FUNDI, FUNDI + HAPI - 40, FUNDI + HAPI - 21, FUNDI + HAPI - 5, 3 * HAPI]) {
+      expect([sa, await pengesaEEpubit(lexues(meBisht(sa)))]).toEqual([sa, null]);
+      expect(await lexoTeDhenatEEpub(lexues(meBisht(sa)))).toEqual({ titulli: 'Meditime', autori: 'Mark Aureli' });
+    }
+    for (const sa of [0, 70_000, 2 * HAPI]) expect(await pengesaEEpubit(lexues(meBisht(sa, b.subarray(0, b.length >> 1))))).toBe('demtuar');
+    let here = 0;
+    expect(await pengesaEEpubit({ madhesia: b.length + 200_000, lexo: async (_nga, sa) => { if (here++) throw new Error('EIO'); return new Uint8Array(sa); } })).toBeNull();
   });
   test('chapters locked by a shop: locked; scrambled fonts, or a picture alone: an open book', async () => {
     expect(await pengesaEEpubit(lexues(mbrojtur([IDPF, 'OEBPS/f.otf'], [AES, 'OEBPS/k1.xhtml'])))).toBe('kycur');

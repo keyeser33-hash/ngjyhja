@@ -200,6 +200,42 @@ export function suite121(kush: string, n: Ndertuesi): void {
         expect(await depo.rikthe(kopja)).toMatchObject({ libra: 0, idete: 0, vazot: 0 }); // again: nothing twice
         expect(await depo.listoLibrat()).toHaveLength(1);
       });
+      describe('finished in the copy (rules 42, 114 and 127)', () => {
+        const meTjeter = async () => { const t = await shto(PDF(), 'tjeter.pdf'); await depo.shenoTeLexuar(t.id, '2026-12-01T10:00:00.000Z'); return t; };
+        const kopjo = async (id: string, vazo: boolean) => {
+          await depo.ruajPozicionin({ liberId: id, faqja: null, cfi: 'x', perqind: 1, ndryshuar: KUR });
+          await depo.shenoTeLexuar(id, KUR);
+          await meTjeter();
+          if (vazo) await depo.shtoVazo({ fusha: 'mendja', nendarja: 'qetesia', liberId: id });
+          return depo.eksporto(KUR);
+        };
+        const mbaruar = async () => (await depo.merrGjurmetELeximit()).mbaruar;
+        const libri = async (id: string) => { const x = (await depo.listoLibrat()).find((l) => l.liber.id === id)!; return [x.liber.mbaruar, x.pozicioni?.perqind]; };
+        test.each([['its own file', shto], ['a free book', () => falas(MEDITIME())]])('%s, added here and never opened: read here too, with its ring, also in the plan of this phone', async (_e, bej) => {
+          const kopja = await kopjo((await bej()).id, false);
+          depo = await n.hap();
+          const ketu = await bej();
+          await depo.shtoVazo({ fusha: 'trupi', nendarja: 'gjumi', liberId: ketu.id });
+          expect(await depo.rikthe(kopja)).toMatchObject({ libra: 1 });
+          expect(await depo.rikthe(kopja)).not.toHaveProperty('vendetELena');
+          expect(await libri(ketu.id)).toEqual([KUR, 1]);
+          expect(await mbaruar()).toEqual(['2026-12-01T10:00:00.000Z', KUR]);
+          expect((await vazot())[0].mbaruar).toBe(KUR); // the pot keeps the mark with the book (rule 37)
+          await depo.shenoTeLexuar(ketu.id, null);
+          expect([await mbaruar(), (await vazot())[0].mbaruar]).toEqual([['2026-12-01T10:00:00.000Z'], null]);
+        });
+        test.each([['with a pot in the copy', true], ['without one', false]])('opened here first: the place stays, the book is unread, and the ring is one, %s', async (_e, vazo) => {
+          const kopja = await kopjo((await shto()).id, vazo);
+          depo = await n.hap();
+          const ketu = await shto();
+          await depo.ruajPozicionin({ liberId: ketu.id, faqja: null, cfi: 'y', perqind: 0.01, ndryshuar: KUR });
+          for (let i = 0; i < 2; i++) expect((await depo.rikthe(kopja)).vendetELena).toBe(1);
+          expect(await libri(ketu.id)).toEqual([null, 0.01]);
+          expect(await mbaruar()).toEqual(['2026-12-01T10:00:00.000Z', KUR]);
+          await depo.shenoTeLexuar(ketu.id, '2026-12-26T10:00:00.000Z'); // read to the end again: still one ring, with the new day
+          expect(await mbaruar()).toEqual(['2026-12-01T10:00:00.000Z', '2026-12-26T10:00:00.000Z']);
+        });
+      });
       test('a free book that was opened here first keeps its place, and the summary counts it', async () => {
         const l = await falas(MEDITIME());
         await depo.ruajPozicionin({ liberId: l.id, faqja: null, cfi: 'x', perqind: 0.72, ndryshuar: KUR });

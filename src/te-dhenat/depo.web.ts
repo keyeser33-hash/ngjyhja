@@ -829,7 +829,7 @@ export async function hapDepon(): Promise<Depo> {
             titujtEHequr: await titujtNga(t),
             lidhjet: await lidhjet(t),
           });
-          // `add`, never `put`: an existing row would be refused, not replaced.
+          // Rows go in with `add`, never `put`: an existing row would be refused, not replaced.
           const shto = async (magazina: string, rreshtat: readonly unknown[]) => { for (const r of rreshtat) await nga(t.objectStore(magazina).add(r)); };
           await shto(LIBRA, plan.libra);
           await shto(POZICIONET, plan.pozicionet);
@@ -838,6 +838,12 @@ export async function hapDepon(): Promise<Depo> {
           await shto(SEANCAT, plan.seancat);
           await shto(PLANET, plan.planet);
           await shto(VAZOT, plan.vazot);
+          // The two `put`s of a restore fill an empty read mark, on the book and on its pot, and nothing else (as MBUSH_TE_LEXUAR on the phone).
+          for (const { id, kur } of plan.mbaruar) {
+            const l = await nga(t.objectStore(LIBRA).get(id) as IDBRequest<RreshtiLiber>);
+            if (!l.mbaruar) await nga(t.objectStore(LIBRA).put({ ...l, mbaruar: kur }));
+            for (const v of await lexo<RreshtiVazo>(VAZOT)) if (!v.mbaruar && (v.liber_id === id || (!!v.celesi_falas && v.celesi_falas === l.burimi))) await nga(t.objectStore(VAZOT).put({ ...v, mbaruar: kur }));
+          }
           if (plan.tehequrit) await nga(t.objectStore(CILESIMET).put({ celesi: CELESI_TE_HEQURIT, vlera: JSON.stringify(plan.tehequrit) }));
           if (plan.titujtEHequr) await ruajTitujt(t, plan.titujtEHequr);
           return plan.permbledhja;

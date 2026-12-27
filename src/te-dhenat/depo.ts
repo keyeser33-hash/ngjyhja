@@ -974,6 +974,7 @@ export async function hapDepon(): Promise<Depo> {
             await shto(SQL.SHTO_SEANCEN_NGA_KOPJA, plan.seancat.map((r) => [r.id, r.liber_id, r.filloi, r.mbaroi, r.sekonda, r.nga_perqind, r.deri_perqind, r.ide]));
             await shto(SQL.SHTO_PLANIN_NGA_KOPJA, plan.planet.map((r) => [r.id, r.ide_id, r.liber_id, r.veprimi, r.afati, r.kryer, r.si_shkoi, r.krijuar]));
             await shto(SQL.SHTO_VAZON_NGA_KOPJA, plan.vazot.map((r) => [r.id, r.fusha, r.nendarja, r.liber_id, r.titulli, r.autori, r.celesi_falas, r.shtuar, r.mbaruar]));
+            for (const { id, kur } of plan.mbaruar) { await t.runAsync(SQL.MBUSH_TE_LEXUAR, [kur, id]); await t.runAsync(SQL.MBUSH_TE_LEXUAR_VAZON, [kur, id, id]); }
             if (plan.tehequrit) await t.runAsync(SQL.RUAJ_CILESIMET, [SQL.CELESI_TE_HEQURIT, JSON.stringify(plan.tehequrit)]);
             if (plan.titujtEHequr) await ruajTitujt(t, plan.titujtEHequr);
             permbledhja = plan.permbledhja;
