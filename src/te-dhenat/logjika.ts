@@ -775,6 +775,8 @@ export interface GjendjaERikthimit {
 export interface PlaniIRikthimit {
   libra: RreshtiLiber[]; pozicionet: RreshtiPozicion[]; idete: RreshtiIde[]; rikujtimet: RreshtiRikujtim[];
   seancat: RreshtiSeance[]; planet: RreshtiPlan[]; vazot: RreshtiVazo[];
+  /** Read marks for books that stand here without one and were never opened here: written only where there is none, on the book and on its pot. */
+  mbaruar: { id: string; kur: Kur }[];
   /** The whole list to keep from now on, or null when it stays as it is. */
   tehequrit: LiberIHequr[] | null;
   /** The same for the names of removed books. */
@@ -861,13 +863,14 @@ function emriPerBashkim(l: RreshtiLiber): string | null {
   return l.lloji !== 'epub' || l.burimi || autori === '' || titulli === '' || titulli === siEmer(TITULLI_BOSH) ? null : `${titulli}\n${autori}`;
 }
 
-/** Decides what a restore adds, row by row, from the backup and what is on the phone (rule 42: only what is missing, never a change).
+/** Decides what a restore adds, row by row, from the backup and what is on the phone (rule 42: only what is missing, never a change; a read mark
+ *  is missing where the book of the copy stands here as another row that has none).
  *  A row whose id is already here is left alone and not counted. A damaged row, and a pot that would give a book a second place, is
  *  skipped (a pot with a place already here is counted in `vazotMeVend`, a damaged row in `teAnashkaluara`); nothing here throws for a row. A position, review or session whose parent is missing is
  *  left out without a count (the parent was never on this phone). Pure: the caller writes the rows in one transaction. */
 export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit): PlaniIRikthimit {
   const plan: PlaniIRikthimit = {
-    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [], tehequrit: null, titujtEHequr: null,
+    libra: [], pozicionet: [], idete: [], rikujtimet: [], seancat: [], planet: [], vazot: [], mbaruar: [], tehequrit: null, titujtEHequr: null,
     permbledhja: { libra: 0, idete: 0, planet: 0, seancat: 0, vazot: 0, libraPaSkedar: 0, vazotMeVend: 0, teAnashkaluara: 0 },
   };
   const p = plan.permbledhja;
@@ -893,15 +896,26 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
     const ketu = [...rreshtatKetu.values()].filter((r) => emriPerBashkim(r) === emri), neKopje = libraEKopjes.filter((r) => r && emriPerBashkim(r) === emri);
     return ketu.length === 1 && neKopje.length === 1 && !libraEKopjes.some((r) => r?.id === ketu[0].id) ? ketu[0].id : undefined;
   };
-  /** Books of this phone whose place or read mark stays although the copy was ahead (rule 42). */
+  /** Books of this phone whose place, or whose being unread, stays although the copy was ahead (rule 42). */
   const teLena = new Set<string>();
+  const unazat = [...g.tehequrit]; // the rings that no book on the shelf says for itself
   for (const l of libraEKopjes) {
     if (!l) { p.teAnashkaluara++; continue; }
     const njejti = libraId.has(l.id) ? l.id : (l.burimi ? sipasBurimit.get(l.burimi) : undefined) ?? sipasEmrit(l);
     if (njejti !== undefined) {
       hartaId.set(l.id, njejti);
       const ketu = rreshtatKetu.get(njejti);
-      if (l.mbaruar !== null && ketu && !ketu.mbaruar) teLena.add(njejti);
+      if (l.mbaruar !== null && ketu && !ketu.mbaruar) {
+        const hapur = kaPozicion.has(njejti);
+        if (hapur) teLena.add(njejti);
+        // The same id speaks for itself: it may have been marked unread after the copy was made. Another row of the same book (by key or by name) never
+        // had the mark. Not opened here yet, it takes it as it takes the place; opened here, it goes on unread and only the ring is kept, as when a
+        // finished book is added again (rule 127).
+        if (njejti !== l.id && !unazat.some((x) => iNjejtiLiber(x, ketu))) {
+          if (hapur) unazat.push({ id: njejti, mbaruar: l.mbaruar, ...(ketu.burimi ? { burimi: ketu.burimi } : {}) });
+          else plan.mbaruar.push({ id: njejti, kur: l.mbaruar });
+        }
+      }
       continue;
     }
     // A book that was removed here comes back as itself, with its old id and the name it has here (rule 127), as when it is added again. The file's
@@ -981,7 +995,7 @@ export function planifikoRikthimin(kopja: RreshtatEKopjes, g: GjendjaERikthimit)
   if (teLena.size > 0) p.vendetELena = teLena.size;
   // A book that stands on this phone's shelf says for itself whether it was read (rule 114).
   const teRinj = pastroTeHequrit(kopja.tehequrit).map((l) => ({ ...l, id: harta(l.id) })).filter((l) => !g.tehequrit.some((x) => iNjejtiLiber(x, l)) && !neTelefon.some((x) => iNjejtiLiber(x, l)));
-  if (teRinj.length) plan.tehequrit = [...g.tehequrit, ...teRinj];
+  if (unazat.length + teRinj.length > g.tehequrit.length) plan.tehequrit = [...unazat, ...teRinj];
   // Names: a book that is on the shelf now needs none; one from the file is taken only for a book that has rows here and no name yet.
   const perdorur = new Set([...(g.lidhjet ?? []), ...plan.idete.map((r) => r.liber_id), ...plan.planet.map((r) => r.liber_id), ...plan.vazot.flatMap((r) => r.liber_id ?? [])]);
   const mbeten = titujtKetu.filter((t) => !libraId.has(t.id) || !!t.gjurma);

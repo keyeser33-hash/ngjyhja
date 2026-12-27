@@ -206,7 +206,7 @@ export function listoVazotSql(fusha?: string): { sql: string; parametrat: string
 }
 
 // Phase 7. Preferences live in `cilesimet` under their own key (no migration). The backup reads whole tables and restores with plain INSERTs:
-// never REPLACE or UPDATE, so a row that is already on the phone cannot change (rule 42).
+// never REPLACE, and no UPDATE but the two that fill an empty read mark, so nothing that is already on the phone is written over (rule 42).
 export const CELESI_PREFERENCAT = 'preferencat';
 /** Finished books that left the shelf (rule 114), as JSON, under their own key in `cilesimet` (no migration). */
 export const CELESI_TE_HEQURIT = 'librat_e_hequr';
@@ -229,6 +229,11 @@ export const SHTO_RIKUJTIMIN_NGA_KOPJA = `INSERT INTO rikujtimet (ide_id, hapi, 
 export const SHTO_SEANCEN_NGA_KOPJA = `INSERT INTO seancat (id, liber_id, filloi, mbaroi, sekonda, nga_perqind, deri_perqind, ide) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
 export const SHTO_PLANIN_NGA_KOPJA = `INSERT INTO planet (id, ide_id, liber_id, veprimi, afati, kryer, si_shkoi, krijuar) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
 export const SHTO_VAZON_NGA_KOPJA = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+/** A finished book of the copy that stands here as another row (PlaniIRikthimit.mbaruar): only where there is no mark. The pot as in
+ *  SHENO_TE_LEXUAR_VAZON. Parameters: kur, book id; kur, book id, book id. */
+export const MBUSH_TE_LEXUAR = `UPDATE libra SET mbaruar = ? WHERE id = ? AND mbaruar IS NULL`;
+export const MBUSH_TE_LEXUAR_VAZON = `UPDATE vazot SET mbaruar = ? WHERE mbaruar IS NULL AND (liber_id = ?
+  OR (celesi_falas IS NOT NULL AND celesi_falas = (SELECT burimi FROM libra WHERE id = ?)))`;
 /** Attaches a file to a book that has none. 0 changes: the book is gone or got a file meanwhile. */
 export const VENDOS_SKEDARIN = `UPDATE libra SET skedari = ? WHERE id = ? AND skedari IS NULL`;
 /** The file is gone from the phone: the row says so, unless another file was attached meanwhile. */
