@@ -1,0 +1,12 @@
+/* What lies on a PDF page beside its picture and its words (pdfFaqe.js), after faqja.css.
+   pdf.js's guard of the text layer (web/pdf_viewer.css of pdfjs-dist 6.5, .endOfContent and .selecting; pdf.js in this folder, roja): compare
+   it again when pdfjs-dist changes. */
+.textLayer{z-index:0}
+.textLayer>:not(.markedContent):not(.endOfContent),.textLayer .markedContent span:not(.markedContent){z-index:1}
+.textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;font-size:0;transform:none;-webkit-user-select:none;user-select:none}
+.textLayer.selecting .endOfContent{top:0}
+#pdf .lidhja{position:absolute;z-index:2;display:block;-webkit-touch-callout:none;border-radius:4px}
+#pdf .lidhja:focus-visible{outline:2px solid var(--teksti,currentColor);outline-offset:1px}
+#pdf .shenja{position:absolute;opacity:.3;border-radius:2px;pointer-events:none}
+#pdf canvas.foto{display:none;position:absolute}
+body.erret #pdf canvas.foto{display:block;filter:brightness(.85);mix-blend-mode:normal}
