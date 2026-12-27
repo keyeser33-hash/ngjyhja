@@ -15,7 +15,7 @@ Figura është qendra. Aplikacioni hapet te figura, në ekran të plotë, pa shi
 
 ## Biblioteka
 - Librat si shishe boje mbi gur (formë e thjeshtë, e vizatuar me pamje të rregullta, pa imazhe). Shishja e mbushur deri te përqindja e leximit; titulli poshtë saj, përqindja pranë.
-- Një shishe e zbrazët me vija: "Shto një libër". Hap zgjedhësin e skedarëve: "PDF ose EPUB nga telefoni · skedari mbetet në telefon".
+- Një shishe e zbrazët me vija: "Shto një libër". Hap zgjedhësin e skedarëve: "PDF ose EPUB, një ose disa; mbeten në telefon" (që nga 1.23.0 zgjidhen edhe disa njëherësh).
 - Prekja e një shisheje hap librin. Mbajtja shtypur (dhe një buton i dukshëm "…") hap veprimet: "Hiqe nga rafti", me konfirmim që thotë se skedari origjinal nuk preket.
 - Gjendjet: bosh ("Rafti është bosh. Shto librin e parë."), ngarkim, gabim me "Provo përsëri".
 - Rafti falas, kërkimi i burimeve dhe propozimi për radhën nuk janë në këtë fazë.

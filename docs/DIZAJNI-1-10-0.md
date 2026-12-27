@@ -8,11 +8,11 @@ Burimi: rishikimi i 23 dhjetorit 2026 (43 gjetje, te skedarët e projektit: `pro
 | te-dhenat-2 askush s'thotë për kopjen | 128 | "Ke 24 fjali dhe asnjë kopje." / "Ruaj një kopje" |
 | dita-e-pare-6 pika bie pa u parë | 129 | "Shiko pikën te figura", "Fjalia jote u bë pikë te Zemra." |
 | leximi-6 pamja e EPUB-it | 130 | (pa fjalë) |
-| leximi-5 PDF me anë të bardha | 131 | "Prit anët" |
+| leximi-5 PDF me anë të bardha | 131 | "Hiq anët e bardha" (deri te 1.22.0 "Prit anët") |
 | dita-e-pare-4, leximi-7 fjalia e plotë | 132 | "Gjithë fjalinë" |
 | idete-5 ndreqja e një fjalie | 133 | "Ndrysho fjalinë" |
 | idete-4 porcioni i ditës | 134 | "Mjafton për sot", "Edhe pak" |
-| idete-7 zhbërja dhe e mësuara | 135 | "Zhbëj", "E mësove. Rri te Thesari." |
+| idete-7 zhbërja dhe e mësuara | 135 | "Zhbëj", "E mësove. Fjalia mbetet te Thesari." |
 | idete-3 afatet te Rruga | 136 | "Për këtë javë" |
 | te-dhenat-6 librat pas rikthimit | 137 | "Shkarko përsëri librat falas (3)" |
 | te-dhenat-5 baza që nuk hapet | 138 | "Ruaj skedarin e të dhënave" |

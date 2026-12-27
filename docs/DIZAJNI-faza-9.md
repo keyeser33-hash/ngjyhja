@@ -31,8 +31,9 @@ Një komponent i vetëm, `Bosh`: figura e logos (vija të lehta, pa sfond, 120 p
 
 | Vendi | Titulli | Rreshti | Rruga përpara |
 |---|---|---|---|
-| Thesari pa asnjë ide | Thesari pret fjalinë e parë | Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton: Koka, Zemra, Barku ose Duart. | Hap Bibliotekën |
+| Thesari pa asnjë ide | Thesari pret fjalinë e parë | Kur lexon, mbaj shtypur një fjalë, prek «Gjithë fjalinë» dhe zgjidh ku jeton: Koka, Zemra, Barku ose Duart. | Vazhdo «X» me libër në dorë, përndryshe Hap Bibliotekën (1.23.0) |
 | Rruga pa asnjë veprim | Rruga nis me një veprim | Te Thesari, zgjidh një fjali dhe «Ktheje në veprim». Çdo veprim i kryer shton bojë te Duart. | Hap Thesarin |
+| Rruga pa asnjë fjali (1.23.0) | Rruga nis me një veprim | Kap një fjali gjatë leximit dhe ktheje në veprim. Çdo veprim i kryer shton bojë te Duart. | Vazhdo «X» ose Hap Bibliotekën |
 | Historia pa asnjë seancë | Historia nis me leximin e parë | Çdo seancë leximi dhe çdo libër i mbaruar mblidhen këtu, javë pas jave. | (asnjë) |
 
 Filtrat pa rezultat, nënndarjet e fushave ("Ende pa libra.") dhe kërkimi pa rezultat mbeten rreshta të shkurtër: aty bosh do të thotë "jo këtu", jo "ende asgjë".

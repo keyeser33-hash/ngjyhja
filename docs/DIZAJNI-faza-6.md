@@ -15,15 +15,16 @@ Plani i përgjigjet pyetjes "çfarë dua të rris dhe me cilët libra". Çdo lib
 - **Për ty** (deri në 3 karta, vetëm kur ka diçka të vërtetë për të thënë; çdo kartë thotë pse):
   1. Fusha me më shumë ide të kapura (ideja → libri → vazoja e tij): "Te Mendja ke 12 ide nga librat e tu." Pastaj: libri në lexim aty ("Vazhdo «X»"), ose libri i radhës ("Libri i radhës: «Y»"), ose një libër falas i rraftit të kuruar që i përket asaj fushe dhe s'është ende në plan ("Një libër falas për Mendjen: «Meditations»").
   2. Ftesa e drerit: një fushë me libra ku s'ke lexuar prej 21 ditësh: "Fusha Trupi të pret. Ke lexuar aty për herë të fundit më 3 nën." Pa fjalë faji.
-  3. Kur plani është bosh: "Fillo me një fushë" dhe një libër falas për Mendjen.
-- **Fushat**, një rresht për secilën, nga poshtë lart si te kodra: emri (serif), "3 libra · 1 në lexim · 2 të lexuar", një shirit i hollë me pjesën e lexuar. Fushat në mjegull janë të zbehta me "Në mjegull · hapet me librin e parë"; hapen sapo kanë një vazo dhe nuk mbyllen më.
+  3. Një libër mbi 95%: "Je te fundi i «X»." me "E mbarova" (1.23.0).
+  4. Kur plani është bosh: "Fillo me një fushë" dhe një libër falas për Mendjen.
+- **Fushat**, një rresht për secilën, nga poshtë lart si te kodra: emri (serif), "3 libra · 1 në lexim · 2 të lexuar", një shirit i hollë me pjesën e lexuar. Fushat në mjegull janë të zbehta me "Në mjegull · kthjellohet me librin e parë"; mjegulla kthehet kur hiqet libri i fundit. Fusha hapet me prekje edhe në mjegull.
 
 ## Fusha (ekrani)
 - Koka me emrin e fushës, mbrapa te Plani.
-- Tri nënndarjet si seksione. Në secilën, vazot (më e vjetra lart): titulli, autori, gjendja ("Në radhë", "Në lexim · 38%", "E lexuar · 4 dhj"), dhe një prekje: **Lexo** (në raft), **Shkarko** (libër falas që s'është në raft), ose asgjë (titull për më vonë).
-- Një libër mbi 95% që s'është shënuar: "Mbarove? Shëno si të lexuar".
-- "…" te çdo vazo: Shëno si të lexuar / Shëno si të palexuar, Zhvendose (fleta e fushës), Hiqe nga fusha (libri mbetet në raft; me konfirmim).
-- "+ Shto" në çdo nënndarje → fleta me tri rrugë: **Nga rafti** (librat pa vend), **Libër për më vonë** (titulli, autori opsional), **Libra falas për këtë fushë** (nga rafti i kuruar, kur ka).
+- Tri nënndarjet si seksione. Në secilën, vazot (më e vjetra lart): titulli, autori, gjendja ("Në radhë", "Në lexim · 38%", "E lexuar · 4 dhj"), dhe një prekje: **Lexo** (në raft), **Shkarko** (libër falas që s'është në raft), ose asgjë (titull për më vonë; merr librin e vet kur ai vendoset aty, ose me "Zgjidh librin nga rafti").
+- Një libër mbi 95% që s'është shënuar: "E mbarova".
+- "…" te çdo vazo: E mbarova / Nuk e kam mbaruar, Ndrysho titullin (për një titull pa libër), Zhvendose (fleta e fushës), Hiqe nga fusha (libri mbetet në raft; me konfirmim).
+- "+ Shto" në çdo nënndarje → fleta me tri rrugë: **Nga rafti** (librat pa vend; bosh ka "Shto nga telefoni"), **Libër për më vonë** (titulli, autori opsional), **Libra falas për këtë fushë** (nga rafti i kuruar, kur ka).
 - Nënndarje bosh: "Ende pa libra."
 
 ## Historia (ekrani)

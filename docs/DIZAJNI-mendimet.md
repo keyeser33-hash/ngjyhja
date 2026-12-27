@@ -14,7 +14,7 @@ Burimi: kërkesa e pronarit më 22 dhj 2026 ("te aplikacioni mund të heqim menu
 
 ## Vendet
 
-- Çdo vend hapet si fletë nga poshtë, me figurën e gjallë mbi të. Fleta hapet në gjysmë; doreza, ose tërheqja lart, e bën të plotë.
+- Çdo vend hapet si fletë nga poshtë, me figurën e gjallë mbi të. Fleta hapet në gjysmë; doreza, ose tërheqja lart, e bën të plotë. Dy përjashtime (1.23.0): Sot me një ide që pret, kur ekrani është i ulët ose fjalia e gjatë, dhe një vend ku hapet një fletë që nuk nxihet në gjysmë.
 - Kthimi te figura: prek figurën, tërhiq fletën poshtë, ✕ lart djathtas, ose butoni mbrapa i Android-it. Shigjeta del vetëm në një vend brenda një vendi (Plani te Biblioteka, Sot te Rruga).
 - Sot nuk është mendim: hapet nga fjalia në qiell dhe është rreshti i parë te Rruga.
 - Leximi mbetet në ekran të plotë, siç ishte.
