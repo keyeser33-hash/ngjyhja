@@ -38,21 +38,20 @@ export function ButoniIKthimit(p: { tekst: string; fonu: string; ngjyra: string;
 }
 
 /** One line over the foot of the page, for what would otherwise have no sign: a page button that found no page. `onMbarova`: at the end of a
- *  book that is not marked read. The screen says the line aloud, so it is no live region; without a button no finger is stopped by it. */
+ *  book that is not marked read. The button stands in the middle: the outer quarters of the page turn it, and whoever touches the edge once
+ *  more must not mark the book. The screen says the line aloud, so it is no live region; without a button no finger is stopped by it. */
 export function NjoftimiIVogel(p: { tekst: string; gabimi: string | null; erret: boolean; onMbarova?: () => void }): JSX.Element {
   const hyrja = useHyrja('poshte');
   useThene(p.gabimi);
   return (
     <Animated.View style={[st.vogel, p.erret && st.sfondiErret, hyrja]} testID="njoftimi-vogel" pointerEvents={p.onMbarova ? 'box-none' : 'none'}>
-      <View style={st.vogelRreshti} pointerEvents="box-none">
-        <Text style={st.vogelTekst} testID="njoftimi-vogel-teksti">{p.tekst}</Text>
-        {p.onMbarova && (
-          <Pressable accessibilityRole="button" accessibilityLabel={BUTONI_I_MBARIMIT} testID="btn-e-mbarova" onPress={p.onMbarova} style={({ pressed }) => [st.vogelButon, pressed && SHTYPUR]}>
-            <Ikona emri="po" madhesia={18} />
-            <Text style={st.vogelButonTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>{BUTONI_I_MBARIMIT}</Text>
-          </Pressable>
-        )}
-      </View>
+      <Text style={st.vogelTekst} testID="njoftimi-vogel-teksti">{p.tekst}</Text>
+      {p.onMbarova && (
+        <Pressable accessibilityRole="button" accessibilityLabel={BUTONI_I_MBARIMIT} testID="btn-e-mbarova" onPress={p.onMbarova} style={({ pressed }) => [st.vogelButon, pressed && SHTYPUR]}>
+          <Ikona emri="po" madhesia={18} />
+          <Text style={st.vogelButonTekst} maxFontSizeMultiplier={SHKALLA_MAKS}>{BUTONI_I_MBARIMIT}</Text>
+        </Pressable>
+      )}
       {p.gabimi !== null && <Text style={st.vogelGabim} testID="gabim-mbarimit">{p.gabimi}</Text>}
     </Animated.View>
   );
@@ -100,13 +99,12 @@ const st = StyleSheet.create({
   ndarese: { width: 1, alignSelf: 'stretch', marginVertical: HAPESIRA.m, opacity: 0.35 },
   vogel: {
     position: 'absolute', left: HAPESIRA.l, right: HAPESIRA.l, bottom: HAPESIRA.s, maxWidth: PERMBAJTJA_MAKS, backgroundColor: NGJYRA.nate, borderRadius: RREZE.l,
-    borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingVertical: HAPESIRA.s, paddingLeft: HAPESIRA.l, paddingRight: HAPESIRA.s, gap: HAPESIRA.xs,
+    borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingVertical: HAPESIRA.s, paddingHorizontal: HAPESIRA.l, gap: HAPESIRA.xs,
   },
-  vogelRreshti: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: HAPESIRA.m, rowGap: HAPESIRA.xs, minHeight: PREKJA_MIN },
-  vogelTekst: { flexGrow: 1, flexShrink: 1, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '600' },
-  vogelButon: { minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
+  vogelTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', textAlign: 'center', paddingVertical: HAPESIRA.xs },
+  vogelButon: { alignSelf: 'center', minHeight: PREKJA_MIN, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.s, paddingHorizontal: HAPESIRA.l, borderRadius: RREZE.rreth, borderWidth: 1, borderColor: NGJYRA.vijeHolle },
   vogelButonTekst: { color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '500' },
-  vogelGabim: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', paddingBottom: HAPESIRA.xs },
+  vogelGabim: { color: NGJYRA.gabim, fontSize: SHKRONJA.madhesi.s, fontWeight: '600', textAlign: 'center', paddingBottom: HAPESIRA.xs },
   keshilla: {
     backgroundColor: NGJYRA.nate, borderRadius: RREZE.l,
     borderWidth: 1, borderColor: NGJYRA.vijeHolle, paddingVertical: HAPESIRA.s, paddingLeft: HAPESIRA.l, paddingRight: HAPESIRA.xs,
