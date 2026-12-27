@@ -6,6 +6,7 @@ import { eshtePaSkedar } from '../kontrata/kopja';
 import type { RaftiFalas } from '../kontrata/rafti';
 import type { KodiFushes, VazoNeFushe } from '../kontrata/plani';
 import type { Id } from '../kontrata/modeli';
+import type { LajmiPerFiguren } from '../kontrata/navigimi';
 import type { Vendi } from '../kontrata/mesazhet';
 import { shkallaPerFjalen } from '../kontrata/ndihmese';
 import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
@@ -48,7 +49,9 @@ function tekstiGabimit(e: unknown, rezerva: string): string {
   return rezerva;
 }
 
-export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void; /** A new number: the shelf is read again, without a sign. */ zgjimi?: number; /** Opened by "Shto librin tim": the phone's file list opens by itself, once (rule 141). */ shto?: boolean }): JSX.Element {
+export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (liberId: Id) => void; onMbrapa: () => void; onRaftiFalas: () => void; onPlani: () => void; /** A new number: the shelf is read again, without a sign. */ zgjimi?: number; /** Opened by "Shto librin tim": the phone's file list opens by itself, once (rule 141). */ shto?: boolean;
+  /** The sheet of this book opens by itself, once (rule 206). */ libri?: Id;
+  /** Something ended after the place was closed: the shell reads the shelf again and says it at the figure (rule 204). */ onLajmi?: (l: LajmiPerFiguren) => void }): JSX.Element {
   const { depo, rafti, onHap, onMbrapa, onRaftiFalas, onPlani, zgjimi } = p;
   const { width: gjeresiaEEkranit, fontScale } = useWindowDimensions();
   const width = Math.min(gjeresiaEEkranit, PERMBAJTJA_MAKS);

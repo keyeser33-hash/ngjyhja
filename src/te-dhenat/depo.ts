@@ -775,6 +775,9 @@ export async function hapDepon(): Promise<Depo> {
       if (ndryshime === 0) throw new GabimDepoje(GABIM_VAZO_MUNGON, `id=${id}`);
     },
 
+    async lidhVazon(id: Id, liberId: Id): Promise<Vazo> { throw new GabimDepoje('Libri nuk u vendos. Provo përsëri.', `lidhVazon ${id} ${liberId}`); },
+    async ndryshoVazon(id: Id, e: EmriILibrit): Promise<Vazo> { throw new GabimDepoje('Titulli nuk u ruajt. Provo përsëri.', `ndryshoVazon ${id} ${e.titulli.length}`); },
+
     async fshiVazo(id: Id): Promise<void> {
       return neRadhe(async () => {
         try {

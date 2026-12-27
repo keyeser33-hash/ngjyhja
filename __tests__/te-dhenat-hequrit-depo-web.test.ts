@@ -28,7 +28,7 @@ describe('uebi: shfletuesi plot', () => {
     const { IDBObjectStore } = require('fake-indexeddb') as typeof import('fake-indexeddb');
     const spiun = jest.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('plot', 'QuotaExceededError'); });
     const s = { emri: 'a.pdf', madhesia: null, base64: Buffer.from('%PDF-1.4\n' + ' '.repeat(80)).toString('base64') };
-    expect((await gabimi(depo.shtoLiber(s))).mesazhi).toBe("S'ka vend në shfletues. Hiq një libër dhe provo përsëri.");
+    expect((await gabimi(depo.shtoLiber(s))).mesazhi).toBe("S’ka vend në shfletues. Hiq një libër dhe provo përsëri.");
     spiun.mockRestore();
     expect(await depo.listoLibrat()).toEqual([]);
   });

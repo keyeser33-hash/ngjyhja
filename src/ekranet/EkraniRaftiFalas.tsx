@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'rea
 import { ActivityIndicator, FlatList, Keyboard, Linking, Platform, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { type Depo } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
+import type { KthimiNeRaft } from '../kontrata/navigimi';
+import type { Shkarkimet } from '../kontrata/shkarkimet';
 import { RAFTI_I_KURUAR, emriIGjuhes, type BurimiFalas, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
 import { ButonIkone, Butoni, Cipa, Gabimi, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA } from '../kontrata/tema';
@@ -16,7 +18,8 @@ import {
 
 const SEKSIONET = seksionetEShfaqura(RAFTI_I_KURUAR).map((x) => ({ title: x.titulli, data: x.librat }));
 
-export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
+export function EkraniRaftiFalas(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; onLexo: (liberId: Id) => void; onMbrapa: () => void;
+  /** What stood here before a book was opened, and the word to the shell when it changes (rule 205). */ kthimi?: KthimiNeRaft | null; onKthimi?: (k: KthimiNeRaft) => void }): JSX.Element {
   const { depo, rafti, onLexo, onMbrapa } = p;
   const [tekst, setTekst] = useState('');
   const [burimi, setBurimi] = useState<BurimiFalas>('gutenberg');

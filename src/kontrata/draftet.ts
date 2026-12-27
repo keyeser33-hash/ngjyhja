@@ -6,8 +6,8 @@ import type { Vendi } from './mesazhet';
 import type { Id } from './modeli';
 
 /** `shenimi` of an idea; `veprimi` a new action from an idea; `plani` an action being changed; `siShkoi` of an action; `emri` of a book;
- *  `ideja` a caught sentence being corrected. */
-export type LlojiIDraftit = 'shenimi' | 'veprimi' | 'plani' | 'siShkoi' | 'emri' | 'ideja';
+ *  `ideja` a caught sentence being corrected; `vone` a book to read later, under `<fusha>|<nendarja>`. */
+export type LlojiIDraftit = 'shenimi' | 'veprimi' | 'plani' | 'siShkoi' | 'emri' | 'ideja' | 'vone';
 /** `afati`: the chosen deadline of an action, which belongs to the unfinished text; `autori` the same of a book's title, only when it was
  *  typed; `vetemAutori`: the title was not, and `teksti` only repeats the one on the shelf; `vendi`: the place chosen for a corrected sentence. */
 export interface Drafti { teksti: string; afati?: string; autori?: string; vetemAutori?: true; vendi?: Vendi }

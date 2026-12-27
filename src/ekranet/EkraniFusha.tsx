@@ -4,6 +4,7 @@ import { GJATESIA_MAKS_TITULLIT, type Depo, type LiberNeRaft } from '../kontrata
 import type { Id } from '../kontrata/modeli';
 import { fushaMeKod, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, emriIGjuhes, type LiberFalas, type RaftiFalas } from '../kontrata/rafti';
+import type { Shkarkimet } from '../kontrata/shkarkimet';
 import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Njoftimi, Pritja, Pyetja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
@@ -29,7 +30,7 @@ type Fleta =
 
 const KURUAR = RAFTI_I_KURUAR.map((x) => ({ titulli: x.titulli, librat: [...x.librat] }));
 
-export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; fusha: KodiFushes; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
+export function EkraniFusha(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; fusha: KodiFushes; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
   const { depo, rafti, fusha, onLexo, onMbrapa } = p;
   const f = fushaMeKod(fusha);
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });

@@ -34,7 +34,7 @@ const mb = (x: number) => x.toFixed(1).replace('.', ',') + ' MB';
 /** The lines shown in Cilësimet, in Albanian. */
 export function rreshtatEMatjeve(m: Matjet): string[] {
   const figura = m.skena === null ? 'figura ende po hapet' : m.skena === 'nderprere' ? 'figura nuk u mat (u ndërpre para se të hapej)' : `${sekonda(m.skena)} deri te figura e plotë`;
-  const nisja = m.vendet === null ? 'Nisja: ende pa matur.' : `Nisja (pa sekondat e para të Android-it): ${sekonda(m.vendet)} deri te vendet, ${figura}.`;
+  const nisja = m.vendet === null ? 'Nisja: ende pa matur.' : `Nisja (pa sekondat e para të telefonit): ${sekonda(m.vendet)} deri te vendet, ${figura}.`;
   const libri = m.libri === null ? 'Libri: asnjë i hapur që kur u nis aplikacioni.'
     : `Libri i fundit (${m.libri.lloji === 'pdf' ? 'PDF' : 'EPUB'}, ${mb(m.libri.mb)}): u hap në ${sekonda(m.libri.ms)}.`;
   return [nisja, libri];

@@ -46,11 +46,14 @@ export interface KopjaRezerve {
 /** What a restore added. Restoring only adds what is missing: it never changes or removes a row that is already on the phone.
  *  `libraPaSkedar`: books added without their file (PDF or EPUB): they wait in Biblioteka for "Zgjidh skedarin" or "Shkarko përsëri".
  *  `vazotMeVend`: pots left out because their book already has a place in the plan on this phone (rule 36). Not damage.
+ *  `vendetELena`: books of this phone whose place stayed as it is although the copy was further on or had them read (rule 42: a row here never
+ *  changes). Not damage.
  *  `teAnashkaluara`: rows in the file that were damaged (wrong types, unreadable dates, unknown field), skipped one by one. */
 export interface PermbledhjaERikthimit {
   libra: number; idete: number; planet: number; seancat: number; vazot: number;
   libraPaSkedar: number;
   vazotMeVend: number;
+  vendetELena?: number;
   teAnashkaluara: number;
 }
 

@@ -8,3 +8,4 @@ import { krijoRaftinMe } from './rafti';
 export function krijoRaftinFalas(depo: Depo, o?: { fetch?: typeof fetch }): RaftiFalas {
   return krijoRaftinMe(depo, { dergoUserAgent: platforma.DERGO_USER_AGENT, merrFetch: platforma.merrFetch, pergatitSkedarin: platforma.pergatitSkedarin }, { fetch: o?.fetch });
 }
+export { krijoShkarkimet } from './shkarkimet';

@@ -44,9 +44,13 @@ export interface RaftiFalas {
   shkarkoPerseri(liber: Liber, sinjali?: AbortSignal): Promise<Liber>;
 }
 
-export const KERKIMI_MAKS = 20;
+/** As many as the catalogue sends in one answer; when a list has this many, the screen says that there may be more. */
+export const KERKIMI_MAKS = 32;
 export const KOHA_MAKS_KERKIMIT_MS = 15_000;
+/** Until the first bytes of a book arrive. */
 export const KOHA_MAKS_SHKARKIMIT_MS = 120_000;
+/** While they arrive, as long as it takes; this long without a single one ends it (rule 32). */
+export const KOHA_PA_BAJT_MS = 30_000;
 
 const GJUHET: Record<string, string> = {
   sq: 'shqip', en: 'anglisht', it: 'italisht', fr: 'frëngjisht', de: 'gjermanisht', es: 'spanjisht',
@@ -105,7 +109,7 @@ export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
       gutenberg(935, 'Self-Help', 'Samuel Smiles', 'Jetë njerëzish që ia dolën me punë dhe këmbëngulje.', 'produktiviteti/disiplina'),
       gutenberg(37423, 'How We Think', 'John Dewey', 'Si mendojmë dhe si mësohet të menduarit i kujdesshëm.', 'produktiviteti/te-mesuarit'),
       gutenberg(16287, 'Talks to Teachers on Psychology', 'William James', 'Vëmendja, zakoni dhe kujtesa, të shpjeguara për mësues.', 'produktiviteti/te-mesuarit'),
-      gutenberg(2944, 'Essays — First Series', 'Ralph Waldo Emerson', 'Ese, mes tyre "Mbështetja te vetja" (Self-Reliance).', 'mendja/kuptimi'),
+      gutenberg(2944, 'Essays — First Series', 'Ralph Waldo Emerson', 'Ese, mes tyre «Mbështetja te vetja» (Self-Reliance).', 'mendja/kuptimi'),
       gutenberg(205, 'Walden', 'Henry David Thoreau', 'Dy vjet pranë një liqeni: të jetosh thjesht dhe me vëmendje.', 'bota/natyra'),
     ],
   },
@@ -123,7 +127,7 @@ export const RAFTI_I_KURUAR: readonly SeksionIRaftit[] = [
       gutenberg(908, 'Parents and Children', 'George Bernard Shaw', 'Ese therëse: fëmija nuk është pronë e prindit.', 'njerezit/familja'),
       gutenberg(2808, 'On Friendship and Old Age', 'Ciceroni', 'Çfarë është miqësia e vërtetë dhe si plaket njeriu mirë.', 'njerezit/miqesia'),
       gutenberg(65638, 'The Principles of the Art of Conversation', 'J. P. Mahaffy', 'Çfarë e bën një bisedë të mirë, me dy veta dhe me shumë.', 'njerezit/komunikimi'),
-      gutenberg(10731, 'The Art of Controversy', 'Arthur Schopenhauer', 'Dredhitë e debatit, që t\'i njohësh kur t\'i bëjnë.', 'njerezit/komunikimi'),
+      gutenberg(10731, 'The Art of Controversy', 'Arthur Schopenhauer', 'Dredhitë e debatit, që t’i njohësh kur t’i bëjnë.', 'njerezit/komunikimi'),
     ],
   },
   {

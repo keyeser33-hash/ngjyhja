@@ -4,6 +4,7 @@ import { type Depo, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo'
 import type { Id, Seanca } from '../kontrata/modeli';
 import { FUSHAT, type KodiFushes, type VazoNeFushe } from '../kontrata/plani';
 import { RAFTI_I_KURUAR, type RaftiFalas } from '../kontrata/rafti';
+import type { Shkarkimet } from '../kontrata/shkarkimet';
 import { Butoni, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, VijaEEcurise, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
@@ -26,7 +27,7 @@ type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; t: T
 type Shkarkimi = Extract<VeprimiIKartes, { lloji: 'shkarko' }>;
 type Vendosja = Extract<VeprimiIKartes, { lloji: 'vendos' }>;
 
-export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; onFusha: (f: KodiFushes) => void; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
+export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads outlive the screen (rule 204). */ shkarkimet?: Shkarkimet; onFusha: (f: KodiFushes) => void; onLexo: (liberId: Id) => void; onMbrapa: () => void }): JSX.Element {
   const { depo, rafti, onFusha, onLexo, onMbrapa } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   const [shkarkimet, setShkarkimet] = useState<Record<string, ShkarkimiIKartes | undefined>>({});

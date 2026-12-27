@@ -3,7 +3,7 @@ import { BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressa
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FlatListInstance, LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import type { Preferencat } from '../kontrata/aplikacioni';
-import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar } from '../kontrata/depo';
+import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide } from '../kontrata/modeli';
@@ -47,7 +47,8 @@ const FILTRAT: readonly { f: FiltriThesarit; emri: string }[] = [
   ...VENDET.map((v) => ({ f: v.vendi as FiltriThesarit, emri: v.emri })),
 ];
 
-export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (rule 128). */ onKopja: () => void; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onBiblioteka: () => void; /** The place whose sentences show now and the search, so a return from a book finds the same ones. */ onVendi?: (vendi: Vendi | null, kerkimi: string) => void; /** What was being looked for before the reader went to a book. */ kerkimi?: string; /** Opened from a place of the body: only the sentences that live there, until another filter is chosen. */ vendi?: Vendi }): JSX.Element {
+export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (rule 128). */ onKopja: () => void; /** `ideja`: the sentence that leads there (rule 205). */ onHapTe: (liberId: Id, te: VendiNeLiber, ideja?: Id) => void; /** Back from its book: the list stands at this sentence. */ ideja?: Id;
+  /** The book in hand: from an empty Thesari it is the way forward (rule 210). */ vazhdo?: LiberNeRaft | null; onVazhdo?: (liberId: Id) => void; onMbrapa: () => void; onBiblioteka: () => void; /** The place whose sentences show now and the search, so a return from a book finds the same ones. */ onVendi?: (vendi: Vendi | null, kerkimi: string) => void; /** What was being looked for before the reader went to a book. */ kerkimi?: string; /** Opened from a place of the body: only the sentences that live there, until another filter is chosen. */ vendi?: Vendi }): JSX.Element {
   const { depo, onHapTe, onMbrapa, onBiblioteka, onVendi } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });
   const [filtri, setFiltri] = useState<FiltriThesarit>(p.vendi ?? 'te-gjitha');

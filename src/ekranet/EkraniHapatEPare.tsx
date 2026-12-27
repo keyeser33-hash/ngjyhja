@@ -20,7 +20,9 @@ type Mbarimi = 'mbaro' | 'libraFalas' | 'biblioteka';
 
 /** The first steps: an overlay drawn over the figure. The top stays clear so the figure shows; the panel below holds the steps. */
 export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibraFalas: () => void; onBiblioteka: () => void; onMbaro: () => void; onKujtesa: PlanifikimiIKujteses;
-  /** The figure cannot be shown here: the home is the plain list. */ paFigure: boolean }): JSX.Element {
+  /** The figure cannot be shown here: the home is the plain list. */ paFigure: boolean;
+  /** Opened again from Cilësimet: the steps end with "Mbyll", without the question about the first book (rule 211). */ perseri?: boolean;
+  /** "Kam një kopje": to the copy in Cilësimet (rule 211). */ onKopja?: () => void }): JSX.Element {
   const { depo, kujtesa, onLibraFalas, onBiblioteka, onMbaro, onKujtesa } = p;
   const neListe = useLexuesiIEkranit() || p.paFigure;
   const siper = useSafeAreaInsets();

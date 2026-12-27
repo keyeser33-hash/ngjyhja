@@ -31,7 +31,7 @@ import { PREFERENCAT_BAZE, VERSIONI_I_APLIKACIONIT, oraEVlefshme, type Preferenc
 import { LLOJI_I_KOPJES, VERSIONI_I_KOPJES, type KopjaRezerve, type LiberIHequr, type LiberNeKopje, type PermbledhjaERikthimit, type PlanNeKopje, type TitulliIHequr } from '../kontrata/kopja';
 import { pamjaEVlefshme } from '../kontrata/pamjaEZgjedhur';
 import { porcioniIVlefshem } from '../kontrata/porcioni';
-import { GABIME_MAKS, pastroMesazhin, rrugaEGabimit, type GabimIShenuar, type RegjistriIGabimeve } from '../kontrata/gabimet';
+import { GABIME_MAKS, VENDI_PER_NJE_SHKRIM, eshtePaVend, mesazhiPaVend, pastroMesazhin, rrugaEGabimit, type GabimIShenuar, type RegjistriIGabimeve } from '../kontrata/gabimet';
 
 export const TITULLI_BOSH = 'Libër pa titull';
 export const TEMAT: readonly TemaLeximit[] = ['krem', 'erret', 'sepia'];
@@ -1029,22 +1029,8 @@ export function ringjall(liber: Liber, t: TitulliIHequr): Liber {
 
 // ---- 1.10.0: a full phone or browser (rule 142)
 
-export const GABIM_PA_VEND_UEB = "S'ka vend në shfletues. Hiq një libër dhe provo përsëri.";
-/** What a write of the database needs at the least: below this, a failed write is the lack of room. */
-export const VENDI_PER_NJE_SHKRIM = 1024 * 1024;
-const MB = 1024 * 1024;
-
-/** "S'ka vend në telefon. Liro rreth N MB ...": N is what is missing, rounded up to tens, at least 30. */
-export function mesazhiPaVend(nevojitet: number, lire: number | null): string {
-  const mungon = lire === null ? 0 : Math.max(0, nevojitet - lire);
-  return `S'ka vend në telefon. Liro rreth ${Math.max(30, Math.ceil(mungon / MB / 10) * 10)} MB dhe provo përsëri.`;
-}
-const PA_VEND = /ENOSPC|SQLITE_FULL|no space left|disk is full|out of space|not enough (free )?(disk )?space|NSFileWriteOutOfSpace/i;
-/** Did this fail for lack of room? By what the error says, or because less is free than was needed. */
-export function eshtePaVend(e: unknown, nevojitet: number, lire: number | null): boolean {
-  if (lire !== null && lire < nevojitet) return true;
-  return PA_VEND.test(e instanceof GabimDepoje ? e.detaji ?? '' : e instanceof Error ? `${e.name}: ${e.message}` : String(e));
-}
+export const GABIM_PA_VEND_UEB = 'S’ka vend në shfletues. Hiq një libër dhe provo përsëri.';
+export { VENDI_PER_NJE_SHKRIM, eshtePaVend, mesazhiPaVend };
 export function eshteKuotaEPlote(e: unknown): boolean {
   return /quota/i.test(e instanceof GabimDepoje ? e.detaji ?? '' : e instanceof Error || (typeof e === 'object' && e !== null) ? `${(e as Error).name}: ${(e as Error).message}` : String(e));
 }

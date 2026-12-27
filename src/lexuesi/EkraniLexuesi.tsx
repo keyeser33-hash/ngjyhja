@@ -41,7 +41,8 @@ const AFATI_I_PERMBAJTJES_MS = 10_000; // the chapters did not come: the sheet s
 type Zgjedhja = { teksti: string; faqja: number | null; cfi: string | null; kuti?: KutiaEZgjedhjes; fjalia?: true; vazhdon?: Vazhdimi };
 type Njoftimi = { ideId: Id; vendi: Vendi };
 
-export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /** A new number: another app opened this same book once more (rule 123). */ hera?: number; onMbyll: () => void; /** Rule 129: leaves for the figure, to see the drop. */ onFigura?: () => void }): JSX.Element {
+export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /** A new number: another app opened this same book once more (rule 123). */ hera?: number; onMbyll: () => void; /** Rule 129: leaves for the figure, to see the drop. */ onFigura?: () => void;
+  /** To this book's sheet in Biblioteka, where a file is given to it (rule 206). */ onBiblioteka?: (liberId: Id) => void }): JSX.Element {
   const { depo, liberId, onMbyll } = p;
   const { top: siper } = useSafeAreaInsets(); // the note sheet sits below the safe area: KeyboardAvoidingView needs that offset on a notched iPhone (lesson 48)
   const [faqjaHtml, setFaqjaHtml] = useState<string | null>(null);

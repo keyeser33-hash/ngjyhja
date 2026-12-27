@@ -62,7 +62,7 @@ nese('depo e telefonit, 1.10.0', () => {
   ])('a full phone is said, not a broken book (%s), and no half copy stays', async (_, gabimi_, lire) => {
     const depo = await ndertuesi.hap();
     disku.gabimKopje = gabimi_; disku.lire = lire;
-    expect((await gabimi(depo.shtoLiber(ndertuesi.skedar(PDF, 'a.pdf')))).mesazhi).toBe("S'ka vend në telefon. Liro rreth 30 MB dhe provo përsëri.");
+    expect((await gabimi(depo.shtoLiber(ndertuesi.skedar(PDF, 'a.pdf')))).mesazhi).toBe("S’ka vend në telefon. Liro rreth 30 MB dhe provo përsëri.");
     expect(await ndertuesi.skedaretERuajtur()).toBe(0);
   });
 
@@ -70,7 +70,7 @@ nese('depo e telefonit, 1.10.0', () => {
     const depo = await ndertuesi.hap();
     const l = await depo.shtoLiber(ndertuesi.skedar(PDF, 'a.pdf'));
     mockDb.exec("CREATE TRIGGER plot BEFORE INSERT ON idete BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END");
-    expect((await gabimi(depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'x', faqja: null, cfi: null }))).mesazhi).toMatch(/S'ka vend në telefon/);
+    expect((await gabimi(depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'x', faqja: null, cfi: null }))).mesazhi).toMatch(/S’ka vend në telefon/);
     mockDb.exec("DROP TRIGGER plot; CREATE TRIGGER tjeter BEFORE INSERT ON idete BEGIN SELECT RAISE(FAIL, 'tjeter'); END");
     expect((await gabimi(depo.shtoIde({ liberId: l.id, vendi: 'koka', teksti: 'x', faqja: null, cfi: null }))).mesazhi).toBe('Fjalia nuk u ruajt. Provo përsëri.');
   });
@@ -160,7 +160,7 @@ nese('depo e telefonit, 1.10.0', () => {
     nfs.mkdirSync(shtegu(), { recursive: true });
     nfs.writeFileSync(shtegu(SQL.EMRI_DB), 'x');
     disku.gabimShkrimi = new Error('ENOSPC');
-    await expect(bazaPerRuajtje()).rejects.toMatchObject({ mesazhi: "S'ka vend në telefon. Liro rreth 30 MB dhe provo përsëri." });
+    await expect(bazaPerRuajtje()).rejects.toMatchObject({ mesazhi: "S’ka vend në telefon. Liro rreth 30 MB dhe provo përsëri." });
     expect(nfs.readdirSync(disku.shtegu('cache'))).toEqual([]);
   });
 });

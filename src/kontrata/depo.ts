@@ -90,7 +90,8 @@ export interface Depo {
    *  (`burimi`), or the very same file. */
   shtoLiber(s: SkedarIZgjedhur, prejardhja?: PrejardhjaELibrit): Promise<Liber>;
   /** 1.9.0. A file another app opened with Ngjyhja or sent to it (rule 123): as shtoLiber, except that the very same file (every byte) of a book
-   *  already on the shelf is that book: nothing is stored, and `iRi` is false. */
+   *  already on the shelf is that book: nothing is stored, and `iRi` is false. Since 1.20.0 the + button asks this too (rule 207): the file a book
+   *  without one is waiting for goes to that book, and the same file twice is one book. */
   pranoSkedarin(s: SkedarIZgjedhur): Promise<{ liber: Liber; iRi: boolean }>;
   /** 1.9.0. The reader's own words for the title and the author, whitespace collapsed, trimmed, cut to GJATESIA_MAKS_TITULLIT and
    *  GJATESIA_MAKS_AUTORIT. An empty title and an unknown book are refused. The book's place in the plan carries the same name (rule 37). */
@@ -100,7 +101,7 @@ export interface Depo {
   plotesoTitujt(): Promise<number>;
   /** Removes the book, its copied file and its position. The screen asks the user to confirm before calling this. Of a finished book the read mark
    *  is remembered (id and time only): its ring of gold stays on the water (rule 114). 1.10.0: while a sentence or an action of it is still
-   *  here, its name is kept with them (rule 126). */
+   *  here, its name is kept with them (rule 126); since 1.20.0 also while it has a place in the plan. */
   fshiLiber(id: Id): Promise<void>;
   /** The book file as base64, for the reader page. Phase 7: a book without a file is refused with GabimDepoje
    *  ("Ky libër nuk ka skedar në këtë telefon. Hape te Biblioteka dhe zgjidh skedarin."). */
@@ -159,12 +160,19 @@ export interface Depo {
 
   // ---- Phase 6: the development plan (plani.ts). Pots never remove books, and removing a book never removes its pot.
   /** Puts a book or a title in a field. Refuses an unknown field or subdivision, an unknown `liberId`, and a pot with no title.
-   *  When the book (or its `celesiFalas`) already has a pot, that pot moves to the new place and is returned: one pot per book. */
+   *  When the book (or its `celesiFalas`) already has a pot, that pot moves to the new place and is returned: one pot per book.
+   *  1.20.0: a book placed where exactly one title for later has its name (and its author, or none) takes that pot (rule 208). */
   shtoVazo(v: VazoERe): Promise<Vazo>;
   /** Oldest first. Optional filter: one field. */
   listoVazot(f?: { fusha?: KodiFushes }): Promise<VazoNeFushe[]>;
   /** Moves a pot; an unknown id, field or subdivision is refused. */
   zhvendosVazon(id: Id, fusha: KodiFushes, nendarja: string): Promise<void>;
+  /** 1.20.0. Gives a pot without a book the book it was waiting for (rule 208): the same pot, in its place, with the book's own title and author.
+   *  An unknown pot or book, a pot whose book is on the shelf, and a book that already has a place are refused. */
+  lidhVazon(id: Id, liberId: Id): Promise<Vazo>;
+  /** 1.20.0. Corrects the title and the author of a pot for later; the rules of `shtoVazo` for the text. Refused for an unknown pot and for one that
+   *  stands for a book on the shelf or for a free book: their name is the book's own. */
+  ndryshoVazon(id: Id, e: EmriILibrit): Promise<Vazo>;
   /** Takes the pot out of the field. The book stays on the shelf. */
   fshiVazo(id: Id): Promise<void>;
   /** Marks a book read (`mbaruar` = kur) or not read (null), and its pot's copy (`Vazo.mbaruar`) in the same transaction. An unknown

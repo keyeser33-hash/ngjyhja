@@ -601,3 +601,20 @@ E njëjta fjalë e Andit, 27 dhj 2026. Ndryshimi i njëmbëdhjetë i skenës. As
 182. **Shkëlqimi i fytyrës vjen nga qielli i orës,** pra ndryshon ngjyrë me të dhe natën dobësohet. Vlen vetëm kur lënda është ujë; akulli dhe lëndët e tjera mbeten si ishin.
 183. **Uji para gurit vizatohet nga rrudhat e veta:** thellësi e errët e kthjellët poshtë dhe qielli mbi pjerrësitë. Kurrë njolla ngjyre pa sipërfaqe.
 184. **Forcimi vlen vetëm pranë syrit dhe me shikim nga lart** (`nd`), që deti larg të mbetet si në 1.17.0.
+
+## Aplikacioni jashtë skenës, kontrolli i plotë (27 dhjetor 2026, versioni 1.21.0)
+
+Fjala e Andit, 27 dhj 2026: "bej plan qe ti ndertosh te gjitha ne detaje". Njëmbëdhjetë kontrollues ecën nëpër çdo ekran dhe një i dytë provoi çdo gjetje. Asnjë paketë, leje apo shërbim i ri; baza mbetet user_version 6. Dizajni dhe lista: `docs/DIZAJNI-1-21-0.md`.
+
+200. **Një libër ka një përqindje.** `nePerqind` pret gjithmonë poshtë: rafti, fusha, figura, Sot dhe lexuesi thonë të njëjtin numër, dhe 100% shihet vetëm në fund.
+201. **Lloji i skedarit** (zbut rregullin 17). `%PDF` kërkohet te 1024 bajtët e parë. Te EPUB-i hyrja e parë mbetet `mimetype` e pakompresuar, por pas emrit lejohet fusha shtesë e zip-it. Një zip që mban brenda një PDF nuk është libër.
+202. **Leximi mbi mesnatë u takon të dyja ditëve.** `ndajSeancen` e ndan seancën sipas orës; shuma mbetet e seancës. Një pjesë nën 20 sekonda nuk bën ditë më vete. Sot, Historia, Rruga dhe kujtesa e përdorin të gjitha.
+203. **Dita e një afati** pyetet me `ditaEAfatit`, kurrë me çastin e ruajtur: në Greqi afati i bërë në Shqipëri mbetet i së njëjtës ditë. "Këtë javë" e zgjedhur të dielën mbaron të dielën tjetër.
+204. **Shkarkimi vazhdon kur largohesh** (plotëson rregullat 31 dhe 32). Ai që e nisi lexuesi mbaron sa kohë aplikacioni është hapur; e ndal vetëm "Ndalo". Një prekje e dytë i bashkohet atij që po ecën. Ajo që mbaron pasi vendi u mbyll (një shkarkim, një libër i shtuar) thuhet te figura me një rresht (`LajmiPerFiguren`), edhe kur dështon.
+205. **Kthimi nga libri e gjen vendin siç u la** (plotëson rregullin 124): Thesari te fjalia që e hapi, Rruga te guri i hapur, Libra falas te kërkimi dhe rezultatet, pa pyetur sërish rrjetin. Mbahet vetëm në kujtesë dhe harrohet kur largohesh ndryshe.
+206. **Libri pa skedar të çon te fleta e tij.** Lexuesi që nuk gjen skedarin ofron "Hap Bibliotekën", dhe Biblioteka e hap vetë fletën e atij libri.
+207. **Butoni + e njeh librin** (zgjeron rregullin 123). Përdor `pranoSkedarin`: skedari shkon te libri që po e pret, i njëjti skedar është i njëjti libër, dhe ekrani thotë cilat nga të tria ndodhi. PDF-ja nuk hamendësohet.
+208. **Titulli për më vonë takohet me librin e vet.** Kur libri vendoset në atë fushë me të njëjtin titull dhe autor (ose pa autor), dhe vetëm një vazo përputhet, ai merr vazon ekzistuese. Me dorë: "Zgjidh librin nga rafti" (`lidhVazon`). Një libër i hequr që ka vend në plan e mban emrin, si ai me fjali (rregulli 126).
+209. **Fleta e vogël shihet e tëra.** Ajo që nuk nxihet në gjysmën e ekranit e hap vendin e plotë, një herë, sapo shfaqet. Rruga e daljes ("Anulo", "Mbyll") rri te `fundi`, jashtë asaj që rrëshqet. Çdo hap i ri i fletës nis nga kreu (`hapi`). Butoni që heq diçka nuk dëgjon prekje në 350 ms e para.
+210. **Vendi bosh të çon te libri, jo te një vend tjetër bosh.** Pa asnjë fjali, Rruga dhe Thesari ofrojnë librin në dorë, ose Bibliotekën kur s'ka libër të nisur.
+211. **Hapat e parë njohin atë që kthehet.** Kush ka një kopje e gjen rrugën te hapi i fundit ("Kam një kopje"); të hapura përsëri nga Cilësimet, hapat mbarojnë me "Mbyll", pa pyetjen për librin e parë.

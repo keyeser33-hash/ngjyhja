@@ -193,7 +193,8 @@ export function VijaEEcurise(p: { pjesa: number; ngjyra?: string; trashesia?: nu
  *  page behind it from the screen reader. `tastiera`: it holds a text field, so it stays above the keyboard (lesson 48). It scrolls when
  *  the text is large, so nothing is ever cut; inside a place's sheet it says that it is open, so a touch on the figure closes it first; `fundi` stays below what scrolls (what a long list of choices is doing, and the way out).
  *  The screen reader lands on its title, and VoiceOver's own way back (two fingers, a quick Z) closes it. */
-export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet's own subject reads in the serif (a sentence, a book). */ children?: ReactNode; fundi?: ReactNode; tastiera?: boolean; rreshtaMaks?: number }): ReactElement {
+export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet's own subject reads in the serif (a sentence, a book). */ children?: ReactNode; fundi?: ReactNode; tastiera?: boolean; rreshtaMaks?: number;
+  /** The step of a sheet that asks one thing after another: a new one starts at the top of what scrolls (rule 209). */ hapi?: string | number }): ReactElement {
   const hyrja = useHyrja('poshte');
   const { top } = useSafeAreaInsets();
   const fletaEVendit = useFletaEVendit();
@@ -206,7 +207,7 @@ export function Fleta(p: { onMbyll: () => void; titulli?: string; /** The sheet'
     <>
       <Pressable style={({ pressed }) => [s.perdja, pressed && SHTYPUR]} onPress={p.onMbyll} accessibilityRole="button" accessibilityLabel="Mbyll" />
       <Animated.View style={[s.fleta, hyrja]} accessibilityViewIsModal onAccessibilityEscape={p.onMbyll}>
-        <ScrollView style={s.fletaRrjedha} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" bounces={false}>
+        <ScrollView key={p.hapi} style={s.fletaRrjedha} contentContainerStyle={s.fletaPermbajtja} keyboardShouldPersistTaps="handled" bounces={false}>
           {p.titulli !== undefined && <Text ref={titulliRef} style={s.fletaTitulli} accessibilityRole="header" numberOfLines={p.rreshtaMaks ?? 3}>{p.titulli}</Text>}
           {p.children}
         </ScrollView>

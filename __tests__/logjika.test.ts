@@ -247,9 +247,9 @@ describe('tekstiPozicionit', () => {
     expect(tekstiPozicionit(m)).toBe('42%');
   });
 
-  test('an EPUB position shows a rounded percentage', () => {
+  test('an EPUB position shows a whole percentage, cut down', () => {
     const m = { t: 'pozicioni' as const, lloji: 'epub' as const, faqja: null, cfi: 'c', perqind: 0.4166, faqeGjithsej: null };
-    expect(tekstiPozicionit(m)).toBe('42%');
+    expect(tekstiPozicionit(m)).toBe('41%');
   });
 
   test('a single-page PDF at its only page shows 100%', () => {

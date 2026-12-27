@@ -51,9 +51,11 @@ describe('nePerqind (fraction to whole percent)', () => {
     expect(nePerqind(0.38)).toBe(38);
   });
 
-  test('rounds to the nearest whole percent', () => {
+  test('is cut down, never rounded up: one book has one number everywhere, and 100 only stands at the end (rule 200)', () => {
     expect(nePerqind(0.384)).toBe(38);
-    expect(nePerqind(0.386)).toBe(39);
+    expect(nePerqind(0.386)).toBe(38);
+    expect(nePerqind(0.996)).toBe(99);
+    expect([0.07, 0.14, 0.28, 0.29, 0.55, 0.57, 0.58].map(nePerqind)).toEqual([7, 14, 28, 29, 55, 57, 58]); // what the binary form loses
   });
 
   test('0 and 1 are 0 and 100', () => {
@@ -78,7 +80,7 @@ describe('llojiNgaKoka (PDF or EPUB from the first bytes)', () => {
     expect(llojiNgaKoka(TEKST('%PDF-1.4'))).toBe('pdf');
   });
 
-  test('the real EPUB sample (first 58 bytes) is an EPUB', () => {
+  test('the real EPUB sample (its first bytes) is an EPUB', () => {
     const epub = SHEMBULL('shembull.epub');
     expect(epub.subarray(0, BAJTE_PER_LLOJIN).toString('latin1')).toContain('mimetypeapplication/epub+zip');
     expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, BAJTE_PER_LLOJIN)))).toBe('epub');
@@ -100,7 +102,7 @@ describe('llojiNgaKoka (PDF or EPUB from the first bytes)', () => {
 
   test('a real EPUB cut off before its mimetype text is too short to tell, so it is refused (null)', () => {
     const epub = SHEMBULL('shembull.epub');
-    expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, BAJTE_PER_LLOJIN - 1)))).toBeNull();
+    expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, 57)))).toBeNull();
     expect(llojiNgaKoka(Uint8Array.from(epub.subarray(0, 30)))).toBeNull();
   });
 
@@ -152,9 +154,10 @@ describe('faza 4: afati i butë', () => {
     expect(afatiNga('neser', t)).toBe(fund(2026, 11, 3));
     expect(afatiNga('pa', t)).toBeNull();
   });
-  test('this week ends on Sunday; on Sunday it is that day; across a month end', () => {
+  test('this week ends on Sunday; on a Sunday it is the next one (rule 203); across a month end', () => {
     expect(afatiNga('javen', new Date(2026, 11, 2, 10))).toBe(fund(2026, 11, 6));
-    expect(afatiNga('javen', new Date(2026, 11, 6, 22))).toBe(fund(2026, 11, 6));
+    expect(afatiNga('javen', new Date(2026, 11, 6, 22))).toBe(fund(2026, 11, 13));
+    expect(afatiNga('sot', new Date(2026, 11, 6, 22))).toBe(fund(2026, 11, 6));
     expect(afatiNga('javen', new Date(2026, 11, 29, 9))).toBe(fund(2027, 0, 3));
   });
 });

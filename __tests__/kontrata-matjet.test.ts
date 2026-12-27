@@ -9,17 +9,17 @@ describe('matjet e fazës 10', () => {
   test('only the first start counts, from the start of the JavaScript', () => {
     shenoVendet(KOHA_E_NISJES + 1400);
     shenoVendet(KOHA_E_NISJES + 9000);
-    expect(rreshtatEMatjeve(merrMatjet())[0]).toBe('Nisja (pa sekondat e para të Android-it): 1,4 s deri te vendet, figura ende po hapet.');
+    expect(rreshtatEMatjeve(merrMatjet())[0]).toBe('Nisja (pa sekondat e para të telefonit): 1,4 s deri te vendet, figura ende po hapet.');
     shenoSkenen(KOHA_E_NISJES + 3250);
     shenoSkenen(KOHA_E_NISJES + 12000); // a later restart of the scene is not a start
-    expect(rreshtatEMatjeve(merrMatjet())[0]).toBe('Nisja (pa sekondat e para të Android-it): 1,4 s deri te vendet, 3,3 s deri te figura e plotë.');
+    expect(rreshtatEMatjeve(merrMatjet())[0]).toBe('Nisja (pa sekondat e para të telefonit): 1,4 s deri te vendet, 3,3 s deri te figura e plotë.');
   });
   test('a first scene left before it was ready is never timed, not even by the next scene', () => {
     shenoVendet(KOHA_E_NISJES + 900);
     nderpritSkenen(); // a book opened over the loading figure, or the scene failed
     shenoSkenen(KOHA_E_NISJES + 612000); // the scene of the return, ten minutes later
     expect(merrMatjet().skena).toBe('nderprere');
-    expect(rreshtatEMatjeve(merrMatjet())[0]).toBe('Nisja (pa sekondat e para të Android-it): 0,9 s deri te vendet, figura nuk u mat (u ndërpre para se të hapej).');
+    expect(rreshtatEMatjeve(merrMatjet())[0]).toBe('Nisja (pa sekondat e para të telefonit): 0,9 s deri te vendet, figura nuk u mat (u ndërpre para se të hapej).');
   });
   test('leaving after the scene was ready changes nothing', () => {
     shenoSkenen(KOHA_E_NISJES + 3000);

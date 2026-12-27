@@ -41,7 +41,7 @@ describe('libriIMendimit: the book the figure names', () => {
   });
 
   test.each([
-    [0.376, '38%'],
+    [0.376, '37%'],
     [0, '0%'],
     [1, '100%'],
     [1.6, '100%'],

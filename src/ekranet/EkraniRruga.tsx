@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type PlanNeRruge } from '../kontrata/depo';
+import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type LiberNeRaft, type PlanNeRruge } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Id, Plan } from '../kontrata/modeli';
-import type { VendiNeLiber } from '../kontrata/navigimi';
+import type { KthimiNeRruge, VendiNeLiber } from '../kontrata/navigimi';
 import { useDitaERe } from '../kontrata/dita';
 import { ButonIkone, Butoni, Cifti, Fleta, Gabimi, Grupi, Ikona, Njoftimi, Pritja, Pyetja, Rresht, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
@@ -35,7 +35,10 @@ const GURI_REND = 52;
 const GABIM_VEPRIMI = 'Ndryshimi nuk u ruajt. Provo përsëri.';
 const GABIM_RIFRESKIMI = 'Ndryshimi u bë, por lista nuk u rifreskua. Provo përsëri.';
 
-export function EkraniRruga(p: { depo: Depo; onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void;
+export function EkraniRruga(p: { depo: Depo;
+  /** What stood here before a book was opened, and the word to the shell when it changes (rule 205). */ kthimi?: KthimiNeRruge | null; onKthimi?: (k: KthimiNeRruge) => void;
+  /** Is there any caught sentence? null: not known. With none, the empty place leads to the book in hand, or to Biblioteka (rule 210). */ kaIde?: boolean | null; vazhdo?: LiberNeRaft | null; onVazhdo?: (liberId: Id) => void; onBiblioteka?: () => void;
+  onHapTe: (liberId: Id, te: VendiNeLiber) => void; onMbrapa: () => void; onThesari: () => void;
   /** Today's reading and the ideas that wait: the first row of the place, the way to Sot on any day. */ sot: { minuta: number; qellimi: number } | null; sotPret: number; onSot: () => void }): JSX.Element {
   const { depo, onHapTe, onMbrapa, onThesari } = p;
   const [gjendja, setGjendja] = useState<Gjendja>({ lloji: 'ngarkim' });

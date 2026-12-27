@@ -3,6 +3,7 @@ import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, Text, Vi
 import { GabimDepoje, type Depo, type SkedarIZgjedhur } from '../kontrata/depo';
 import { skedariNgaLidhja } from '../kontrata/mberritja';
 import type { Id } from '../kontrata/modeli';
+import type { LajmiPerFiguren } from '../kontrata/navigimi';
 import { GABIM_JO_LIBER, GABIM_SHUME_I_MADH } from '../kontrata/ndihmese';
 import { Butoni, Cifti, Fleta, Pyetja, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, RREZE } from '../kontrata/tema';
@@ -19,7 +20,8 @@ const PRITJA_MS = 350;
  *  also over an open book, and only while there is something to say. Lives as long as the shell, so an address that arrives before the store is
  *  open waits here. */
 export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not open. */ gabimiIRaftit: string | null; onProvoRaftin: () => void; onHap: (liberId: Id) => void;
-  /** The last file that was dealt with. Kept outside: after a fall of the whole app this is mounted again, and Android still gives the same address. */ nisja?: { marre: string | null } }): JSX.Element | null {
+  /** The last file that was dealt with. Kept outside: after a fall of the whole app this is mounted again, and Android still gives the same address. */ nisja?: { marre: string | null };
+  /** A book let go with Android's back has reached the shelf, or failed to: it does not open by itself any more, the shell says it (rule 204). */ onLajmi?: (l: LajmiPerFiguren) => void }): JSX.Element | null {
   const { depo, gabimiIRaftit } = p;
   const [skedari, setSkedari] = useState<SkedarIZgjedhur | null>(null);
   const [gabimi, setGabimi] = useState<{ mesazhi: string; ndihme: boolean } | null>(null);
