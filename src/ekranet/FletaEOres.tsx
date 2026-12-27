@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { oraSiTekst, type OraEKujteses } from '../kontrata/aplikacioni';
-import { Butoni, Cipa, Fleta } from '../kontrata/pamja';
+import { Butoni, Cipa, Fleta, Shpjegim } from '../kontrata/pamja';
 import { HAPESIRA, PERMBAJTJA_MAKS, SHKALLA_MAKS } from '../kontrata/tema';
 import { oretPerZgjedhje } from './logjikaECilesimeve';
 
@@ -20,6 +20,8 @@ export function FletaEOres(p: { ora: OraEKujteses; onZgjidh: (ora: OraEKujteses)
   const oret = oretPerZgjedhje(p.ora);
   return (
     <Fleta onMbyll={p.onMbyll} titulli="Në ç’orë të të kujtoj?" fundi={<Butoni tekst="Anulo" onPress={p.onMbyll} />}>
+      {/* On a small phone the row of the chosen hour starts out of sight. */}
+      <Shpjegim>{`Ora e zgjedhur: ${tani}`}</Shpjegim>
       <View accessibilityRole="radiogroup" accessibilityLabel="Ora e kujtesës" style={s.oret}>
         {Array.from({ length: 24 / kolona }, (_, i) => (
           <View key={i} style={s.rreshti}>

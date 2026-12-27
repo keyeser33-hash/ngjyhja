@@ -1,8 +1,8 @@
-// 1.21.0, the settings and the first steps without a screen: what is said about a copy, the hours to choose from, the steps seen again (rule 211).
+// 1.23.0, the settings and the first steps without a screen: what is said about a copy, the hours to choose from, the steps seen again (rule 211).
 import { GabimDepoje } from '../src/kontrata/depo';
 import { LLOJI_I_KOPJES, type PermbledhjaERikthimit } from '../src/kontrata/kopja';
 import {
-  ASGJE_E_RE, KOPJA_E_PAPLOTE, KOPJA_ESHTE_BOSH, MESAZHI_I_FSHEHTE_KOPJES, fjaliaEKujteses, gabimiIDatesSeKopjes, kopjaEshteBosh, kopjaPasRikthimit, lexoKopjen, oretPerZgjedhje,
+  ASGJE_E_RE, KOPJA_E_PAPLOTE, KOPJA_ESHTE_BOSH, MESAZHI_I_FSHEHTE_KOPJES, dataEKopjes, fjaliaEKujteses, gabimiIDatesSeKopjes, kopjaEshteBosh, kopjaPasRikthimit, lexoKopjen, oretPerZgjedhje,
   rreshqitjaPer, rreshtatERikthimit, tekstiIKopjesSeFundit,
 } from '../src/ekranet/logjikaECilesimeve';
 import { TEKSTET_E_HAPAVE, etiketaEPikave, hapiTjeter, njoftimIHapit, saHapa } from '../src/ekranet/logjikaEHapave';
@@ -17,6 +17,13 @@ describe('the date of the last copy', () => {
   test('a copy of last year says its year, one of this year does not', () => {
     expect(tekstiIKopjesSeFundit(new Date(2025, 11, 20, 12).toISOString(), TANI)).toBe('Kopja e fundit: 20 dhj 2025');
     expect(tekstiIKopjesSeFundit(new Date(2026, 0, 2, 12).toISOString(), TANI)).toBe('Kopja e fundit: 2 jan');
+  });
+  test('an answer that comes late never takes the date back, and a clock that was wrong does not hold it', () => {
+    const para = '2026-12-27T07:30:41.000Z', pas = '2026-12-27T07:30:43.000Z';
+    expect(dataEKopjes(null, para, TANI)).toBe(para);
+    expect(dataEKopjes('2026-12-20T08:00:00.000Z', para, TANI)).toBe(para);
+    expect(dataEKopjes(pas, para, TANI)).toBe(pas);
+    expect(dataEKopjes('2031-01-01T00:00:00.000Z', para, TANI)).toBe(para);
   });
 });
 

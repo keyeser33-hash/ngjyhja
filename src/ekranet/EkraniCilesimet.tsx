@@ -19,10 +19,11 @@ import { TITULLI_I_PAMJES } from './logjikaEPamjes';
 import { ListaEGabimeve } from './ListaEGabimeve';
 import { ndajKopjen, zgjidhKopjen } from './kopja';
 import {
-  KUJTESA_GABIM, TITULLI_I_FIGURES, rreshtatEFigures,
-  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, fjaliaEKujteses, gabimiIDatesSeKopjes, kopjaDuhetPyetur, kopjaEshteBosh, kopjaPasRikthimit, rreshqitjaPer, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
+  KUJTESA_GABIM, LEJA_E_REFUZUAR_NE_CILESIME, TITULLI_I_FIGURES, rreshtatEFigures,
+  PA_LEJE_BUTONI, PA_LEJE_TITULLI, PYETJA_E_KOPJES, dataEKopjes, fjaliaEKujteses, gabimiIDatesSeKopjes, kopjaDuhetPyetur, kopjaEshteBosh, kopjaPasRikthimit, rreshqitjaPer, rreshtatERikthimit, shfaqjaEKujteses, tekstiIKopjesSeFundit,
 } from './logjikaECilesimeve';
 import { perdorCilesimet, type PlanifikimiIKujteses } from './perdorCilesimet';
+import { RojaEPrekjes } from './RojaEPrekjes';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
 
 const SHPJEGIMI_I_KOPJES = 'Kopja mban listën e librave, idetë, veprimet, planin dhe historinë. Vetë skedarët nuk hyjnë: i shton përsëri, ose i shkarkon përsëri kur janë falas. As qëllimi i ditës, kujtesa dhe pamja nuk hyjnë: i vendos përsëri.';
@@ -99,10 +100,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   /** Writes down the date of a copy that was saved. When that fails the question stays, so "Provo përsëri" has something to press. */
   const shenoDaten = useCallback(async (kur: Kur, thuhet: string) => {
     try {
-      await depo.ndryshoPreferencat({ kopjaEFundit: kur });
+      const eShenuar = dataEKopjes((await depo.merrPreferencat()).kopjaEFundit, kur, new Date());
+      await depo.ndryshoPreferencat({ kopjaEFundit: eShenuar });
       paPergjigje = null;
       if (!gjalle.current) return;
-      setKopjaEFundit(kur);
+      setKopjaEFundit(eShenuar);
       setKopja({ lloji: 'bosh' });
       thuaj(thuhet);
     } catch (e) {
@@ -166,7 +168,10 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
         eSkedarit = kopjaPasRikthimit(vlera, idete, prefs.kopjaEFundit, new Date(), permbledhja.teAnashkaluara);
       } catch (e) { console.warn('data e kopjes pas rikthimit', e); }
       // Restored ideas, finished books and returns are old news: the figure takes the present as seen and plays nothing for them.
-      await depo.ndryshoPreferencat({ figura: null, ...(eSkedarit === null ? {} : { kopjaEFundit: eSkedarit }) }).catch((e: unknown) => console.warn('figura pas rikthimit', e));
+      const uShenua = await depo.ndryshoPreferencat({ figura: null, ...(eSkedarit === null ? {} : { kopjaEFundit: eSkedarit }) })
+        .then(() => true, (e: unknown) => { console.warn('figura pas rikthimit', e); return false; });
+      // A copy at least as new as the one asked about is written down now: the question has nothing left to settle.
+      if (uShenua && eSkedarit !== null && paPergjigje !== null && eSkedarit >= paPergjigje) paPergjigje = null;
       // Restored sessions can change whether today's goal is reached: the shell is told even when this screen is gone.
       riplanifiko();
       if (!gjalle.current) return;
@@ -199,14 +204,23 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
   // as each stands there, the page moves just enough to show it. What was already asked when the page opened does not move it.
   const reduktuar = useLevizjaEReduktuar();
   const uPa = useRef<Kopja>(kopja);
+  const pyetja = useRef<LayoutRectangle | null>(null);
   const sill = (y0: number, lartesia: number) => {
     const y = rreshqitjaPer(y0, lartesia, vendet.current.y, vendet.current.duket);
     if (y !== null) rrjedha.current?.scrollTo({ y, animated: !reduktuar });
   };
   const sillKopjen = (e: LayoutChangeEvent) => {
+    pyetja.current = kopja.lloji === 'pyet' ? e.nativeEvent.layout : null;
     if (uPa.current === kopja) return;
     uPa.current = kopja;
     sill(vendet.current.kopja + e.nativeEvent.layout.y, e.nativeEvent.layout.height);
+  };
+  // An answer that could not be written down is told under the header, which pushes the page down: the buttons that "Provo përsëri" speaks of come
+  // back into what is left of it.
+  const matFaqen = (e: LayoutChangeEvent) => {
+    const uNgushtua = e.nativeEvent.layout.height < vendet.current.duket;
+    vendet.current.duket = e.nativeEvent.layout.height;
+    if (uNgushtua && gabimiIKopjes !== null && kopja.lloji === 'pyet' && pyetja.current !== null) sill(vendet.current.kopja + pyetja.current.y, pyetja.current.height);
   };
   // The same for why the reminder did not turn on: its button to the phone's settings must not wait out of sight. Each touch of the switch counts,
   // also when the box already stood there.
@@ -217,8 +231,11 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     priteKutine.current = false;
     sill(vendet.current.kujtesa + kutia.current.y, kutia.current.height);
   };
-  const paLeje = c.leja === 'pa-leje';
-  useEffect(() => { if (!paLeje) kutia.current = null; }, [paLeje]);
+  const g = c.gjendja;
+  const shfaqja = shfaqjaEKujteses(c.leja);
+  // After a first refusal Android says "may be asked again" as soon as its window closes. The refusal still stands, so its button does too.
+  const meKuti = shfaqja.kutiaPaLeje || c.mesazhi === LEJA_E_REFUZUAR_NE_CILESIME;
+  useEffect(() => { if (!meKuti) kutia.current = null; }, [meKuti]);
   useEffect(() => { priteKutine.current = c.mesazhi !== null; sillKutine(); }, [c.mesazhi]);
   useEffect(() => {
     if (kopjaY === null || shkoi.current) return undefined;
@@ -228,8 +245,6 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
     return () => clearTimeout(t);
   }, [kopjaY]);
 
-  const g = c.gjendja;
-  const shfaqja = shfaqjaEKujteses(c.leja);
   const gabimi = c.gabimi ?? gabimiIKopjes;
 
   return (
@@ -242,7 +257,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
         {g.lloji === 'gati' && (
           <ScrollView
             ref={rrjedha} contentContainerStyle={faqja.permbajtja} keyboardShouldPersistTaps="handled" scrollEventThrottle={32}
-            onLayout={(e) => { vendet.current.duket = e.nativeEvent.layout.height; }} onScroll={(e) => { vendet.current.y = e.nativeEvent.contentOffset.y; }}
+            onLayout={matFaqen} onScroll={(e) => { vendet.current.y = e.nativeEvent.contentOffset.y; }}
           >
             {!p.teKopja && (
               <Grupi>
@@ -263,14 +278,14 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
                 )}
                 {shfaqja.rreshti && c.ndezur && !c.paKujtese && <Shpjegim>{fjaliaEKujteses(g.prefs.kujtesa.ora)}</Shpjegim>}
                 {shfaqja.mesazhi !== null && (shfaqja.rreshti ? <Njoftimi tekst={shfaqja.mesazhi} lloji="qete" /> : <Shpjegim>{shfaqja.mesazhi}</Shpjegim>)}
-                {shfaqja.kutiaPaLeje && (
+                {meKuti && (
                   <View style={s.pyetja} onLayout={(e) => { kutia.current = e.nativeEvent.layout; sillKutine(); }}>
                     <Njoftimi tekst={PA_LEJE_TITULLI} lloji="qete" />
                     <Butoni tekst={PA_LEJE_BUTONI} onPress={() => { Linking.openSettings().catch((e: unknown) => console.warn('openSettings dështoi', e)); }} />
                   </View>
                 )}
                 {/* the box above says the same, with the button that helps */}
-                {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && !shfaqja.kutiaPaLeje && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
+                {c.mesazhi !== null && c.mesazhi !== shfaqja.mesazhi && !meKuti && <Njoftimi tekst={c.mesazhi} lloji="qete" />}
                 {c.paKujtese && c.ndezur && shfaqja.mesazhi !== KUJTESA_GABIM && <Njoftimi tekst={KUJTESA_GABIM} lloji="qete" />}
               </Seksion>
             </View>
@@ -356,6 +371,7 @@ export function EkraniCilesimet(p: { depo: Depo; kujtesa: KujtesaDitore; onKujte
           <Text style={faqja.teksti}>{KONFIRMIMI_I_RIKTHIMIT}</Text>
         </Fleta>
       )}
+      <RojaEPrekjes perpara={oret ? 'oret' : politika ? 'politika' : konfirmim ? 'konfirmim' : ''} />
     </View>
   );
 }
