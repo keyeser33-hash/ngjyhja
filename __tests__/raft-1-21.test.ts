@@ -35,6 +35,9 @@ describe('names as the catalogue writes them (te-dhenat-4)', () => {
     ['Sunzi, active 6th century B.C.', 'Sunzi'],
     ['Tolstoy, Leo, graf', 'Leo Tolstoy'],
     ['Polenz, Wilhelm von', 'Wilhelm von Polenz'],
+    ['Brooks, Van Wyck, 1886-1963', 'Van Wyck Brooks'],
+    ['Sutphen, Van Tassel', 'Van Tassel Sutphen'],
+    ['Miller, De Witt Clinton', 'De Witt Clinton Miller'],
   ])('author %s', (nga, te) => expect(emriIAutorit(nga)).toBe(te));
 });
 
