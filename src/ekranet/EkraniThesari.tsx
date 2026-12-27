@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { BackHandler, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { FlatListInstance, LayoutChangeEvent, ScrollViewInstance } from 'react-native';
+import type { FlatListInstance, LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import type { Preferencat } from '../kontrata/aplikacioni';
 import { GabimDepoje, GJATESIA_MAKS_SHENIMIT, type Depo, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
@@ -9,10 +9,10 @@ import type { Vendi } from '../kontrata/mesazhet';
 import type { Id, Ide } from '../kontrata/modeli';
 import type { VendiNeLiber } from '../kontrata/navigimi';
 import { SHKALLA_E_RRESHTIT_TE_THYER, VENDET } from '../kontrata/ndihmese';
-import { ButonIkone, Butoni, Cipa, Fleta, Gabimi, Njoftimi, PikaEBojes, Pritja, Pyetja, Rresht, Shpjegim, faqja, useFletaEVendit } from '../kontrata/pamja';
+import { ButonIkone, Butoni, Cipa, Fleta, Gabimi, Njoftimi, PRITJA_E_PREKJES_MS, PikaEBojes, Pritja, Pyetja, Rresht, Shpjegim, faqja, useFletaEVendit } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
-import { FletaENdryshimit, TITULLI_I_NDRYSHIMIT, ndajButonat } from './FletaENdryshimit';
+import { FletaENdryshimit, KembetEFletes, TITULLI_I_NDRYSHIMIT } from './FletaENdryshimit';
 import { FletaEVeprimit } from './FletaEVeprimit';
 import { Bosh } from './Bosh';
 import { Koka } from './Koka';
@@ -21,7 +21,7 @@ import {
   FJALI_E_SHKURTER, filtroIdete, gjurmaEKerkimit, kerkoIdete, konfirmimiIIdes, mbrapaNeThesar, nentituIIdese, njoftimIKerkimit, numratEFiltrave, tekstiIThesaritBosh, tekstiPerDergim, vendiPerHapje,
   type FiltriThesarit, type FletaThesarit,
 } from './logjika';
-import { BUTONI_I_KOPJES, MBYLL_RRESHTIN, etiketaEFjalise, fillimiIFjalise, matRreshtin, pseIku, rreshtiIKopjes, vendetERreshtave, type MatjetERreshtave, type VendiIRreshtit } from './logjikaEThesarit';
+import { BUTONI_I_KOPJES, MBYLL_RRESHTIN, etiketaEFjalise, fillimiIFjalise, matRreshtin, pseIku, rreshtiIKopjes, vendetERreshtave, vleresuesi, type MatjetERreshtave, type VendiIRreshtit } from './logjikaEThesarit';
 import { emriIVendit } from './logjikaEVendeve';
 
 type Gjendja = { lloji: 'ngarkim' } | { lloji: 'gabim' } | { lloji: 'gati'; idete: IdeNeThesar[]; /** For the line about a copy; null when they could not be read. */ prefs: Preferencat | null };
@@ -42,6 +42,8 @@ const matur: MatjetERreshtave = { per: '', nr: 0, kreu: 0, rreshtat: new Map() }
 const MBI_FJALINE = HAPESIRA.xxl * 2;
 /** From this window height on, four lines of the sentence and all six choices fit in its sheet. */
 const LARTESIA_PER_FJALINE = 740;
+/** Under this one only one line does: with two, the sheet ends exactly between the last two choices, and nothing says that there is one more. */
+const LARTESIA_E_ULET = 600;
 
 function tekstiGabimit(e: unknown, rezerva: string): string {
   if (e instanceof GabimDepoje) { console.warn(e.mesazhi, e.detaji); return e.mesazhi; }
@@ -83,15 +85,21 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
   const [kerkimi, setKerkimi] = useState<string | null>(p.kerkimi ?? null);
   const pyetja = kerkimi ?? '', kerkimHapur = kerkimi !== null;
   useEffect(() => { onVendi?.(filtri === 'te-gjitha' ? null : filtri, pyetja.trim()); }, [filtri, pyetja, onVendi]);
-  /** The sentence that led to a book: the list opens at it, once. */
+  /** The sentence that led to a book: the list opens at it, until another search or another place. */
   const [kthimi, setKthimi] = useState<Id | null>(p.ideja ?? null);
   const [ngaLibri] = useState(p.ideja !== undefined);
+  /** Set once, when the sentences are here: the row this list is drawn from (null: from the top), and how tall the rows never drawn are taken to be. */
+  const nisja = useRef<{ nga: number | null; vlera: (i: IdeNeThesar) => number } | null>(null);
+  /** The heights this return has asked the list to stand at. `lire`: something else has moved it since, and from there on it belongs to that. */
+  const vendosja = useRef({ y: [0], lire: p.ideja === undefined });
   // Another search or another place starts at its first sentence, not where the last list was left.
   const listaRef = useRef<FlatListInstance>(null);
   const kerkuar = pyetja.trim();
   const listaEPare = useRef(true);
   useEffect(() => {
     if (listaEPare.current) { listaEPare.current = false; return; }
+    if (nisja.current) nisja.current.nga = null;
+    vendosja.current.lire = true;
     setKthimi(null); setIku(null); listaRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [kerkuar, filtri]);
   const { top } = useSafeAreaInsets();
@@ -210,15 +218,28 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
   const vendet = useRef<{ celesi: string; lista: unknown; vendet: VendiIRreshtit[] } | null>(null);
   const vendiIRreshtit = (lista: ArrayLike<IdeNeThesar> | null | undefined, index: number): VendiIRreshtit => {
     const celesi = `${per} ${matur.nr} ${meKopje}`;
-    if (vendet.current?.lista !== lista || vendet.current?.celesi !== celesi) vendet.current = { celesi, lista, vendet: vendetERreshtave(Array.from(lista ?? []), matur, per, meKopje, TRASHESIA_E_VIJES) };
+    if (vendet.current?.lista !== lista || vendet.current?.celesi !== celesi) vendet.current = { celesi, lista, vendet: vendetERreshtave(Array.from(lista ?? []), matur, per, meKopje, TRASHESIA_E_VIJES, nisja.current?.vlera ?? (() => 0)) };
     return vendet.current.vendet[index];
   };
-  const fundi = teKthimi > 0 ? vendiIRreshtit(listaESiperfaqes, listaESiperfaqes.length - 1) : null;
-  // Drawn from that sentence on only when the list is longer than any window it can stand in: a list that then cannot move never draws what is above.
-  const ngaFjalia = fundi !== null && fundi.offset + fundi.length > height;
+  if (ngaLibri && nisja.current === null && idete !== null) {
+    nisja.current = { nga: null, vlera: vleresuesi(idete, matur, per) };
+    const fundi = teKthimi > 0 ? vendiIRreshtit(listaESiperfaqes, listaESiperfaqes.length - 1) : null;
+    // Drawn from that sentence on only when the list is longer than any window it can stand in: a list that then cannot move never draws what is
+    // above. It stays so for as long as it is the same list: let go of, the rows on top would be drawn all at once and push it away.
+    if (fundi !== null && fundi.offset + fundi.length > height) nisja.current.nga = teKthimi;
+  }
+  // The rows above it that were caught in the book are measured only as they are drawn, and on a phone (unlike in a browser) they push the rest down:
+  // so it is placed again at each change, until something else moves the list.
   const vendosTeFjalia = () => {
-    if (teKthimi > 0) listaRef.current?.scrollToOffset({ offset: Math.max(0, vendiIRreshtit(listaESiperfaqes, teKthimi).offset - MBI_FJALINE), animated: false });
-    if (kthimi !== null) setKthimi(null); // once: from here on the list belongs to the finger
+    if (vendosja.current.lire || teKthimi <= 0) return;
+    const { offset } = vendiIRreshtit(listaESiperfaqes, teKthimi), y = Math.max(0, offset - MBI_FJALINE);
+    vendosja.current.y.push(offset, y); // `initialScrollIndex` goes to the row itself first
+    listaRef.current?.scrollToOffset({ offset: y, animated: false });
+  };
+  const lesho = () => { vendosja.current.lire = true; };
+  /** A finger says when it starts; a wheel and the screen reader do not: then the list stands where it was never asked to, nor held back by its end. */
+  const uLeviz = ({ nativeEvent: { contentOffset: { y }, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (y < contentSize.height - layoutMeasurement.height - 2 && !vendosja.current.y.some((x) => Math.abs(x - y) <= 2)) lesho();
   };
   const mbyllKopjen = () => {
     setKopjaMbyllur(true);
@@ -251,18 +272,29 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
     const d = merrDraftin('shenimi', ide.id);
     setShenimi(d?.teksti ?? ide.shenimi ?? ''); setDraftKthyer(d !== null); setGabimiIFletes(null); setFleta({ lloji: 'shenim', ide });
   };
+  /** The sheet, or its step, that already takes touches (null: the list). What has just come takes none for a moment, as a place does (rule 99): the
+   *  second of two quick touches on a sentence belongs to the sentence, not to the choice that came up under the finger; so with "Anulo" and the
+   *  sentence behind it. */
+  const [iPrekshem, setIPrekshem] = useState<object | null>(null);
+  const hapur = fleta ?? veprimIde ?? ideEReja;
+  useEffect(() => {
+    const t = setTimeout(() => setIPrekshem(hapur), PRITJA_E_PREKJES_MS);
+    return () => clearTimeout(t);
+  }, [hapur]);
   const ideEFletes = fleta ? idete?.find((i) => i.ide.id === fleta.ide.id) ?? null : null;
-  // Who removes a sentence sees which one. Over the six choices it takes the room there is; over the note, the keyboard needs it.
-  const rreshtaTeTitullit = fleta?.lloji === 'konfirmo' ? 4 : fleta?.lloji !== 'veprime' ? 2 : fontScale >= SHKALLA_E_RRESHTIT_TE_THYER ? 1 : height >= LARTESIA_PER_FJALINE ? 4 : 2;
+  // Who removes a sentence sees which one, and the whole question. Over the six choices it takes the room there is; over the note, the keyboard needs it.
+  const shkronjaTeMedha = fontScale >= SHKALLA_E_RRESHTIT_TE_THYER, eUlet = height < LARTESIA_PER_FJALINE;
+  const rreshtaTeTitullit = fleta?.lloji === 'konfirmo' ? (shkronjaTeMedha && eUlet ? 2 : 4)
+    : shkronjaTeMedha || height < LARTESIA_E_ULET ? 1 : eUlet || fleta?.lloji === 'shenim' ? 2 : 4;
   const kaShenim = fleta !== null && (!!fleta.ide.shenimi || merrDraftin('shenimi', fleta.ide.id) !== null); // also a note that was never saved
-  const kembet = fleta?.lloji === 'shenim' ? ndajButonat(fontScale,
-    <Butoni tekst="Anulo" onPress={() => { hiqDraftin('shenimi', fleta.ide.id); mbyllFleten(); }} caktivizuar={zene} />,
-    <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajShenimin(fleta.ide.id, shenimi)} zene={zene} />,
-    gabimiIFletes,
-  ) : fleta?.lloji === 'konfirmo' ? ndajButonat(fontScale,
-    <Butoni tekst="Anulo" onPress={mbyllFleten} caktivizuar={zene} />,
-    <Butoni tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.ide.id)} zene={zene} />,
-  ) : { fundi: <Butoni tekst="Anulo" onPress={mbyllFleten} />, brenda: null };
+  const kembet = fleta?.lloji === 'shenim' ? (
+    <KembetEFletes
+      onAnulo={() => { hiqDraftin('shenimi', fleta.ide.id); mbyllFleten(); }} gabimi={gabimiIFletes} zene={zene}
+      tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruajShenimin(fleta.ide.id, shenimi)}
+    />
+  ) : fleta?.lloji === 'konfirmo' ? (
+    <KembetEFletes onAnulo={mbyllFleten} zene={zene} tekst={zene ? 'Po hiqet…' : 'Hiqe'} etiketa="Hiqe" lloji="rrezik" onPress={() => void hiq(fleta.ide.id)} />
+  ) : <Butoni tekst="Anulo" onPress={mbyllFleten} />;
 
   return (
     <View style={faqja.ekrani}>
@@ -308,7 +340,7 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
             ref={listaRef}
             data={listaESiperfaqes}
             ListHeaderComponent={meKopje ? (
-              <View style={s.kopja} onLayout={(e) => matRreshtin(matur, per, null, e.nativeEvent.layout.height + HAPESIRA.xs)}>
+              <View style={s.kopja} onLayout={(e) => { if (matRreshtin(matur, per, null, e.nativeEvent.layout.height + HAPESIRA.xs)) vendosTeFjalia(); }}>
                 <View style={s.kopjaTekst}>
                   <Text style={faqja.vogel}>{kopja}</Text>
                   <Butoni tekst={BUTONI_I_KOPJES} onPress={p.onKopja} stili={s.kopjaButoni} />
@@ -319,20 +351,22 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
             keyExtractor={(i) => i.ide.id}
             contentContainerStyle={s.lista}
             initialNumToRender={8}
-            initialScrollIndex={ngaFjalia ? teKthimi : undefined}
+            initialScrollIndex={nisja.current?.nga ?? undefined}
             onContentSizeChange={vendosTeFjalia}
+            onScrollBeginDrag={lesho}
+            onScroll={ngaLibri ? uLeviz : undefined}
             getItemLayout={ngaLibri ? vendiIRreshtit : undefined}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
             windowSize={7}
             ItemSeparatorComponent={Vija}
-            renderItem={({ item, index }) => <Fjalia i={item} pare={index === 0 && !poKerkon} onVeprime={hapVeprimet} onLartesia={(h) => matRreshtin(matur, per, item, h)} />}
+            renderItem={({ item, index }) => <Fjalia i={item} pare={index === 0 && !poKerkon} onVeprime={hapVeprimet} onLartesia={(h) => { if (matRreshtin(matur, per, item.ide.id, h)) vendosTeFjalia(); }} />}
           />
         ))}
       </KeyboardAvoidingView>
       {fleta !== null && (
-        <Fleta onMbyll={mbyllFleten} titulli={fleta.ide.teksti} rreshtaMaks={rreshtaTeTitullit} hapi={fleta.lloji} fundi={kembet.fundi} tastiera>
+        <Fleta onMbyll={mbyllFleten} titulli={fleta.ide.teksti} rreshtaMaks={rreshtaTeTitullit} hapi={fleta.lloji} fundi={kembet} tastiera>
           {fleta.lloji === 'veprime' && (
             <View>
               {ideEFletes !== null && vendiPerHapje(ideEFletes) !== null && (
@@ -363,13 +397,13 @@ export function EkraniThesari(p: { depo: Depo; /** To the copy in Cilësimet (ru
             </>
           )}
           {fleta.lloji === 'konfirmo' && <Pyetja tekst={konfirmimiIIdes(kaShenim)} />}
-          {kembet.brenda}
         </Fleta>
       )}
       {veprimIde !== null && (
         <FletaEVeprimit depo={depo} ide={veprimIde} onMbyll={() => setVeprimIde(null)} />
       )}
       {ideEReja !== null && <FletaENdryshimit depo={depo} ide={ideEReja} onMbyll={() => setIdeEReja(null)} onRuajtur={uNdryshua} />}
+      {iPrekshem !== hapur && <View testID="roja-e-prekjes" style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} accessible={false} importantForAccessibility="no" />}
     </View>
   );
 }
