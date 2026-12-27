@@ -78,23 +78,24 @@ ueb('1.10.0', () => {
     test('a sentence is corrected: new words and place; it leaves the chosen filter with a spoken word', async () => {
       const { depo, ruajtur } = depoja([ide('a'), ide('b')]);
       await vizato(ekrani(depo));
-      await prek('Filtri Koka, 2');
-      await prek('Veprime për fjalinë');
+      await prek('Koka, 2 fjali');
+      await prek('Më shumë për «Fjalia a»');
       await prek('Ndrysho fjalinë');
       await shkruaj('Fjalia', 'Fjalia a e plotë');
       await prek('Vendi: Zemra');
       await prek('Ruaj');
       expect(ruajtur).toEqual([['a', { teksti: 'Fjalia a e plotë', vendi: 'zemra' }]]);
-      expect(mockThene).toContain('Fjalia kaloi te Zemra.');
+      expect(mockThene).toContain('U ruajt. Tani është te Zemra.');
+      expect(teksti()).toContain('U ruajt. Tani është te Zemra.');
       expect(teksti()).not.toContain('Fjalia a');
-      expect(me('Filtri Zemra, 1')).not.toBeNull();
+      expect(me('Zemra, 1 fjali')).not.toBeNull();
       expect(merrDraftin('ideja', 'a')).toBeNull();
     });
     test('a new place alone is kept as a draft; a failed save keeps the sheet; an empty sentence is not sent', async () => {
       const { depo } = depoja([ide('a')]);
       depo.ndryshoIden = jest.fn(async () => { throw new Error('plot'); });
       await vizato(ekrani(depo));
-      await prek('Veprime për fjalinë'); await prek('Ndrysho fjalinë');
+      await prek('Më shumë për «Fjalia a»'); await prek('Ndrysho fjalinë');
       await prek('Vendi: Duart');
       expect(merrDraftin('ideja', 'a')).toEqual({ teksti: 'Fjalia a', vendi: 'duart' });
       await prek('Ruaj');
@@ -109,7 +110,7 @@ ueb('1.10.0', () => {
       const dergo = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
       await vizato(ekrani(depoja([{ ...ide('a'), hequr: true }]).depo));
       expect(teksti()).toContain('Meditime · jo më në raft');
-      await prek('Veprime për fjalinë');
+      await prek('Më shumë për «Fjalia a»');
       expect(me('Hap te libri')).toBeNull();
       expect(teksti()).not.toContain('Hap te libri');
       await prek('Dërgoje fjalinë në një aplikacion tjetër');

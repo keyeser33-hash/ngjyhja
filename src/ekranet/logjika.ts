@@ -123,17 +123,22 @@ function eshteTe(gjurma: string, fjala: string): boolean {
   const pa = fjala.replace(/'/g, '');
   return pa !== fjala && pa !== '' && gjurma.split(/[^\p{L}\p{N}]+/u).includes(pa);
 }
-/** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written finds everything. */
+/** The signs around a typed word: two spaces become a full stop on a phone's keyboard, and a dash stands between an author and a title. The
+ *  signs inside a word stay ("vetë-mbështetja"), and so does the apostrophe, which has its own rule above. */
+const SHENJAT_ANASH = /^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu;
+/** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written, or only signs, finds everything. */
 export function kerkoIdete(idete: readonly IdeNeThesar[], gjurmet: readonly string[], pyetja: string): IdeNeThesar[] {
-  const fjalet = perKerkim(pyetja).split(' ').filter(Boolean);
+  const fjalet = perKerkim(pyetja).split(' ').map((f) => f.replace(SHENJAT_ANASH, '')).filter(Boolean);
   return fjalet.length === 0 ? [...idete] : idete.filter((_, j) => fjalet.every((f) => eshteTe(gjurmet[j], f)));
 }
 export function njoftimIKerkimit(sa: number): string { return sa === 0 ? 'Asnjë fjali.' : `${sa} fjali.`; }
 
-/** The message of "Dërgoje": the sentence, then who wrote it and where. Never the reader's own note. */
+/** The message of "Dërgoje": the sentence, then who wrote it and where. Never the reader's own note. The book's words go as they were caught
+ *  (rule 22): around a sentence that has « » of its own stand “ ”. */
 export function tekstiPerDergim(i: IdeNeThesar): string {
   const burimi = [i.autoriLibrit, i.titulliLibrit].map((x) => x?.trim()).filter(Boolean).join(', ');
-  return `«${i.ide.teksti.trim()}»${burimi === '' ? '' : `\n${burimi}`}`;
+  const t = i.ide.teksti.trim();
+  return `${/[«»]/.test(t) ? `“${t}”` : `«${t}»`}${burimi === '' ? '' : `\n${burimi}`}`;
 }
 
 export const LIBER_I_HEQUR = 'Libër i hequr nga rafti';
@@ -168,12 +173,16 @@ export function vendiPerHapje(i: Pick<IdeNeThesar, 'ide' | 'titulliLibrit' | 'he
 export function tekstiIThesaritBosh(f: FiltriThesarit, pyetja = ''): string {
   const kerkim = pyetja.trim();
   if (f === 'te-gjitha' && kerkim !== '') return `Asnjë fjali me «${kerkim}». Kërkimi shikon fjalinë, shënimin, titullin dhe autorin.`;
-  if (f === 'te-gjitha') return 'Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton.';
+  if (f === 'te-gjitha') return 'Thesari është bosh. Kur lexon, mbaj shtypur një fjalë, prek «Gjithë fjalinë» dhe zgjidh ku jeton.';
   const emri = f === 'koka' ? 'Koka' : f === 'zemra' ? 'Zemra' : f === 'barku' ? 'Barku' : 'Duart';
-  return kerkim === '' ? `Asnjë ide te ${emri} ende.` : `Asnjë fjali me «${kerkim}» te ${emri}.`;
+  return kerkim === '' ? `Ende asnjë fjali te ${emri}.` : `Asnjë fjali me «${kerkim}» te ${emri}.`;
 }
 
-export const KONFIRMIMI_I_IDES = 'Ta heq këtë fjali nga Thesari?';
+/** The question before a sentence is removed: the reader's own note goes with it, and neither comes back. The actions made from it stay (rule 28),
+ *  so it never says that everything goes. */
+export function konfirmimiIIdes(kaShenim: boolean): string {
+  return kaShenim ? 'Ta heq këtë fjali bashkë me shënimin tënd? Nuk kthehen më.' : 'Ta heq këtë fjali nga Thesari? Nuk kthehet më.';
+}
 
 export type FletaThesarit = { lloji: 'veprime' | 'shenim' | 'konfirmo'; ide: Ide };
 
