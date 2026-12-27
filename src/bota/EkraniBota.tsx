@@ -11,15 +11,15 @@ import type { GjendjaEZgjedhur, PamjaEZgjedhur } from '../kontrata/pamjaEZgjedhu
 import { ditaVendore } from '../kontrata/ndihmese';
 import { Mburoja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
-import { thuaj } from '../kontrata/zeri';
+import { thuaj, useThene } from '../kontrata/zeri';
 import { SkenaBota } from './SkenaBota';
 import type { SkenaRef } from './llojet';
 import { emriVariantit } from './ura';
 import type { MesazhNgaBota, MesazhPerBoten } from './ura';
 import { PRITJA_E_NGJARJES_MS, celesiIBojes, celesiIFigures, mesazhiIBojes, mesazhiIFigures, mesazhiINgjarjes } from './logjika';
 import type { FiguraESkenes } from './logjika';
-import { KOHA_E_RRESHTIT_MS, MESIMI, ariIFigures, dritaEDites, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures, rreshtiMeZe, vendiIArit } from './logjikaEMendimeve';
-import type { RreshtiICastit, TeDhenatEFigures, TrupiIFigures, VeprimiIFigures } from './logjikaEMendimeve';
+import { KOHA_E_RRESHTIT_MS, MESIMI, RAFTI_NUK_U_HAP, ariIFigures, dritaEDites, emratEMendimeve, hapjaNgaFigura, libriIMendimit, qielliIFigures, rreshtiILajmeve, rreshtiMeZe, vendiIArit } from './logjikaEMendimeve';
+import type { LajmiIFigures, RreshtiICastit, TeDhenatEFigures, TrupiIFigures, VeprimiIFigures } from './logjikaEMendimeve';
 import { VendetNeListe, harroRreshtin } from './VendetNeListe';
 import { useLevizjaEReduktuar, useLexuesiIEkranit } from '../kontrata/levizja';
 import { nderpritSkenen, shenoSkenen, shenoVendet } from '../kontrata/matjet';
@@ -55,6 +55,8 @@ export interface PropsEkraniBota {
   ngjarja: NgjarjaPerSkenen | null;
   /** The event is being shown now. `gjithcka`: all of it; false while its Kremtim has not begun yet (it is told again when it does). */
   onNgjarja: (n: NgjarjaPerSkenen, gjithcka: boolean) => void;
+  /** What ended after its place was closed (rule 204), oldest first: said in the sky one after another, and given back once said. */
+  lajmet?: readonly LajmiIFigures[]; onLajmet?: (thene: readonly LajmiIFigures[]) => void;
   dridhjet: boolean;
   /** The material and the light chosen by hand; null until the store answers (nothing is sent meanwhile). */
   pamja: PamjaEZgjedhur | null;
@@ -80,6 +82,30 @@ export function EkraniBota(p: PropsEkraniBota): ReactElement {
   );
 }
 
+/** The line in the sky for a few seconds, and the news that wait their turn for it: only where the sky can be seen (`shihet`), never over another
+ *  line, an event that is about to be shown, or the sentence of a finished book (rule 109). */
+function useCasti(p: PropsEkraniBota, shihet: boolean): [RreshtiICastit | null, (c: RreshtiICastit) => void] {
+  const [casti, setCasti] = useState<RreshtiICastit | null>(null);
+  useEffect(() => {
+    if (!casti) return undefined;
+    const t = setTimeout(() => setCasti(null), KOHA_E_RRESHTIT_MS);
+    return () => clearTimeout(t);
+  }, [casti]);
+  const thuajRreshtin = useCallback((c: RreshtiICastit) => { setCasti(c); thuaj(rreshtiMeZe(c)); }, []);
+  const { lajmet, onLajmet } = p;
+  const lire = shihet && p.aktiv && casti === null && p.ngjarja === null && p.teDhenat.pasKremtimit === null;
+  useEffect(() => {
+    const l = lire && lajmet ? rreshtiILajmeve(lajmet) : null;
+    if (l === null) return undefined;
+    // After the same rest as an event: one may still be on its way from the store, and it goes first.
+    const t = setTimeout(() => { thuajRreshtin(l.rreshti); onLajmet?.(l.marre); }, PRITJA_E_NGJARJES_MS);
+    return () => clearTimeout(t);
+  }, [lire, lajmet, onLajmet, thuajRreshtin]);
+  // Not a line that passes: it stands until the store opens (qielliIFigures), and is said when it comes.
+  useThene(p.teDhenat.raftiNukUHap ? RAFTI_NUK_U_HAP : null);
+  return [casti, thuajRreshtin];
+}
+
 /** Its own work may be what failed, so each thing the list shows has a plain answer when it cannot be worked out. */
 function ose<T>(f: () => T, perndryshe: T): T { try { return f(); } catch (e) { console.warn('lista e rezervës', e); return perndryshe; } }
 const EMRAT_E_THJESHTE = Object.fromEntries(MENDIMET.map((m) => [m, { emri: m === 'cilesimet' ? 'Cilësimet' : m === 'libri' ? 'Hap një libër' : EMRAT_E_ANEVE[m], poshte: '' }])) as Record<Mendimi, EmriIMendimit>;
@@ -87,21 +113,16 @@ const EMRAT_E_THJESHTE = Object.fromEntries(MENDIMET.map((m) => [m, { emri: m ==
 function ListaERezerves(p: PropsEkraniBota & { onProvo: () => void }): ReactElement {
   const siper = useSafeAreaInsets();
   const { teDhenat, trupi, ngjarja, aktiv, onNgjarja, onPaFigure, onDrita, onHap } = p;
-  const [casti, setCasti] = useState<RreshtiICastit | null>(null);
+  const [casti, thuajRreshtin] = useCasti(p, true);
   useEffect(() => { onPaFigure(true); onDrita(false); }, [onPaFigure, onDrita]);
   // As with any list for a home: what is new is said, and counts as seen.
   const eThene = useRef<NgjarjaPerSkenen | null>(null);
   useEffect(() => {
     if (!ngjarja || !aktiv || eThene.current === ngjarja) return;
     eThene.current = ngjarja;
-    if (ngjarja.rreshti) { setCasti(ngjarja.rreshti); thuaj(rreshtiMeZe(ngjarja.rreshti)); }
+    if (ngjarja.rreshti) thuajRreshtin(ngjarja.rreshti);
     onNgjarja(ngjarja, true);
-  }, [ngjarja, aktiv, onNgjarja]);
-  useEffect(() => {
-    if (!casti) return undefined;
-    const t = setTimeout(() => setCasti(null), KOHA_E_RRESHTIT_MS);
-    return () => clearTimeout(t);
-  }, [casti]);
+  }, [ngjarja, aktiv, onNgjarja, thuajRreshtin]);
   return (
     <View style={[s.rrenja, p.mbuluar && s.fshehur]}>
       <VendetNeListe
@@ -144,7 +165,6 @@ function Figura(p: PropsEkraniBota): ReactElement {
     if (kf !== figuraDerguar.current) { figuraDerguar.current = kf; skena.current?.dergo(mesazhiIFigures(f)); }
     if (neSkeneRef.current && kb !== bojaDerguar.current) { bojaDerguar.current = kb; skena.current?.dergo(mesazhiIBojes(f)); }
   }, []);
-  const [casti, setCasti] = useState<RreshtiICastit | null>(null);
   const [ky, setKy] = useState(0);
   const [faza, setFazaState] = useState<Faza>('ngarkim');
   const fazaRef = useRef<Faza>('ngarkim');
@@ -166,6 +186,15 @@ function Figura(p: PropsEkraniBota): ReactElement {
   const gati = faza === 'gati';
   const paFigure = faza === 'gabim' || (gati && varianti === 'pa3d');
   const neListe = paFigure || meLexues;
+  // The cover: night while the scene opens, with the plain list when that takes a moment, and the list alone when there is no figure.
+  const [ngadale, setNgadale] = useState(false);
+  const mbuluar = faza === 'ngarkim' || neListe;
+  // Under the first steps, and in the strip above a place while the scene opens, there is nothing to choose: a still figure stands there while
+  // the living one is not here, never a list of buttons. (With the list as home, a place leaves only the list's own figure in sight: the list
+  // stays, so it still knows its row and what it has said.)
+  const eQete = neSkene ? !aktiv : !neListe;
+  const meListe = mbuluar && neSkene && !eQete && (neListe || ngadale);
+  const [casti, thuajRreshtin] = useCasti(p, meListe || (gati && !neListe && !dalja));
 
   // A new event is shown once, when the figure stands in front, ready and at rest, with nothing out of it; until then it waits. The page answers when
   // the drops begin to fall and again when the Kremtim begins, and only then each counts as seen. What the sky says about it stays a few seconds and
@@ -175,7 +204,7 @@ function Figura(p: PropsEkraniBota): ReactElement {
   const eDhene = useRef<NgjarjaPerSkenen | null>(null);
   const luan = (n: NgjarjaPerSkenen, cka: 'ngjarja' | 'kremtim' | 'gjithcka') => {
     const kremtim = n.cfare.castja === 'kremtim';
-    if (cka !== 'kremtim' && n.rreshti) { setCasti(n.rreshti); thuaj(rreshtiMeZe(n.rreshti)); }
+    if (cka !== 'kremtim' && n.rreshti) thuajRreshtin(n.rreshti);
     if (cka !== 'ngjarja' && kremtim && dridhjet) void dridh('kremtim');
     onNgjarja(n, cka !== 'ngjarja' || !kremtim);
   };
@@ -190,11 +219,6 @@ function Figura(p: PropsEkraniBota): ReactElement {
     }, PRITJA_E_NGJARJES_MS);
     return () => clearTimeout(t);
   }, [ngjarja, pret, neListe, paFigure]);
-  useEffect(() => {
-    if (!casti) return undefined;
-    const t = setTimeout(() => setCasti(null), KOHA_E_RRESHTIT_MS);
-    return () => clearTimeout(t);
-  }, [casti]);
 
   // While hidden the scene is asked for no diagnostics; shown again, it gets back what the settings say. Nothing reloads.
   useEffect(() => {
@@ -318,20 +342,13 @@ function Figura(p: PropsEkraniBota): ReactElement {
     setKy((k) => k + 1);
   };
 
-  // ---- The cover: night while the scene opens, with the plain list when that takes a moment, and the list alone when there is no figure.
-  const [ngadale, setNgadale] = useState(false);
+  // ---- The cover comes and goes
   useEffect(() => {
     if (faza !== 'ngarkim') return undefined;
     const t = setTimeout(() => setNgadale(true), PRITJA_E_LISTES_MS);
     return () => clearTimeout(t);
   }, [faza, ky]);
-  const mbuluar = faza === 'ngarkim' || neListe;
   useEffect(() => { if (!mbuluar) harroRreshtin(); }, [mbuluar]);
-  // Under the first steps, and in the strip above a place while the scene opens, there is nothing to choose: a still figure stands there while
-  // the living one is not here, never a list of buttons. (With the list as home, a place leaves only the list's own figure in sight: the list
-  // stays, so it still knows its row and what it has said.)
-  const eQete = neSkene ? !aktiv : !neListe;
-  const meListe = mbuluar && neSkene && !eQete && (neListe || ngadale);
   useEffect(() => { if (meListe || gati) shenoVendet(); }, [meListe, gati]); // phase 10: from here on a place can be touched
   const [mbulesa, setMbulesa] = useState(true);
   const dukja = useRef(new Animated.Value(1)).current;
@@ -347,6 +364,8 @@ function Figura(p: PropsEkraniBota): ReactElement {
   const eNdritshme = gati && !mbuluar && ndritur;
   useEffect(() => { onDrita(eNdritshme); }, [eNdritshme, onDrita]);
 
+  /** The line under the list leaves with the cover, not before it: without it the rows would jump while they fade. */
+  const poHapet = (faza === 'ngarkim' || (mbulesa && !mbuluar)) && !neListe && neSkene;
   const vijaDiag = faza === 'gati'
     ? `${ms === null ? 'Kuadri: po matet…' : `Kuadri: ${ms.toFixed(1)} ms`} · skena: ${varianti ? emriVariantit(varianti) : '?'}`
     : 'Kuadri: skena nuk është gati';
@@ -361,7 +380,8 @@ function Figura(p: PropsEkraniBota): ReactElement {
       </Animated.View>
 
       {(mbulesa || mbuluar) && (
-        <Animated.View style={[s.mbulese, { opacity: dukja }]} pointerEvents={mbuluar ? 'auto' : 'none'}>
+        // While its rows can be seen, a touch on one opens that place, also in the moment they fade.
+        <Animated.View style={[s.mbulese, { opacity: dukja }]}>
           <View style={s.qender}>
             {eQete ? (
               <Image source={require('../../assets/bosh/figura.png')} style={[s.figuraEQete, { marginTop: siper.top + HAPESIRA.xl }]} resizeMode="contain" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
@@ -369,12 +389,12 @@ function Figura(p: PropsEkraniBota): ReactElement {
               <VendetNeListe
                 emrat={emrat} qielli={qielli} dita={dita?.etiketa ?? null} onHap={hap} meFigure={neListe && (faza !== 'gabim' || !neSkene)} vetemFigura={!neSkene}
                 onProvo={faza === 'gabim' ? riprovo : null}
-                siper={siper.top} poshte={faza === 'ngarkim' && !neListe ? 0 : siper.bottom}
+                siper={siper.top} poshte={poHapet ? 0 : siper.bottom}
                 ari={neListe ? ari : null} onAri={(ku) => { if (aktivRef.current) onHap(vendiIArit(ku)); }}
               />
             ) : null}
           </View>
-          {faza === 'ngarkim' && !neListe && neSkene && (
+          {poHapet && (
             <Text style={[s.poHapet, { paddingBottom: siper.bottom + HAPESIRA.xl }]} accessibilityLiveRegion="polite">Po hapet bota…</Text>
           )}
         </Animated.View>

@@ -16,12 +16,12 @@ describe('ariIFigures: the stone, the rings and the seams in words', () => {
   });
 
   test('the stone at every step says what it is and what comes next', () => {
-    expect(guri(pika(9)).rreshti).toBe('Guri yt: ende ujë. Kristali vjen me pikën e 17-të, edhe 8.');
-    expect(guri([]).teksti).toBe('Ende ujë. Kristali vjen me pikën e 17-të, edhe 17.');
-    expect(guri(pika(19)).rreshti).toBe('Guri yt: kristal. Ngjyra vjen pas 24 pikave, kur njëri vend merr kryet: edhe 5.');
-    expect(guri(barazi(28)).rreshti).toBe('Guri yt: kristal. Ngjyra vjen kur njëri vend merr kryet.');
-    expect(guri(pika(30)).rreshti).toBe('Guri yt: rubin. Diamanti vjen pas 44 pikave, kur katër vendet barazohen: edhe 14.');
-    expect(guri(pika(50, 'duart')).rreshti).toBe('Guri yt: smerald. Diamanti vjen kur katër vendet barazohen; më pak bojë ka te Koka.');
+    expect(guri(pika(9)).rreshti).toBe('Guri yt: ende ujë. Kristali vjen me pikën e 17-të: duhen edhe 8 pika.');
+    expect(guri([]).teksti).toBe('Ende ujë. Kristali vjen me pikën e 17-të: duhen edhe 17 pika.');
+    expect(guri(pika(19)).rreshti).toBe('Guri yt: kristal. Guri merr ngjyrë pas 24 pikash, kur një vend kryeson. Ke 19.');
+    expect(guri(barazi(28)).rreshti).toBe('Guri yt: kristal. Guri merr ngjyrë kur një vend kryeson.');
+    expect(guri(pika(30)).rreshti).toBe('Guri yt: rubin. Diamanti kërkon të paktën 44 pika, afërsisht njësoj te katër vendet. Ke 30.');
+    expect(guri(pika(50, 'duart')).rreshti).toBe('Guri yt: smerald. Diamanti vjen kur të katër vendet të jenë në ekuilibër. Më pak bojë ka te Koka.');
     expect(guri(barazi(44)).rreshti).toBe('Guri yt: diamant. Të katër vendet arritën ekuilibrin.');
     expect(guri(pika(9)).ku).toBe('sot');
   });
