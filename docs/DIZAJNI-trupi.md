@@ -163,3 +163,39 @@ Katër raunde gjykimi pa dijeni (agjentë, jo njerëz). Në të parin pamja e pl
 Me softuer dy matje me ujë, me radhë të kundërt: më e shpejta 3% më e shpejtë dhe 8% më e ngadaltë, pra luhatje. Në telefon e panjohur. Faqja e skenës shkon nga 1 252 në 1 254 mijë bajt. [V]
 
 Mbeten: trupi duket si xhel ose qelq i lëmuar, me pak përthyerje; boja ndriçon si llambë në muzg dhe natën; ari te guri ka ende copa të shkëputura. [S]
+
+## 1.24.0: trupi i kthjellët, boja e qetë dhe çarjet me ar (27 dhjetor 2026)
+
+| Çfarë | Te 1.22.0 | Nga 1.24.0 |
+|---|---|---|
+| Trupi | pak qumësht, si xhel | i kthjellët; deti dhe guri duken të përthyer përmes tij |
+| Skaji i trupit | buzë e ndritshme | brez i errët, pastaj buza e ndritshme |
+| Boja në muzg dhe natën | si llambë | e qetë, me fije që duken |
+| Boja te koka | një masë e madhe | fije me ujë të kthjellët mes tyre, e ndriçuar nga maja |
+| Ari te guri | harqe dhe copa | një çarje e lidhur me degë, mbi buzë dhe poshtë anës |
+| Forma e lehtë | e vetja | pa ndryshim |
+
+Pesë raunde gjykimi pa dijeni kundër 1.22.0 (agjentë, jo njerëz). Versioni i fundit: pamja e plotë 24 nga 24 dhe koka 13 nga 16; te koka në muzg tre nga katër gjykues zgjodhën të vjetrën, sepse vrimat e errëta te boja duken si njolla. Raundet para tij: ari nga afër 8 nga 8, trupi 12 nga 16 me katër barazime. Boja te koka u bë katër herë derisa fitoi. [V]
+
+Me softuer dy matje me ujë, me radhë të kundërt, nuk e treguan më të ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 254 në 1 257 mijë bajt. [V]
+
+Mbeten: te koka vrimat e bojës kanë skaj të fortë në muzg; përthyerja nuk e kthen horizontin përmbys si në ujë të vërtetë; ari natën është i shuar. [S]
+
+## 1.25.0: fytyra që përthyen dritën, ari si metal, buza e gurit (27 dhjetor 2026)
+
+| Çfarë | Te 1.24.0 | Nga 1.25.0 |
+|---|---|---|
+| Fytyra | një ngjyrë e njëtrajtshme | e përthyen dritën si thjerrë uji: qielli dhe deti shihen të përthyer |
+| Boja te koka në muzg | vrima me skaj të fortë | fije më të buta |
+| Ari i trupit dhe i gurit | okër i njëtrajtshëm | i ndritshëm nga qielli, i errët nga deti |
+| Damari i pasmë | shirit i rrafshët | i njëjti metal, i hollë dhe i shuar brenda ujit |
+| Faqja e gurit në hije | brez i zi | gur me kokrrizë, i ndriçuar nga deti |
+| Drita e bojës mbi gur | e prerë me skaj | shuhet butë |
+| Buza e gurit | vijë e prerë | shkumë e thyer te vija e ujit, gur i lagur mbi të |
+| Forma e lehtë | e vetja | pa ndryshim |
+
+Gjykimi i fundit pa dijeni kundër 1.24.0 (katër agjentë, jo njerëz): pamja e plotë 24 nga 24, koka me arin 16 nga 16, guri me ujin 16 nga 16. Një ujë i ri para gurit humbi më parë 12 nga 16 dhe u hoq; shkuma që ngjitej mbi gur humbi 10 nga 16 dhe u shkurtua. [V]
+
+Me softuer dy matje, me radhë të kundërt, nuk e treguan më të ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 257 në 1 260 mijë bajt. [V]
+
+Mbeten: uji para gurit me vija të turbullta; fytyra ende si plastikë, pa horizont të përmbysur; ari në dritë të ulët pa shkëndija të vogla. [S]

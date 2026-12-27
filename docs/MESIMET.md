@@ -237,3 +237,13 @@
 231. **Shkuma në dritë të ngrohtë duket si zhavorr.** Gjykuesit e pëlqyen ditën dhe e refuzuan në agim e mbrëmje. Gjykoje çdo hollësi në çdo orë, jo vetëm në orën ku u bë.
 232. **Vijat e barazvlerës mbyllen gjithmonë në rreth.** Për një çarje mbaj vetëm pjesën ku gradienti anon nga njëra anë.
 233. **Drita që mungon mund të jetë e fshehur nga hija.** Uji natën mbeti i zi pas dy shtesave, sepse të dyja shumëzoheshin me hijen e figurës, dhe hëna rri pas saj.
+234. **Një çarje është një prerje, jo një vijë zhurme.** Rrathët, copat dhe harqet e arit u ndreqën tri herë me kufij e maska dhe mbetën të gabuara. Një rrafsh i thyer që pret gurin jep vetvetiu një vijë të vetme, të lidhur, që kalon mbi buzë. Kur e njëjta pjesë ndreqet për herë të tretë, ndrysho modelin, jo numrat.
+235. **Lakimi i butë duket si bimë, kthesa e mprehtë si thyerje.** Me zhurmë të fortë çarja u bë si hardhi; me kthesa të forta dhe pak zhurmë u bë gur i thyer.
+236. **Xheli hiqet duke hequr, jo duke shtuar.** Më pak qumësht dhe përthyerje më e fortë e bënë trupin ujë; asnjë efekt i ri nuk u desh përveç brezit të errët te skaji.
+237. **Vija e zgjedhur mirë humbet kur masa nën të është e mbushur.** Te koka fijet u bënë herë mermer, herë kapuç, derisa dendësia zbriti me rreth 70% dhe mes fijeve mbeti ujë. Para se të shtosh hollësi, hap vend për të.
+238. **Boja lëviz, ndaj një krahasim me një pamje të vetme varet nga rasti.** I njëjti version humbi natën dhe fitoi ditën. Krahaso së paku katër orë dhe lexo arsyen, jo vetëm numrin.
+239. **Një hollësi e re e bukur mund të humbë ndaj së vjetrës.** Uji i ri para gurit, me rrjetë shkume dhe pasqyrime me skaj, humbi 12 nga 16 dhe u hoq. Mbaj vetëm pjesët që fituan, secilën të gjykuar veç.
+240. **Ku drita vjen nga prapa, një metal pa mjedis duket plasaritje.** Damari i pasmë me pasqyrim të plotë doli i zi. Një dritë e vogël bazë e ktheu në ar.
+241. **Shkuma që ngjitet mbi gur duket zhurmë.** E njëjta shkumë, e mbajtur vetëm te vija e ujit, kaloi nga 6 në 11 nga 16.
+242. **Një faqe e zezë është dritë që mungon, jo hije.** Pranë ujit hija merr dritë nga deti. Kjo e vetme e ktheu buzën e gurit nga 11 në 16 nga 16, kur tri ndreqje të shkumës nuk mjaftuan.
+243. **Fijet e holla të dritës mbi gur duken si krimba.** Gjysma e fuqisë dhe shkallë më e madhe i bëri dritë që dridhet.
