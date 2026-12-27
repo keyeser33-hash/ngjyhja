@@ -64,8 +64,8 @@ function kaFjaleTeVogel(tekst: string): boolean {
   });
 }
 /** The word right after the comma that goes on with the name: "Leonardo, da Vinci", "Thomas, à Kempis", "Augustine, of Hippo". A closed list:
- *  any other small word there begins a description. */
-const VAZHDON_EMRIN = /^(?:da|de|di|du|del|von|van|of|the|à) \S/i;
+ *  any other small word there begins a description. Small letters only: with a capital it is a given name ("Brooks, Van Wyck"). */
+const VAZHDON_EMRIN = /^(?:da|de|di|du|del|von|van|of|the|à) \S/;
 /** Gutendex writes "Allen, James". Given name first: "James Allen". Only the part right after the first comma is the given name;
  *  later parts ("Tolstoy, Leo, graf", "Doyle, Arthur Conan, Sir", "Dumas, Alexandre, 1802-1870") are left out. When that part is a
  *  description ("Emperor of Rome", "active 6th century B.C.": a lowercase word that is not a name particle like de/von/van) only the

@@ -88,6 +88,7 @@ export function FletaEShtimit(p: {
             const sh = p.shkarkimi(l.celesi);
             const id = neRaft.get(l.celesi);
             const liber = id === undefined ? undefined : harta.get(id);
+            const perseri = sh?.lloji === 'gabim' && mundetPerseri(sh.mesazhi);
             return (
               <RreshtiILibrit
                 key={l.celesi}
@@ -95,7 +96,7 @@ export function FletaEShtimit(p: {
                 rreshta={[rreshtiAutorGjuhe(l.autori, emriIGjuhes(l.gjuha)), l.pershkrimi]}
                 veprimi={liber !== undefined
                   ? { tekst: 'Vendose këtu', etiketa: `Vendose këtu «${l.titulli}»`, onPress: () => p.onRaft(liber), caktivizuar: zene }
-                  : { tekst: sh?.lloji === 'gabim' && mundetPerseri(sh.mesazhi) ? 'Provo përsëri' : 'Shkarko', etiketa: `Shkarko dhe shto «${l.titulli}»`, onPress: () => p.onShkarko(l) }}
+                  : { tekst: perseri ? 'Provo përsëri' : 'Shkarko', etiketa: perseri ? `Provo ta shkarkosh përsëri «${l.titulli}»` : `Shkarko dhe shto «${l.titulli}»`, onPress: () => p.onShkarko(l) }}
                 poShkarkohet={sh?.lloji === 'shkarkim' ? { tekst: MESAZHET_E_PLANIT.poShkarkohet, etiketa: `Po shkarkohet «${l.titulli}»`, ndalo: NDALO, onNdalo: () => p.onNdalo(l.celesi) } : null}
                 gabimi={sh?.lloji === 'gabim' ? sh.mesazhi : null}
               />

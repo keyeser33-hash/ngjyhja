@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { type Depo, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo';
 import type { Id, Seanca } from '../kontrata/modeli';
@@ -9,7 +9,7 @@ import { Butoni, Gabimi, Grupi, Njoftimi, Pritja, Rresht, Seksion, VijaEEcurise,
 import { HAPESIRA, NGJYRA, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import { Koka } from './Koka';
-import { Lajmi } from './Lajmi';
+import { Lajmi, useLajmiRreshqet, useNgaKreu } from './Lajmi';
 import { NDALO } from './logjikaEShkarkimit';
 import { MESAZHET_E_RAFTIT, meShkarkim, mundetPerseri, type ShkarkimiIKartes } from './logjikaERaftit';
 import {
@@ -17,10 +17,12 @@ import {
   pjesaELexuarEFushes, rekomandimet, tekstiINumrave, type LajmiNeEkran, type VeprimiIKartes,
 } from './logjikaEPlanit';
 import { perdorShkarkimet } from './perdorShkarkimet';
+import { useRojaENderrimit } from './rojaENderrimit';
 
-/** One label per card action, saying the verb once: "Vazhdo «X»", "Lexo «X»", "Shkarko «X»", "E mbarova «X»". */
+/** One label per card action, saying the verb once: "Vazhdo «X»", "Lexo «X»", "Shkarko «X»", "E mbarova «X»". After a failure it says that this is
+ *  another try, as the button shows. */
 function etiketaEKartes(v: VeprimiIKartes, gabim: boolean): string {
-  if (v.lloji === 'lexo' || v.lloji === 'mbaro') return `${v.etiketa} «${v.titulli}»`;
+  if (v.lloji === 'lexo' || v.lloji === 'mbaro') return `${gabim ? 'Provo përsëri: ' : ''}${v.etiketa} «${v.titulli}»`;
   if (v.lloji === 'vendos') return `${gabim ? 'Provo përsëri: vendose' : 'Vendose'} te ${etiketaEVendit(v.shtoNe.fusha, v.shtoNe.nendarja).split(' · ').join(', ')} dhe lexo «${v.titulli}»`;
   return gabim ? `Provo ta shkarkosh përsëri «${v.liber.titulli}»` : `Shkarko «${v.liber.titulli}»`;
 }
@@ -121,23 +123,36 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
     [t],
   );
   kartatRef.current = kartat.flatMap((k) => (k.veprimi ? [k.veprimi] : []));
+  /** What each card is doing, and the word on its button. */
+  const teKartave = kartat.map((k) => {
+    const v = k.veprimi;
+    const g = v === null || v.lloji === 'lexo' ? undefined : v.lloji === 'shkarko' ? shkarkimet.gjendja(v.liber.celesi) : shkrimet[celesiIShkrimit(v)];
+    const gabim = g?.lloji === 'gabim' ? g.mesazhi : null;
+    const perseri = gabim !== null && mundetPerseri(gabim);
+    const zene = g?.lloji === 'shkarkim';
+    return { k, v, gabim, perseri, zene, fjala: v === null ? '' : zene ? (v.lloji === 'shkarko' ? NDALO : MESAZHET_E_PLANIT.poRuhet) : perseri ? 'Provo përsëri' : v.etiketa };
+  });
+  // One watch for the whole page: a card that goes brings the next one, or a field, under the same finger.
+  const meRoje = useRojaENderrimit(teKartave.length === 0 ? null : teKartave.map((x) => `${x.k.celesi} ${x.fjala}`).join('|'));
+
+  const rreshqet = useLajmiRreshqet();
+  const faqjaRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useNgaKreu(rreshqet ? lajmi : null, () => faqjaRef.current?.scrollTo({ y: 0, animated: false }));
 
   return (
     <View style={faqja.ekrani}>
       <Koka titulli="Plani i zhvillimit" mbrapaTe="Biblioteka" onMbrapa={onMbrapa} />
-      <Lajmi lajmi={lajmi} onLexo={onLexo} />
+      {!(rreshqet && t) && <Lajmi lajmi={lajmi} onLexo={onLexo} />}
       {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa={MESAZHET_E_PLANIT.ngarkim} sa={6} /></View>}
       {gjendja.lloji === 'gabim' && <Gabimi tekst={MESAZHET_E_PLANIT.gabimNgarkimi} onProvo={() => void ngarko(true)} neQender />}
       {t && numrat && (
-        <ScrollView contentContainerStyle={faqja.permbajtja}>
-          {kartat.length > 0 && (
+        <ScrollView ref={faqjaRef} contentContainerStyle={faqja.permbajtja}>
+          {rreshqet && <Lajmi lajmi={lajmi} onLexo={onLexo} brenda />}
+          {teKartave.length > 0 && (
             <Seksion titulli={MESAZHET_E_PLANIT.perTy}>
               <Grupi>
-                {kartat.map((k, j) => {
-                  const v = k.veprimi;
-                  const g = v === null || v.lloji === 'lexo' ? undefined : v.lloji === 'shkarko' ? shkarkimet.gjendja(v.liber.celesi) : shkrimet[celesiIShkrimit(v)];
-                  const poShkarkohet = v?.lloji === 'shkarko' && g?.lloji === 'shkarkim';
-                  const gabim = g?.lloji === 'gabim' ? g.mesazhi : null;
+                {teKartave.map(({ k, v, gabim, perseri, zene, fjala }, j) => {
+                  const poShkarkohet = v?.lloji === 'shkarko' && zene;
                   return (
                     <View key={k.celesi} style={s.keshilla}>
                       <Text style={s.keshillaTekst}>{k.tekst}</Text>
@@ -150,17 +165,17 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
                         </View>
                       )}
                       <View style={s.veprimet}>
-                        {poShkarkohet ? <Butoni tekst={NDALO} etiketa={`Ndalo shkarkimin e «${v.liber.titulli}»`} onPress={() => shkarkimet.ndalo(v.liber.celesi)} /> : v !== null && (
+                        {poShkarkohet ? <Butoni tekst={fjala} etiketa={`Ndalo shkarkimin e «${v.liber.titulli}»`} onPress={meRoje(() => shkarkimet.ndalo(v.liber.celesi))} /> : v !== null && (
                           <Butoni
                             // One cream button on the page: the first suggestion's.
                             lloji={j === 0 ? 'kryesor' : 'dytesor'}
-                            tekst={g?.lloji === 'shkarkim' ? MESAZHET_E_PLANIT.poRuhet : gabim !== null && mundetPerseri(gabim) ? 'Provo përsëri' : v.etiketa}
-                            etiketa={etiketaEKartes(v, gabim !== null && mundetPerseri(gabim))}
-                            zene={g?.lloji === 'shkarkim'}
-                            onPress={() => { if (v.lloji === 'lexo') onLexo(v.liberId); else if (v.lloji === 'vendos') vendosELexo(v); else if (v.lloji === 'mbaro') mbaro(v); else shkarko(v); }}
+                            tekst={fjala}
+                            etiketa={etiketaEKartes(v, perseri)}
+                            zene={zene}
+                            onPress={meRoje(() => { if (v.lloji === 'lexo') onLexo(v.liberId); else if (v.lloji === 'vendos') vendosELexo(v); else if (v.lloji === 'mbaro') mbaro(v); else shkarko(v); })}
                           />
                         )}
-                        <Butoni lloji="qete" tekst="Hape fushën" etiketa={`Hape fushën ${FUSHAT.find((f) => f.kodi === k.fusha)?.emri ?? ''}`} onPress={() => onFusha(k.fusha)} />
+                        <Butoni lloji="qete" tekst="Hape fushën" etiketa={`Hape fushën ${FUSHAT.find((f) => f.kodi === k.fusha)?.emri ?? ''}`} onPress={meRoje(() => onFusha(k.fusha))} />
                       </View>
                     </View>
                   );
@@ -182,7 +197,7 @@ export function EkraniPlani(p: { depo: Depo; rafti: RaftiFalas; /** Downloads ou
                     qete={!hapur}
                     pas={hapur && pjesa > 0 ? <View style={s.shiriti}><VijaEEcurise pjesa={pjesa} ngjyra={NGJYRA.duart} /></View> : undefined}
                     shigjete
-                    onPress={() => onFusha(f.kodi)}
+                    onPress={meRoje(() => onFusha(f.kodi))}
                     etiketa={etiketaEFushes(f.kodi, numrat)}
                   />
                 );
