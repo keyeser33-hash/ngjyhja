@@ -13,7 +13,7 @@ type Msg = { t: string; [k: string]: any };
 const prit = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function deri(f: () => boolean, ms = 3000) { const fund = Date.now() + ms; while (!f() && Date.now() < fund) await prit(10); expect(f()).toBe(true); }
 
-interface Pershtatje { trupi?: string; arkivi?: Record<string, any>; nga?: any; licenca?: number | null; pjeset?: number[] | null; metadata?: any; total?: number }
+interface Pershtatje { trupi?: string; arkivi?: Record<string, any>; nga?: any; licenca?: number | null; pjeset?: number[] | null; metadata?: any; total?: number; jashteRadhes?: number[] }
 /** A book of four chapters of ten pages. A place is 'epubcfi(<chapter>/<page>)'; the map of places holds one place per page. */
 async function epub(o: Pershtatje = {}) {
   const w = new JSDOM('<!DOCTYPE html><html><head></head><body><div id="pdf"></div><div id="epub"></div></body></html>', { runScripts: 'outside-only', url: 'https://lexuesi.ngjyhja.invalid/' }).window;
@@ -53,13 +53,13 @@ async function epub(o: Pershtatje = {}) {
     percentageFromCfi: (cfi: string) => (cfi.includes('!/4/2/1:0') ? nr(cfi.replace('!/4/2/1:0', '')) : nr(cfi)) / total,
     cfiFromLocation: (n: number) => `epubcfi(${Math.floor(n / 10)}/${(n % 10) + 1})`, cfiFromPercentage: (p: number) => locations.cfiFromLocation(Math.min(39, Math.ceil(total * p))),
   };
-  const items = HREF.map((href, index) => ({ index, href, url: '/O/' + href, cfiBase: `${index}/1` }));
+  const items = HREF.map((href, index) => ({ index, href, url: '/O/' + href, cfiBase: `${index}/1`, linear: !o.jashteRadhes?.includes(index) }));
   const metadata = o.metadata ?? {};
   w.ePub = Object.assign(() => ({
     ready: Promise.resolve(), loaded: { metadata: Promise.resolve(metadata) }, on() {}, destroy() {}, renderTo: () => rend, navigation: { toc: [] }, packaging: { metadata }, path: { relative: (h: string) => h }, locations,
     spine: { length: 4, spineItems: items, hooks: { content: { register() {} }, serialize: { register() {} } }, get: (x: number | string) => (typeof x === 'number' ? items[x] : items.find((a) => a.href === x)) ?? null },
   }), { CFI: class { s: string; constructor(s = '') { this.s = s; } compare(a: string, b: string) { return nr(a) - nr(b); } collapse() {} toString() { return this.s; } } });
-  if ('licenca' in o || 'pjeset' in o || o.arkivi) w.ngjArkivi = { ruajKapitujt() {}, iKycur: () => Promise.resolve(false), licenca: () => Promise.resolve(o.licenca ?? null), pjeset: () => o.pjeset ?? null, ...o.arkivi };
+  if ('licenca' in o || 'pjeset' in o || o.arkivi) w.ngjArkivi = { ruajKapitujt() {}, hartaMeVete() {}, iKycur: () => Promise.resolve(false), licenca: () => Promise.resolve(o.licenca ?? null), pjeset: () => o.pjeset ?? null, ...o.arkivi };
   w.eval(lexo('fjalia')); w.eval(lexo('faqja'));
   const nga = (m: any) => w.__nga(m);
   nga({ t: 'pjese', i: 0, d: 'UEs=' }); nga({ t: 'hap', lloji: 'epub', nga: o.nga });
@@ -96,13 +96,36 @@ describe('përqindja', () => {
     for (const p of [0.5, 0.99, 1]) { f.nga({ t: 'shko', si: 'shko', perqind: p }); await prit(20); }
     expect(f.shfaqjet).toEqual(['epubcfi(1/1)', 'epubcfi(1/10)', 'epubcfi(1/10)']);
   });
-  test('a book without a licence is counted as before', async () => {
+  test('100% stands on the last page only: a page before it that begins in the last block of the map says 99%, with a licence after the text or without', async () => {
+    for (const [licenca, i] of [[2, 1], [null, 3]] as const) {
+      const f = await epub({ licenca });
+      f.locations.percentageFromCfi = (cfi: string) => (cfi.includes('!/4/2/1:0') ? 0.5 : licenca ? 0.5 : 1); // every page is in the last block
+      await f.harta();
+      const lexo = async (faqja: number) => { f.nga({ t: 'shko', si: 'shko', cfi: `epubcfi(${i}/${faqja})` }); await prit(20); return f.perqind(); };
+      expect(await lexo(8)).toBe(0.999); expect(await lexo(9)).toBe(0.999);
+      expect(await lexo(10)).toBe(1);
+    }
+  });
+  test('the last page is the last one that the pages come to: a list of notes outside the reading order does not count', async () => {
+    const f = await epub({ jashteRadhes: [3] });
+    await f.harta();
+    f.nga({ t: 'shko', si: 'shko', cfi: 'epubcfi(2/10)' }); await prit(20); expect(f.perqind()).toBe(1);
+    f.nga({ t: 'shko', si: 'shiko', cfi: 'epubcfi(3/10)' }); await prit(20); expect(f.perqind()).toBeLessThan(1);
+  });
+  test('all of the text is its last letter, where the map knows it', async () => {
+    for (const licenca of [2, null]) {
+      const f = await epub({ licenca }); f.locations.ngjFundet = { 1: 'epubcfi(1/10)', 3: 'epubcfi(3/10)' };
+      await f.harta(); f.nga({ t: 'shko', si: 'shko', perqind: 1 }); await prit(20);
+      expect(f.shfaqjet).toEqual([licenca ? 'epubcfi(1/10)' : 'epubcfi(3/10)']); expect(f.perqind()).toBe(1);
+    }
+  });
+  test('a book without a licence is counted over all of it', async () => {
     const f = await epub({ licenca: null });
     await f.harta();
     f.nga({ t: 'shko', si: 'shko', perqind: 0.5 }); await prit(20);
     expect(f.shfaqjet).toEqual(['epubcfi(2/1)']); expect(f.perqind()).toBeCloseTo(0.5);
     f.nga({ t: 'shko', si: 'shko', cfi: 'epubcfi(3/10)' }); await prit(20);
-    expect(f.perqind()).toBeCloseTo(39 / 40);
+    expect(f.perqind()).toBe(1); // its last page
   });
   test('until the map is ready the chapters weigh what they are long: no 25% after a short cover', async () => {
     const f = await epub({ pjeset: [0, 0.01, 0.41, 0.91, 1] });
@@ -161,10 +184,21 @@ describe('fjalia që vazhdon te faqja tjetër', () => {
   });
 });
 
-test('at night drawings stand on a light ground, photographs do not; by day nothing changes', async () => {
+test('at night drawings stand on a light ground, photographs do not; what an svg draws in the colour of the text is dark there; by day nothing changes', async () => {
   const f = await epub(), pamja = (tema: string) => { f.nga({ t: 'pamja', tema, ngjyrat: { fonu: '#10152b', teksti: '#e8ecff' }, shkronjat: 100, zmadhimi: 1 }); return Object.entries<any>(f.temat.at(-1)).filter(([k]) => /img|svg/.test(k)); };
-  expect(pamja('erret')).toEqual([['img:not([data-ngj-foto]), svg:not([data-ngj-foto])', { background: '#e8ecff' }]]);
+  expect(pamja('erret')).toEqual([
+    ['img:not([data-ngj-foto])', { background: 'linear-gradient(#e8ecff,#e8ecff) center/var(--ngj-foto,100% 100%) no-repeat content-box' }],
+    ['svg:not([data-ngj-foto])', { background: '#e8ecff', color: '#10152b !important' }],
+    ['svg:not([data-ngj-foto]) *', { color: 'inherit !important' }], // a link or a <div> in the drawing, which have a colour of their own by our rules
+  ]);
   expect(pamja('krem')).toEqual([]); expect(pamja('sepia')).toEqual([]);
+});
+
+test('the pictures are measured for that ground when night comes and at every new size, and only at night', async () => {
+  const f = await epub(), sa: string[] = [], pamja = (tema: string, shkronjat = 100) => f.nga({ t: 'pamja', tema, ngjyrat: { fonu: '#10152b', teksti: '#e8ecff' }, shkronjat, zmadhimi: 1 });
+  f.w.ngjStilet = { ngushtoTabelat: () => false, matFotot: (d: any) => sa.push(d === f.dok.document ? 'po' : 'jo') };
+  pamja('krem'); pamja('krem', 120); expect(sa).toEqual([]);
+  pamja('erret', 120); expect(sa).toEqual(['po']); pamja('erret', 140); expect(sa).toEqual(['po', 'po']);
 });
 
 test('a book locked by its seller does not open, and says so with a word of its own', async () => {

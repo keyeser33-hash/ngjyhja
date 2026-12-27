@@ -53,6 +53,45 @@ describe('tabela më e gjerë se faqja', () => {
     const { d, bej } = hap(T + '<table id="b"><tr><td>a</td></tr></table>', (_, id) => (id === 'a' ? 340 : 300), 46);
     bej(); expect([...d.querySelectorAll('table')].map((t: any) => t.hasAttribute('data-ngj-tabela'))).toEqual([true, false]);
   });
+  describe('a chapter that stands whole inside a table', () => {
+    const KAPITULLI = `<table id="jashte"><tr><td style="padding-right:6px">Teksti i kapitullit. ${T}</td></tr></table>`;
+    test('only the wide table in it is narrowed, with room left for the edge of the one around it; the text keeps its size', () => {
+      let brenda = 400; const vendet: number[] = [];
+      const { d, bej } = hap(KAPITULLI, (h, id) => { if (id === 'a') { brenda = h ? 351 : 400; vendet.push(brenda); return brenda; } return brenda + 6; });
+      expect(bej()).toBe(true);
+      expect(d.getElementById('a').getAttribute('data-ngj-tabela')).toBe('1'); expect(d.getElementById('jashte').hasAttribute('data-ngj-tabela')).toBe(false);
+      const { d: d2, bej: bej2 } = hap(KAPITULLI, (h, id) => (id === 'a' ? (h === '1 2' ? 350 : 356) : 358)); // 356 would fit the page, but not beside the 6 px
+      bej2(); expect(d2.getElementById('a').getAttribute('data-ngj-tabela')).toBe('1 2');
+    });
+    test('the one around it, still too wide by itself, first gives up only its air', () => {
+      const { d, bej } = hap(KAPITULLI, (h, id) => (id === 'a' ? 300 : h ? 358 : 400));
+      expect(bej()).toBe(true);
+      const j = d.getElementById('jashte');
+      expect([j.getAttribute('data-ngj-tabela'), j.style.getPropertyValue('--ngj-tabela')]).toEqual(['1', '16px']);
+    });
+  });
+});
+
+describe('sfondi i natës nuk del nga figura (matFotot)', () => {
+  const foto = (kutia: [number, number], figura: [number, number], stili = 'object-fit:contain') => {
+    const w = faqja(`<img style="${stili}">`), e = w.document.querySelector('img');
+    const jep = (x: any) => Object.entries(x).forEach(([k, value]) => Object.defineProperty(e, k, { value, configurable: true }));
+    jep({ clientWidth: kutia[0], clientHeight: kutia[1], naturalWidth: figura[0], naturalHeight: figura[1], complete: figura[0] > 0 });
+    w.ngjStilet.matFotot(w.document);
+    return { e, jep, w, sfondi: () => e.style.getPropertyValue('--ngj-foto') };
+  };
+  test('a box higher than the picture, one wider than it, and one of its shape', () => {
+    expect(foto([358, 584], [600, 800]).sfondi()).toBe('100% calc(81.74% - 2px)'); // 358 x 477
+    expect(foto([358, 584], [300, 900]).sfondi()).toBe('calc(54.38% - 2px) 100%');
+    expect(foto([300, 400], [600, 800]).sfondi()).toBe('');
+    expect(foto([310, 420], [600, 800], 'object-fit:contain;padding:10px 5px').sfondi()).toBe(''); // the air around a picture is not part of its box
+    expect(foto([358, 584], [600, 800], 'object-fit:cover').sfondi()).toBe(''); // it fills its box
+  });
+  test('measured again when the box is another one, and when a picture that came late has arrived', () => {
+    const a = foto([358, 584], [600, 800]); a.jep({ clientHeight: 477 }); a.w.ngjStilet.matFotot(a.w.document); expect(a.sfondi()).toBe('');
+    const b = foto([358, 584], [0, 0]); expect(b.sfondi()).toBe('');
+    b.jep({ naturalWidth: 600, naturalHeight: 800 }); b.e.dispatchEvent(new b.w.Event('load')); expect(b.sfondi()).toBe('100% calc(81.74% - 2px)');
+  });
 });
 
 test('an address outside the book is words, not a link that does not answer; the links of the book stay', async () => {
