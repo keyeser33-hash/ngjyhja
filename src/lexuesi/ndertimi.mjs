@@ -36,20 +36,23 @@ const shkronjatCss = SHKRONJAT.map(([skedari, pesha, stili]) => {
   return `@font-face{font-family:'Literata';font-weight:${pesha};font-style:${stili};font-display:block;src:url(data:font/woff2;base64,${b64}) format('woff2')}`;
 }).join('\n');
 
-const PJESET = ['fjalia', 'anet', 'stilet', 'arkivi', 'faqja']; // our own parts, in src/lexuesi/faqja/; faqja last, it uses the others
-const VETEM_PDF = ['anet']; // the ones that only a PDF needs
+const PJESET = ['fjalia', 'anet', 'stilet', 'arkivi', 'pdf', 'pdfFaqe', 'faqja']; // our own parts, in src/lexuesi/faqja/; faqja last, it uses the others
+const VETEM_PDF = ['anet', 'pdf', 'pdfFaqe']; // the ones that only a PDF needs
+// The decoders of scanned pages, for pdf.js to find in the page itself (pdf.js in faqja/, dekoderat), with the licences they come under.
+const wasm = (p) => 'node_modules/pdfjs-dist/wasm/' + p;
+const dekoderat = `/*!\n${['LICENSE_PDFJS_JBIG2', 'LICENSE_JBIG2', 'LICENSE_PDFJS_OPENJPEG', 'LICENSE_OPENJPEG'].map((l) => `${l}\n${lexo(wasm(l)).replaceAll('*/', '* /')}`).join('\n')}\n*/\nvar NGJ_DEKODERAT=${JSON.stringify(Object.fromEntries(['jbig2.wasm', 'openjpeg.wasm'].map((d) => [d, readFileSync(join(rrenja, wasm(d))).toString('base64')])))};`;
 /** One page out of the parts. The page for an EPUB leaves out pdf.js, its worker and what only a PDF needs: three quarters of the text, read again at every opening. */
 function faqja(skedari, vetemEpub) {
   let paGjurma = lexo('src/lexuesi/faqja/faqja.html');
   if (vetemEpub) paGjurma = paGjurma.replace('<script>/*PDFJS*/</script>\n', '').replace('<script>/*PDFWORKER*/</script>\n', '').replace(" 'wasm-unsafe-eval'", ''); // WebAssembly is pdf.js's alone
   paGjurma = paGjurma
     .replace('/*SHKRONJAT*/', () => JSON.stringify(shkronjatCss))
-    .replace('/*CSS*/', () => lexo('src/lexuesi/faqja/faqja.css'))
+    .replace('/*CSS*/', () => (vetemEpub ? ['faqja'] : ['faqja', 'pdf']).map((e) => lexo(`src/lexuesi/faqja/${e}.css`)).join('\n'))
     .replace('/*PDFJS*/', () => pa(pdf))
     .replace('/*PDFWORKER*/', () => pa(puntori))
     .replace('/*JSZIP*/', () => pa(jszip))
     .replace('/*EPUBJS*/', () => pa(epub))
-    .replace('/*FAQJA*/', () => pa(PJESET.filter((e) => !(vetemEpub && VETEM_PDF.includes(e))).map((e) => lexo(`src/lexuesi/faqja/${e}.js`)).join('\n')))
+    .replace('/*FAQJA*/', () => pa([...(vetemEpub ? [] : [dekoderat]), ...PJESET.filter((e) => !(vetemEpub && VETEM_PDF.includes(e))).map((e) => lexo(`src/lexuesi/faqja/${e}.js`))].join('\n')))
     .replace(/\r\n?/g, '\n'); // as the browser reads it, or the hashes would not match
 
   // Only these scripts may run, each named by its hash. A script inside a book has no hash here, so it is refused (faqja.js, renderTo).
