@@ -276,7 +276,7 @@ ueb('1.9.0', () => {
       const e = (zgjimi: number) => <EkraniBiblioteka depo={depo} rafti={{}} onHap={() => undefined} onMbrapa={() => undefined} onRaftiFalas={() => undefined} onPlani={() => undefined} zgjimi={zgjimi} />;
       await vizato(e(3));
       expect(here).toBe(1); expect(kutia.textContent).toContain('marcus aurelius');
-      const veprime = [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].map((x) => x.getAttribute('aria-label')!).find((x) => /^Veprime/.test(x))!;
+      const veprime = [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].map((x) => x.getAttribute('aria-label')!).find((x) => /^Më shumë/.test(x))!;
       await prek(veprime);
       librat = [liber('Meditime', 'Mark Aureli')];
       await vizato(e(4));

@@ -83,11 +83,10 @@ describe('ngjyraEShishes', () => {
 });
 
 describe('texts of the places and the messages', () => {
-  test('the removal confirmation names the book and says the original file is kept and the caught sentences stay', () => {
-    expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar, me titullin e tij.');
-    expect(konfirmimiIHeqjes('Libri im', true)).toBe('Ta heq «Libri im» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar, me titullin e tij. Vendi i tij në plan mbetet.');
+  test('the removal question names the book and says what is lost, then what stays, only as far as it is true (more in biblio-1-21)', () => {
+    expect(konfirmimiIHeqjes('Libri im')).toBe('Ta heq «Libri im» nga rafti? Fjalitë e kapura mbeten te Thesari, me titullin e librit.');
+    expect(konfirmimiIHeqjes('Libri im', { perqind: 0.729, kaIde: true, skedari: 'imi', kaVendNePlan: true })).toBe('Ta heq «Libri im» nga rafti? Vendi ku e le (72%) nuk ruhet. Fjalitë e kapura mbeten te Thesari, me titullin e librit. Skedari yt në telefon nuk preket. Vendi i tij në plan mbetet.');
   });
-
   test('every error message is a non-empty plain sentence', () => {
     for (const v of Object.values(MESAZHET)) expect(v.length).toBeGreaterThan(0);
   });

@@ -65,9 +65,19 @@ export const MESAZHET = {
   shtimiNeRrjedhe: 'Po shtohet libri…',
 } as const;
 
-export function konfirmimiIHeqjes(titulli: string, kaVendNePlan = false): string {
-  const baza = `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar, me titullin e tij.`;
-  return kaVendNePlan ? `${baza} Vendi i tij në plan mbetet.` : baza;
+/** What is asked before a book is taken off the shelf: first what is lost, then what stays, and only what is true for this book. `perqind`: where
+ *  the reader stands, 0..1. `kaIde` missing: the ideas could not be read, so nobody says that there are none. `skedari`: the reader's own file, a
+ *  free book, or neither (a paper book, or one without its file). */
+export function konfirmimiIHeqjes(titulli: string, l: { perqind?: number; mbaruar?: boolean; kaIde?: boolean; skedari?: 'imi' | 'falas' | null; kaVendNePlan?: boolean } = {}): string {
+  const p = nePerqind(l.perqind ?? 0);
+  return [
+    `Ta heq «${titulli}» nga rafti?`,
+    l.mbaruar ? 'Po ta shtosh përsëri, nis nga fillimi, si i palexuar.' : p > 0 && `Vendi ku e le (${p}%) nuk ruhet.`,
+    l.kaIde !== false && 'Fjalitë e kapura mbeten te Thesari, me titullin e librit.',
+    l.skedari === 'imi' && 'Skedari yt në telefon nuk preket.',
+    l.skedari === 'falas' && 'Mund ta shkarkosh përsëri te «Libra falas».',
+    l.kaVendNePlan && 'Vendi i tij në plan mbetet.',
+  ].filter(Boolean).join(' ');
 }
 
 // ---- Thesari (phase 2)

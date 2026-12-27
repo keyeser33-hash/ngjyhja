@@ -64,7 +64,7 @@ ueb('in the page', () => {
   test('a book cannot be taken off while its own file is on the way: it would come back', async () => {
     const { gj, ekrani } = rafti();
     await vizato(ekrani);
-    await prek(/^Veprime.*«?B»?/); await prek(/^Hiqe «B» nga rafti/); // the question is open before the download reaches B
+    await prek(/^Më shumë.*«?B»?/); await prek(/^Hiqe «B» nga rafti/); // the question is open before the download reaches B
     await prek(/^Shkarko përsëri librat falas/);
     await lesho(gj, 'A');
     expect(gj.kerkuar).toEqual(['A', 'B']);
@@ -80,7 +80,7 @@ ueb('in the page', () => {
     const { gj, ekrani } = rafti();
     gj.ngadale = true;
     await vizato(ekrani);
-    await prek(/^Veprime.*«?B»?/); await prek(/^Hiqe «B» nga rafti/);
+    await prek(/^Më shumë.*«?B»?/); await prek(/^Hiqe «B» nga rafti/);
     await prek(/^Shkarko përsëri librat falas/);
     await prek(/^Hiqe$/);
     await lesho(gj, 'A');
@@ -96,7 +96,7 @@ ueb('in the page', () => {
     await prek(/^Shkarko përsëri librat falas/);
     await lesho(gj, 'A'); await lesho(gj, 'B', false); await lesho(gj, 'C');
     expect(sheh('Nuk erdhi: «B»')).toBe(true);
-    await prek(/^Veprime.*«?B»?/); await prek(/^Shkarko përsëri$/);
+    await prek(/^Më shumë.*«?B»?/); await prek(/^Shkarko përsëri$/);
     await lesho(gj, 'B', false);
     expect(sheh('Nuk erdhi: «B»')).toBe(true); // it is still true
     await prek(/^Shkarko përsëri$/); await lesho(gj, 'B');

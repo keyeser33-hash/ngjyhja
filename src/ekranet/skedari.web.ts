@@ -16,3 +16,6 @@ export async function pergatitSkedarin(a: DocumentPickerAsset): Promise<SkedarIZ
   const buf = a.file ? await a.file.arrayBuffer() : await (await fetch(a.uri)).arrayBuffer();
   return { emri: a.name, madhesia: madhesia ?? buf.byteLength, base64: neBase64(buf) };
 }
+
+/** A browser gives the file itself: there is no copy to take away. */
+export function hiqMbetjetEZgjedhesit(): void { /* nothing */ }
