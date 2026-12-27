@@ -1,16 +1,20 @@
 // Pure logic for the reading-history screen (phase 6). No React, no native modules.
-// Time comes from stored sessions, attributed to the local day the session ended (rules 24, 40).
+// Time comes from stored sessions, given to the local days they touched: reading over midnight belongs to both (rules 24, 40, 202).
 // Minutes are always whole and rounded down; nothing is rounded up.
 import type { GjurmetELeximit } from '../kontrata/figura';
 import type { Id, Ide, Liber, Seanca } from '../kontrata/modeli';
 import { JAVE_NE_HISTORI, type VazoNeFushe } from '../kontrata/plani';
-import { ditaVendore } from '../kontrata/ndihmese';
+import { ditaVendore, ndajSeancen, sekondatSipasDites } from '../kontrata/ndihmese';
 import { LIBER_I_HEQUR, MUAJT_E_SHKURTER, dataShkurter, henaEJaves, minutatNgaSekondat } from './logjika';
 
 export const TITULLI_I_HISTORISE = 'Historia e leximit';
 export const GABIM_HISTORIA = 'Historia nuk u hap. Provo përsëri.';
 export const PO_HAPET_HISTORIA = 'Po hapet historia…';
 export const HISTORIA_U_HAP = 'Historia u hap.';
+
+/** From where the sessions are read here and on Sot: from the first one. A cut month would show a smaller time and a long streak would stop
+ *  growing (rule 40). */
+export const NGA_FILLIMI = '1970-01-01T00:00:00.000Z';
 
 const MUAJT = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'] as const;
 const MUAJT_NE_GJINORE = ['janarit', 'shkurtit', 'marsit', 'prillit', 'majit', 'qershorit', 'korrikut', 'gushtit', 'shtatorit', 'tetorit', 'nëntorit', 'dhjetorit'] as const;
@@ -40,6 +44,12 @@ export function etiketatEMuajve(javet: readonly Pick<JavaNeHistori, 'nga'>[]): s
 
 function ditaMesditeJave(d: Date, n: number): Date { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12, 0, 0, 0); }
 
+/** The Monday of the week of a day "YYYY-MM-DD", as a day again. */
+function henaEDites(dita: string): string {
+  const [v, m, d] = dita.split('-').map(Number);
+  return ditaVendore(henaEJaves(new Date(v, m - 1, d, 12)));
+}
+
 /** "YYYY-MM" of a local date. */
 export function celesiIMuajit(d: Date): string {
   const m = d.getMonth() + 1;
@@ -65,19 +75,13 @@ function dataE(kur: unknown): Date | null {
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
-function sekondaE(s: Seanca): number {
-  return typeof s.sekonda === 'number' && Number.isFinite(s.sekonda) && s.sekonda > 0 ? s.sekonda : 0;
-}
-
 /** The last JAVE_NE_HISTORI local weeks (Monday start), oldest first, the last one is the current week. */
 export function javetEHistorise(seancat: readonly Seanca[], tani: Date): JavaNeHistori[] {
   const hena = henaEJaves(tani);
   const sek: Record<string, number> = {};
-  for (const s of seancat) {
-    const d = dataE(s.mbaroi);
-    if (d === null) continue;
-    const k = ditaVendore(henaEJaves(d));
-    sek[k] = (sek[k] ?? 0) + sekondaE(s);
+  for (const [dita, s] of Object.entries(sekondatSipasDites(seancat))) {
+    const k = henaEDites(dita);
+    sek[k] = (sek[k] ?? 0) + s;
   }
   const r: JavaNeHistori[] = [];
   for (let i = JAVE_NE_HISTORI - 1; i >= 0; i--) {
@@ -135,11 +139,9 @@ export function muajtEHistorise(seancat: readonly Seanca[], libra: readonly Libe
   for (const v of vazot) for (const id of [v.vazo.liberId, v.liberId]) if (id !== null && !titujtEVazove.has(id)) titujtEVazove.set(id, v.vazo.titulli);
   const muaj = new Map<string, { sek: Map<string, number>; mbaruar: MbaruarNeMuaj[] }>();
   const merr = (k: string) => { let m = muaj.get(k); if (!m) { m = { sek: new Map(), mbaruar: [] }; muaj.set(k, m); } return m; };
-  for (const s of seancat) {
-    const d = dataE(s.mbaroi);
-    if (d === null) continue;
-    const sek = merr(celesiIMuajit(d)).sek;
-    sek.set(idja(s.liberId), (sek.get(idja(s.liberId)) ?? 0) + sekondaE(s));
+  for (const s of seancat) for (const p of ndajSeancen(s)) {
+    const sek = merr(p.dita.slice(0, 7)).sek;
+    sek.set(idja(s.liberId), (sek.get(idja(s.liberId)) ?? 0) + p.sekonda);
   }
   for (const l of libra) {
     const d = dataE(l.mbaruar);
@@ -195,14 +197,12 @@ export interface NumratEHistorise { keteJave: number; keteMuaj: number; libraTeL
 /** The four top numbers and the actions done. Minutes are whole, rounded down. `mbaruar`: how many finished books the figure's rings stand for, so
  *  that both say one number; `null` when that could not be read. */
 export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Liber[], numriIdeve: number, veprimeTeBera: number, tani: Date, vazot: readonly VazoNeFushe[] = [], mbaruar: number | null = null): NumratEHistorise {
-  const hena = henaEJaves(tani).getTime();
+  const hena = ditaVendore(henaEJaves(tani));
   const muaji = celesiIMuajit(tani);
   let javaSek = 0, muajSek = 0;
-  for (const s of seancat) {
-    const d = dataE(s.mbaroi);
-    if (d === null) continue;
-    if (henaEJaves(d).getTime() === hena) javaSek += sekondaE(s);
-    if (celesiIMuajit(d) === muaji) muajSek += sekondaE(s);
+  for (const [dita, s] of Object.entries(sekondatSipasDites(seancat))) {
+    if (henaEDites(dita) === hena) javaSek += s;
+    if (dita.slice(0, 7) === muaji) muajSek += s;
   }
   return {
     keteJave: minutatNgaSekondat(javaSek),
@@ -211,6 +211,12 @@ export function numratEHistorise(seancat: readonly Seanca[], libra: readonly Lib
     ide: Math.max(0, Math.floor(numriIdeve)),
     veprimeTeBera: Math.max(0, Math.floor(veprimeTeBera)),
   };
+}
+
+/** The months that are drawn at once; the older ones follow by themselves right after, so that years of reading do not hold up the page. */
+export const MUAJT_SE_PARI = 12;
+export function muajtSePari<T>(muajt: readonly T[]): readonly T[] {
+  return muajt.length > MUAJT_SE_PARI ? muajt.slice(0, MUAJT_SE_PARI) : muajt;
 }
 
 /** True when there is nothing to tell: no session in the window and no finished book. */

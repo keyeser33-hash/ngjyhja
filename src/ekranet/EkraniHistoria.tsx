@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useDeferredValue, useEffect, useRef, useState, type JSX } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Depo, PlanNeRruge } from '../kontrata/depo';
 import { useDitaERe } from '../kontrata/dita';
 import type { Ide, Liber, Seanca } from '../kontrata/modeli';
 import type { VazoNeFushe } from '../kontrata/plani';
+import { bashkoPerZe } from '../kontrata/ndihmese';
 import { Gabimi, Grupi, Ikona, Pritja, Rresht, Seksion, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
@@ -12,8 +13,8 @@ import { Koka } from './Koka';
 import { BOSH_HISTORIA_E_RE } from './kopjaBosh';
 import { lartesiaEShtylles } from './logjika';
 import {
-  GABIM_HISTORIA, HISTORIA_U_HAP, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
-  emratEHequr, etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, numratEHistorise,
+  GABIM_HISTORIA, HISTORIA_U_HAP, NGA_FILLIMI, PO_HAPET_HISTORIA, TITULLI_I_HISTORISE,
+  emratEHequr, etiketaEJaves, etiketatEMuajve, historiaEshteBosh, javetEHistorise, maksimumiIJaveve, muajtEHistorise, muajtSePari, numratEHistorise,
   permbledhjaEGrafikut, rreshtiILibrit, rreshtiIMbaruar, tekstiKohes, tekstiKohesNgaSekondat, vleraELibrit, type JavaNeHistori, type MuajNeHistori, type NumratEHistorise,
 } from './logjikaEHistorise';
 
@@ -23,7 +24,6 @@ type Gjendja =
   | { lloji: 'gati'; seancat: Seanca[]; javet: JavaNeHistori[]; muajt: MuajNeHistori[]; numrat: NumratEHistorise };
 
 const SHTYLLA_MAKS = 88;
-const NGA_FILLIMI = '1970-01-01T00:00:00.000Z';
 
 export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void; /** Opened from the figure's rings: back returns there, not to Sot. */ ngaFigura?: boolean }): JSX.Element {
   const { depo, onMbrapa } = p;
@@ -85,7 +85,9 @@ export function EkraniHistoria(p: { depo: Depo; onMbrapa: () => void; /** Opened
 }
 
 function Permbajtja(p: { g: Extract<Gjendja, { lloji: 'gati' }> }): JSX.Element {
-  const { javet, muajt, numrat } = p.g;
+  const { javet, numrat } = p.g;
+  // The chart, the numbers and the last year stand there at once; the older months are drawn after them, unseen, below.
+  const muajt = useDeferredValue(p.g.muajt, muajtSePari(p.g.muajt));
   const maks = maksimumiIJaveve(javet);
   const permbledhja = permbledhjaEGrafikut(javet);
   const muajt12 = etiketatEMuajve(javet);
@@ -120,8 +122,8 @@ function Permbajtja(p: { g: Extract<Gjendja, { lloji: 'gati' }> }): JSX.Element 
       {muajt.map((m) => (
         <Seksion key={m.celesi} titulli={m.emri} djathtas={m.sekonda > 0 ? tekstiKohesNgaSekondat(m.sekonda) : undefined}>
           <Grupi>
-            {m.libra.map((l) => <Rresht key={l.liberId} serif titulli={l.titulli} vlera={vleraELibrit(l)} etiketa={rreshtiILibrit(l)} />)}
-            {m.mbaruar.map((l) => <Rresht key={`m${l.liberId}`} serif titulli={l.titulli} nentitulli={`E mbarove më ${l.data}`} etiketa={rreshtiIMbaruar(l)} pas={<Ikona emri="po" madhesia={20} ngjyra={NGJYRA.duart} />} />)}
+            {m.libra.map((l) => <Rresht key={l.liberId} serif titulli={l.titulli} vlera={vleraELibrit(l)} etiketa={bashkoPerZe(rreshtiILibrit(l))} />)}
+            {m.mbaruar.map((l) => <Rresht key={`m${l.liberId}`} serif titulli={l.titulli} nentitulli={`E mbarove më ${l.data}`} etiketa={bashkoPerZe(rreshtiIMbaruar(l))} pas={<Ikona emri="po" madhesia={20} ngjyra={NGJYRA.duart} />} />)}
           </Grupi>
         </Seksion>
       ))}

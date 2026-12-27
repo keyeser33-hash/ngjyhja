@@ -6,6 +6,9 @@ import { emriIVendit } from './logjikaEVendeve';
 
 const GURI_I_VENDIT: Record<Vendi, string> = { koka: 'safir', zemra: 'rubin', barku: 'topaz', duart: 'smerald' };
 
+/** "duhen edhe 10 pika", "duhet edhe 1 pikë". Only for the crystal: it alone comes with a number of drops, wherever they fall. */
+const duhenEdhe = (k: number) => (k === 1 ? 'duhet edhe 1 pikë' : `duhen edhe ${k} pika`);
+
 /** The fewest drops into `vendi` alone after which the scene shows the diamond, asked of the scene's own rule. Null when that place alone
  *  cannot bring it: every other drop makes the rest smaller, so a second place may fall behind first. */
 export function pikaPerDiamantin(pikat: readonly Vendi[], vendi: Vendi): number | null {
@@ -31,9 +34,10 @@ export function rreshtiIGurit(pikat: readonly Vendi[] | null): { titulli: string
   const sa = (v: Vendi) => pikat.filter((x) => x === v).length;
   const iFundit = () => VENDET.map((v) => v.vendi).reduce((a, b) => (sa(b) < sa(a) ? b : a));
   const EKUILIBRI = 'Diamanti vjen kur të katër vendet të jenë në ekuilibër';
-  /** From 44 drops on: the number that is missing when one place can bring it, else only who lags most. */
+  /** Under 44 drops no countdown: with all of them in one place the forty-fourth brings nothing, so it says what is needed and what there is.
+   *  From 44 on: the number that is missing when one place can bring it, else only who lags most. */
   const diamanti = (): { fjalia: string; meNumer: boolean } => {
-    if (n < PIKA_PER_DIAMANTIN) return { fjalia: `${EKUILIBRI}, pas ${PIKA_PER_DIAMANTIN} pikave: edhe ${PIKA_PER_DIAMANTIN - n}.`, meNumer: false };
+    if (n < PIKA_PER_DIAMANTIN) return { fjalia: `Diamanti kërkon të paktën ${PIKA_PER_DIAMANTIN} pika, afërsisht njësoj te katër vendet. Ke ${n}.`, meNumer: false };
     const v = iFundit();
     const k = pikaPerDiamantin(pikat, v);
     return k === null ? { fjalia: `${EKUILIBRI}.`, meNumer: false } : { fjalia: `Edhe ${k} ${k === 1 ? 'pikë' : 'pika'} te ${emriIVendit(v)} dhe vjen diamanti.`, meNumer: true };
@@ -42,10 +46,10 @@ export function rreshtiIGurit(pikat: readonly Vendi[] | null): { titulli: string
     case 'pa':
       return { titulli: 'Guri yt: ende ujë', pershkrimi: n === 0
         ? `Çdo ide që kap dhe çdo veprim që kryen lë një pikë bojë. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të.`
-        : `Ke ${n} ${n === 1 ? 'pikë' : 'pika'} bojë, një për çdo ide dhe për çdo veprim të kryer. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të: edhe ${PIKA_PER_KRISTALIN - n}.` };
+        : `Ke ${n} ${n === 1 ? 'pikë' : 'pika'} bojë, një për çdo ide dhe për çdo veprim të kryer. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të: ${duhenEdhe(PIKA_PER_KRISTALIN - n)}.` };
     case 'kristal':
       return { titulli: 'Guri yt: ujë dhe kristal', pershkrimi: n < PIKA_PER_NGJYREN
-        ? `Erdhi me pikën e ${PIKA_PER_KRISTALIN}-të. Pas ${PIKA_PER_NGJYREN} pikave guri merr ngjyrën e vendit që kryeson: edhe ${PIKA_PER_NGJYREN - n}.`
+        ? `Erdhi me pikën e ${PIKA_PER_KRISTALIN}-të. Guri merr ngjyrë pas ${PIKA_PER_NGJYREN} pikash, kur një vend kryeson. Ke ${n}.`
         : `Asnjë vend nuk kryeson ende. Kur njëri merr kryet, guri merr ngjyrën e tij. ${diamanti().fjalia}` };
     case 'ngjyre': {
       const d = diamanti();
