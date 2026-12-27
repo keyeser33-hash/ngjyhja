@@ -1047,7 +1047,7 @@ vec3 fotoT(sampler2D s, vec2 a, vec2 b, float k){                             //
 vec3 foto(vec3 d){
   d=normalize(vec3(d.xz-vec2(.64,.76)*uFoG.z*max(d.y,0.),d.y).xzy);                // the photographed clouds travel too: the whole layer slides overhead, so they hardly move at the horizon and most above you
   float a=atan(d.x,-d.z), e=asin(clamp(d.y,0.,1.)), n=a/.785398+.5, m=e/.318523, k=smoothstep(.5,.44,abs(n-.5))*smoothstep(1.,.9,m);
-  vec2 u=vec2(clamp(a*.1591549+.5,.0005,.9995),clamp(e*.63662*256.,.5,255.5)/672.), v=vec2(n,(256.+clamp(m*416.,.5,415.5))/672.);
+  vec2 u=vec2(clamp(a*.1591549+.5,.0005,.9995),clamp(e*.63662*256.,.5,253.5)/672.), v=vec2(n,(256.+clamp(m*416.,2.5,415.5))/672.);
   vec3 c=uFo.y<.999 ? fotoT(uFoA,u,v,k)*uFo.z : vec3(0.);
   return uFo.y>.001 ? mix(c,fotoT(uFoB,u,v,k)*uFo.w,uFo.y) : c;
 }
@@ -1201,6 +1201,9 @@ vec3 skyb(vec3 d){                                                            //
   c=mix(c,uSunC*1.04,clamp((mie*.8+pow(sd,5.)*.2)*uSun.w*(.5+.5*exp(-h*5.)),0.,1.));
   return mix(c,hz,exp(-h*14.)*.45);
 }
+#if !defined(LITE) && !defined(SKYTEX)
+vec3 HZ(vec3 d);
+#endif
 vec3 skyc(vec3 d){                                                            // and with what is really up there: the sun, at night the moon and the stars, the clouds, the hills
 #ifdef LITE
   float h=max(d.y,0.); vec3 c=skyb(d);
@@ -1234,6 +1237,9 @@ vec3 skyc(vec3 d){                                                            //
       c=mix(c,max(c,vec3(.6,.59,.55)*(.035+.965*lit)*mare*limb),smoothstep(1.+130.*PIX,1.-130.*PIX,r)*uSkyA.y*clr)+vec3(.6,.7,.9)*(exp(-r*r*.3)*.1+exp(-r*.9)*.05)*full*uSkyA.y;
     }
   }
+#endif
+#if !defined(LITE) && !defined(SKYTEX)
+  { vec3 l9=lands(FOTO>.999 ? c : mix(clouds(c,d),c,FOTO),d); float w9=WETK*exp(-h/.016); return w9>.01 ? mix(l9,HZ(normalize(vec3(d.x,.0015,d.z))),w9*.95) : l9; }
 #endif
   return lands(FOTO>.999 ? c : mix(clouds(c,d),c,FOTO),d);                                   // a photographed sky has its own clouds
 }
@@ -1414,6 +1420,19 @@ vec2 seaG(vec2 p, float fade, float tp, float gz, vec2 vd, out float var){    //
 // THE SEA. Not drawn wave by wave: the page works out a wind sea of some five thousand waves (seaStep) and hands over two pictures of it that tile, SA for the swell and the chop, SB for the ripples a hand long and less. In each: height, slope, and the slope squared,
 // so a pixel that covers many waves knows both how the water leans there and how rough it is
 uniform sampler2DArray uSeaT; uniform vec4 uSeaS;                              // uSeaS: how many times each picture fits in the stone's own measure, and the turn between them
+#ifndef LITE
+float wtr0(){ return clamp(WETK,0.,1.)*(1.-clamp(-uTemp,0.,1.)); }
+vec3 gRF; float gND;                                                                    // where the full ripple sends the eye in the sky
+vec2 rip(vec2 p, float t, float f, int n){
+  vec2 s=vec2(0.); float w=1., a=.9, sum=0.;
+  p+=.25*(T3(uNoise,vec3(p*.45,.7)).rg-.5);
+  for(int i=0;i<n;i++){
+    float an=a+1.05*sin(a*7.13)*(1.+.04*float(i)); vec2 d=vec2(sin(an),cos(an));
+    float x=dot(d,p)*f+t*sqrt(f)*1.6+a*3.7, e=exp(sin(x)-1.), de=e*cos(x);
+    s+=d*de*w; sum+=w; p-=d*de*w*.8/f; w*=.93; f*=1.235; a+=2.399; }
+  return s/sum;
+}
+#endif
 vec2 seaB(vec2 p){ return mat2(uSeaS.z,uSeaS.w,-uSeaS.w,uSeaS.z)*p; }
 vec4 seaTx(vec2 u, float l){                                                   // between its points the picture is read smoothly, or near the eye every ripple would have flat facets
   u=u*128.-.5; vec2 f=fract(u), i=floor(u), g=1.-f, w0=g*g*g/6., w3=f*f*f/6., w1=(4.-6.*f*f+3.*f*f*f)/6., s1=w0+w1, s2=1.-s1, a=(i-.5+w1/s1)/128., b=(i+1.5+w3/s2)/128.;   // a cubic through sixteen points, in four reads: anything rougher shows its grid as rings of light
@@ -1845,14 +1864,20 @@ vec3 stoneFull(vec3 p, inout vec3 n, vec3 rd, out float rw){
     float k=clamp(occ/.2,0.,1.);
     tint=exp(-1.1*(1.-exp(-A*1.2)))*mix(1.,1.12,1.-exp(-dot(A,vec3(1.)))); sh=(1.-mix(.42,.85,uLv.z)*k)*mix(.5,1.,smoothstep(.004,.055,map(p+vec3(0.,.012,0.))));
     float cp=T3(uNoise,vec3(p.xz*1.9,uFlow*.035)+.3).g;                   // the light the glass gathers, never quite still
+#ifdef LITE
     ca=k*k*.1*uCa*(1.-uLv.z)*(.35+1.9*pow(1.-abs(2.*cp-1.),3.));
+#else
+    { vec2 pc=p.xz; vec3 w8=T3(uNoise,vec3(pc*2.3,uFlow*.03+.6)).rgb-.5; pc+=w8.xy*.16;
+      float c1=1.-abs(2.*T3(uNoise,vec3(pc*3.1,uFlow*.04+.3)).g-1.), c2=1.-abs(2.*T3(uNoise,vec3(pc*5.3+w8.z*.2,uFlow*.05)).r-1.), rm=k*(1.-k)*4.;
+      ca=uCa*(1.-uLv.z)*k*(.05+.10*rm+wtr0()*(.8*pow(c1,14.)+.45*pow(c2,16.))*(.35+.65*k)*(.4+1.2*smoothstep(.4,.65,w8.z+.5))); }
+#endif
     if(uSo.z>.01) fg=vec3(1.,.36,.06)*uSo.z*exp(-max(map(p+vec3(0.,.03,0.)),0.)*9.)*.8;   // a figure of lava lights the rock it sits on
 #ifdef LITE
     ao=.6+.4*clamp(map(p+vec3(0.,.045,0.))/.045,0.,1.);
 #else
     ao=clamp(1.-2.6*((.02-map(p+vec3(0.,.02,0.)))+(.06-map(p+vec3(0.,.06,0.)))*.8+(.13-map(p+vec3(0.,.13,0.)))*.5),.35,1.);
     ao*=mix(.42,1.,smoothstep(.0,.036,map(p+vec3(0.,.008,0.))));           // right where the skin lies on the rock no sky comes in at all
-    float ed9=smoothstep(.5,.8,ny)*smoothstep(-.015,.03,p.y+.03-.03*(T3(uNoise,o*2.1+.4).r-.5)); tint=mix(vec3(1.),tint,ed9);
+    float ed9=smoothstep(.5,.8,ny)*smoothstep(-.015,.03,p.y+.03-.03*(T3(uNoise,o*2.1+.4).r-.5)); tint=mix(vec3(1.),tint,ed9); ca*=ed9*ed9;
     if(uDark>.01 && r<.62 && ed9>0.){ vec3 gi=vec3(0.); for(int i=0;i<7;i++){ float a7=float(i)*2.4+r*3., h7=.05+.058*float(i); vec3 e=inkG(pose(p*vec3(1.-.09*float(i),1.,1.-.09*float(i))+vec3(cos(a7)*h7*.45,h7,sin(a7)*h7*.45))); float s7=dot(e,vec3(.3333)); gi+=exp(-e/max(s7,1e-3))*(1.-exp(-s7*.5))/(1.+h7*h7*14.); }
       fg+=gi*uGlow*uDark*.42*ed9*smoothstep(.62,.5,r); }                                            // in the dark the ink is a lamp: the stone round the figure takes its colour, green by the hands, amber under the belly
 #endif
@@ -1955,18 +1980,23 @@ float seam(vec3 o, out float tip){
   float g=0.; tip=0.; gSl=vec3(0.); gRim=0.;
   float wob=(T3(uNoise,o*2.6+.5).g-.5)*.05;
 #ifndef LITE
-  vec3 wf=T3(uNoise,o*19.+.6).rgb-.5; wob+=wf.x*.004;
+  vec3 wf=T3(uNoise,o*17.+.6).rgb-.5; float w9=T3(uNoise,o*1.35+.31).b-.5; wob=wob*.38+wf.x*.004;
 #endif
   for(int i=0;i<4;i++){
     float r=uSeamC[i].w;
     if(r<=0.) continue;
-    float f0=dot(o,uSeamN[i].xyz)+uSeamN[i].w+wob, f=abs(f0), dc=length(o-uSeamC[i].xyz), e=(dc-r)/.035;
+    float ww=wob;
+#ifndef LITE
+    float ta=dot(o,normalize(vec3(uSeamN[i].y,-uSeamN[i].x,.0001)))+o.z*.12;                                // how far along the break; it turns where this folds
+    ww+=(abs(fract(ta*3.1+w9*.45+float(i)*.37+.24)-.5)-.25)*.082+(abs(fract(ta*7.9+w9*.7+.2)-.5)-.25)*.034;
+#endif
+    float f0=(dot(o,uSeamN[i].xyz)+uSeamN[i].w+ww)*.92, f=abs(f0), dc=length(o-uSeamC[i].xyz), e=(dc-r)/.035;
 #ifdef LITE
     g=max(g,(1.-smoothstep(.0036,.0066,f))*(1.-smoothstep(r-.025,r,dc)));
 #else
-    float hw=.0046+.006*wf.y, in1=1.-smoothstep(r-.025,r,dc), l1=(1.-smoothstep(hw-.0007,hw+.0007,f))*in1;
-    if(l1>g) gSl=uSeamN[i].xyz*clamp(f0/hw,-1.,1.)*.8+wf*.6;
-    g=max(g,l1); gRim=max(gRim,(1.-smoothstep(hw,hw+.005,f))*in1*(1.-l1));
+    float hw=.0045+.0048*wf.y+.0055*w9, in1=1.-smoothstep(r-.025,r,dc), l1=(1.-smoothstep(hw-.0007,hw+.0007,f))*in1;
+    if(l1>g) { float u9=clamp(f0/hw,-1.,1.); gSl=uSeamN[i].xyz*u9*abs(u9)*.85+(T3(uNoise,o*7.3+.4).rgb-.5)*.75+wf*.3+(T3(uNoise,o*47.).rgb-.5)*.10; }
+    g=max(g,l1); gRim=max(gRim,(1.-smoothstep(hw+.0002,hw+.0024,f))*in1*(1.-l1));
 #endif
     tip=max(tip,(1.-smoothstep(.003,.014,f))*exp(-e*e)*uSeamG[i]);
   }
@@ -2125,18 +2155,24 @@ vec3 seaBehind(vec3 ro, vec3 rd){                                            // 
 #define INKN 1.15
 #define INKH 1.
 #define INKD 1.45
+#define HLN 1.25
+#define FARK .035
+#define FARP 1.6
 #define KHD .68
 #define KHN .60
 #else
 #define KW0 .07
-#define KW1 .15
+#define KW1 .10
 #define KN0 .07
 #define KN1 .11
 #define INKN .62
 #define INKH .60
 #define INKD 1.05
-#define KHD .52
-#define KHN .57
+#define FARK .021
+#define FARP 1.3
+#define KHD .38
+#define KHN .50
+#define HLN 1.65
 #endif
 vec3 veil(vec3 p, vec3 n, float th, float hd){
 #ifdef LITE
@@ -2268,7 +2304,7 @@ vec3 glass(vec3 ro, vec3 rd, float t){
       if(m>.002){
         float wsp=T3(uNoise,fl*3.4+vec3(0.,uFlow*.03,0.)).r;                          // threads finer than the volume can hold
 #ifndef LITE
-        if(wtr>.5){ float hh=smoothstep(.72,.82,fl.y); vec3 fq=fl*mix(vec3(2.3,.95,2.3),vec3(1.9,.9,1.9),hh); if(hh>0.) fq+=(T3(uNoise,fl*5.+vec3(0.,uFlow*.005,.3)).rgb-.5)*.22*hh; float rg=1.-abs(2.*T3(uNoise,fq+vec3(.2,uFlow*.0036,.6)).g-1.); float wm=smoothstep(.38,.62,T3(uNoise,fl*vec3(1.1,.7,1.1)+vec3(.4,.2,.8)).b); wsp=mix(wsp,mix(.18,.37,hh)+mix(.62,.33,hh)*smoothstep(mix(.62,.50,hh),1.,rg),mix(.12+.62*wm,.95,hh)*(1.-ice)); }   // threads: bright where two waters met, clear between; here a loose cloud, there drawn out long, never one even net
+        if(wtr>.5){ float hh=smoothstep(.72,.82,fl.y); vec3 fq=fl*mix(vec3(2.3,.95,2.3),vec3(1.9,.9,1.9),hh); if(hh>0.) fq+=(T3(uNoise,fl*5.+vec3(0.,uFlow*.005,.3)).rgb-.5)*.22*hh; float rg=1.-abs(2.*T3(uNoise,fq+vec3(.2,uFlow*.0036,.6)).g-1.); float wm=smoothstep(.38,.62,T3(uNoise,fl*vec3(1.1,.7,1.1)+vec3(.4,.2,.8)).b); wsp=mix(wsp,mix(.18,.52,hh)+mix(.62,.20,hh)*smoothstep(mix(.62,.50,hh),1.,rg),mix(.12+.62*wm,.95,hh)*(1.-ice)); }   // threads: bright where two waters met, clear between; here a loose cloud, there drawn out long, never one even net
 #endif
         float k=mix(1.,smoothstep(.3,.7,wsp)*2.,.55+.18*ice+.25*liq)*(1.+.3*ice*(1.-uDark))*smoothstep(.009,.021,-d)*st*(sg==0 ? 1. : .45);
         float lit=1.;
@@ -2313,7 +2349,7 @@ vec3 glass(vec3 ro, vec3 rd, float t){
     else {
       outc=env(xo); if(wtr>.5 && o0.y>.66) outc=mix(outc,skyS(xo),smoothstep(.66,.75,o0.y)*(1.-ice*uDark));
 #ifndef LITE
-      if(wtr>.5 && WETK>.5 && uTemp>-.99 && o0.y<1.1 && rd.y<-.004) outc=mix(seaBehind(q2,normalize(mix(rd,vec3(xo.x,min(xo.y,rd.y*.5),xo.z),.40))),outc,max(max(clamp(-uTemp,0.,1.),smoothstep(.62,.74,o0.y)*.4),mix(.12,.74,smoothstep(.19,.26,abs(o0.x))*smoothstep(.2,.28,o0.y))));   // clear water: the waves behind it are the waves you see
+      if(wtr>.5 && WETK>.5 && uTemp>-.99 && o0.y<1.1 && rd.y<-.004) outc=mix(seaBehind(q2,normalize(mix(rd,vec3(xo.x,min(xo.y,rd.y*.5),xo.z),.72))),outc,max(max(clamp(-uTemp,0.,1.),smoothstep(.62,.74,o0.y)*.4),mix(.12,.74,smoothstep(.19,.26,abs(o0.x))*smoothstep(.2,.28,o0.y))));   // clear water: the waves behind it are the waves you see
       if(!tir && wtr<.5){                                                   // colours part on the way out: a little in glass, a lot in diamond
         float disp=x1.w;
         vec3 xr=refract(dir,-n1,ior-disp), xb=refract(dir,-n1,ior+disp);
@@ -2358,10 +2394,10 @@ vec3 glass(vec3 ro, vec3 rd, float t){
 #endif
   float crk=ice>.01 && o0.y<.78 ? flaws(o0,toObj(rd),lo)*ice : 0.;                    // the face stays clear
   if(wtr>.5){                                                                // every limb is a lens too: its lower edge gathers the sky and its upper edge the sea, softly, so it is asked of the smooth form and not of the bent ray
-    vec3 lt=ns-rd*dot(ns,rd), xi=normalize(rd-lt*.85); float hs=max(smoothstep(.7,.78,o.y),ice); outc=mix(outc,(hs<1. ? env(xi)*(1.-hs) : vec3(0.))+(hs>0. ? mix(mix(skyS(xi),env(normalize(rd-lt*1.25)),.85*(1.-ice)),AMB*1.15+LC*.12,ice*.35*(1.-uDark))*hs : vec3(0.)),mix(.68,.5,uDark)*mix(smoothstep(.25,.95,length(lt)),smoothstep(.02,.45,length(lt))*(1.-.15*ice),smoothstep(.76,.8,o.y)*(1.-ice))*mix(1.,mix(.84,.45,ice),smoothstep(.74,.8,o.y)));
+    vec3 lt=ns-rd*dot(ns,rd), xi=normalize(rd-lt*.85); float hs=max(smoothstep(.7,.78,o.y),ice); outc=mix(outc,(hs<1. ? env(xi)*(1.-hs) : vec3(0.))+(hs>0. ? mix(mix(skyS(xi),env(normalize(rd-lt*HLN)),.85*(1.-ice)),AMB*1.15+LC*.12,ice*.35*(1.-uDark))*hs : vec3(0.)),mix(.68,.5,uDark)*mix(smoothstep(.25,.95,length(lt)),smoothstep(.02,.45,length(lt))*(1.-.15*ice),smoothstep(.76,.8,o.y)*(1.-ice))*mix(1.,mix(.84,.45,ice),smoothstep(.74,.8,o.y)));
   }
 #ifndef LITE
-  if(wtr>.5){ float eg9=1.-clamp(dot(-rd,ns),0.,1.); outc*=mix(vec3(1.),mix(vec3(.42,.54,.62),vec3(1.),smoothstep(.9,1.,eg9)),smoothstep(.42,.82,eg9)*(1.-ice)*(1.-.5*uDark)); }   // near its edge a drop sends the eye far off to the side, into its own depth: a dark band just inside a bright rim, the mark by which water is known
+  if(wtr>.5){ float eg9=1.-clamp(dot(-rd,ns),0.,1.); outc*=mix(vec3(1.),mix(vec3(.26,.38,.46),vec3(1.12),smoothstep(.86,1.,eg9)),smoothstep(.46,.84,eg9)*(1.-ice)*(1.-.5*uDark)); }   // near its edge a drop sends the eye far off to the side, into its own depth: a dark band just inside a bright rim, the mark by which water is known
 #endif
   if(wtr>.5){ float core=mix(1.,smoothstep(.1,.75,max(dot(-rd,ns),0.)),smoothstep(.3,.4,o.y)*(1.-smoothstep(.74,.8,o.y))); S*=core; A*=core; }   // seen from the side too, the edge of the trunk is clear water
   vec3 Ac=2.6*(1.-exp(-A/2.6));
@@ -2439,9 +2475,9 @@ vec3 glass(vec3 ro, vec3 rd, float t){
 #ifdef LITE
     col=mix(col,gold*(.22+.85*refl)+KL*gold*pow(max(dot(n,Hh),0.),48.)*1.3,sg)+gold*tipG*1.6;
 #else
-    vec3 ng=normalize(n+toWorld(gSl)*1.25), rr=reflect(rd,ng); float ry=rr.y; rr.y=abs(rr.y); vec3 er=env(rr); er=mix(er,vec3(dot(er,vec3(.3,.6,.1))),.6)*mix(.22,1.75,smoothstep(-.3,.7,ry));
+    vec3 ng=normalize(n+toWorld(gSl)*1.25), rr=reflect(rd,ng); float ry=rr.y; rr.y=abs(rr.y); vec3 er=env(rr); er=mix(er,vec3(dot(er,vec3(.3,.6,.1))),.6)*(mix(.75,.24,WETK)+1.36*smoothstep(-.12,.22,ry)+1.1*exp(-pow((ry-.30)/.13,2.)));
     col*=1.-.3*gRim;
-    col=mix(col,mix(gold,vec3(1.),pow(1.-max(dot(-rd,ng),0.),5.)*.6)*(er*1.05+refl*.2+mix(.05,.10,uDark)*max(.5+.9*ng.y,.1)+S*uGlow*uDark*.25)+KL*gold*(pow(max(dot(ng,Hh),0.),60.)*2.2+max(dot(ng,Hh),0.)*.12),sg)+gold*tipG*1.6;
+    col=mix(col,mix(gold,vec3(1.),pow(1.-max(dot(-rd,ng),0.),5.)*.6)*(er*1.05+refl*.12+mix(.025,.10,uDark)*max(.5+.9*ng.y,.1)+LC*uDark*pow(max(dot(ng,Hh),0.),9.)*.55+S*uGlow*uDark*.25)+KL*gold*(pow(max(dot(ng,Hh),0.),110.)*4.2+pow(max(dot(ng,Hh),0.),14.)*.22),sg)+gold*tipG*1.6;
 #endif
   }
   { vec3 rg=(vec3(o.y)-uRings)/.019; float g=dot(exp(-rg*rg),vec3(1.))+.22*dot(exp(-rg*rg*.06),vec3(1.)); col+=mix(vec3(1.,.7,.3),vec3(.95,.55,.16),smoothstep(.76,.86,o.y))*g*mix(1.,.75,smoothstep(.76,.86,o.y))*(.3+.7*pow(1.-cosi,.9))*mix(1.,.72,uDark); }   // the rings of a finished book: gold and soft, brightest at the edge of the glass
@@ -2670,7 +2706,13 @@ void main(){
 #ifndef LITE
     if(uWn>.99 && tb<tp){ if(bounce==0) wsk=wskin(ro+rd*tb,rd); tb=1e9; }      // a body that is all wind stops no ray: the land shows through
 #endif
-    if(sea && tb<tp){ float k=smoothstep(.12,0.,ro.y+rd.y*tb); skw=w*k; skd=rd; w*=1.-k; }
+    if(sea && tb<tp){ float k=smoothstep(.12,0.,ro.y+rd.y*tb);
+#ifdef LITE
+      skd=rd;
+#else
+      k=max(k,.72*gND); skd=gRF;                                               // near the eye each ripple mirrors something else: of the figure only a shade is left, with no edge
+#endif
+      skw=w*k; w*=1.-k; }
     if(tb<tp){ if(bounce==0) tf=tb; vec3 gv=glass(ro,rd,tb);
 #ifndef LITE
     if(sea) gv=mix(vec3(dot(gv,vec3(.3,.5,.2)))*vec3(.8,.95,1.1),gv,.4)*.7;     // moving water keeps where the figure stands, and little of its colour
@@ -2692,7 +2734,7 @@ void main(){
       vec3 wn; float cr, wv, tw=hitWater(ro,rd,wn,cr,wv);
       if(tw<tp){
         tf=tw;
-        vec3 pw=ro+rd*tw; float frz=clamp(-uTemp,0.,1.), far=.05+.95*exp(-pow(tw*.035,1.6));   // the air between: almost nothing near, nearly all of the far sea, so only the ghost of a line is left where sea meets sky
+        vec3 pw=ro+rd*tw; float frz=clamp(-uTemp,0.,1.), far=.05+.95*exp(-pow(tw*FARK,FARP));   // the air between: almost nothing near, nearly all of the far sea, so only the ghost of a line is left where sea meets sky
 #ifdef LITE
         vec3 dn=T3(uNoise,vec3(pw.xz*.9,uSea.w*.05)).rgb+T3(uNoise,vec3(pw.xz*2.7+1.7,uSea.w*.08)).rgb-1.;
         wn=normalize(wn+vec3(dn.x,0.,dn.y)*(.03+.12*uSea.z)*(1.-frz)/(1.+tw*.3));   // the light scene lays its small ripples on with noise
@@ -2702,12 +2744,12 @@ void main(){
         wn=normalize(wn+vec3(gn.r-.5,0.,gn.g-.5)*sqrt(wv)*3.);                 // the slopes too fine to draw still show, as the thin dashes of far water: flat on the sea, so drawn out sideways to the eye
 #endif
 #ifndef LITE
-        float nq=exp(-pow(tw*PIX*130.,2.)), nd=nq*smoothstep(.22,.5,-rd.y); vec3 wnS=wn; if(nq>.02){ vec2 fg=seaTx(seaB(pw.xz)*uSeaS.y*5.3+uSea.w*vec2(.05,.031),1.).gb; vec2 f2=seaTx(seaB(mat2(.6,.8,-.8,.6)*pw.xz)*uSeaS.y*2.3+uSea.w*vec2(-.021,.034),1.).gb; f2=mat2(.6,-.8,.8,.6)*f2; wn=normalize(wn+vec3(-fg.x,0.,-fg.y)*(.8*nq+.9*nd)+vec3(-f2.x,0.,-f2.y)*1.1*nd); vec2 f3=seaTx(seaB(mat2(.28,.96,-.96,.28)*pw.xz)*uSeaS.y*12.1+uSea.w*vec2(.09,-.06),1.).gb; f3=mat2(.28,-.96,.96,.28)*f3; wn=normalize(wn+vec3(-f3.x,0.,-f3.y)*1.15*nd); }   // near the eye the smallest wrinkles show too
+        float nq=exp(-pow(tw*PIX*130.,2.)), nd=nq*smoothstep(.22,.5,-rd.y); vec3 wnS=wn; if(nq>.02){ vec2 fg=seaTx(seaB(pw.xz)*uSeaS.y*5.3+uSea.w*vec2(.05,.031),1.).gb; vec2 f2=seaTx(seaB(mat2(.6,.8,-.8,.6)*pw.xz)*uSeaS.y*2.3+uSea.w*vec2(-.021,.034),1.).gb; f2=mat2(.6,-.8,.8,.6)*f2; wn=normalize(wn+vec3(-fg.x,0.,-fg.y)*.8*(nq-nd)+vec3(-f2.x,0.,-f2.y)*.12*nd); vec2 f3=seaTx(seaB(mat2(.28,.96,-.96,.28)*pw.xz)*uSeaS.y*12.1+uSea.w*vec2(.09,-.06),1.).gb; f3=mat2(.28,-.96,.96,.28)*f3; wn=normalize(wn+vec3(-f3.x,0.,-f3.y)*.12*nd); vec2 rp=nd>.01 ? rip(pw.xz,uSea.w,19.,7)*(1.5+1.2*uSea.z)+rip(mat2(.8,.6,-.6,.8)*pw.xz,uSea.w,83.,7)*mat2(.8,.6,-.6,.8)*(1.1+1.*uSea.z)*exp(-pow(tw*PIX*170.,2.)) : vec2(0.); gND=nd; wn=normalize(wn-vec3(rp.x,0.,rp.y)*nd); }   // near the eye the smallest wrinkles show too
         { float nv=dot(-rd,wn); wn=normalize(wn-rd*(.5*(sqrt(nv*nv+.02)-nv))); }   // the back of a wave is hidden behind its crest: a slope that would look away from the eye is one the eye does not see, and left as it is it drew every crest with a thin bright line
 #endif
         float F=fresW(max(dot(-rd,wn),0.));
 #ifndef LITE
-        F=min(F*(1.+(1.1+13.*pow(1.-max(dot(-rd,wn),0.),4.))*nd*(1.-.35*uDark)),1.); F=mix(F,.018+.58*smoothstep(.05,.36,F),.6*nd);                                              // near the eye the wrinkles carry more of the sky than the bare sums give: what makes water a surface and not a haze
+        { float f9=F*(1.+(1.1+13.*pow(1.-max(dot(-rd,wn),0.),4.))*nd*(1.-.35*uDark)); F=mix(min(f9,1.),1.-exp(-f9),nd); } F=mix(F,.018+.60*(1.-exp(-2.*max(F-.03,0.))),.6*nd);                                              // near the eye the wrinkles carry more of the sky than the bare sums give: what makes water a surface and not a haze
 #endif
         vec3 rf=refract(rd,wn,.752), sn, lum=uSkyH*.72+uSkyZ*.28+uSunC*.14*uSunD, down=AMB*.5+LC*1.6*max(LD.y,0.), body=down*vec3(.02,.075,.1);   // the sea's own colour: what little of the light that goes down comes back, blue-green
         gP=stoneR(toObj(vec3(pw.x,0.,pw.z)).xz)+.075;                        // under the surface the rock is broader, and goes on down
@@ -2775,7 +2817,7 @@ void main(){
         if(nd*uDark>.01){ vec3 r9=reflect(rd,wn); float a9=max(dot(normalize(vec3(r9.x,abs(r9.y),r9.z)),LD),0.), s9=T3(uNoise,vec3(pw.xz*.9,uSea.w*.03)).g;   // by night the ripples before the rock hold the moon in broken flakes, and a little of the sky between them
           col+=w*nd*uDark*uDark*(1.-fo)*(1.-frz)*(LC*(pow(a9,90.)*2.2+pow(a9,9.)*.12)*smoothstep(.3,.65,s9)*(.35+.65*shw)+(uSkyH*1.3+AMB*.3+LC*.04)*(.025+1.3*pow(1.-max(dot(-rd,wn),0.),4.5))); }
 #endif
-        vec3 glit=LC*fresW(max(dot(-rd,hv),0.))*min(.14/(s2*max(dot(-rd,wn),.06)),14.)*exp(-tn/s2)*gs*(1.-fo)*(1.-frz)*(1.-.85*GN9)*shw*mix(pow(uSkyA.y,.75),1.,uLd.w)*(1.-.6*FOTOG);   // the light's own path on the water: each slope that faces half-way between the eye and the light flashes; slopes too fine to see widen the path instead (Cox and Munk)
+        vec3 glit=LC*fresW(max(dot(-rd,hv),0.))*min(.14/(s2*max(dot(-rd,wn),.06)),mix(14.,5.,uLd.w*(1.-FOTOG)))*exp(-tn/s2)*gs*(1.-fo)*(1.-frz)*(1.-.85*GN9)*shw*mix(pow(uSkyA.y,.75),1.,uLd.w)*(1.-.6*FOTOG);   // the light's own path on the water: each slope that faces half-way between the eye and the light flashes; slopes too fine to see widen the path instead (Cox and Munk)
         col+=w*(mix(HZ(normalize(vec3(rd.x,.0015,rd.z))),uKey,hal*.6)*(1.-far)+(body*(1.-F)+glit)*far);                    // far away the water melts into the haze
         if(uBooks.x>.004){
           float g=goldR(pw,tw,wn);
@@ -2783,6 +2825,7 @@ void main(){
         }
         w*=F*far; ro=pw+vec3(0.,.003,0.);
 #ifndef LITE
+        gRF=reflect(rd,wn); gRF.y=mix(abs(gRF.y),sqrt(gRF.y*gRF.y+.02),nd)+.003+sqrt(wv)*.5; gRF=normalize(gRF);
         wn=normalize(mix(wn,wnS,.9*nd));                                      // what stands over the water is mirrored by the waves, not by every wrinkle: broken by each of them, the figure's colours lay on the water as stains with hard edges
 #endif
         rd=reflect(rd,wn); rd.y=abs(rd.y)+.003+sqrt(wv)*.5; rd=normalize(rd); sea=true;   // unseen slopes lift what the far water mirrors
@@ -2792,11 +2835,23 @@ void main(){
     if(bounce==0) tf=min(tb,tp);
     if(tp>1e8){
       if(bounce==0){ if(rd.y<-1e-4) col+=w*env(rd); else { skw=w; skd=vec3(rd.x,max(rd.y,1e-5),rd.z); skv=1.; } }
-      else if(sea){ skw=w; skd=rd; } else col+=w*env(rd);
+      else if(sea){ skw=w;
+#ifdef LITE
+        skd=rd;
+#else
+        skd=gRF;
+#endif
+      } else col+=w*env(rd);
       break;
     }
     vec3 p=ro+rd*tp; float rw;
-    if(sea){ float k=smoothstep(-.09,-.005,p.y); skw=w*k; skd=rd; w*=1.-k; }    // the top of the rock, mirrored, fades into the mirrored sky: a sharp line there read as a slab under the water
+    if(sea){ float k=smoothstep(-.09,-.005,p.y);
+#ifdef LITE
+      skd=rd;
+#else
+      k=max(k,.55*gND); skd=gRF;
+#endif
+      skw=w*k; w*=1.-k; }    // the top of the rock, mirrored, fades into the mirrored sky: a sharp line there read as a slab under the water
     col+=w*stoneFull(p,pn,rd,rw);
     if(rw<.004) break;
     w*=rw; ro=p+vec3(0.,.002,0.); rd=reflect(rd,pn);
@@ -2807,7 +2862,7 @@ void main(){
     vec3 sk=skyc(skd);
 #else
     vec3 sk; if(skv>.5) sk=skyc(skd);
-    else sk=mix((skyT(normalize(skd+vec3(0.,.09,0.)))+skyT(normalize(vec3(skd.x,max(skd.y-.07,.004),skd.z))))*.5,mix(mix(uSkyH,uSkyZ,1.-exp(-skd.y*3.2)),uSunC*1.04,clamp(pow(max(dot(skd,uSun.xyz),0.),5.)*.26*uSun.w,0.,1.)),mix(.15,.5,smoothstep(3.,8.,tf)));   // and it holds the sky softly, smeared up and down: water that moves keeps the colours of a cloud and loses its edges, and shows no star
+    else sk=mix((skyT(normalize(skd+vec3(0.,.09,0.)))+skyT(normalize(vec3(skd.x,max(skd.y-.07,.004),skd.z))))*.5,mix(mix(uSkyH,uSkyZ,1.-exp(-skd.y*3.2)),uSunC*1.04,clamp(pow(max(dot(skd,uSun.xyz),0.),5.)*.26*uSun.w,0.,1.)),max(mix(.15,.5,smoothstep(3.,8.,tf)),.62*smoothstep(3.6,2.2,tf)));   // and it holds the sky softly, smeared up and down: water that moves keeps the colours of a cloud and loses its edges, and shows no star
 #endif
     if(skv>.5){ if(uHz2.z>.01) sk=volc(sk,normalize(skd+vec3(sin(uv.y*190.+uCl.y*4.)*.0011*smoothstep(.13,0.,skd.y),0.,0.))); sk=mix(sk,uKey,hal*.6); }   // seen across the heat of the field, the feet of the fire mountains waver
     col+=skw*sk;
