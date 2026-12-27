@@ -3,12 +3,15 @@
 import { GabimDepoje, type IdeNeThesar, type LiberNeRaft } from '../kontrata/depo';
 import { eshtePaSkedar } from '../kontrata/kopja';
 import type { Id, Seanca } from '../kontrata/modeli';
+import { nePerqind } from '../kontrata/ndihmese';
 import type { LiberFalas, SeksionIRaftit } from '../kontrata/rafti';
 import {
   DITE_PA_LEXUAR_PER_FTESE, FUSHAT, PRAGU_I_MBARIMIT, fushaMeKod, gjendjaELibrit,
   type GjendjaELibrit, type KodiFushes, type VazoNeFushe,
 } from '../kontrata/plani';
-import { dataShkurter } from './logjika';
+import type { FundiIShkarkimit } from '../kontrata/shkarkimet';
+import { dataMeVit } from './logjika';
+import { burimiNgaCelesi } from './logjikaERaftit';
 
 export { ngaPerSeancat } from './logjika';
 
@@ -19,14 +22,19 @@ export const MESAZHET_E_PLANIT = {
   gabimRuajtjes: 'Nuk u ruajt. Provo përsëri.',
   gabimShkarkimi: 'Shkarkimi nuk u krye. Provo përsëri.',
   boshNendarja: 'Ende pa libra.',
-  mjegull: 'Në mjegull · hapet me librin e parë',
+  mjegull: 'Në mjegull · kthjellohet me librin e parë',
   perTy: 'Për ty',
   fushat: 'Fushat',
   poShkarkohet: 'Po shkarkohet…',
   poRuhet: 'Po ruhet…',
-  mbarove: 'Mbarove? Shëno si të lexuar',
+  mbarove: 'E mbarova',
+  paMbaruar: 'Nuk e kam mbaruar',
   boshRafti: 'Të gjithë librat e raftit kanë tashmë një vend në plan.',
-  raftiPaLibra: 'Rafti është ende bosh. Shto një libër te Biblioteka.',
+  raftiPaLibra: 'Rafti është ende bosh.',
+  ngaTelefoni: 'Shto nga telefoni',
+  poShtohet: 'Po shtohet…',
+  gabimShtimi: 'Libri nuk u shtua. Provo përsëri.',
+  zgjidhLibrin: 'Zgjidh librin nga rafti',
   boshFalas: 'Nuk ka libra falas të tjerë për këtë fushë.',
   boshFalasKurre: 'Nuk ka libra falas për këtë fushë.',
 } as const;
@@ -87,22 +95,16 @@ export function tekstiBoshFalas(kaKuruar: boolean): string {
   return kaKuruar ? MESAZHET_E_PLANIT.boshFalas : MESAZHET_E_PLANIT.boshFalasKurre;
 }
 
-/** 0..100, cut down. The small epsilon keeps 0.29 (which is 28.999999 in floats) at 29. */
-export function perqindaPaRrumbullakosje(v: number): number {
-  return Number.isFinite(v) ? Math.min(100, Math.max(0, Math.floor(v * 100 + 1e-9))) : 0;
-}
-
-/** "Në radhë", "Në lexim · 38%", "I lexuar · 4 dhj". */
-export function tekstiIGjendjes(g: GjendjaELibrit): string {
+/** "Në radhë", "Në lexim · 38%", "I lexuar · 4 dhj"; the year when it is not this one. */
+export function tekstiIGjendjes(g: GjendjaELibrit, tani?: Date): string {
   switch (g.lloji) {
-    // Floor, never round: 99.5% must not read "100%" while the book is not at its end.
-    case 'lexim': return `Në lexim · ${perqindaPaRrumbullakosje(g.perqind)}%`;
-    case 'lexuar': { const d = dataShkurter(g.kur); return d === '' ? 'I lexuar' : `I lexuar · ${d}`; }
+    case 'lexim': return `Në lexim · ${nePerqind(g.perqind)}%`; // cut down, as everywhere (rule 200)
+    case 'lexuar': { const d = dataMeVit(g.kur, tani); return d === '' ? 'I lexuar' : `I lexuar · ${d}`; }
     default: return 'Në radhë';
   }
 }
 
-/** "Mbarove? Shëno si të lexuar" shows for a book in reading from PRAGU_I_MBARIMIT, not yet marked read. */
+/** "E mbarova" shows for a book in reading from PRAGU_I_MBARIMIT, not yet marked read. */
 export function sugjeroMbarimin(g: GjendjaELibrit): boolean {
   return g.lloji === 'lexim' && g.perqind >= PRAGU_I_MBARIMIT;
 }
@@ -121,13 +123,21 @@ export type VeprimiIVazos =
   | { lloji: 'shkarko'; liber: LiberFalas }
   | null;
 
-/** The one tap of a pot: Lexo (its book is on the shelf and has its file), Shkarko (a curated free book not on the shelf, or on it without
- *  its file: the download attaches the file), or nothing (a title for later; a picked book without a file, to be chosen in Biblioteka). */
+/** The one tap of a pot: Lexo (its book is on the shelf and has its file), Shkarko (a free book not on the shelf, or on it without its file: the
+ *  download attaches the file; one found by a search is known only by its key, and that is enough), or nothing (a title for later; a picked book without a file, to be chosen in Biblioteka). */
 export function veprimiIVazos(vf: VazoNeFushe, harta: ReadonlyMap<Id, LiberNeRaft>, kuruar: readonly SeksionIRaftit[]): VeprimiIVazos {
   if (eLexueshme(vf, harta)) return { lloji: 'lexo', liberId: vf.liberId as Id };
   const l = vf.liberId !== null ? harta.get(vf.liberId) : undefined;
-  const falas = kuruarMeCelesi(kuruar, vf.vazo.celesiFalas ?? l?.liber.burimi ?? null);
-  return falas ? { lloji: 'shkarko', liber: falas } : null;
+  const celesi = vf.vazo.celesiFalas ?? l?.liber.burimi ?? null;
+  const falas = kuruarMeCelesi(kuruar, celesi);
+  if (falas) return { lloji: 'shkarko', liber: falas };
+  const burimi = celesi === null ? null : burimiNgaCelesi(celesi);
+  return celesi === null || burimi === null ? null
+    : { lloji: 'shkarko', liber: { celesi, burimi, titulli: titulliIVazos(vf, harta), autori: autoriIVazos(vf, harta), gjuha: null, faqja: '' } };
+}
+/** A title for later: no book on the shelf and no free one that it stands for. Its name is the reader's own words. */
+export function ePerMeVone(vf: VazoNeFushe, harta: ReadonlyMap<Id, LiberNeRaft>): boolean {
+  return !kaLiberNeRaft(vf, harta) && vf.vazo.celesiFalas === null;
 }
 
 /** The short status of a pot whose book is on the shelf without its file; null otherwise. */
@@ -206,7 +216,8 @@ export function pjesaELexuarEFushes(n: NumratEFushes): number {
   return n.gjithsej === 0 ? 0 : Math.min(1, n.teLexuara / n.gjithsej);
 }
 
-/** A field opened from the start stays open; a field in mist opens with its first pot and never closes again. */
+/** Four fields are clear from the start; the other three while they have a book. Nothing is remembered: a field in mist opens and works the
+ *  same, only its line in the plan is grey, so the last book taken out brings the mist back. */
 export function fushaEHapur(kodi: KodiFushes, numrat: Readonly<Record<KodiFushes, NumratEFushes>>): boolean {
   const f = fushaMeKod(kodi);
   return !!f && (f.hapurQeNeFillim || (numrat[kodi]?.gjithsej ?? 0) > 0);
@@ -257,13 +268,15 @@ export const emriIFushes = (k: KodiFushes): string => fushaMeKod(k)?.emri ?? '';
 
 export type VeprimiIKartes =
   | { lloji: 'lexo'; liberId: Id; titulli: string; etiketa: string }
+  /** The book in hand is at its end: only the reader says that it is read (rule 38). */
+  | { lloji: 'mbaro'; liberId: Id; titulli: string; etiketa: string }
   /** A book on the shelf that stands in no pot: put it in its place (shtoVazo), then open it. */
   | { lloji: 'vendos'; liberId: Id; titulli: string; shtoNe: { fusha: KodiFushes; nendarja: string }; etiketa: string }
   | { lloji: 'shkarko'; liber: LiberFalas; /** put the book in this place after the download */ shtoNe: { fusha: KodiFushes; nendarja: string } | null; etiketa: string };
 
 export interface Rekomandim {
   /** Stable key for lists. */
-  celesi: 'ide' | 'ftese' | 'fillim';
+  celesi: 'ide' | 'mbarim' | 'ftese' | 'fillim';
   fusha: KodiFushes;
   tekst: string;
   /** Second line: the book to go on with; null when there is none. */
@@ -310,8 +323,8 @@ export interface HyrjaERekomandimeve {
   kuruar: readonly SeksionIRaftit[]; tani: Date;
 }
 
-/** Up to three cards, each with its reason: the field with most ideas (D6 card 1), the invitation to a field left alone for
- *  DITE_PA_LEXUAR_PER_FTESE days (card 2), and a start when the plan is empty (card 3). No fault in any wording. */
+/** Up to three cards, each with its reason: the field with most ideas (D6 card 1), the book in hand that has reached its end, the invitation to
+ *  a field left alone for DITE_PA_LEXUAR_PER_FTESE days (card 2), and a start when the plan is empty (card 3). No fault in any wording. */
 export function rekomandimet(h: HyrjaERekomandimeve): Rekomandim[] {
   const harta = hartaELibrave(h.libra);
   const burimet = hartaEBurimeve(h.libra);
@@ -322,6 +335,20 @@ export function rekomandimet(h: HyrjaERekomandimeve): Rekomandim[] {
   let fushaMeIde: KodiFushes | null = null;
   for (const f of FUSHAT) if (ide[f.kodi] > 0 && (fushaMeIde === null || ide[f.kodi] > ide[fushaMeIde])) fushaMeIde = f.kodi;
   if (fushaMeIde !== null) r.push(kartaEIdeve(fushaMeIde, ide[fushaMeIde], h, harta, burimet));
+
+  // A book read to its end and not marked: "E mbarova" where the plan is, not only inside its field. The one read last.
+  let fundi: { vf: VazoNeFushe; titulli: string; kur: string } | null = null;
+  for (const vf of h.vazot) {
+    if (vf.liberId === null || !sugjeroMbarimin(gjendjaEVazos(vf, harta))) continue;
+    const kur = harta.get(vf.liberId)?.pozicioni?.ndryshuar ?? '';
+    if (fundi === null || kur > fundi.kur) fundi = { vf, titulli: titulliIVazos(vf, harta), kur };
+  }
+  if (fundi !== null && fundi.vf.liberId !== null) {
+    r.push({
+      celesi: 'mbarim', fusha: fundi.vf.vazo.fusha, tekst: `Je te fundi i «${fundi.titulli}».`, rreshti2: null,
+      veprimi: { lloji: 'mbaro', liberId: fundi.vf.liberId, titulli: fundi.titulli, etiketa: MESAZHET_E_PLANIT.mbarove },
+    });
+  }
 
   // 2. The deer's invitation: the field read from longest ago, at least 21 local days.
   const fundit = leximiIFundPerFushe(h.seancat, h.vazot);
@@ -336,7 +363,7 @@ export function rekomandimet(h: HyrjaERekomandimeve): Rekomandim[] {
   if (ftesa !== null) {
     r.push({
       celesi: 'ftese', fusha: ftesa.fusha,
-      tekst: `Fusha ${emriIFushes(ftesa.fusha)} të pret. Ke lexuar aty për herë të fundit më ${dataShkurter(ftesa.kur.toISOString())}.`,
+      tekst: `Fusha ${emriIFushes(ftesa.fusha)} të pret. Ke lexuar aty për herë të fundit më ${dataMeVit(ftesa.kur.toISOString(), h.tani)}.`,
       rreshti2: null, veprimi: null,
     });
   }
@@ -406,6 +433,26 @@ export function njoftimIShkarkimit(titulli: string, gabimi: string | null, fusha
   if (gabimi !== null) return gabimi;
   return fusha ? `«${titulli}» u shtua në raft dhe te ${emriIFushes(fusha)}.` : `«${titulli}» u shtua në raft.`;
 }
+/** What a place says under its header for something that just happened; `liber`: it can be opened from there. */
+export interface LajmiNeEkran { teksti: string; gabim?: true; liber?: { id: Id; titulli: string } }
+/** The end of a download, for a page where its own row does not show it; null when the reader stopped it. */
+export function lajmiIFundit(f: FundiIShkarkimit): LajmiNeEkran | null {
+  if (f.lloji === 'ndalur') return null;
+  if (f.lloji === 'gabim') return { teksti: `«${f.titulli}» nuk u shkarkua. ${f.mesazhi}`, gabim: true };
+  const { id, titulli } = f.liber;
+  if (f.vendi && !f.vendosur) return { teksti: `«${titulli}» u shtua në raft, por nuk u vendos te ${emriIFushes(f.vendi.fusha)}. Vendose nga «Shto», «Nga rafti».`, gabim: true };
+  return { teksti: njoftimIShkarkimit(titulli, null, f.vendi?.fusha ?? null), liber: { id, titulli } };
+}
+/** After "Shto nga telefoni": where the book is now, and where it was when it already had a place (one place per book, rule 36). */
+export function njoftimINgaTelefoni(titulli: string, vendi: { fusha: KodiFushes; nendarja: string }, para: { fusha: KodiFushes; nendarja: string } | null): string {
+  const ku = etiketaEVendit(vendi.fusha, vendi.nendarja);
+  if (para === null) return njoftimIShtimit(titulli, vendi.nendarja, vendi.fusha);
+  const ishte = etiketaEVendit(para.fusha, para.nendarja);
+  return ishte === ku ? `«${titulli}» është tashmë te ${ku}.` : `«${titulli}» kaloi nga ${ishte} te ${ku}.`;
+}
+/** A title that waited has its book now; the pot carries the book's own name from here on. */
+export function njoftimILidhjes(titulli: string, libri: string): string { return titulli === libri ? `«${titulli}» u lidh me librin në raft.` : `«${titulli}» u lidh me «${libri}».`; }
+export function njoftimITitullit(titulli: string): string { return `Titulli u ruajt: «${titulli}».`; }
 export function njoftimIVendosjes(titulli: string, fusha: KodiFushes, nendarja: string): string {
   return `«${titulli}» u vendos te ${etiketaEVendit(fusha, nendarja)}.`;
 }

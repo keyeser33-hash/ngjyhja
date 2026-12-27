@@ -30,6 +30,7 @@ export function modulIDiskut(): Record<string, unknown> {
     get lastModified() { return this.exists ? nfs.statSync(this.p).mtimeMs : null; }
     delete() { nfs.rmSync(this.p); }
     async copy(d: File) { if (disku.gabimKopje) { nfs.writeFileSync(d.p, 'gjysma'); throw disku.gabimKopje; } nfs.copyFileSync(this.p, d.p); }
+    async move(d: File) { if (disku.gabimKopje) throw disku.gabimKopje; nfs.renameSync(this.p, d.p); this.uri = d.uri; }
     async digest() { if (disku.pritje) await disku.pritje; return createHash('sha256').update(nfs.readFileSync(this.p)).digest('hex'); }
     open() {
       const b = new Uint8Array(nfs.readFileSync(this.p));

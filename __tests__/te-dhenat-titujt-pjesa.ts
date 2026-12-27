@@ -30,7 +30,7 @@ export function suiteETitujve(kush: string, n: NdertuesiITitujve): void {
       expect(a).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli', lloji: 'epub', burimi: null });
       expect(await depo.shtoLiber(n.skedar(bejEpub(emri('', 'Vetëm Autori')), 'Libri_im.epub'))).toMatchObject({ titulli: 'Libri im', autori: 'Vetëm Autori' });
       expect(await depo.shtoLiber(n.skedar(PDF(), 'raport-2026.pdf'))).toMatchObject({ titulli: 'raport 2026', autori: null, lloji: 'pdf' });
-      expect(await depo.shtoLiber(n.skedar(bejZip([{ emri: 'mimetype', bajtat: 'application/epub+zip', paNgjeshje: true }]), 'i prishur.epub'))).toMatchObject({ titulli: 'i prishur', autori: null });
+      await expect(depo.shtoLiber(n.skedar(bejZip([{ emri: 'mimetype', bajtat: 'application/epub+zip', paNgjeshje: true }]), 'i prishur.epub'))).rejects.toMatchObject({ mesazhi: expect.stringContaining('i dëmtuar') });
       expect((await depo.listoLibrat()).find((x) => x.liber.id === a.id)!.liber).toMatchObject({ titulli: 'Meditime', autori: 'Mark Aureli' });
     });
     test('two books with one title stay apart; a download keeps the name the shelf gives it', async () => {

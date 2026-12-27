@@ -12,6 +12,9 @@ export interface HyrjaEZip { emri: string; menyra: number; ngjeshur: number; plo
 const u16 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8);
 const u32 = (b: Uint8Array, i: number) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
 const gabim = (c: string): Error => new Error(`zip: ${c}`);
+/** The archive itself is broken: cut short, or without its table of contents. Not a read that failed, nor a form that is not supported here. */
+export class ZipIDemtuar extends Error { constructor(c: string) { super(`zip: ${c}`); this.name = 'ZipIDemtuar'; } }
+const ZIP64 = 0xffffffff; // stands where the real number is kept elsewhere
 
 const PA_KUPTIM = 0xfffd;
 const nePjese = (kodet: readonly number[]): string => {
@@ -51,10 +54,12 @@ export async function hyrjetEZip(l: LexuesiIPjeseve): Promise<HyrjaEZip[]> {
   const fundi = await l.lexo(l.madhesia - sa, sa);
   let i = fundi.length - FUNDI_MIN;
   while (i >= 0 && u32(fundi, i) !== 0x06054b50) i--;
-  if (i < 0) throw gabim('pa fund');
+  if (i < 0) throw fundi.length < sa ? gabim('fundi nuk u lexua') : new ZipIDemtuar('pa fund');
   const gjatesia = u32(fundi, i + 12), nisja = u32(fundi, i + 16);
-  if (gjatesia > LISTA_MAKS || nisja + gjatesia > l.madhesia) throw gabim('lista jashtë skedarit');
+  if (nisja === ZIP64 || gjatesia > LISTA_MAKS) throw gabim('lista shumë e madhe');
+  if (nisja + gjatesia > l.madhesia) throw new ZipIDemtuar('lista jashtë skedarit');
   const b = await l.lexo(nisja, gjatesia);
+  if (b.length < gjatesia) throw gabim('lista nuk u lexua');
   const dalje: HyrjaEZip[] = [];
   for (let k = 0; k + 46 <= b.length && u32(b, k) === 0x02014b50;) {
     const gjE = u16(b, k + 28), gjShtese = u16(b, k + 30), gjK = u16(b, k + 32);

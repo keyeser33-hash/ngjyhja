@@ -407,9 +407,9 @@ describe('gold, the water of the body and the ink (1.19.0)', () => {
     expect(lite).toContain('scanCol(toObj(p),toObj(n),0.)');
   });
 
-  test('the threads of ink are slow, and stay out of the head and the ice', () => {
+  test('the threads of ink are slow, gentler in the head, and stay out of the ice', () => {
     const boja = SKENA.slice(SKENA.indexOf('if(wtr>.5) fl+='), SKENA.indexOf('float m=dot(s,vec3(.3333));', SKENA.indexOf('if(wtr>.5) fl+=')));
-    expect(boja).toContain('*(1.-ice)*(1.-smoothstep(.70,.80,oq.y))');
+    expect(boja).toContain('*(1.-ice)*(1.-.6*smoothstep(.70,.80,oq.y))');
     const hapat = [...boja.matchAll(/uFlow\*(\.\d+)/g)].slice(0, 2).map((m) => Number(m[1]));
     expect(hapat).toHaveLength(2);
     for (const h of hapat) expect(h).toBeLessThan(0.005);
@@ -429,7 +429,32 @@ describe('the head of water and the water before the rock (1.20.0)', () => {
   });
 
   test('the stronger ripples stay near the eye', () => {
-    expect(SKENA).toContain('*1.5*nd)');
+    expect(SKENA).toContain('*1.1*nd)');
     expect(SKENA).toContain('*nd*(1.-.35*uDark)),1.);');
+  });
+});
+
+describe('night water, the shore of the stone, the ink in the head and the arcs of gold (1.22.0)', () => {
+  test('the light scene keeps its own foam and gold', () => {
+    const i = SKENA.indexOf('if(rr<.24 && frz<.9){');
+    expect(i).toBeGreaterThan(0);
+    expect(SKENA.slice(i - 40, i)).toContain('#ifndef LITE');
+    expect(SKENA).toContain('#define GN9 0.');
+  });
+
+  test('foam draws back to a thread when the sun is low', () => {
+    expect(SKENA).toContain('smoothstep(.08,.3,LD.y)*(1.-uDark)');
+  });
+
+  test('a vein on the rock is open on one side, never a ring', () => {
+    expect(SKENA).toMatch(/op=smoothstep\(-\.6,-\.15,dot\(gr,vec3/);
+    expect(SKENA).toContain('*gp*sqrt(op);');
+  });
+
+  test('the wisps in the head are slow and only in water', () => {
+    const i = SKENA.indexOf('if(wtr>.5 && oq.y>.74) wis=');
+    const v = SKENA.slice(i, SKENA.indexOf('\n', i));
+    expect(v).toContain('*(1.-ice);');
+    for (const m of v.matchAll(/uFlow\*(\.\d+)/g)) expect(Number(m[1])).toBeLessThan(0.01);
   });
 });

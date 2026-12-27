@@ -12,14 +12,14 @@ export interface Botuesi { emri: string | null; kontakti: string | null; faqjaEP
 export const BOTUESI: Botuesi = botuesi;
 
 /** Bumped with every change of the text. */
-export const DATA_E_POLITIKES = '2026-12-24';
+export const DATA_E_POLITIKES = '2026-12-27';
 
 /** Every host the app contacts, in the order the policy names them. */
 export const FAQET_E_LIDHURA = ['gutendex.com', 'www.gutenberg.org', 'wikisource.org', 'ws-export.wmcloud.org'] as const;
 
 export const POLITIKA: Politika = {
   titulli: 'Politika e privatësisë',
-  dataELexueshme: '24 dhjetor 2026',
+  dataELexueshme: '27 dhjetor 2026',
   hyrja: 'Ngjyhja është një aplikacion për të lexuar librat e tu dhe për të mbajtur idetë që merr prej tyre. Nuk ka llogari, nuk ka reklama dhe nuk gjurmon askënd.',
   pjeset: [
     {
@@ -39,6 +39,7 @@ export const POLITIKA: Politika = {
       tekstet: [
         'Kur prek “Dërgoje”, fjalia shkon tek aplikacioni që zgjedh vetë. Bashkë me të shkojnë autori dhe titulli i librit, jo shënimi yt. Edhe teksti që zgjedh brenda një libri mund të kopjohet ose të ndahet nga menyja e vetë telefonit. Pas kësaj vlejnë rregullat e aplikacionit që zgjodhe.',
         'Kur hap me Ngjyhjen një skedar nga një aplikacion tjetër (te Android-i), një kopje e tij hyn te librat e tu në telefon dhe nuk dërgohet askund.',
+        'Fjalëkalimi i një PDF-je të kyçur përdoret vetëm për ta hapur atë herë. Nuk ruhet dhe nuk dërgohet askund.',
         'Listën e gabimeve, te fundi i Cilësimeve, aplikacioni nuk e dërgon vetë: e dërgon ti, kur prek “Dërgo listën”.',
       ],
     },
@@ -57,7 +58,7 @@ export const POLITIKA: Politika = {
     {
       titulli: 'Sa kohë mbahen të dhënat dhe si fshihen',
       tekstet: [
-        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Bashkë me idetë dhe veprimet mbeten titulli dhe autori i librit, dhe një gjurmë e skedarit të tij që e njeh nëse e shton përsëri; ikin kur heq të fundit prej tyre. Një libër që e ke vënë në plan e mban titullin dhe autorin edhe aty, derisa ta heqësh nga plani. Nëse e kishe mbaruar, mbetet edhe koha kur e mbarove, për unazën e tij te figura (te librat falas edhe numri i librit te rafti falas). Koha e leximit dhe koha e mbarimit nuk fshihen veçmas: ikin bashkë me aplikacionin.',
+        'Të dhënat qëndrojnë në telefon derisa t’i fshish ti. Një libër, një ide ose një veprim hiqet brenda aplikacionit. Kur heq një libër, idetë, veprimet dhe koha e leximit që lidhen me të mbeten. Bashkë me idetë, veprimet dhe vendin në plan mbeten titulli dhe autori i librit, dhe një gjurmë e skedarit të tij që e njeh nëse e shton përsëri; ikin kur heq të fundit prej tyre. Nëse e kishe mbaruar, mbetet edhe koha kur e mbarove, për unazën e tij te figura (te librat falas edhe numri i librit te rafti falas). Koha e leximit dhe koha e mbarimit nuk fshihen veçmas: ikin bashkë me aplikacionin.',
         'Kur heq aplikacionin nga telefoni, fshihet gjithçka që mbante. Kopjet që ke ruajtur diku tjetër mbeten aty derisa t’i fshish vetë. Kopjen që mund të ketë bërë vetë telefoni e fshin te cilësimet e iCloud ose të llogarisë Google.',
       ],
     },

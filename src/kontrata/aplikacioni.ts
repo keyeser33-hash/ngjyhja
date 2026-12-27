@@ -6,7 +6,7 @@ import type { PamjaEZgjedhur } from './pamjaEZgjedhur';
 import type { Porcioni } from './porcioni';
 
 /** Must equal `version` in app.json and package.json (a test checks it). Shown under Cilësimet → Rreth. */
-export const VERSIONI_I_APLIKACIONIT = '1.20.0';
+export const VERSIONI_I_APLIKACIONIT = '1.23.0';
 
 /** A local time of day on the phone. `ora` 0..23, `minuta` 0..59. */
 export interface OraEKujteses { ora: number; minuta: number; }
@@ -67,8 +67,8 @@ export interface KujtesaDitore {
   /** Asks the phone for permission (the system dialog shows at most once; after a refusal it only reports `pa-leje`). Calls to
    *  `kerkoLeje` and `planifiko` run one after another, never interleaved, so the last call always wins. */
   kerkoLeje(): Promise<GjendjaEKujteses>;
-  /** Cancels this app's planned reminders and, when the reminder is on and allowed, plans the next DITE_KUJTESE_PERPARA days at its
-   *  time. Today is skipped when the time has passed or `sotMjafton` (today's reading already reached the goal). Never asks for
+  /** When the reminder is on and allowed, plans the next DITE_KUJTESE_PERPARA days at its time, writing over its own earlier ones; cancels
+   *  only the ones no longer wanted, and takes away the ones already shown. Today is skipped when the time has passed or `sotMjafton` (today's reading already reached the goal). Never asks for
    *  permission. */
   planifiko(k: Preferencat['kujtesa'], tani: Date, sotMjafton: boolean): Promise<GjendjaEKujteses>;
 }

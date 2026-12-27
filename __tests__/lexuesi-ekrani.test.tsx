@@ -146,13 +146,27 @@ ueb('ekrani i leximit', () => {
     await kalo(5000);
     expect(d.gj.poz.cfi).toBe('k1');
   });
+  test('a place that is not in the file is said, on the page and aloud, and the line goes by itself; a way back that leads nowhere is taken away', async () => {
+    const d = await hap(depo({ poz: POZ }));
+    await thote(vendi('k1', 0.07, { fillestar: true })); await thote(vendi('k1+', 0.071));
+    await thote({ t: 'pa_vend', si: 'shko' });
+    expect(gjej('njoftimi-vogel-teksti')?.textContent).toBe('Ky vend nuk u gjet në këtë skedar.');
+    expect(mockThene.at(-1)).toBe('Ky vend nuk u gjet në këtë skedar.');
+    await kalo(9000);
+    expect(gjej('njoftimi-vogel-teksti')).toBeNull();
+    await thote(vendi('shenimi', 0.94, { kercim: 'shiko' }));
+    expect(gjej('btn-kthimi')?.textContent).toBe('Kthehu te 7%');
+    await thote({ t: 'pa_vend', si: 'kthim' });
+    expect(gjej('btn-kthimi')).toBeNull();
+    expect(d.gj.poz.cfi).toBe('k1+');
+  });
   test('the way back stands in the row under the page, between the two page buttons, which keep their names', async () => {
     await hap(depo({ poz: POZ }));
     await thote(vendi('k1', 0.07, { fillestar: true }));
     const rreshti = () => [...gjej('btn-mbrapa')!.parentElement!.children].map((e) => (e as HTMLElement).dataset.testid);
     expect([rreshti(), gjej('btn-mbrapa')?.textContent, gjej('btn-para')?.textContent]).toEqual([['btn-mbrapa', 'btn-aa', 'btn-para'], 'Mbrapa', 'Para']);
     await thote(vendi('shenimi', 0.94, { kercim: 'shiko' }));
-    expect([rreshti(), gjej('btn-mbrapa')?.getAttribute('aria-label'), gjej('btn-para')?.getAttribute('aria-label')]).toEqual([['btn-mbrapa', 'btn-aa', 'kthimi', 'btn-para'], 'Faqja e mëparshme', 'Faqja tjetër']);
+    expect([rreshti(), gjej('btn-mbrapa')?.getAttribute('aria-label'), gjej('btn-para')?.getAttribute('aria-label')]).toEqual([['btn-mbrapa', 'btn-aa', 'kthimi', 'btn-para'], 'Mbrapa, faqja e mëparshme', 'Para, faqja tjetër']);
     await prek('btn-qendro');
     expect(rreshti()).toEqual(['btn-mbrapa', 'btn-aa', 'btn-para']);
   });
@@ -325,7 +339,7 @@ ueb('1.10.0: gjithë fjalia, prit anët, pika te figura, telefoni plot', () => {
     await thote({ ...pjese, cfi: null, faqja: 3, vazhdon: 'pas' });
     expect(gjej('vazhdon-fjalia')!.textContent).toBe('Vazhdon te faqja tjetër, merret e tëra.');
   });
-  test('"Prit anët" is offered for a PDF only, is sent to the page and stored, and off leaves nothing behind', async () => {
+  test('"Hiq anët e bardha" is offered for a PDF only, is sent to the page and stored, and off leaves nothing behind', async () => {
     const d = depo({ lloji: 'pdf' });
     const ruajtje: any[] = []; d.ruajCilesimet = async (c: any) => { ruajtje.push(c); };
     await hap(d);
@@ -337,10 +351,10 @@ ueb('1.10.0: gjithë fjalia, prit anët, pika te figura, telefoni plot', () => {
     await prek('rreshti-prit-anet'); // the name toggles it too
     expect(ruajtje.at(-1)).not.toHaveProperty('pritAnet');
   });
-  test('an EPUB has no "Prit anët"', async () => {
+  test('an EPUB has no "Hiq anët e bardha"', async () => {
     await hap(depo());
     await prek('btn-aa');
-    expect(gjej('paneli-pamjes')!.textContent).not.toContain('Prit anët');
+    expect(gjej('paneli-pamjes')!.textContent).not.toContain('Hiq anët');
   });
 
   async function deriTeKarta(d: any, kap: number, onFigura?: () => void, onMbyll: () => void = () => undefined, ms = 70_000) {

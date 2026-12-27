@@ -1,16 +1,25 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_IDES, type Depo } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Vendi } from '../kontrata/mesazhet';
 import type { Ide } from '../kontrata/modeli';
-import { VENDET } from '../kontrata/ndihmese';
+import { SHKALLA_E_RRESHTIT_TE_THYER, VENDET } from '../kontrata/ndihmese';
 import { Butoni, Cifti, Cipa, Fleta, Njoftimi, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT } from '../kontrata/tema';
 
 export const TITULLI_I_NDRYSHIMIT = 'Ndrysho fjalinë';
 export const GABIM_NDRYSHIMI = 'Fjalia nuk u ruajt. Provo përsëri.';
 export const FJALIA_BOSH = 'Shkruaj fjalinë.';
+
+/** The two buttons of a sheet, under what scrolls (rule 209), with what went wrong right above them. With large text they would stand one over the
+ *  other and leave no room for the field above the keyboard, or for the question: then only the way out stays below, and the other one ends the text. */
+export function ndajButonat(shkalla: number, anulo: JSX.Element, kryesori: JSX.Element, gabimi: string | null = null): { fundi: JSX.Element; brenda: JSX.Element | null } {
+  const njoftimi = gabimi !== null && <Njoftimi tekst={gabimi} />;
+  return shkalla < SHKALLA_E_RRESHTIT_TE_THYER
+    ? { fundi: <>{njoftimi}<Cifti>{anulo}{kryesori}</Cifti></>, brenda: null }
+    : { fundi: anulo, brenda: <>{njoftimi}{kryesori}</> };
+}
 
 /** Corrects a caught sentence: its words and the place it lives in (rule 133). It draws its own backdrop, keeps its own draft and handles
  *  Android back itself (rule 15). `onRuajtur` gets the sentence as it is stored now; it is not called when nothing was changed. */
@@ -57,8 +66,15 @@ export function FletaENdryshimit(p: { depo: Depo; ide: Ide; onMbyll: () => void;
     }
   };
 
+  const { fontScale } = useWindowDimensions();
+  const kembet = ndajButonat(fontScale,
+    <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('ideja', ide.id); onMbyll(); }} caktivizuar={zene} />,
+    <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />,
+    gabimi,
+  );
+
   return (
-    <Fleta onMbyll={() => { if (!zeneRef.current) onMbyll(); }} titulli={TITULLI_I_NDRYSHIMIT} tastiera>
+    <Fleta onMbyll={() => { if (!zeneRef.current) onMbyll(); }} titulli={TITULLI_I_NDRYSHIMIT} fundi={kembet.fundi} tastiera>
       <TextInput
         value={teksti} onChangeText={(t) => { setTeksti(t); mbaj(t, vendi); }} multiline maxLength={GJATESIA_MAKS_IDES} accessibilityLabel="Fjalia" editable={!zene} autoFocus
         style={[faqja.fusheTeksti, s.fushe]}
@@ -72,11 +88,7 @@ export function FletaENdryshimit(p: { depo: Depo; ide: Ide; onMbyll: () => void;
         </View>
       </View>
       {drafti !== null && gabimi === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
-      {gabimi !== null && <Njoftimi tekst={gabimi} />}
-      <Cifti>
-        <Butoni tekst="Anulo" onPress={() => { if (zeneRef.current) return; hiqDraftin('ideja', ide.id); onMbyll(); }} caktivizuar={zene} />
-        <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
-      </Cifti>
+      {kembet.brenda}
     </Fleta>
   );
 }

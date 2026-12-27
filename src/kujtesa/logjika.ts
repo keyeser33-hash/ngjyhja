@@ -3,7 +3,7 @@ import type { Depo } from '../kontrata/depo';
 import {
   DITE_KUJTESE_PERPARA, PREFERENCAT_BAZE, TEKSTET_E_KUJTESES, type GjendjaEKujteses, type KujtesaDitore, type Preferencat,
 } from '../kontrata/aplikacioni';
-import { ditaVendore } from '../kontrata/ndihmese';
+import { ditaVendore, sekondatSipasDites } from '../kontrata/ndihmese';
 
 /** Identifiers of this app's planned reminders start with this; only these are ever cancelled. */
 export const PARAPREFIKSI_I_KUJTESES = 'kujtesa-';
@@ -33,17 +33,22 @@ export function tekstiPerDiten(data: Date): string {
 /** "kujtesa-2026-12-06": one planned reminder per local day. */
 export function identifikuesiPerDiten(data: Date): string { return `${PARAPREFIKSI_I_KUJTESES}${ditaVendore(data)}`; }
 
-const radhaPerKujtesen = new WeakMap<KujtesaDitore, Promise<unknown>>();
+interface SinkronizimNePritje { depo: Depo; tani: Date; premtimi: Promise<GjendjaEKujteses>; }
+const radhaPerKujtesen = new WeakMap<KujtesaDitore, { fundi: Promise<unknown>; nePritje: SinkronizimNePritje | null }>();
 
 /** Reads the preferences, the goal and today's sessions, then asks `k` to plan. Never throws.
  *  Syncs for the same `k` run one after another and each reads the store only when its turn comes, so two quick syncs end with the newest
- *  preferences applied (a sync that read "on" can never plan after a newer one that read "off"). When the store cannot be read, this app's
- *  reminders are cancelled (planned as switched off) rather than left to fire from old settings, and the permission state is returned. */
+ *  preferences applied (a sync that read "on" can never plan after a newer one that read "off"). At most one waits behind the one that runs: a
+ *  newer call takes its place, and both callers get its answer. When the store cannot be read, this app's reminders are cancelled (planned as
+ *  switched off) rather than left to fire from old settings, and the permission state is returned. */
 export function sinkronizoKujtesen(depo: Depo, k: KujtesaDitore, tani: Date): Promise<GjendjaEKujteses> {
-  const para = radhaPerKujtesen.get(k) ?? Promise.resolve();
-  const ky = para.then(() => sinkronizo(depo, k, tani));
-  radhaPerKujtesen.set(k, ky);
-  return ky;
+  let r = radhaPerKujtesen.get(k);
+  if (!r) radhaPerKujtesen.set(k, r = { fundi: Promise.resolve(), nePritje: null });
+  if (r.nePritje) { r.nePritje.depo = depo; r.nePritje.tani = tani; return r.nePritje.premtimi; }
+  const radha = r, ky = { depo, tani } as SinkronizimNePritje;
+  ky.premtimi = radha.fundi.then(() => { radha.nePritje = null; return sinkronizo(ky.depo, k, ky.tani); });
+  radha.nePritje = ky; radha.fundi = ky.premtimi;
+  return ky.premtimi;
 }
 
 async function sinkronizo(depo: Depo, k: KujtesaDitore, tani: Date): Promise<GjendjaEKujteses> {
@@ -52,8 +57,8 @@ async function sinkronizo(depo: Depo, k: KujtesaDitore, tani: Date): Promise<Gje
     p = await depo.merrPreferencat();
     const fillimiIDites = new Date(tani.getFullYear(), tani.getMonth(), tani.getDate()).toISOString();
     const [qellimi, seancat] = await Promise.all([depo.merrQellimin(), depo.listoSeancat(fillimiIDites)]);
-    const sekonda = seancat.reduce((s, x) => s + (Number.isFinite(x.sekonda) ? x.sekonda : 0), 0);
-    sotMjafton = sekonda >= qellimi * 60;
+    // Only today's part of a session that began before midnight, as Sot counts it (rule 202).
+    sotMjafton = (sekondatSipasDites(seancat)[ditaVendore(tani)] ?? 0) >= qellimi * 60;
   } catch (e) {
     console.warn('Kujtesa nuk u sinkronizua: rafti nuk u lexua, kujtesat e planifikuara hiqen', e);
     try { return await k.planifiko({ ...PREFERENCAT_BAZE.kujtesa, ndezur: false }, tani, false); }

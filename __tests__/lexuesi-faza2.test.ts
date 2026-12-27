@@ -70,7 +70,7 @@ describe('mesazhiShko', () => {
 
 describe('hapja te `te` (rregulli 21, mësimi 23, 31)', () => {
   test('te fits the book: page or CFI, never a percent', () => {
-    expect(vendiNgaTe({ faqja: 12 }, 'pdf')).toEqual({ faqja: 12 });
+    expect(vendiNgaTe({ faqja: 12 }, 'pdf')).toEqual({ faqja: 12, ide: true });
     expect(vendiNgaTe({ cfi: 'epubcfi(/6/2)' }, 'epub')).toEqual({ cfi: 'epubcfi(/6/2)' });
   });
   test('te that does not fit the book is ignored', () => {
@@ -83,7 +83,7 @@ describe('hapja te `te` (rregulli 21, mësimi 23, 31)', () => {
     const p = poz({ cfi: 'epubcfi(/6/20)', perqind: 0.6 });
     expect(vendiIHapjes({ cfi: 'epubcfi(/6/2)' }, p, 'epub')).toEqual({ cfi: 'epubcfi(/6/2)' });
     expect(vendiIHapjes(undefined, p, 'epub')).toEqual({ cfi: 'epubcfi(/6/20)', perqind: 0.6 });
-    expect(vendiIHapjes({ faqja: 9 }, poz({ faqja: 2 }), 'pdf')).toEqual({ faqja: 9 });
+    expect(vendiIHapjes({ faqja: 9 }, poz({ faqja: 2 }), 'pdf')).toEqual({ faqja: 9, ide: true });
     expect(vendiIHapjes(undefined, null, 'pdf')).toBeUndefined();
   });
 });

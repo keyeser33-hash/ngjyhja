@@ -38,7 +38,7 @@ export interface KopjaRezerve {
   vazot: Vazo[];
   /** Since 1.7.0: finished books that are no longer on the shelf, for their rings (rule 114). Missing in an older file; an older app passes over it. */
   tehequrit?: LiberIHequr[];
-  /** Since 1.10.0: the names of the books that are no longer on the shelf and still have sentences or actions here. Missing in an older file; an
+  /** Since 1.10.0: the names of the books that are no longer on the shelf and still have sentences, actions or a place in the plan here. Missing in an older file; an
    *  older app passes over it. */
   titujtEHequr?: TitulliIHequr[];
 }

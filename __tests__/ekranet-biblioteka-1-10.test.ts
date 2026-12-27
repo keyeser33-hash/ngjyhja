@@ -17,7 +17,7 @@ describe('one after another', () => {
       shkarko: async (l) => { if (l.titulli === 'B') throw new GabimDepoje('Nuk u lidh dot.'); },
     }), new AbortController().signal);
     expect(hapat).toEqual(['1 A', '2 B', '3 C']);
-    expect(fjaliaEPerfundimit(r)).toBe('2 libra u shkarkuan dhe janë gati. Nuk erdhi: «B». Nuk u lidh dot.');
+    expect(fjaliaEPerfundimit(r)).toBe('2 libra u shkarkuan dhe janë gati. Nuk u shkarkua: «B». Nuk u lidh dot.');
   });
   test('a stop ends it; the book cut in the middle is not a failure', async () => {
     const ac = new AbortController();
@@ -36,7 +36,7 @@ describe('one after another', () => {
   });
   test('none came', async () => {
     const r = await shkarkoNjeNgaNje([libri('A'), libri('B')], veprimet({ ende: async () => { throw new Error('baza'); } }), new AbortController().signal);
-    expect(fjaliaEPerfundimit(r)).toBe('Nuk erdhën: «A», «B».');
+    expect(fjaliaEPerfundimit(r)).toBe('Nuk u shkarkuan: «A», «B».');
   });
 });
 

@@ -16,7 +16,7 @@ let rrenja: any, kutia: HTMLElement;
 const kalo = async (ms = 20) => { for (let i = 0; i < ms; i += 10) await act(async () => { jest.advanceTimersByTime(10); for (let j = 0; j < 12; j++) await Promise.resolve(); }); };
 const vizato = async (e: any) => { await act(async () => { rrenja.render(e); }); await kalo(); };
 const gjithe = (etiketa: string) => [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].filter((x) => x.getAttribute('aria-label') === etiketa);
-const prek = async (etiketa: string) => { const e = gjithe(etiketa)[0]; if (!e) throw new Error(`mungon "${etiketa}": ${kutia.textContent}`); await act(async () => { e.click(); }); await kalo(); };
+const prek = async (etiketa: string, pritja = 460) => { const e = gjithe(etiketa)[0]; if (!e) throw new Error(`mungon "${etiketa}": ${kutia.textContent}`); await act(async () => { e.click(); }); await kalo(pritja); }; // what has just come takes no touch for 450 ms
 const sheh = (t: string) => kutia.textContent!.includes(t);
 
 const ide = (k: number): IdePerRikujtim => ({
@@ -71,8 +71,8 @@ ueb('1.10.0', () => {
     const d = depoE(3);
     await vizato(sot(d));
     await prek('E mbaj mend');
-    expect(sheh('Përgjigjja u ruajt.')).toBe(true);
-    expect(mockThene.at(-1)).toMatch(/^Përgjigjja u ruajt\. Zhbëj: butoni poshtë\. /); // one announcement, so that nothing cuts it
+    expect(sheh('Kthehet më 31\u00a0dhj.')).toBe(true);
+    expect(mockThene.at(-1)).toMatch(/^Kthehet më 31 dhj\. Zhbëj: butoni lart, te titulli\. Ideja tjetër, 2 nga 3\. /); // one announcement, so that nothing cuts it
     await prek(ZHBEJ);
     expect(d.shkrime[1]).toEqual(ide(0).rikujtim);
     expect(sheh('Fjalia 0.')).toBe(true);
@@ -107,8 +107,8 @@ ueb('1.10.0', () => {
     const i = ide(0);
     await vizato(sot(depoE(0, { fillimi: [{ ...i, rikujtim: { ...i.rikujtim, hapi: 3 } }] })));
     await prek('E mbaj mend');
-    expect(sheh('E mësove. Rri te Thesari.')).toBe(true);
-    expect(mockThene.join(' ')).toContain('E mësove. Rri te Thesari.');
+    expect(sheh('E mësove. Fjalia mbetet te\u00a0Thesari.')).toBe(true);
+    expect(mockThene.join(' ')).toContain('E mësove. Fjalia mbetet te Thesari.');
     expect(gjithe(ZHBEJ)).toHaveLength(1);
   });
 
@@ -118,7 +118,7 @@ ueb('1.10.0', () => {
     await prek('E mbaj mend');
     d.deshton = true;
     await prek(ZHBEJ);
-    expect(sheh('Zhbërja nuk u bë.')).toBe(true);
+    expect(sheh('Nuk u zhbë.')).toBe(true);
     d.deshton = false;
     await prek(ZHBEJ);
     expect(sheh('Fjalia 0.')).toBe(true);

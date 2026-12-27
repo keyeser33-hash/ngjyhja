@@ -4,7 +4,7 @@ import { DRITAT, GJENDJET, LENDET_E_FIGURES, type GjendjaEZgjedhur, type LendaEF
 export const TITULLI_I_PAMJES = 'Pamja e figurës';
 export const SIPAS_LEXIMIT = 'Sipas leximit';
 export const SIPAS_DIELLIT = 'Sipas diellit';
-export const FJALIA_E_PAMJES = 'Gjendja që zgjedh zgjat derisa të lexosh përsëri. Lënda dhe ora mbeten. Kur ndërron orën, figura hapet nga e para.';
+export const FJALIA_E_PAMJES = 'Gjendja e zgjedhur vlen derisa të lexosh përsëri. Lënda dhe ora mbeten. Kur ndërron orën, figura hapet nga e para.';
 export const FJALIA_PA_FIGURE = 'Figura 3D nuk është hapur në këtë telefon, prandaj ndryshimet nuk duken tani.';
 
 /** One choice in a row of pictures. `celesi` null: the choice that leaves it to the reading. */

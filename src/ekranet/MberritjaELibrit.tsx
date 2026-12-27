@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
-import { GabimDepoje, type Depo, type SkedarIZgjedhur } from '../kontrata/depo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Depo, SkedarIZgjedhur } from '../kontrata/depo';
 import { skedariNgaLidhja } from '../kontrata/mberritja';
 import type { Id } from '../kontrata/modeli';
 import type { LajmiPerFiguren } from '../kontrata/navigimi';
-import { GABIM_JO_LIBER, GABIM_SHUME_I_MADH } from '../kontrata/ndihmese';
 import { Butoni, Cifti, Fleta, Pyetja, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, RREZE } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
+import { arsyejaE, fjaliaEDeshtimeve, fjaliaEShtimit } from './logjikaEBibliotekes';
 
 const PO_HAPET = 'Po hapet libri…';
 const GABIM_HAPJE = 'Libri nuk u hap. Provo përsëri.';
-/** What still works when the other app does not let the file go. */
+/** The store could not read the file at all: the other app did not let it go. */
+const GABIM_LEXIMI = 'Ky skedar nuk mund të hapet.';
+/** What still works then; for every other reason (not a book, too large, locked, a full phone) it would only be a needless walk. */
 const RRUGA_TJETER = 'Ruaje skedarin në telefon, pastaj shtoje te Biblioteka.';
 /** A small file is in before this; a sign that only flashes is worse than none. */
 const PRITJA_MS = 350;
@@ -28,12 +31,18 @@ export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not o
   const [dukshem, setDukshem] = useState(false);
   const onHap = useRef(p.onHap);
   onHap.current = p.onHap;
+  const onLajmi = useRef(p.onLajmi);
+  onLajmi.current = p.onLajmi;
   const nisja = useRef(p.nisja);
+  const { bottom } = useSafeAreaInsets();
+  const gjalle = useRef(true);
+  useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
     let gjalle = true, erdhi = false;
-    const merr = (url: string | null | undefined) => { const s = skedariNgaLidhja(url); if (gjalle && s) { erdhi = true; setGabimi(null); setSkedari(s); } };
+    // The same file again, while it still goes in, is one file.
+    const merr = (url: string | null | undefined) => { const s = skedariNgaLidhja(url); if (gjalle && s) { erdhi = true; setGabimi(null); setSkedari((x) => (x?.uri === s.uri ? x : s)); } };
     const d = Linking.addEventListener('url', (e) => merr(e.url));
     // The address the app started with. One that arrived meanwhile is newer (and may be this very one).
     Linking.getInitialURL().then((url) => { if (!erdhi && skedariNgaLidhja(url)?.uri !== nisja.current?.marre) merr(url); }, (e: unknown) => console.warn('getInitialURL', e));
@@ -43,18 +52,22 @@ export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not o
   /** The file in hand is done with: opened, refused, or let go by the reader. */
   const mbaro = useCallback(() => { if (nisja.current && skedari) nisja.current.marre = skedari.uri ?? null; setSkedari(null); }, [skedari]);
 
-  // Two files in a row: both go on the shelf, the last one opens.
+  // Two files in a row: both go on the shelf, the last one opens. One that was let go, or overtaken by the next, does not open by itself any more:
+  // the shell says that it is on the shelf, or that it did not come.
   useEffect(() => {
     if (!skedari || !depo) return undefined;
     let iFundit = true;
     depo.pranoSkedarin(skedari).then(
-      ({ liber }) => { if (iFundit) { mbaro(); onHap.current(liber.id); } },
+      ({ liber, iRi }) => {
+        if (iFundit) { mbaro(); onHap.current(liber.id); return; }
+        if (gjalle.current) onLajmi.current?.({ teksti: fjaliaEShtimit({ rinj: iRi ? [liber.titulli] : [], lidhur: [], ishin: iRi ? [] : [liber.titulli], deshtuan: [], liber }), gabim: false });
+      },
       (e: unknown) => {
-        console.warn('skedari nga një aplikacion tjetër', e);
-        if (!iFundit) return;
-        const mesazhi = e instanceof GabimDepoje ? e.mesazhi : GABIM_HAPJE;
+        const arsyeja = arsyejaE(e);
+        if (!iFundit) { if (gjalle.current) onLajmi.current?.({ teksti: fjaliaEDeshtimeve([{ emri: skedari.emri, arsyeja }]), gabim: true }); return; }
+        const mesazhi = arsyeja ?? GABIM_HAPJE;
         mbaro();
-        setGabimi({ mesazhi, ndihme: mesazhi !== GABIM_JO_LIBER && mesazhi !== GABIM_SHUME_I_MADH });
+        setGabimi({ mesazhi, ndihme: arsyeja === null || arsyeja === GABIM_LEXIMI });
       },
     );
     return () => { iFundit = false; };
@@ -79,26 +92,28 @@ export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not o
 
   if (fleta) {
     return (
-      <Fleta onMbyll={mbyll}>
-        <Pyetja tekst={gabimi?.mesazhi ?? gabimiIRaftit ?? GABIM_HAPJE} />
-        {gabimi?.ndihme && <Shpjegim>{RRUGA_TJETER}</Shpjegim>}
-        {raftiNukUHap
+      <Fleta
+        onMbyll={mbyll}
+        fundi={raftiNukUHap
           ? <Cifti><Butoni tekst="Anulo" onPress={mbyll} /><Butoni tekst="Provo përsëri" lloji="kryesor" onPress={p.onProvoRaftin} /></Cifti>
           : <Butoni tekst="Mbyll" onPress={mbyll} />}
+      >
+        <Pyetja tekst={gabimi?.mesazhi ?? gabimiIRaftit ?? GABIM_HAPJE} />
+        {gabimi?.ndihme && <Shpjegim>{RRUGA_TJETER}</Shpjegim>}
       </Fleta>
     );
   }
   if (!dukshem) return null;
   return (
-    <View style={s.mbulesa} accessibilityViewIsModal>
+    <View style={[s.mbulesa, { paddingBottom: HAPESIRA.xxl + bottom }]} accessibilityViewIsModal>
       <View style={s.shenja} accessibilityRole="alert"><ActivityIndicator color={NGJYRA.vije} /><Text style={[faqja.teksti, s.tekst]}>{PO_HAPET}</Text></View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  // Over everything: a touch must not open another place while this one is on its way.
-  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', padding: HAPESIRA.l, paddingBottom: HAPESIRA.xxl, backgroundColor: NGJYRA.xham },
+  // Over everything: a touch must not open another place while this one is on its way. Clear of the phone's own bar below, too.
+  mbulesa: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', padding: HAPESIRA.l, backgroundColor: NGJYRA.xham },
   shenja: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.m, width: '100%', maxWidth: PERMBAJTJA_MAKS, alignSelf: 'center', padding: HAPESIRA.l, borderRadius: RREZE.l, borderWidth: 1, borderColor: NGJYRA.vijeHolle, backgroundColor: NGJYRA.nateLart },
   tekst: { flexShrink: 1 },
 });

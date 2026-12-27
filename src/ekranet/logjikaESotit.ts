@@ -1,19 +1,62 @@
 // Pure logic of the day's review on Sot: the portion (rule 134) and "Zhbëj" (rule 135). No React, no I/O. Tested in __tests__/ekranet-porcioni.test.ts.
 import type { IdePerRikujtim, RikujtimetESotme } from '../kontrata/depo';
+import type { Kur } from '../kontrata/modeli';
+import { bashkoPerZe, ditaVendore } from '../kontrata/ndihmese';
 import { porcioniISotem, saPerSot, type Porcioni } from '../kontrata/porcioni';
-import { tekstiBoshIIdeve } from './logjika';
+import { dataShkurter, tekstiBoshIIdeve } from './logjika';
+import { mesazhiIGabimit } from './logjikaEPlanit';
 
 export const MJAFTON_PER_SOT = 'Mjafton për sot.';
-export const TE_TJERAT_VIJNE = 'Të tjerat vijnë vetë, në ditët që vijnë.';
+export const TE_TJERAT_VIJNE = 'Të tjerat dalin vetë, në ditët në vazhdim.';
 export const EDHE_PAK = 'Edhe pak';
-export const E_MESOVE = 'E mësove. Rri te Thesari.';
-export const PERGJIGJJA_U_RUAJT = 'Përgjigjja u ruajt.';
+export const E_MESOVE = 'E mësove. Fjalia mbetet te Thesari.';
 export const ZHBEJ = 'Zhbëj';
+/** Where the button stands, for someone who hears that it is there: it comes before the sentence, in the title row. */
+export const KU_ESHTE_ZHBEJ = `${ZHBEJ}: butoni lart, te titulli.`;
 export const PERGJIGJJA_U_ZHBE = 'Përgjigjja u zhbë.';
-export const GABIM_ZHBERJA = 'Zhbërja nuk u bë. Provo përsëri.';
+export const GABIM_ZHBERJA = 'Nuk u zhbë. Provo përsëri.';
 /** How long "Zhbëj" stands; with a screen reader much longer, as the reader's own notices do (finding it and getting there takes a while). */
 export const AFATI_ZHBERJES_MS = 5000;
 export const AFATI_ZHBERJES_ME_ZE_MS = 45_000;
+
+/** What an answer did, in the place of "it was saved": when the sentence comes back. The two buttons differ in this alone, so it is what has to
+ *  be said. `radha`: the stored moment; null when the sentence is learnt. */
+export function tekstiIKthimit(radha: Kur | null, tani: Date): string {
+  if (radha === null) return E_MESOVE;
+  const neser = ditaVendore(new Date(tani.getFullYear(), tani.getMonth(), tani.getDate() + 1, 12));
+  return ditaVendore(radha) <= neser ? 'Kthehet nesër.' : `Kthehet më ${dataShkurter(radha)}.`;
+}
+
+/** After the thing on the page has changed (another sentence, "enough for today"), its buttons take no touch for this long: the second of two
+ *  quick touches was meant for what stood there before. */
+export const PRITJA_PAS_NDRYSHIMIT_MS = 450;
+export function eshteHeret(ndryshoi: number, tani: number): boolean {
+  return tani >= ndryshoi && tani - ndryshoi < PRITJA_PAS_NDRYSHIMIT_MS;
+}
+
+/** What a failed write says: the store's own sentence when it knows why (no room left), ours when all it says is to try again. */
+export function arsyejaOse(e: unknown, rezerva: string): string {
+  const m = mesazhiIGabimit(e, rezerva);
+  return / Provo përsëri\.$/.test(m) ? rezerva : m;
+}
+
+/** How large the day's sentence stands: the largest of the three sizes at which it takes about the same room as a short one, so that the two
+ *  answers stay in sight under it on a small phone and with larger text too. `gjeresia`: the width of a line. */
+export type MadhesiaEFjalise = 'madhe' | 'mesme' | 'leximi';
+export const MADHESITE_E_FJALISE: Record<MadhesiaEFjalise, { fontSize: number; lineHeight: number }> = {
+  madhe: { fontSize: 26, lineHeight: 37 }, mesme: { fontSize: 22, lineHeight: 32 }, leximi: { fontSize: 19, lineHeight: 28 },
+};
+/** The room a letter takes, as a part of its size (Literata, measured over Albanian sentences, with what is lost at the end of each line). */
+const GJERESIA_E_SHKRONJES = 0.53;
+/** Four large lines, or five of the middle size. */
+const LARTESIA_E_FJALISE = 160;
+export function madhesiaEFjalise(shkronja: number, gjeresia: number, shkalla: number): MadhesiaEFjalise {
+  const nxihet = (m: MadhesiaEFjalise) => {
+    const { fontSize, lineHeight } = MADHESITE_E_FJALISE[m];
+    return Math.ceil((shkronja * fontSize * shkalla * GJERESIA_E_SHKRONJES) / Math.max(1, gjeresia)) * lineHeight * shkalla <= LARTESIA_E_FJALISE;
+  };
+  return nxihet('madhe') ? 'madhe' : nxihet('mesme') ? 'mesme' : 'leximi';
+}
 
 /** What the idea's place on Sot shows: a sentence to answer, "enough for today" (more are due, the portion is done), or nothing due. */
 export type DitaEIdese = { lloji: 'ide'; ide: IdePerRikujtim; numri: string | null } | { lloji: 'mjafton' } | { lloji: 'bosh' };
@@ -32,7 +75,7 @@ export function njoftimiIDites(r: RikujtimetESotme, p: Porcioni | null, tani: Da
   const d = ditaEIdese(r, p, tani);
   if (d.lloji === 'bosh') return tekstiBoshIIdeve(r);
   if (d.lloji === 'mjafton') return `${MJAFTON_PER_SOT} ${TE_TJERAT_VIJNE}`;
-  return `Ideja tjetër${d.numri === null ? '' : `, ${d.numri}`}. ${d.ide.ide.teksti}`;
+  return bashkoPerZe(`Ideja tjetër${d.numri === null ? '' : `, ${d.numri}`}`, d.ide.ide.teksti, d.ide.ide.shenimi && `Shënimi yt: ${d.ide.ide.shenimi}`);
 }
 
 /** The list after an answer is undone: the idea stands first again. */

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type JSX } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type ScrollViewInstance } from 'react-native';
+import { shkallaPerFjalen } from '../kontrata/ndihmese';
 import { Cipa, Ikona, Njoftimi, Seksion, Shpjegim, faqja } from '../kontrata/pamja';
 import type { GjendjaEZgjedhur, LendaEFigures, PamjaEZgjedhur } from '../kontrata/pamjaEZgjedhur';
 import { HAPESIRA, NGJYRA, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
@@ -20,6 +21,8 @@ const LENDET_ME_PAMJE: Record<LendaEFigures, ImageSourcePropType> = {
 };
 const GJERESIA = 80;
 const HAPI = GJERESIA + HAPESIRA.s;
+/** A name grows only as far as its longest word still fits the tile: "Përqendrim" broke before its last letter (rule 87). */
+export const shkallaEEmrit = (emri: string): number => Math.min(SHKALLA_MAKS, shkallaPerFjalen(emri, SHKRONJA.madhesi.xs, GJERESIA));
 
 /** The figure's look, chosen by hand (rules 144 and 145). The sheet stays half open, so every touch is seen on the figure above it at once. */
 export function EkraniPamja(p: {
@@ -74,7 +77,7 @@ function Rreshti<K extends string>(p: { emri: string; pllakat: Pllaka<K>[]; pamj
             <View style={[s.korniza, { height: p.lartesia }, zgjedhur && s.zgjedhur]}>
               {x.celesi === null ? <Ikona emri="libri" madhesia={26} /> : <Image source={p.pamjet[x.celesi]} style={s.pamja} resizeMode="cover" accessible={false} />}
             </View>
-            <Text style={[s.emri, zgjedhur && s.emriZgjedhur]} numberOfLines={2} maxFontSizeMultiplier={SHKALLA_MAKS}>{x.emri}</Text>
+            <Text style={[s.emri, zgjedhur && s.emriZgjedhur]} numberOfLines={2} maxFontSizeMultiplier={shkallaEEmrit(x.emri)}>{x.emri}</Text>
           </Pressable>
         );
       })}

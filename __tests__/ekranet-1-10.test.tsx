@@ -78,23 +78,24 @@ ueb('1.10.0', () => {
     test('a sentence is corrected: new words and place; it leaves the chosen filter with a spoken word', async () => {
       const { depo, ruajtur } = depoja([ide('a'), ide('b')]);
       await vizato(ekrani(depo));
-      await prek('Filtri Koka, 2');
-      await prek('Veprime për fjalinë');
+      await prek('Koka, 2 fjali');
+      await prek('Më shumë për «Fjalia a»');
       await prek('Ndrysho fjalinë');
       await shkruaj('Fjalia', 'Fjalia a e plotë');
       await prek('Vendi: Zemra');
       await prek('Ruaj');
       expect(ruajtur).toEqual([['a', { teksti: 'Fjalia a e plotë', vendi: 'zemra' }]]);
-      expect(mockThene).toContain('Fjalia kaloi te Zemra.');
+      expect(mockThene).toContain('U ruajt. Tani është te Zemra.');
+      expect(teksti()).toContain('U ruajt. Tani është te Zemra.');
       expect(teksti()).not.toContain('Fjalia a');
-      expect(me('Filtri Zemra, 1')).not.toBeNull();
+      expect(me('Zemra, 1 fjali')).not.toBeNull();
       expect(merrDraftin('ideja', 'a')).toBeNull();
     });
     test('a new place alone is kept as a draft; a failed save keeps the sheet; an empty sentence is not sent', async () => {
       const { depo } = depoja([ide('a')]);
       depo.ndryshoIden = jest.fn(async () => { throw new Error('plot'); });
       await vizato(ekrani(depo));
-      await prek('Veprime për fjalinë'); await prek('Ndrysho fjalinë');
+      await prek('Më shumë për «Fjalia a»'); await prek('Ndrysho fjalinë');
       await prek('Vendi: Duart');
       expect(merrDraftin('ideja', 'a')).toEqual({ teksti: 'Fjalia a', vendi: 'duart' });
       await prek('Ruaj');
@@ -109,7 +110,7 @@ ueb('1.10.0', () => {
       const dergo = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
       await vizato(ekrani(depoja([{ ...ide('a'), hequr: true }]).depo));
       expect(teksti()).toContain('Meditime · jo më në raft');
-      await prek('Veprime për fjalinë');
+      await prek('Më shumë për «Fjalia a»');
       expect(me('Hap te libri')).toBeNull();
       expect(teksti()).not.toContain('Hap te libri');
       await prek('Dërgoje fjalinë në një aplikacion tjetër');
@@ -135,7 +136,7 @@ ueb('1.10.0', () => {
       mockZgjidh.mockResolvedValue(skedar('a.epub'));
       const libra: any[] = [];
       const hapur: string[] = [];
-      const depo = depoja(libra, { shtoLiber: async () => { const x = liber('Meditime'); libra.push(x); return x.liber; } });
+      const depo = depoja(libra, { pranoSkedarin: async () => { const x = liber('Meditime'); libra.push(x); return { liber: x.liber, iRi: true }; } });
       await vizato(ekrani(depo, { shto: true, onHap: (id: string) => hapur.push(id) }));
       expect(teksti()).toContain('«Meditime» u shtua në raft.');
       await prek('Lexo «Meditime»');
@@ -153,7 +154,7 @@ ueb('1.10.0', () => {
       expect(teksti()).toContain('2 nga 3');
       v[1].hidh(new Error('lidhja')); await kalo();
       libra[2] = liber('C', { burimi: 'gutenberg:C' }); v[2].zgjidh(); await kalo();
-      expect(teksti()).toContain('2 libra u shkarkuan dhe janë gati. Nuk erdhi: «B».');
+      expect(teksti()).toContain('2 libra u shkarkuan dhe janë gati. Nuk u shkarkua: «B».');
       expect(me('Shkarko përsëri librat falas (1)')).not.toBeNull();
     });
     test('it can be stopped, and leaving the page stops it', async () => {
@@ -175,7 +176,7 @@ ueb('1.10.0', () => {
       const zevendeso = jest.fn(async () => libra[0].liber);
       const depo = depoja(libra, { vendosSkedarin: async () => { libra[0] = liber('Meditime'); return libra[0].liber; }, zevendesoSkedarin: zevendeso, titulliNeSkedar: async () => emrat.shift() ?? null });
       await vizato(ekrani(depo));
-      await prek('«Meditime», pa skedar, ende pa ide. Hap veprimet për të shtuar skedarin.');
+      await prek('«Meditime», pa skedar, ende pa ide. Prek për të shtuar skedarin.');
       await prek('Zgjidh skedarin');
       expect(teksti()).toContain('Ky skedar e quan veten «Walden». Nëse nuk është ky, zgjidh tjetrin.');
       await prek('Zgjidh tjetrin');
@@ -184,10 +185,10 @@ ueb('1.10.0', () => {
     });
     test('an own book with a file may get another one; a free book may not', async () => {
       await vizato(ekrani(depoja([liber('Imi'), liber('Falas', { burimi: 'gutenberg:1' })])));
-      await prek('Veprime për «Imi»');
+      await prek('Më shumë për «Imi»');
       expect(me('Zgjidh një skedar tjetër')).not.toBeNull();
       await prek('Anulo');
-      await prek('Veprime për «Falas»');
+      await prek('Më shumë për «Falas»');
       expect(me('Zgjidh një skedar tjetër')).toBeNull();
     });
   });

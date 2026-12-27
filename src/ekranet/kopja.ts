@@ -2,8 +2,9 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { GabimDepoje, type SkedarPerNdarje } from '../kontrata/depo';
+import { eshtePaVend, mesazhiPaVend } from '../kontrata/gabimet';
 import { MADHESIA_MAKS_KOPJES, emriISkedaritTeKopjes, type KopjaRezerve } from '../kontrata/kopja';
-import { MESAZHI_I_FSHEHTE_KOPJES } from './logjikaECilesimeve';
+import { lexoKopjen } from './logjikaECilesimeve';
 
 export const TITULLI_I_FLETES = 'Ruaj kopjen e Ngjyhjes';
 
@@ -39,13 +40,26 @@ export async function ndajSkedarin(s: SkedarPerNdarje): Promise<void> {
   await Sharing.shareAsync(s.uri, { mimeType: s.mime, dialogTitle: s.emri });
 }
 
-/** Writes the backup to a cache file and opens the share sheet. Resolves when the sheet closes (also when it was dismissed: the caller asks). */
+/** Free bytes on the phone; null when it does not say. */
+function vendiILire(): number | null {
+  try { const n = Paths.availableDiskSpace; return Number.isFinite(n) && n >= 0 ? n : null; } catch { return null; }
+}
+
+/** Writes the backup to a cache file and opens the share sheet. A full phone is told as such (rule 142), and the half-written file goes: it takes
+ *  the room that is missing. Resolves when the sheet closes (also when it was dismissed: the caller asks). */
 export async function ndajKopjen(k: KopjaRezerve): Promise<void> {
   const Sharing = await merrFleten();
   pastroKopjetEVjetra();
   const skedari = new File(Paths.cache, emriISkedaritTeKopjes(new Date()));
-  skedari.create({ overwrite: true });
-  await skedari.write(JSON.stringify(k));
+  const teksti = JSON.stringify(k);
+  try {
+    skedari.create({ overwrite: true });
+    await skedari.write(teksti);
+  } catch (e) {
+    const lire = vendiILire(); // asked before the half-written file goes: it is what filled the phone
+    try { if (skedari.exists) skedari.delete(); } catch { /* the system clears the cache */ }
+    throw eshtePaVend(e, teksti.length, lire) ? new GabimDepoje(mesazhiPaVend(teksti.length, lire), String(e)) : e;
+  }
   await Sharing.shareAsync(skedari.uri, { mimeType: 'application/json', UTI: 'public.json', dialogTitle: TITULLI_I_FLETES });
 }
 
@@ -54,12 +68,12 @@ export async function zgjidhKopjen(): Promise<unknown | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
   if (r.canceled || !r.assets || r.assets.length === 0) return null;
   const a = r.assets[0];
-  if (typeof a.size === 'number' && a.size > MADHESIA_MAKS_KOPJES) throw new GabimDepoje('Ky skedar është shumë i madh për të qenë kopje e Ngjyhjes.', `${a.size} bytes`);
   const skedari = new File(a.uri);
   try {
+    if (typeof a.size === 'number' && a.size > MADHESIA_MAKS_KOPJES) throw new GabimDepoje('Ky skedar është shumë i madh për të qenë kopje e Ngjyhjes.', `${a.size} bytes`);
     const tekst = await skedari.text();
     if (tekst.length > MADHESIA_MAKS_KOPJES) throw new GabimDepoje('Ky skedar është shumë i madh për të qenë kopje e Ngjyhjes.');
-    try { return JSON.parse(tekst) as unknown; } catch { throw new GabimDepoje(MESAZHI_I_FSHEHTE_KOPJES); }
+    return lexoKopjen(tekst);
   } finally {
     try { if (skedari.exists) skedari.delete(); } catch { /* the picker's cache copy; the system clears the cache anyway */ }
   }

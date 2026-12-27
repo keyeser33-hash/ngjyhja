@@ -49,7 +49,7 @@ const STILI = [
   '.ngj{position:absolute;z-index:5;margin:0;border:0;background:none;color:var(--fg);font-family:var(--f-body);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:opacity .35s}',
   '.ngj:focus{outline:none}.ngj:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:14px}.ngj:active{opacity:.72}.ngj:disabled{cursor:default}',
   '.ngj-fsheh{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .35s,visibility 0s .35s}',
-  '.ngj-qiell{left:26px;right:26px;top:max(calc(var(--ngj-siper,0px) + 10px),calc(11vh - 40px));padding:10px 4px;text-align:center;text-shadow:0 0 14px var(--bg),0 0 4px var(--bg)}',
+  '.ngj-qiell{left:26px;right:26px;top:max(calc(var(--ngj-siper,0px) + 10px),calc(11vh - 40px));padding:10px 4px;text-align:center;text-shadow:var(--ngj-drite)}',
   '.ngj-qiell b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;font:500 calc(25px*var(--ngj-sh,1))/1.22 var(--f-quote);text-wrap:balance}.ngj-qiell[data-m="1"] b{font-size:calc(21px*var(--ngj-sh,1))}.ngj-qiell[data-m="2"] b{font-size:18px}.ngj-qiell[data-m="3"] b{font-size:18px;-webkit-line-clamp:3}.ngj-qiell[data-m="4"]{padding-top:2px}.ngj-qiell[data-m="4"] b{font-size:17px;-webkit-line-clamp:2}',
   '.ngj-qiell small{display:block;margin-top:8px;font-weight:600;font-size:calc(13px*var(--ngj-sh,1));line-height:1.35}.ngj-qiell small:empty{display:none}.ngj-qiell[data-m="4"] small{margin-top:4px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.ngj-qiell i{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:50% 50% 50% 0;transform:rotate(135deg);background:var(--c)}',

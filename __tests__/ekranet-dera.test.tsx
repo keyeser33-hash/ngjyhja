@@ -133,7 +133,7 @@ ueb('1.9.0', () => {
       expect(me(KERKO)?.tagName).toBe('INPUT');
       await shkruaj(KERKO, 'frasheri');
       expect(kutia.textContent).toContain('Ti Shqipëri'); expect(kutia.textContent).not.toContain('Zemra ka arsyet');
-      expect(me('Filtri Të gjitha, 1')).not.toBeNull(); expect(me('Filtri Zemra, 0')).not.toBeNull();
+      expect(me('Të gjitha, 1 fjali')).not.toBeNull(); expect(me('Zemra, 0 fjali')).not.toBeNull();
       expect(vendet.at(-1)).toEqual([null, 'frasheri']);
       await kalo(900);
       expect(mockThene).toEqual(['1 fjali.']);
@@ -147,7 +147,7 @@ ueb('1.9.0', () => {
       await vizato(ekrani());
       await prek(KERKO); await shkruaj(KERKO, 'frasheri');
       const ul = jest.spyOn(Keyboard, 'dismiss');
-      await prek('Veprime për fjalinë');
+      await prek('Më shumë për «Ti Shqipëri, më ep nder.»');
       expect(ul).toHaveBeenCalledTimes(1); expect(kutia.textContent).toContain('Ktheje në veprim');
     });
     test('another search and another place start at the first sentence', async () => {
@@ -157,7 +157,7 @@ ueb('1.9.0', () => {
       await prek(KERKO); shko.mockClear();
       await shkruaj(KERKO, 'pascal'); expect(shko.mock.calls).toEqual([[{ offset: 0, animated: false }]]);
       await shkruaj(KERKO, 'pascal '); expect(shko).toHaveBeenCalledTimes(1); // the same words
-      await prek('Filtri Zemra, 1'); expect(shko).toHaveBeenCalledTimes(2);
+      await prek('Zemra, 1 fjali'); expect(shko).toHaveBeenCalledTimes(2);
     });
     test('back from a book: the same place and the same search, without the keyboard', async () => {
       await vizato(ekrani({ vendi: 'koka', kerkimi: 'pascal' }));
@@ -169,7 +169,7 @@ ueb('1.9.0', () => {
     test('"Dërgoje": the sentence with its source goes to the phone\'s list, the note stays', async () => {
       const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
       await vizato(ekrani({ vendi: 'zemra' }));
-      await prek('Veprime për fjalinë');
+      await prek('Më shumë për «Zemra ka arsyet e veta.»');
       expect(kutia.textContent).toContain('Pa shënimin tënd');
       await prek('Dërgoje fjalinë në një aplikacion tjetër, pa shënimin tënd');
       expect(share.mock.calls).toEqual([[{ message: '«Zemra ka arsyet e veta.»\nBlaise Pascal, Mendime' }]]);
@@ -179,7 +179,7 @@ ueb('1.9.0', () => {
       const share = jest.spyOn(Share, 'share').mockRejectedValueOnce(Object.assign(new Error('x'), { name: 'AbortError' })).mockRejectedValueOnce(new Error('y'));
       await vizato(ekrani({ vendi: 'zemra' }));
       for (const po of [false, true]) {
-        await prek('Veprime për fjalinë'); await prek('Dërgoje fjalinë në një aplikacion tjetër, pa shënimin tënd');
+        await prek('Më shumë për «Zemra ka arsyet e veta.»'); await prek('Dërgoje fjalinë në një aplikacion tjetër, pa shënimin tënd');
         expect(kutia.textContent!.includes('Fjalia dërgohet vetëm nga telefoni.')).toBe(po);
       }
       expect(share).toHaveBeenCalledTimes(2);
@@ -276,7 +276,7 @@ ueb('1.9.0', () => {
       const e = (zgjimi: number) => <EkraniBiblioteka depo={depo} rafti={{}} onHap={() => undefined} onMbrapa={() => undefined} onRaftiFalas={() => undefined} onPlani={() => undefined} zgjimi={zgjimi} />;
       await vizato(e(3));
       expect(here).toBe(1); expect(kutia.textContent).toContain('marcus aurelius');
-      const veprime = [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].map((x) => x.getAttribute('aria-label')!).find((x) => /^Veprime/.test(x))!;
+      const veprime = [...kutia.querySelectorAll<HTMLElement>('[aria-label]')].map((x) => x.getAttribute('aria-label')!).find((x) => /^Më shumë/.test(x))!;
       await prek(veprime);
       librat = [liber('Meditime', 'Mark Aureli')];
       await vizato(e(4));

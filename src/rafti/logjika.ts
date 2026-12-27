@@ -9,6 +9,8 @@ export const gabimLidhja = (b: BurimiFalas) => `Nuk u lidh dot me ${EMRI_I_BURIM
 /** The time limit ran out: not the same as no connection (a big book on a slow line). */
 export const gabimKoha = (b: BurimiFalas) => `${EMRI_I_BURIMIT[b]} po zgjat shumë. Provo përsëri më vonë.`;
 export const gabimHttp = (b: BurimiFalas) => `${EMRI_I_BURIMIT[b]} nuk u përgjigj. Provo përsëri më vonë.`;
+/** The source says that the file is not there (404, 410): asking again brings the same answer. */
+export const gabimNukGjendet = (b: BurimiFalas) => `Ky libër nuk gjendet më te ${EMRI_I_BURIMIT[b]}.`;
 export const gabimJoEpub = (b: BurimiFalas) => b === 'gutenberg'
   ? 'Gutenberg nuk dha një EPUB për këtë libër. Hape faqen e tij.'
   : 'Wikisource nuk e dha librin. Provo përsëri më vonë ose hape faqen.';
@@ -61,18 +63,22 @@ function kaFjaleTeVogel(tekst: string): boolean {
     return c !== '' && c === c.toLowerCase() && c !== c.toUpperCase() && !GRIMCAT.has(f.toLowerCase());
   });
 }
+/** The word right after the comma that goes on with the name: "Leonardo, da Vinci", "Thomas, à Kempis", "Augustine, of Hippo". A closed list:
+ *  any other small word there begins a description. */
+const VAZHDON_EMRIN = /^(?:da|de|di|du|del|von|van|of|the|à) \S/i;
 /** Gutendex writes "Allen, James". Given name first: "James Allen". Only the part right after the first comma is the given name;
  *  later parts ("Tolstoy, Leo, graf", "Doyle, Arthur Conan, Sir", "Dumas, Alexandre, 1802-1870") are left out. When that part is a
  *  description ("Emperor of Rome", "active 6th century B.C.": a lowercase word that is not a name particle like de/von/van) only the
- *  surname is kept. Empty -> null. */
+ *  surname is kept. What the catalogue adds in brackets ("Wells, H. G. (Herbert George)") is left out. Empty -> null. */
 export function emriIAutorit(emri: unknown): string | null {
   if (typeof emri !== 'string') return null;
-  const t = emri.replace(/\s+/g, ' ').trim();
+  const t = emri.replace(/\([^()]*\)/g, ' ').replace(/\s+/g, ' ').replace(/ (?=,)/g, '').trim();
   if (t === '') return null;
   const k = t.indexOf(',');
   if (k < 0) return t;
   const para = t.slice(0, k).trim();
   const emriIPare = t.slice(k + 1).split(',')[0].trim(); // "Doyle, Arthur Conan, Sir" -> "Arthur Conan"
+  if (para !== '' && VAZHDON_EMRIN.test(emriIPare)) return `${para} ${emriIPare}`;
   if (emriIPare === '' || kaFjaleTeVogel(emriIPare)) return para === '' ? null : para;
   if (para === '') return emriIPare;
   return emriIPare === '' ? para : `${emriIPare} ${para}`;
@@ -89,6 +95,11 @@ export function autoriNgaGutendex(autoret: unknown): string | null {
 
 // ---- Parsing
 const pastro = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+/** A title as it stands on a cover: the catalogue's own marks for its parts ("Peter Pan : $b [Peter and Wendy]") become a colon. Only the real
+ *  marks, with a space after them: "Win $a million" keeps its dollar. */
+export function titulliNgaKatalogu(v: unknown): string {
+  return pastro(pastro(v).replace(/\s*[:;/]?\s*\$[bcnp](?:\s+|$)(?:\[([^[\]]+)\])?/g, (_, kllapat?: string) => `: ${kllapat ?? ''}`).replace(/^[\s:]+|[\s:]+$/g, ''));
+}
 const eObjekt = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Gutendex JSON -> books. Keeps only `copyright === false` with an `application/epub+zip` format; at most KERKIMI_MAKS.
@@ -101,7 +112,7 @@ export function liberaNgaGutendex(json: unknown): LiberFalas[] | null {
     if (dalje.length >= KERKIMI_MAKS) break;
     if (!eObjekt(r)) continue;
     const id = r.id;
-    const titulli = pastro(r.title);
+    const titulli = titulliNgaKatalogu(r.title);
     if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || titulli === '' || pare.has(id)) continue;
     if (r.copyright !== false) continue;
     if (!eObjekt(r.formats) || !Object.keys(r.formats).some((m) => m.startsWith('application/epub+zip'))) continue;

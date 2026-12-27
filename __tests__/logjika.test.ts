@@ -173,7 +173,7 @@ describe('mesazhetPerHapje', () => {
   test('a short input is one chunk followed by hap', () => {
     expect(mesazhetPerHapje('abc', 'pdf')).toEqual([
       { t: 'pjese', i: 0, d: 'abc' },
-      { t: 'hap', lloji: 'pdf', nga: undefined },
+      { t: 'hap', lloji: 'pdf', nga: undefined, fjalekalim: true },
     ]);
   });
 
@@ -205,7 +205,7 @@ describe('mesazhetPerHapje', () => {
 
   test('passes the start position through to hap', () => {
     const out = mesazhetPerHapje('abc', 'pdf', { faqja: 7 });
-    expect(out[out.length - 1]).toEqual({ t: 'hap', lloji: 'pdf', nga: { faqja: 7 } });
+    expect(out[out.length - 1]).toEqual({ t: 'hap', lloji: 'pdf', nga: { faqja: 7 }, fjalekalim: true });
   });
 });
 
@@ -389,7 +389,7 @@ describe('gjeneroMesazhet', () => {
         if (r.done) break;
         out.push(r.value);
       }
-      expect(out).toEqual([{ t: 'pjese', i: 0, d: 'abc' }, { t: 'hap', lloji: 'pdf', nga: undefined }]);
+      expect(out).toEqual([{ t: 'pjese', i: 0, d: 'abc' }, { t: 'hap', lloji: 'pdf', nga: undefined, fjalekalim: true }]);
     }
   });
 });

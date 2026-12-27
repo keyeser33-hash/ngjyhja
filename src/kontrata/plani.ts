@@ -8,7 +8,8 @@ export type KodiFushes = 'mendja' | 'produktiviteti' | 'trupi' | 'biznesi' | 'nj
 export interface Nendarje { kodi: string; emri: string; }
 export interface Fusha {
   kodi: KodiFushes; emri: string; nendarjet: readonly Nendarje[];
-  /** Open from the start (D6: four open, three in mist). A field in mist opens with its first book; no field ever closes again. */
+  /** Open from the start (D6: four open, three in mist). A field in mist opens with its first book, and is in mist again only when its last
+   *  book is taken out. */
   hapurQeNeFillim: boolean;
 }
 
@@ -66,7 +67,7 @@ export function gjendjaELibrit(liber: Liber | null, pozicioni: Pozicioni | null,
   if (liber && pozicioni) return { lloji: 'lexim', perqind: Math.min(1, Math.max(0, Number.isFinite(pozicioni.perqind) ? pozicioni.perqind : 0)) };
   return { lloji: 'radhe' };
 }
-/** From this much read, the field suggests "Shëno si të lexuar". */
+/** From this much read, the field suggests "E mbarova". */
 export const PRAGU_I_MBARIMIT = 0.95;
 /** A field with books where nothing was read for this many days is named as an invitation, never a reproach (D6 sketches: the deer). */
 export const DITE_PA_LEXUAR_PER_FTESE = 21;

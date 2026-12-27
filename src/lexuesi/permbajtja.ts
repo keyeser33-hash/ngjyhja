@@ -1,6 +1,7 @@
 // The list of chapters: what of it is shown, and where a typed page or percent leads. Pure.
 import { kufizo01 } from '../kontrata/ndihmese';
 import type { Kapitulli, LlojiSkedarit, MesazhPerFaqen } from './logjika';
+import { fletaPerNumrin, type Etiketat } from './pdf';
 
 /** `nr`: the chapter's number in the page's own list. */
 export interface RreshtiIPermbajtjes { nr: number; titulli: string; niveli: number; faqja: number | null; tani: boolean }
@@ -17,8 +18,10 @@ export function rreshtatEPermbajtjes(lista: readonly Kapitulli[], tani: number |
   return rreshtat;
 }
 
-/** Where a typed number leads: a page of a PDF, a percent of an EPUB. A number past the end goes to the end; anything that is not a number, nowhere. */
-export function mesazhiPerNumrin(teksti: string, lloji: LlojiSkedarit, faqeGjithsej: number | null): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
+/** Where a typed number leads: a page of a PDF (the number printed in the book first, then the sheet), a percent of an EPUB. A number past the end goes to the end; anything that is not a number, nowhere. */
+export function mesazhiPerNumrin(teksti: string, lloji: LlojiSkedarit, faqeGjithsej: number | null, etiketat: Etiketat = null): Extract<MesazhPerFaqen, { t: 'shko' }> | null {
+  const fleta = lloji === 'pdf' ? fletaPerNumrin(etiketat, teksti) : null;
+  if (fleta !== null) return { t: 'shko', si: 'shko', faqja: fleta };
   const v = /^\s*(\d{1,6})(?:[.,]\d*)?\s*%?\s*$/.exec(teksti);
   if (!v) return null;
   const n = Number(v[1]);

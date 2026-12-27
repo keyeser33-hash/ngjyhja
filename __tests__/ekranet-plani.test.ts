@@ -64,7 +64,7 @@ describe('gjendja dhe etiketat e vazos', () => {
     const h = hartaELibrave([liber('a')]);
     expect(veprimiIVazos(vazo('mendja', 'qetesia', 'a'), h, kuruar)).toEqual({ lloji: 'lexo', liberId: 'a' });
     expect(veprimiIVazos(vazo('mendja', 'qetesia', null, { celesiFalas: 'gutenberg:2680' }), h, kuruar)).toEqual({ lloji: 'shkarko', liber: meditations });
-    expect(veprimiIVazos(vazo('mendja', 'qetesia', null, { celesiFalas: 'gutenberg:99999' }), h, kuruar)).toBeNull();
+    expect(veprimiIVazos(vazo('mendja', 'qetesia', null, { celesiFalas: 'gutenberg:99999' }), h, kuruar)).toMatchObject({ lloji: 'shkarko', liber: { celesi: 'gutenberg:99999', burimi: 'gutenberg' } });
     expect(veprimiIVazos(vazo('mendja', 'qetesia', null), h, kuruar)).toBeNull();
   });
   it('titulli vjen nga libri në raft, ndryshe nga kopja në vazo', () => {
@@ -129,7 +129,7 @@ describe('numrat dhe rregulli i hapjes', () => {
     expect(fushaEHapur('bota', numrat)).toBe(false);
   });
   it('etiketa e fushës në mjegull dhe e hapur', () => {
-    expect(etiketaEFushes('paraja', numrat)).toBe('Paraja. Në mjegull, hapet me librin e parë.');
+    expect(etiketaEFushes('paraja', numrat)).toBe('Paraja. Në mjegull, kthjellohet me librin e parë.');
     expect(etiketaEFushes('mendja', numrat)).toBe('Mendja. 4 libra, 1 në lexim, 2 të lexuar.');
     expect(etiketaEFushes('mendja', numrat)).not.toContain('·');
   });

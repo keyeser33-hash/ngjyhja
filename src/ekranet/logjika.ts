@@ -65,9 +65,19 @@ export const MESAZHET = {
   shtimiNeRrjedhe: 'Po shtohet libri…',
 } as const;
 
-export function konfirmimiIHeqjes(titulli: string, kaVendNePlan = false): string {
-  const baza = `Ta heq «${titulli}» nga rafti? Skedari yt origjinal nuk preket. Fjalitë që ke kapur nga ky libër mbeten në Thesar, me titullin e tij.`;
-  return kaVendNePlan ? `${baza} Vendi i tij në plan mbetet.` : baza;
+/** What is asked before a book is taken off the shelf: first what is lost, then what stays, and only what is true for this book. `perqind`: where
+ *  the reader stands, 0..1. `kaIde` missing: the ideas could not be read, so nobody says that there are none. `skedari`: the reader's own file, a
+ *  free book, or neither (a paper book, or one without its file). */
+export function konfirmimiIHeqjes(titulli: string, l: { perqind?: number; mbaruar?: boolean; kaIde?: boolean; skedari?: 'imi' | 'falas' | null; kaVendNePlan?: boolean } = {}): string {
+  const p = nePerqind(l.perqind ?? 0);
+  return [
+    `Ta heq «${titulli}» nga rafti?`,
+    l.mbaruar ? 'Po ta shtosh përsëri, nis nga fillimi, si i palexuar.' : p > 0 && `Vendi ku e le (${p}%) nuk ruhet.`,
+    l.kaIde !== false && 'Fjalitë e kapura mbeten te Thesari, me titullin e librit.',
+    l.skedari === 'imi' && 'Skedari yt në telefon nuk preket.',
+    l.skedari === 'falas' && 'Mund ta shkarkosh përsëri te «Libra falas».',
+    l.kaVendNePlan && 'Vendi i tij në plan mbetet.',
+  ].filter(Boolean).join(' ');
 }
 
 // ---- Thesari (phase 2)
@@ -123,17 +133,22 @@ function eshteTe(gjurma: string, fjala: string): boolean {
   const pa = fjala.replace(/'/g, '');
   return pa !== fjala && pa !== '' && gjurma.split(/[^\p{L}\p{N}]+/u).includes(pa);
 }
-/** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written finds everything. */
+/** The signs around a typed word: two spaces become a full stop on a phone's keyboard, and a dash stands between an author and a title. The
+ *  signs inside a word stay ("vetë-mbështetja"), and so does the apostrophe, which has its own rule above. */
+const SHENJAT_ANASH = /^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu;
+/** The sentences that hold every word of `pyetja`, in any order. `gjurmet[i]` belongs to `idete[i]`. Nothing written, or only signs, finds everything. */
 export function kerkoIdete(idete: readonly IdeNeThesar[], gjurmet: readonly string[], pyetja: string): IdeNeThesar[] {
-  const fjalet = perKerkim(pyetja).split(' ').filter(Boolean);
+  const fjalet = perKerkim(pyetja).split(' ').map((f) => f.replace(SHENJAT_ANASH, '')).filter(Boolean);
   return fjalet.length === 0 ? [...idete] : idete.filter((_, j) => fjalet.every((f) => eshteTe(gjurmet[j], f)));
 }
 export function njoftimIKerkimit(sa: number): string { return sa === 0 ? 'Asnjë fjali.' : `${sa} fjali.`; }
 
-/** The message of "Dërgoje": the sentence, then who wrote it and where. Never the reader's own note. */
+/** The message of "Dërgoje": the sentence, then who wrote it and where. Never the reader's own note. The book's words go as they were caught
+ *  (rule 22): around a sentence that has « » of its own stand “ ”. */
 export function tekstiPerDergim(i: IdeNeThesar): string {
   const burimi = [i.autoriLibrit, i.titulliLibrit].map((x) => x?.trim()).filter(Boolean).join(', ');
-  return `«${i.ide.teksti.trim()}»${burimi === '' ? '' : `\n${burimi}`}`;
+  const t = i.ide.teksti.trim();
+  return `${/[«»]/.test(t) ? `“${t}”` : `«${t}»`}${burimi === '' ? '' : `\n${burimi}`}`;
 }
 
 export const LIBER_I_HEQUR = 'Libër i hequr nga rafti';
@@ -168,12 +183,16 @@ export function vendiPerHapje(i: Pick<IdeNeThesar, 'ide' | 'titulliLibrit' | 'he
 export function tekstiIThesaritBosh(f: FiltriThesarit, pyetja = ''): string {
   const kerkim = pyetja.trim();
   if (f === 'te-gjitha' && kerkim !== '') return `Asnjë fjali me «${kerkim}». Kërkimi shikon fjalinë, shënimin, titullin dhe autorin.`;
-  if (f === 'te-gjitha') return 'Thesari është bosh. Kur lexon, mbaj shtypur një fjali dhe zgjidh ku jeton.';
+  if (f === 'te-gjitha') return 'Thesari është bosh. Kur lexon, mbaj shtypur një fjalë, prek «Gjithë fjalinë» dhe zgjidh ku jeton.';
   const emri = f === 'koka' ? 'Koka' : f === 'zemra' ? 'Zemra' : f === 'barku' ? 'Barku' : 'Duart';
-  return kerkim === '' ? `Asnjë ide te ${emri} ende.` : `Asnjë fjali me «${kerkim}» te ${emri}.`;
+  return kerkim === '' ? `Ende asnjë fjali te ${emri}.` : `Asnjë fjali me «${kerkim}» te ${emri}.`;
 }
 
-export const KONFIRMIMI_I_IDES = 'Ta heq këtë fjali nga Thesari?';
+/** The question before a sentence is removed: the reader's own note goes with it, and neither comes back. The actions made from it stay (rule 28),
+ *  so it never says that everything goes. */
+export function konfirmimiIIdes(kaShenim: boolean): string {
+  return kaShenim ? 'Ta heq këtë fjali bashkë me shënimin tënd? Nuk kthehen më.' : 'Ta heq këtë fjali nga Thesari? Nuk kthehet më.';
+}
 
 export type FletaThesarit = { lloji: 'veprime' | 'shenim' | 'konfirmo'; ide: Ide };
 
@@ -189,8 +208,9 @@ import type { Seanca } from '../kontrata/modeli';
 import type { IdePerRikujtim, RikujtimetESotme } from '../kontrata/depo';
 import { ditaVendore } from '../kontrata/ndihmese';
 
-/** How many days before the start of the week the session list reaches back (enough for a streak this long and a bit more). */
-export const DITE_PARA_JAVES = 400; // far enough back that a streak is never cut short by the window
+/** How many days before the start of the week the session list reaches back where only the recent past is asked for (Plani). Sot counts the days in
+ *  a row and Historia the months, so both read from the first session (NGA_FILLIMI). */
+export const DITE_PARA_JAVES = 400;
 
 /** Local calendar day `n` days before `d` (n may be negative), at noon so no DST edge moves it. */
 function ditaPara(d: Date, n: number): Date {
@@ -226,9 +246,14 @@ export function tekstiDiteveRresht(n: number): string | null {
   return n >= 2 ? `${n} ditë rresht` : null;
 }
 
-/** "12 nga 20 min". */
+/** "12 nga 20 min"; from the goal on only the time, "35 min": thirty-five out of twenty is nobody's sentence. */
 export function tekstiQellimit(minuta: number, qellimi: number): string {
-  return `${minuta} nga ${qellimi} min`;
+  return minuta >= qellimi ? `${minuta} min` : `${minuta} nga ${qellimi} min`;
+}
+
+/** The same where there is room for it (Sot): a goal that was reached is also said in words. */
+export function tekstiILeximit(minuta: number, qellimi: number): string {
+  return minuta >= qellimi ? `${tekstiQellimit(minuta, qellimi)} · qëllimi u arrit` : tekstiQellimit(minuta, qellimi);
 }
 
 /** Under "Sot" in Rruga: how many ideas wait today, or null when none does. */
@@ -242,7 +267,7 @@ export function pjesaEQellimit(minuta: number, qellimi: number): number {
   return kufizo01(minuta / qellimi);
 }
 
-export interface ShtyllaEJaves { dita: string; etiketa: string; minuta: number; sot: boolean; }
+export interface ShtyllaEJaves { dita: string; etiketa: string; sekonda: number; minuta: number; sot: boolean; }
 const ETIKETAT_E_JAVES = ['H', 'M', 'M', 'E', 'P', 'S', 'D'] as const;
 const EMRAT_E_DITEVE = ['e hënë', 'e martë', 'e mërkurë', 'e enjte', 'e premte', 'e shtunë', 'e diel'] as const;
 
@@ -253,8 +278,14 @@ export function shtyllatEJaves(seancat: readonly Seanca[], tani: Date): ShtyllaE
   const sot = ditaVendore(tani);
   return ETIKETAT_E_JAVES.map((etiketa, i) => {
     const dita = ditaVendore(new Date(h.getFullYear(), h.getMonth(), h.getDate() + i, 12, 0, 0, 0));
-    return { dita, etiketa, minuta: minutatNgaSekondat(ditet[dita] ?? 0), sot: dita === sot };
+    const sekonda = ditet[dita] ?? 0;
+    return { dita, etiketa, sekonda, minuta: minutatNgaSekondat(sekonda), sot: dita === sot };
   });
+}
+
+/** Minutes of the whole week, cut once from its seconds: the same number as "Këtë javë" in Historia, never the sum of seven cut days. */
+export function minutatEJaves(sh: readonly ShtyllaEJaves[]): number {
+  return minutatNgaSekondat(sh.reduce((a, x) => a + x.sekonda, 0));
 }
 
 /** Screen-reader text of one bar: "e hënë, 12 min", "sot" added for today. */
@@ -289,9 +320,10 @@ export function tekstiBoshIIdeve(r: RikujtimetESotme): string {
   return d ? `Asnjë ide për sot. E radhës vjen më ${d}.` : 'Asnjë ide për sot.';
 }
 
-/** After one review is saved: the list without that idea. */
-export function pasRikujtimitLista(r: RikujtimetESotme, ideId: string): RikujtimetESotme {
-  return { sot: r.sot.filter((x) => x.ide.id !== ideId), tjetra: r.tjetra, kaIde: r.kaIde };
+/** After one review is saved: the list without that idea. `radha`: the day it was given, which may now be the next one of all. */
+export function pasRikujtimitLista(r: RikujtimetESotme, ideId: string, radha: string | null = null): RikujtimetESotme {
+  const tjetra = radha !== null && (r.tjetra === null || radha < r.tjetra) ? radha : r.tjetra;
+  return { sot: r.sot.filter((x) => x.ide.id !== ideId), tjetra, kaIde: r.kaIde };
 }
 
 /** Where "Hap te libri" goes for a due idea (same rule as the Thesari). */
@@ -308,7 +340,7 @@ export function mbrapaNeQellim(hapur: boolean, zene: boolean): { konsumo: boolea
 
 import type { Kur, Plan } from '../kontrata/modeli';
 import type { PlanNeRruge } from '../kontrata/depo';
-import { afatiNga, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
+import { afatiNga, ditaEAfatit, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
 
 export const PA_LIBER = 'Pa libër';
 export const FJALIA_U_HOQ = 'Fjalia u hoq nga Thesari';
@@ -316,7 +348,6 @@ export const KONFIRMIMI_I_VEPRIMIT = 'Ta heq këtë veprim?';
 export const U_SHTUA_TE_RRUGA = 'U shtua te Rruga';
 export const GABIM_VEPRIMI = 'Veprimi nuk u ruajt. Provo përsëri.';
 export const GABIM_RRUGA = 'Rruga nuk u hap. Provo përsëri.';
-export const BOSH_RRUGA = 'Rruga nis me një veprim. Te Thesari, zgjidh një fjali dhe «Ktheje në veprim».';
 
 /** The deadline chips in the order they are shown. */
 export const AFATET: readonly { z: ZgjedhjaEAfatit; emri: string }[] = [
@@ -336,33 +367,42 @@ function dikaDite(a: Date, b: Date): number {
   return Math.round((y - x) / 86400000);
 }
 
-function dataValide(k: Kur | null): Date | null {
+/** The day of a stored deadline (rule 203: never the stored moment), or null for none and for an unreadable one. */
+function ditaValide(k: Kur | null): Date | null {
   if (typeof k !== 'string') return null;
-  const d = new Date(k);
+  const d = ditaEAfatit(k);
   return Number.isFinite(d.getTime()) ? d : null;
 }
 
-/** "deri sot" / "deri nesër" / "deri të premten" (rest of this week, up to Sunday) / "deri më 12 dhj";
- *  a past deadline that is not done: "afati ishte më 3 dhj". Nothing (empty) for no deadline, an unreadable one, or a past one already done. */
-export function tekstiIAfatit(afati: Kur | null, kryer: boolean, tani: Date): string {
-  const d = dataValide(afati);
-  if (d === null || kryer) return ''; // a done action needs no deadline any more
+/** A deadline as a date: "12 dhj", with the year when it is another one ("20 dhj 2025"). A day that is close ahead needs none: "3 jan". */
+export function dataEAfatit(afati: Kur, tani: Date): string {
+  const d = ditaValide(afati);
+  if (d === null) return '';
   const dite = dikaDite(tani, d);
-  if (dite < 0) return `afati ishte më ${dataShkurter(d.toISOString())}`;
+  return dite > 0 && dite < 180 ? dataShkurter(d.getTime()) : dataMeVit(d.getTime(), tani);
+}
+
+/** "deri sot" / "deri nesër" / "deri të premten" (rest of this week, up to Sunday) / "deri më 12 dhj";
+ *  a past deadline that is not done: "afati ishte më 3 dhj", with the year when it was another one. Nothing (empty) for no deadline, an unreadable one, or a past one already done. */
+export function tekstiIAfatit(afati: Kur | null, kryer: boolean, tani: Date): string {
+  const d = ditaValide(afati);
+  if (afati === null || d === null || kryer) return ''; // a done action needs no deadline any more
+  const dite = dikaDite(tani, d);
+  if (dite < 0) return `afati ishte më ${dataEAfatit(afati, tani)}`;
   if (dite === 0) return 'deri sot';
   if (dite === 1) return 'deri nesër';
   const deriNeDiel = (7 - tani.getDay()) % 7;
   if (dite <= deriNeDiel) return deriNeDite(d);
-  return `deri më ${dataShkurter(d.toISOString())}`;
+  return `deri më ${dataEAfatit(afati, tani)}`;
 }
 
 /** Which chip an existing deadline matches (same local day), 'pa' for none, or 'mbaj' when it matches no chip (keep it as it is). */
 export function zgjedhjaFillestare(afati: Kur | null, tani: Date): ZgjedhjaEAfatit | 'mbaj' {
   if (afati === null) return 'pa';
-  const d = dataValide(afati);
+  const d = ditaValide(afati);
   if (d === null) return 'pa';
   for (const z of ['sot', 'neser', 'javen'] as const) {
-    const a = dataValide(afatiNga(z, tani));
+    const a = ditaValide(afatiNga(z, tani));
     if (a !== null && dikaDite(a, d) === 0) return z;
   }
   return 'mbaj';

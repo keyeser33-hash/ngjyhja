@@ -177,6 +177,8 @@ const mockN = {
   getAllScheduledNotificationsAsync: jest.fn(),
   cancelScheduledNotificationAsync: jest.fn(async (_i: string) => undefined),
   scheduleNotificationAsync: jest.fn(async (_r: unknown) => 'id'),
+  getPresentedNotificationsAsync: jest.fn(async (): Promise<unknown[]> => []),
+  dismissNotificationAsync: jest.fn(async (_i: string) => undefined),
   AndroidImportance: { DEFAULT: 5 },
   SchedulableTriggerInputTypes: { DATE: 'date' },
 };
@@ -263,10 +265,10 @@ describe.each(['android', 'ios'] as const)('kujtesa e telefonit (%s)', (sistemi)
     mockN.scheduleNotificationAsync.mockImplementation(async () => 'id');
   });
 
-  test('planifiko: cancels only this app\'s reminders, then plans one DATE notification per day with the channel, title and a text', async () => {
+  test('planifiko: cancels only this app\'s reminders that are not wanted any more, then plans one DATE notification per day with the channel, title and a text', async () => {
     mockN.getAllScheduledNotificationsAsync.mockResolvedValue([nePune('kujtesa-2026-12-05'), nePune('nje-tjeter'), nePune('kujtesa-2026-12-06')]);
     expect(await k.planifiko(ndezur(20, 0), tani, false)).toBe('ok');
-    expect(mockN.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0] as string).sort()).toEqual(['kujtesa-2026-12-05', 'kujtesa-2026-12-06']);
+    expect(mockN.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0] as string).sort()).toEqual(['kujtesa-2026-12-05']); // the 6th is planned again under its own name, never cancelled first
     const thirrjet = mockN.scheduleNotificationAsync.mock.calls.map((c) => c[0] as unknown as { identifier: string; content: { title: string; body: string }; trigger: { type: string; date: Date; channelId: string } });
     expect(thirrjet).toHaveLength(DITE_KUJTESE_PERPARA);
     expect(thirrjet.map((t) => t.identifier)).toEqual(Array.from({ length: DITE_KUJTESE_PERPARA }, (_, i) => identifikuesiPerDiten(new Date(2026, 11, 6 + i))));

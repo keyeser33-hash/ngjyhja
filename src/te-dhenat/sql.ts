@@ -181,6 +181,8 @@ export const MERR_VAZON_NGA_CELESI = `SELECT * FROM vazot WHERE celesi_falas = ?
 export const SHTO_VAZON_ME_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar)
   SELECT ?, ?, ?, l.id, ?, ?, ?, ?, l.mbaruar FROM libra l WHERE l.id = ?`;
 export const SHTO_VAZON_PA_LIBER = `INSERT INTO vazot (id, fusha, nendarja, liber_id, titulli, autori, celesi_falas, shtuar, mbaruar) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, NULL)`;
+/** Rule 208: a pot gets its book, or its own name corrected. Parameters: fusha, nendarja, liber_id, titulli, autori, celesi_falas, mbaruar, id. */
+export const NDRYSHO_VAZON = `UPDATE vazot SET fusha = ?, nendarja = ?, liber_id = ?, titulli = ?, autori = ?, celesi_falas = ?, mbaruar = ? WHERE id = ?`;
 /** Moves a pot. Parameters: fusha, nendarja, new book id (or NULL), new book id again, id. The book id is filled only when the pot has none
  *  or its book is gone (a pot found by its free-book key, then downloaded). A CHECK failure means an unknown field. */
 export const ZHVENDOS_VAZON = `UPDATE vazot SET fusha = ?, nendarja = ?,
@@ -210,8 +212,6 @@ export const CELESI_PREFERENCAT = 'preferencat';
 export const CELESI_TE_HEQURIT = 'librat_e_hequr';
 export const LIBRAT_E_MBARUAR = `SELECT id, burimi, mbaruar FROM libra WHERE mbaruar IS NOT NULL`;
 export const VAZOT_E_LEXUARA = `SELECT liber_id, celesi_falas, mbaruar FROM vazot WHERE mbaruar IS NOT NULL`;
-export const LISTO_LIBRAT_ID_BURIMI = `SELECT id, burimi FROM libra`;
-export const LISTO_POZICIONET_ID = `SELECT liber_id FROM pozicionet`;
 export const LISTO_IDETE_ID = `SELECT id FROM idete`;
 export const LISTO_RIKUJTIMET_ID = `SELECT ide_id FROM rikujtimet`;
 export const LISTO_SEANCAT_ID = `SELECT id FROM seancat`;
@@ -254,6 +254,7 @@ export const CELESI_TITUJT = 'titujt_e_epub';
 // 1.10.0: correcting a caught sentence (rule 133), and the names of removed books (rule 126).
 export const NDRYSHO_IDENE = `UPDATE idete SET teksti = ?, vendi = ? WHERE id = ?`;
 export const CELESI_TITUJT_E_HEQUR = 'titujt_e_hequr';
-/** Does anything the reader made still point at this book? Parameters: book id, book id. */
-export const KA_LIDHJE = `SELECT 1 AS ka WHERE EXISTS (SELECT 1 FROM idete WHERE liber_id = ?) OR EXISTS (SELECT 1 FROM planet WHERE liber_id = ?)`;
-export const LIDHJET_E_LIBRAVE = `SELECT liber_id FROM idete UNION SELECT liber_id FROM planet`;
+/** Does anything the reader made still point at this book: a sentence, an action, a place in the plan? Parameters: the book id, three times. */
+export const KA_LIDHJE = `SELECT 1 AS ka WHERE EXISTS (SELECT 1 FROM idete WHERE liber_id = ?) OR EXISTS (SELECT 1 FROM planet WHERE liber_id = ?)
+  OR EXISTS (SELECT 1 FROM vazot WHERE liber_id = ?)`;
+export const LIDHJET_E_LIBRAVE = `SELECT liber_id FROM idete UNION SELECT liber_id FROM planet UNION SELECT liber_id FROM vazot WHERE liber_id IS NOT NULL`;

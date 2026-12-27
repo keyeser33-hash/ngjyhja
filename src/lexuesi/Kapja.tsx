@@ -6,10 +6,11 @@ import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions, type 
 import type { Vendi } from '../kontrata/mesazhet';
 import { VENDET, shkallaPerFjalen } from '../kontrata/ndihmese';
 import { useHyrja } from '../kontrata/levizja';
-import { Ikona } from '../kontrata/pamja';
+import { ButonIkone, Ikona } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHKRONJA, SHTYPUR } from '../kontrata/tema';
 import { useThene } from '../kontrata/zeri';
-import { PILULA, etiketaEVendit, ngjyraEVendit, tekstiBojes, tekstiIVazhdimit, tekstiNjoftimit, type Vazhdimi, type VendiIPilules } from './logjika';
+import { PILULA, ZGJEDHJA_U_PRE, etiketaEVendit, ngjyraEVendit, tekstetENjoftimit, tekstiIVazhdimit, tekstiNjoftimit, type Vazhdimi, type VendiIPilules } from './logjika';
+import { SHKRONJA_TE_PALEXUESHME } from './pdf';
 
 /** The pill. `kapurTe` null: the sentence is still to be caught (four places and "Mbyll"). Otherwise the idea was caught there: that
  *  place is marked, any other place moves the idea, and the fifth button adds a note. */
@@ -17,12 +18,17 @@ export function PilulaEKapjes(p: {
   vendi: VendiIPilules; kapurTe: Vendi | null; gabimi: string | null; erret: boolean;
   onVendi: (v: Vendi) => void; onMbyll: () => void; onShenim: () => void; onLartesia: (h: number) => void;
   /** Rule 132: the selection is shorter than its sentence. */
-  onGjitheFjalia?: () => void; /** The sentence is partly on another PDF page. */ vazhdon?: Vazhdimi;
+  onGjitheFjalia?: () => void; /** The sentence is partly on another PDF page. */ vazhdon?: Vazhdimi; /** Only its beginning is kept. */ prere?: true;
+  /** The letters mean nothing: the pill says so, and has no place to catch them at. */ palexueshme?: true;
 }): JSX.Element {
   const hyrja = useHyrja(p.vendi.ana === 'siper' ? 'poshte' : 'lart');
   useThene(p.gabimi);
   const vazhdimi = p.kapurTe === null && p.vazhdon ? tekstiIVazhdimit(p.vazhdon) : null;
   useThene(vazhdimi);
+  const prerja = p.kapurTe === null && p.prere ? ZGJEDHJA_U_PRE : null;
+  useThene(prerja);
+  const keq = p.kapurTe === null && p.palexueshme === true;
+  useThene(keq ? SHKRONJA_TE_PALEXUESHME : null);
   // Five equal columns: on a narrow phone the longest label sets how far all five may grow, or it would be cut to "Shën…".
   const kolona = (useWindowDimensions().width - 2 * (PILULA.anesia + HAPESIRA.s + 1)) / (VENDET.length + 1);
   const shkalla = Math.min(SHKALLA_MAKS, shkallaPerFjalen('Shënim', SHKRONJA.madhesi.xs, kolona));
@@ -34,7 +40,12 @@ export function PilulaEKapjes(p: {
     <Animated.View style={[st.pilula, sfondi, { top: p.vendi.top }, hyrja]} testID="shiriti-kapjes"
       onLayout={(e: LayoutChangeEvent) => p.onLartesia(e.nativeEvent.layout.height)}>
       {shigjeta}
-      <View style={st.rreshti} accessibilityRole="toolbar" accessibilityLabel={p.kapurTe === null ? 'Ku jeton kjo fjali?' : tekstiNjoftimit(p.kapurTe)}>
+      {keq ? (
+        <View style={st.rreshtiPalexueshem}>
+          <Text style={st.palexueshme} testID="fjalia-e-palexueshme">{SHKRONJA_TE_PALEXUESHME}</Text>
+          <ButonIkone ikona="mbyll" etiketa="Mbyll zgjedhjen" testID="btn-hiq-zgjedhjen" onPress={p.onMbyll} pafund />
+        </View>
+      ) : <View style={st.rreshti} accessibilityRole="toolbar" accessibilityLabel={p.kapurTe === null ? 'Ku jeton kjo fjali?' : tekstiNjoftimit(p.kapurTe)}>
         {VENDET.map((v) => {
           const zgjedhur = p.kapurTe === v.vendi;
           return (
@@ -59,34 +70,39 @@ export function PilulaEKapjes(p: {
             <Text style={st.emri} maxFontSizeMultiplier={shkalla} numberOfLines={1}>Shënim</Text>
           </Pressable>
         )}
-      </View>
+      </View>}
       {p.kapurTe === null && p.onGjitheFjalia && (
         <Pressable accessibilityRole="button" accessibilityLabel="Gjithë fjalinë" testID="btn-gjithe-fjalia" onPress={p.onGjitheFjalia} style={({ pressed }) => [st.fjalia, pressed && SHTYPUR]}>
           <Text style={st.tekstiFjalise} maxFontSizeMultiplier={SHKALLA_MAKS}>Gjithë fjalinë</Text>
         </Pressable>
       )}
       {vazhdimi !== null && <Text style={st.vazhdimi} testID="vazhdon-fjalia">{vazhdimi}</Text>}
+      {prerja !== null && <Text style={st.vazhdimi} testID="zgjedhja-u-pre">{prerja}</Text>}
       {p.gabimi !== null && <Text style={st.gabimi} testID="gabim-kapjes">{p.gabimi}</Text>}
     </Animated.View>
   );
 }
 
 /** The notice after a capture: the small figure with its new drop, "U kap te Zemra", "Bukuria mori një pikë bojë", and "Zhbëj". The reader
- *  says it aloud when it appears; two in a row can be the same words. */
-export function NjoftimiIKapjes(p: { vendi: Vendi; gabimi: string | null; erret: boolean; onZhbej: () => void; onLartesia: (h: number) => void }): JSX.Element {
+ *  says it aloud when it appears; two in a row can be the same words. `nga`: the sentence had been caught before (tekstetENjoftimit); without
+ *  `onZhbej` nothing was written, so there is nothing to undo. */
+export function NjoftimiIKapjes(p: { vendi: Vendi; nga?: Vendi | null; gabimi: string | null; erret: boolean; onZhbej?: () => void; onLartesia: (h: number) => void }): JSX.Element {
   const hyrja = useHyrja('poshte');
+  const t = tekstetENjoftimit(p.vendi, p.nga);
   useThene(p.gabimi);
   return (
     <Animated.View style={[st.njoftimi, p.erret && st.sfondiErret, hyrja]} testID="njoftimi-kapjes" onLayout={(e: LayoutChangeEvent) => p.onLartesia(e.nativeEvent.layout.height)}>
       <View style={st.rreshtiNjoftimit}>
         <FiguraEVogel vendi={p.vendi} />
         <View style={st.tekstet}>
-          <Text style={st.titulli} testID="njoftimi-titulli">{tekstiNjoftimit(p.vendi)}</Text>
-          <Text style={st.nentitulli} testID="njoftimi-boja">{tekstiBojes(p.vendi)}</Text>
+          <Text style={st.titulli} testID="njoftimi-titulli">{t.titulli}</Text>
+          <Text style={st.nentitulli} testID="njoftimi-boja">{t.nentitulli}</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Zhbëj" testID="btn-zhbej" onPress={p.onZhbej} style={({ pressed }) => [st.zhbej, pressed && SHTYPUR]}>
-          <Text style={st.tekstiZhbej} maxFontSizeMultiplier={SHKALLA_MAKS}>Zhbëj</Text>
-        </Pressable>
+        {p.onZhbej && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Zhbëj" testID="btn-zhbej" onPress={p.onZhbej} style={({ pressed }) => [st.zhbej, pressed && SHTYPUR]}>
+            <Text style={st.tekstiZhbej} maxFontSizeMultiplier={SHKALLA_MAKS}>Zhbëj</Text>
+          </Pressable>
+        )}
       </View>
       {p.gabimi !== null && <Text style={st.gabimi} testID="gabim-njoftimit">{p.gabimi}</Text>}
     </Animated.View>
@@ -133,6 +149,8 @@ const st = StyleSheet.create({
   shigjetaLart: { top: -PILULA.shigjeta },
   shigjetaPoshte: { bottom: -PILULA.shigjeta },
   rreshti: { flexDirection: 'row' },
+  rreshtiPalexueshem: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, paddingLeft: HAPESIRA.s },
+  palexueshme: { flex: 1, minWidth: 0, color: NGJYRA.vije, fontSize: SHKRONJA.madhesi.s, fontWeight: '600' },
   butoni: { flex: 1, minHeight: PREKJA_MIN + HAPESIRA.s, alignItems: 'center', justifyContent: 'center', gap: HAPESIRA.xs, borderRadius: RREZE.m, paddingVertical: HAPESIRA.xs, overflow: 'hidden' },
   nenshtresa: { ...StyleSheet.absoluteFill as object, opacity: 0.16, borderRadius: RREZE.m },
   unaza: { width: 30, height: 30, borderRadius: RREZE.rreth, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
