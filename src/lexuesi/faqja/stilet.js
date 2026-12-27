@@ -213,10 +213,12 @@
     'table[data-ngj-tabela] img{max-width:var(--ngj-kolona)!important}' +
     'table[data-ngj-tabela~="3"] :is(td,th):not([data-ngj-shkurt]),table[data-ngj-tabela~="4"] :is(td,th){overflow-wrap:anywhere!important}' +
     'table[data-ngj-tabela~="4"] :is(td,th,td *,th *){font-size:inherit!important}';
+  function gj(st, p) { return parseFloat(st[p]) || 0; }
   /**
    * A table asks for the room of its longest words, and one wider than the page is printed over the text of the next. Only for such a table, and only
    * as far as needed: 1 smaller letters and no air between the cells, 2 a little smaller still, 3 long words may break (never a short one or a number:
    * 13 would become 1 and 3), 4 as small as it takes, and everything may break. Measured again each time. Tells whether anything is, or was, narrower.
+   * The innermost first: a chapter that stands whole inside a table is too wide only through a table in it, and its text keeps its size.
    */
   function ngushtoTabelat(dok) {
     var trupiD = dok.body, dritarja = dok.defaultView, tabelat = [].slice.call(dok.querySelectorAll('table'));
@@ -224,35 +226,62 @@
     var ndryshoi = false;
     tabelat.forEach(function (t) { if (t.hasAttribute('data-ngj-tabela')) { ndryshoi = true; t.removeAttribute('data-ngj-tabela'); } });
     // one page is as wide as the body without its padding (epub.js asks for wider columns than fit there); the next begins a gap further on
-    var cs = dritarja.getComputedStyle(trupiD), majtas = parseFloat(cs.paddingLeft) || 0;
-    var kolona = trupiD.clientWidth - majtas - (parseFloat(cs.paddingRight) || 0), hapi = kolona + (parseFloat(cs.columnGap) || 0), x0 = trupiD.getBoundingClientRect().left + majtas;
+    var cs = dritarja.getComputedStyle(trupiD), majtas = gj(cs, 'paddingLeft');
+    var kolona = trupiD.clientWidth - majtas - gj(cs, 'paddingRight'), hapi = kolona + gj(cs, 'columnGap'), x0 = trupiD.getBoundingClientRect().left + majtas;
     if (!(kolona > 0)) return ndryshoi;
+    // what the tables around this one still need on its right side
+    function ane(t) {
+      var n = 0, e = t.parentElement;
+      for (; e && e.closest('table'); e = e.parentElement) { var st = dritarja.getComputedStyle(e); n += gj(st, 'paddingRight') + gj(st, 'borderRightWidth') + (e.localName === 'table' ? gj(st, 'borderSpacing') : 0); }
+      return n;
+    }
     // the widest of its pieces (one on every page it runs over), counted from the edge of the piece's own page
     function mat(t) {
-      var g = { t: t, gjeresia: 0, vendi: kolona };
+      var fundi = kolona - ane(t), g = { t: t, gjeresia: 0, vendi: fundi };
       [].forEach.call(t.getClientRects(), function (r) {
         var x = Math.max(0, (((r.left - x0 + 1) % hapi) + hapi) % hapi - 1);
-        if (x + r.width - kolona > g.gjeresia - g.vendi) { g.gjeresia = r.width; g.vendi = kolona - x; }
+        if (x + r.width - fundi > g.gjeresia - g.vendi) { g.gjeresia = r.width; g.vendi = fundi - x; }
       });
       return g;
     }
     function eGjere(g) { return g.gjeresia > g.vendi + 1; }
-    var gjera = tabelat.map(mat).filter(eGjere);
-    gjera.forEach(function (g) { g.shkronjat = parseFloat(dritarja.getComputedStyle(g.t).fontSize) || 16; });
-    for (var i = 1; i <= 4 && gjera.length; i++) {
-      gjera.forEach(function (g) {
-        if (i === 1) {
-          var kolonat = Math.max.apply(null, [].map.call(g.t.rows || [], function (r) { return r.cells.length; }).concat(1));
-          g.t.style.setProperty('--ngj-kolona', Math.floor((g.vendi - 4) / kolonat) - 8 + 'px');
-          [].forEach.call(g.t.querySelectorAll('td,th'), function (q) { if (!/\S{6}/.test(q.textContent) || /^[\s\d.,:;%()+*†–—-]+$/.test(q.textContent)) q.setAttribute('data-ngj-shkurt', ''); });
-        }
-        g.t.setAttribute('data-ngj-tabela', '1 2 3 4'.slice(0, 2 * i - 1));
-        g.t.style.setProperty('--ngj-tabela', dyShifra(g.shkronjat * [0.85, Math.max(0.75, 0.83 * g.vendi / g.gjeresia), 0.75, 0.6][i - 1]) + 'px');
-      });
-      ndryshoi = true;
-      gjera = gjera.map(function (g) { var tani = mat(g.t); tani.shkronjat = g.shkronjat; return tani; }).filter(eGjere);
+    function thellesia(t) { // how many tables deep it is filled
+      return [].reduce.call(t.querySelectorAll('table'), function (n, x) { var k = 1; while ((x = x.parentElement.closest('table')) !== t) k++; return Math.max(n, k); }, 0);
     }
+    var shtresat = [];
+    tabelat.forEach(function (t) { var k = thellesia(t); (shtresat[k] = shtresat[k] || []).push(t); });
+    shtresat.forEach(function (shtresa, k) {
+      var gjera = shtresa.map(mat).filter(eGjere);
+      gjera.forEach(function (g) { g.shkronjat = gj(dritarja.getComputedStyle(g.t), 'fontSize') || 16; });
+      for (var i = 1; i <= 4 && gjera.length; i++) {
+        gjera.forEach(function (g) {
+          if (i === 1) {
+            var kolonat = Math.max.apply(null, [].map.call(g.t.rows || [], function (r) { return r.cells.length; }).concat(1));
+            g.t.style.setProperty('--ngj-kolona', Math.floor((g.vendi - 4) / kolonat) - 8 + 'px');
+            [].forEach.call(g.t.querySelectorAll('td,th'), function (q) { if (!/\S{6}/.test(q.textContent) || /^[\s\d.,:;%()+*†–—-]+$/.test(q.textContent)) q.setAttribute('data-ngj-shkurt', ''); });
+          }
+          g.t.setAttribute('data-ngj-tabela', '1 2 3 4'.slice(0, 2 * i - 1));
+          // a table that holds others first gives up only its air: the words in it are the chapter's
+          g.t.style.setProperty('--ngj-tabela', dyShifra(g.shkronjat * [k ? 1 : 0.85, Math.max(0.75, 0.83 * g.vendi / g.gjeresia), 0.75, 0.6][i - 1]) + 'px');
+        });
+        ndryshoi = true;
+        gjera = gjera.map(function (g) { var tani = mat(g.t); tani.shkronjat = g.shkronjat; return tani; }).filter(eGjere);
+      }
+    });
     return ndryshoi;
+  }
+  /** A picture may fill less than its box, which our two limits cut to another shape: what share of it, for the light ground that a drawing gets at night
+   *  (faqja.js). One pixel less on the two free sides, or a thin light line would show beside a photograph. Read first, written after: one layout for all. */
+  function matFotot(dok) {
+    var w = dok.defaultView;
+    [].map.call(dok.querySelectorAll('img:not([data-ngj-foto])'), function mat(e) {
+      if (!e.naturalWidth || !e.naturalHeight) { if (!e.complete) e.addEventListener('load', function () { vendos(mat(e)); }, { once: true }); return null; }
+      var st = w.getComputedStyle(e), gjere = e.clientWidth - gj(st, 'paddingLeft') - gj(st, 'paddingRight'), larte = e.clientHeight - gj(st, 'paddingTop') - gj(st, 'paddingBottom');
+      var x = st.objectFit === 'contain' && gjere > 0 && larte > 0 ? e.naturalWidth / e.naturalHeight / (gjere / larte) : 1; // the picture's shape against the box's
+      function pjesa(p) { return 'calc(' + dyShifra(100 * p) + '% - 2px)'; }
+      return [e, x < 0.99 ? pjesa(x) + ' 100%' : x > 1.01 ? '100% ' + pjesa(1 / x) : null];
+    }).forEach(vendos);
+    function vendos(m) { if (!m) return; if (m[1]) m[0].style.setProperty('--ngj-foto', m[1]); else m[0].style.removeProperty('--ngj-foto'); }
   }
   function stil(kapitulli, teksti) {
     var e = kapitulli.createElementNS('http://www.w3.org/1999/xhtml', 'style');
@@ -307,5 +336,5 @@
   function siHtml(teksti) {
     return String(teksti).replace(/(<style\b(?:[^>]*[^\/>])?>)([\s\S]*?)<\/style>/gi, function (x, hapja, css) { return hapja + css.replace(/&gt;/g, '>').replace(/&amp;/g, '&') + '</style>'; });
   }
-  rrenja.ngjStilet = { pastroCss: pastroCss, shtegu: shtegu, pastroKapitullin: pastroKapitullin, siHtml: siHtml, ngushtoTabelat: ngushtoTabelat };
+  rrenja.ngjStilet = { pastroCss: pastroCss, shtegu: shtegu, pastroKapitullin: pastroKapitullin, siHtml: siHtml, ngushtoTabelat: ngushtoTabelat, matFotot: matFotot };
 })(typeof window !== 'undefined' ? window : globalThis);

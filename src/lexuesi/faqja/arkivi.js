@@ -31,6 +31,27 @@
       }, mungon);
     };
   }
+  /**
+   * The percent map reads the chapters for itself. epub.js would share them with the page: it reads one, counts it and lets it go, and if that was the
+   * chapter a page turn was laying out at the moment, the page stayed blank or showed the word "undefined".
+   * `ngjFundet`: the place of the last letter of every chapter. The end of the map's last block may stand after a line break, which has no place on a page.
+   */
+  function hartaMeVete(libri) {
+    var h = libri.locations, fundet = h.ngjFundet = {};
+    h.process = function (s) {
+      return Promise.resolve(h.request(s.url)).then(function (d) {
+        // A place is counted over what stands on the page: no scripts, and read as HTML, where a table without a <tbody> gets one. In the chapter as it is
+        // written every page of such a table would have the same percent, and a jump into it would land at its start.
+        [].slice.call(d.querySelectorAll('script')).forEach(function (x) { x.parentNode.removeChild(x); });
+        var f = new DOMParser().parseFromString(new XMLSerializer().serializeToString(d.documentElement), 'text/html');
+        h._locations = h._locations.concat(h.parse(f.documentElement, s.cfiBase));
+        var ec = f.createTreeWalker(f.body, 4), n, e = null, r = f.createRange();
+        while ((n = ec.nextNode())) if (/\S/.test(n.data) && n.parentNode.localName !== 'style') e = n;
+        if (e) { r.setStart(e, e.data.search(/\S\s*$/)); r.collapse(true); fundet[s.index] = new rrenja.ePub.CFI(r, s.cfiBase).toString(); }
+        return new Promise(function (r) { setTimeout(r, h.pause); });
+      });
+    };
+  }
   /** Has the seller locked the chapters? (Fonts alone are often covered too, and such a book opens.) */
   function iKycur(libri) {
     var t = libri.archive && libri.archive.getText && libri.archive.getText('/META-INF/encryption.xml');
@@ -63,5 +84,5 @@
     });
     return gjithe > 0 ? fillimet.map(function (x) { return x / gjithe; }).concat(1) : null;
   }
-  rrenja.ngjArkivi = { siHtml: siHtml, ruajKapitujt: ruajKapitujt, iKycur: iKycur, licenca: licenca, pjeset: pjeset };
+  rrenja.ngjArkivi = { siHtml: siHtml, ruajKapitujt: ruajKapitujt, hartaMeVete: hartaMeVete, iKycur: iKycur, licenca: licenca, pjeset: pjeset };
 })(typeof window !== 'undefined' ? window : globalThis);

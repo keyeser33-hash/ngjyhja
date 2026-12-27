@@ -18,6 +18,7 @@ async function libri(kapitujt: string[], skedaret: Record<string, string>) {
   const w = new JSDOM('<!DOCTYPE html><html><head></head><body></body></html>', { runScripts: 'outside-only', url: 'https://lexuesi.ngjyhja.invalid/' }).window;
   w.setTimeout = setTimeout; w.clearTimeout = clearTimeout;
   w.setImmediate = (f: () => void) => setTimeout(f, 0); // JSZip's own way waits for a message that jsdom never answers
+  w.requestAnimationFrame = (f: () => void) => setTimeout(f, 0); // the percent map goes from file to file by it
   w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => undefined;
   w.eval(JSZIP); w.eval(EPUBJS); w.eval(ARKIVI);
   const zip = new w.JSZip();
@@ -58,6 +59,36 @@ describe('një kapitull me gabim ose që mungon', () => {
     const { l } = await libri(['a.xhtml', 'b.xhtml'], { 'OEBPS/a.xhtml': kapitull('<p>Një.</p>') });
     expect(teksti(await l.load('b.xhtml'))).toBe('Kjo pjesë mungon në skedar.');
     await expect(l.load('stili.css')).rejects.toMatchObject({ message: expect.stringContaining('File not found') });
+  });
+});
+
+describe('harta e përqindjeve', () => {
+  const kater = (): [string[], Record<string, string>] => { const e = ['a', 'b', 'c', 'd'].map((x) => x + '.xhtml'); return [e, Object.fromEntries(e.map((x) => ['OEBPS/' + x, kapitull('<script>1</script><p>Kapitulli ' + x + ' ' + 'fjalë '.repeat(600) + '</p>')]))]; };
+  test('a chapter that a page turn asks for while the map reads it is whole on the page, whoever comes first', async () => {
+    for (const vonesa of [0, 4, 12, 20]) {
+      const { l, A } = await libri(...kater()); A.hartaMeVete(l); l.locations.pause = 1;
+      l.spine.hooks.content.register(() => new Promise((r) => setTimeout(r, 8))); // the book's own look is read before the chapter is shown (stilet.js)
+      const harta = l.locations.generate(1024); await new Promise((r) => setTimeout(r, vonesa));
+      const faqet = await Promise.all(l.spine.spineItems.map((s: any) => s.render(l.load.bind(l)))); await harta;
+      faqet.forEach((t, i) => expect(t).toContain('Kapitulli ' + 'abcd'[i]));
+    }
+  });
+  test('the map is the one that epub.js makes, with places counted as on the page, where no script stands', async () => {
+    const a = await libri(...kater()), b = await libri(...kater()); b.A.hartaMeVete(b.l);
+    a.l.spine.hooks.content.register((d: any) => d.querySelectorAll('script').forEach((s: any) => s.remove())); // as faqja.js does
+    a.l.locations.pause = b.l.locations.pause = 1;
+    const x = await a.l.locations.generate(1024), y = await b.l.locations.generate(1024);
+    expect(y.length).toBeGreaterThan(12); expect([...y]).toEqual([...x]); expect(b.l.locations.total).toBe(a.l.locations.total);
+  });
+  test('it keeps the place of the last letter of every chapter, before the line breaks that may follow it; a chapter of pictures has none', async () => {
+    const { l, A } = await libri(['a.xhtml', 'b.xhtml'], { 'OEBPS/a.xhtml': kapitull('<p>Një.</p><p>Fundi.\n\n </p>\n'), 'OEBPS/b.xhtml': kapitull('<p><img src="x.png"/> </p>') });
+    A.hartaMeVete(l); l.locations.pause = 1; await l.locations.generate(1024);
+    expect(l.locations.ngjFundet).toEqual({ 0: 'epubcfi(/6/2!/4/4/1:5)' });
+  });
+  test('in a table without <tbody>, which the page adds, the places are the page\'s', async () => {
+    const { l, A } = await libri(['a.xhtml'], { 'OEBPS/a.xhtml': kapitull('<table>' + ('<tr><td>1</td><td>' + 'fjalë '.repeat(400) + '</td></tr>').repeat(3) + '</table>') });
+    A.hartaMeVete(l); l.locations.pause = 1;
+    expect((await l.locations.generate(1024)).at(-1)).toMatch(/^epubcfi\(\/6\/2!\/4\/2\/2\/6\/4,/); // body, table, tbody, third row, second cell
   });
 });
 
@@ -107,10 +138,15 @@ describe('licenca e Project Gutenberg dhe gjatësia e kapitujve', () => {
 
 describe('faqja vetëm për EPUB (npm run ndert-lexuesin)', () => {
   const faqja = lexo('assets/lexuesi/lexuesi-epub.html'), skriptet = [...faqja.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  test('it leaves out pdf.js and its worker, and carries our own parts as they are in the source', () => {
+  test('both pages are up to date: every part of our own that they carry is as it stands in the source (else: npm run ndert-lexuesin)', () => {
+    const burimi = lexo('src/lexuesi/ndertimi.mjs'), lista = (emri: string) => [...new RegExp(`const ${emri} = \\[([^\\]]*)\\]`).exec(burimi)![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    const pjeset = lista('PJESET'), vetemPdf = lista('VETEM_PDF'), gjithcka = lexo('assets/lexuesi/lexuesi.html');
+    expect(pjeset).toEqual(expect.arrayContaining(['fjalia', 'anet', 'stilet', 'arkivi', 'faqja'])); expect(vetemPdf).toContain('anet');
+    for (const e of pjeset) { const s = lexo(`src/lexuesi/faqja/${e}.js`).trim(); expect([e, gjithcka.includes(s), faqja.includes(s)]).toEqual([e, true, !vetemPdf.includes(e)]); }
+  });
+  test('it leaves out pdf.js and its worker', () => {
     expect(faqja.length).toBeLessThan(700 * 1024);
     expect(faqja).not.toMatch(/globalThis\.pdfjs|\/\*PDF/);
-    for (const e of ['fjalia', 'stilet', 'arkivi', 'faqja']) expect([e, faqja.includes(lexo(`src/lexuesi/faqja/${e}.js`).trim())]).toEqual([e, true]);
     expect(lexo('assets/lexuesi/lexuesi.html')).toContain('globalThis.pdfjsLib='); // the other page is still for every book
   });
   test('only its own scripts may run, each by its hash, and no WebAssembly', () => {

@@ -349,6 +349,7 @@
       gjendja.rendition.views().forEach(function (v) { if (v && v.pane) v.pane.render(); }); // the marks follow the words
     } catch (e) { shenim(e); }
   }
+  function matFotot(contents) { try { if (contents && contents.document && window.ngjStilet && window.ngjStilet.matFotot) window.ngjStilet.matFotot(contents.document); } catch (e) { shenim(e); } }
   function pamjaEpub(ruajVendin) {
     var m = gjendja.pamja, rend = gjendja.rendition;
     if (!m || !rend) return;
@@ -363,9 +364,13 @@
       'a': { color: n.teksti + ' !important' },
       '::selection': { background: m.zgjedhja || 'Highlight' }
     };
-    // Black lines on no ground of their own (a diagram, a formula) would vanish at night: they stand on a ground as light as the letters.
-    // Not a photograph (marked in stilet.js): it may fill less than its box, and the rest would show as light bars.
-    if (m.tema === 'erret') rregulla['img:not([data-ngj-foto]), svg:not([data-ngj-foto])'] = { background: n.teksti };
+    // Black lines on no ground of their own (a diagram, a formula) would vanish at night: they stand on a ground as light as the letters, no larger
+    // than the picture itself (stilet.js, matFotot). What an svg draws in the colour of the text (a formula) is then dark. A photograph has no such ground.
+    if (m.tema === 'erret') {
+      rregulla['img:not([data-ngj-foto])'] = { background: 'linear-gradient(' + n.teksti + ',' + n.teksti + ') center/var(--ngj-foto,100% 100%) no-repeat content-box' };
+      rregulla['svg:not([data-ngj-foto])'] = { background: n.teksti, color: n.fonu + ' !important' };
+      rregulla['svg:not([data-ngj-foto]) *'] = { color: 'inherit !important' };
+    }
     epubEl.style.background = n.fonu || '';
     var cfi = null;
     if (ruajVendin) {
@@ -379,6 +384,7 @@
     gjendja.madhEpub = madh;
     rend.themes.fontSize(madh);
     if (ndryshoi && window.ngjStilet) [].concat(rend.getContents() || []).forEach(ngushtoTabelat);
+    if (m.tema === 'erret') [].concat(rend.getContents() || []).forEach(matFotot);
     // a new font size re-flows the pages: come back to the same place
     if (ruajVendin && ndryshoi && cfi) {
       gjendja.spiranca = { cfi: cfi, nr: gjendja.nrLevizjes };
@@ -559,11 +565,18 @@
 
   // ---- EPUB
   // Exact once the location map exists; until then an estimate from the length of the chapters and the page inside this one.
-  // The book ends where the author does: from the last page before Project Gutenberg's licence on (arkivi.js), it is read to the end.
+  // The book ends where the author does: on the last page before Project Gutenberg's licence (arkivi.js), or on the last of all. There it is 100%, and
+  // not a page earlier: the map counts blocks of 1024 letters, and every page that begins in the last block would already be at the end.
   function perqindja(loc, vendi) {
     var st = loc && loc.start, nrL = gjendja.licencaNr, f = (st && st.displayed) || {};
-    if (st && nrL !== null && (st.index >= nrL || (st.index === nrL - 1 && f.total > 0 && f.page >= f.total))) return 1;
-    return Math.min(1, pjesaELexuar(loc, vendi));
+    if (st && ((nrL !== null && st.index >= nrL) || (st.index === fundiITekstit(nrL) && f.total > 0 && f.page >= f.total))) return 1;
+    return Math.min(0.999, pjesaELexuar(loc, vendi));
+  }
+  /** The last chapter of the text that the pages come to: one outside the reading order (a list of notes) is opened only by its link. */
+  function fundiITekstit(nrL) {
+    var l = (gjendja.libri && gjendja.libri.spine && gjendja.libri.spine.spineItems) || [], i = (nrL === null ? l.length : nrL) - 1;
+    while (i > 0 && l[i] && l[i].linear === false) i--;
+    return i;
   }
   function pjesaELexuar(loc, vendi) {
     var cfi = vendi || (loc && loc.start && loc.start.cfi);
@@ -672,6 +685,7 @@
     gjendja.rendition = rend;
     pamjaEpub(false);
     rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
+    rend.hooks.content.register(function (contents) { if (gjendja.pamja && gjendja.pamja.tema === 'erret') matFotot(contents); });
     rend.hooks.content.register(function (contents) {
       var f = contents.document && contents.document.querySelector('table') && contents.document.fonts;
       if (!f || !f.load) return;
@@ -745,6 +759,7 @@
     raportoEpub(rend.currentLocation(), true);
     // exact percentages need a location map; build it in the background (can take seconds on a big book).
     // If it fails we keep the estimate. When we fell back to the start, the exact value is still not a reading step, so it stays marked as the opening place until the user moves.
+    if (window.ngjArkivi) window.ngjArkivi.hartaMeVete(libri);
     libri.locations.pause = 5; // epub.js rests 100 ms after every file: 40 s for a book of 400 files
     libri.locations.generate(1024).then(function () {
       var sl = gjendja.licencaNr === null ? null : libri.spine.get(gjendja.licencaNr);
@@ -831,6 +846,8 @@
   }
   // The place at a share of the text. All of it is the author's last word, not the licence that may stand after it (perqindja).
   function vendiIPerqindjes(l, p) {
+    var fundi = p >= 1 && l.ngjFundet && l.ngjFundet[fundiITekstit(gjendja.licencaNr)];
+    if (fundi) return fundi;
     if (gjendja.fundi >= 1) return l.cfiFromPercentage(p);
     var fund = Math.max(0, Math.round(l.total * gjendja.fundi) - 1);
     if (p < 1) return l.cfiFromLocation(Math.min(fund, Math.ceil(l.total * gjendja.fundi * p)));
