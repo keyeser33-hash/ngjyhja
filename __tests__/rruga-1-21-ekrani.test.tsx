@@ -1,6 +1,6 @@
 // 1.21.0, Rruga and "Ktheje në veprim" as the reader meets them, on the web build with a stand-in for the store.
 import React, { act } from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform } from 'react-native';
 import { GabimDepoje, type PlanNeRruge } from '../src/kontrata/depo';
 import type { Plan } from '../src/kontrata/modeli';
 import type { KthimiNeRruge } from '../src/kontrata/navigimi';
@@ -95,6 +95,67 @@ ueb('1.21.0', () => {
     expect(veprimet()).toEqual(['Veprimi a']);
   });
 
+  /** The box that scrolls, and the news that its content was measured. */
+  const kutiaQeRreshqet = () => { let e: any = gjithe(/^Guri i librit/)[0]; while (e && !['auto', 'scroll'].includes(getComputedStyle(e).overflowY)) e = e.parentElement; return e as HTMLElement; };
+  const uMat = async () => { await act(async () => { (kutiaQeRreshqet().firstElementChild as any).__reactLayoutHandler({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 9000 } } }); }); await kalo(); };
+
+  test('back from a book the page goes to where it stood, once, with the rows down to there already drawn', async () => {
+    const shkoi = jest.fn();
+    (HTMLElement.prototype as any).scroll = shkoi;
+    try {
+      const d = depoE(Array.from({ length: 80 }, (_, k) => pl(`p${k}`, { liberId: `l${k}` })));
+      await vizato(rruga(d));
+      const nisja = gjithe(/^Guri i librit/).length;
+      await uMat();
+      expect(shkoi).not.toHaveBeenCalled(); // from the figure the page stays at its beginning
+      await vizato(<></>);
+      await vizato(rruga(d, { kthimi: { guri: 'l30', y: 1200 } }));
+      expect(gjithe(/^Guri i librit/).length).toBeGreaterThanOrEqual(Math.max(nisja, 1200 / 52));
+      expect(shkoi).not.toHaveBeenCalled(); // nothing to stand on yet
+      await uMat();
+      expect(shkoi.mock.calls).toEqual([[expect.objectContaining({ top: 1200 })]]);
+      await uMat(); // a stone the reader opens later changes the height, not the place
+      expect(shkoi).toHaveBeenCalledTimes(1);
+    } finally { delete (HTMLElement.prototype as any).scroll; }
+  });
+
+  test('the shell hears where the page stands once the scroll is quiet, and at once when a book is opened', async () => {
+    const thene: KthimiNeRruge[] = [];
+    await vizato(rruga(depoE([pl('a'), pl('b', { liberId: 'l2' })]), { onKthimi: (k: KthimiNeRruge) => thene.push(k) }));
+    const rreshqit = async (y: number) => { const e = kutiaQeRreshqet(); e.scrollTop = y; await act(async () => { e.dispatchEvent(new Event('scroll')); }); };
+    const para = thene.length;
+    await rreshqit(300);
+    await kalo(100);
+    expect(thene).toHaveLength(para);
+    await kalo(200);
+    expect(thene.slice(para)).toEqual([{ guri: 'l1', y: 300 }]);
+    await rreshqit(420);
+    await prek('Më shumë për «Veprimi a»'); await prek('Hap te libri');
+    expect(thene.at(-1)).toEqual({ guri: 'l1', y: 420 });
+  });
+
+  test('back from a book the stones stand in the order they had, also when the last open action of one was just ticked', async () => {
+    const d = depoE([pl('a', { liberId: 'l1' }), pl('b', { liberId: 'l2', afati: fund(16) }), pl('c', { liberId: 'l3' })]);
+    let mbajtur: any;
+    const o = { onKthimi: (k: KthimiNeRruge) => { mbajtur = k; } };
+    const gurat = () => gjithe(/^Guri i librit/).map((x) => x.getAttribute('aria-label')!.slice(20, 22));
+    await vizato(rruga(d, o));
+    await prek(/^Guri i librit Libri l2/);
+    await prek('Ende pa bërë: Veprimi b'); await prek('Më vonë');
+    expect(gurat()).toEqual(['l1', 'l2', 'l3']);
+    await vizato(<></>);
+    await vizato(rruga(d, { ...o, kthimi: mbajtur }));
+    expect(gurat()).toEqual(['l1', 'l2', 'l3']);
+    expect(veprimet()).toEqual(['Veprimi b', 'Veprimi b']); // still in "Për këtë javë", and under its open stone
+    await vizato(<></>);
+    await vizato(rruga(d)); // a new visit: what is done goes last
+    expect(gurat()).toEqual(['l1', 'l3', 'l2']);
+    await vizato(<></>);
+    jest.setSystemTime(new Date(2026, 11, 17, 0, 5));
+    await vizato(rruga(d, { kthimi: mbajtur })); // the book was closed after midnight
+    expect(gurat()).toEqual(['l1', 'l3', 'l2']);
+  });
+
   test('only what is near the screen is drawn', async () => {
     await vizato(rruga(depoE(Array.from({ length: 600 }, (_, k) => pl(`p${k}`, { liberId: `l${k % 200}`, kryer: k % 2 ? '2026-12-01T10:00:00.000Z' : null })))));
     expect(sheh('300 veprime të hapura · 300 të bëra')).toBe(true);
@@ -179,17 +240,100 @@ ueb('1.21.0', () => {
     expect(shkuar).toEqual(['thesari', 'thesari', 'l9', 'biblioteka']);
   });
 
-  test('a sentence that fills its lines opens whole in place, and closes', async () => {
-    await vizato(rruga(depoE([pl('a')])));
-    expect(gjithe(FJALI)).toHaveLength(0); // not measured, or short: only a text
-    const teksti = [...kutia.querySelectorAll<any>('div')].find((x) => x.textContent === FJALI && x.__reactLayoutHandler);
-    await act(async () => { teksti.__reactLayoutHandler({ nativeEvent: { layout: { height: 63 } } }); });
-    const rreshta = () => getComputedStyle([...kutia.querySelectorAll<HTMLElement>('div')].filter((x) => x.textContent === FJALI).at(-1)!).getPropertyValue('-webkit-line-clamp');
-    expect(rreshta()).toBe('3');
-    await prek(FJALI);
-    expect(rreshta()).toBe('');
-    await prek(FJALI);
-    expect(rreshta()).toBe('3');
+  describe('the sentence behind an action', () => {
+    const tekstet = () => [...kutia.querySelectorAll<any>('div')].filter((x) => x.textContent === FJALI && x.__reactLayoutHandler);
+    const mat = async (e: any, height: number, width = 300) => { await act(async () => { e.__reactLayoutHandler({ nativeEvent: { layout: { width, height } } }); }); };
+    const rreshta = () => getComputedStyle(tekstet()[0]).getPropertyValue('-webkit-line-clamp');
+
+    test('that goes on after three lines opens whole in place, and closes', async () => {
+      let mbajtur: any;
+      const o = { onKthimi: (k: KthimiNeRruge) => { mbajtur = k; } };
+      await vizato(rruga(depoE([pl('a')]), o));
+      expect(gjithe(FJALI)).toHaveLength(0); // not measured, or short: only a text
+      await mat(tekstet()[0], 63);
+      expect(tekstet()).toHaveLength(2); // the three lines are full: a hidden copy with a fourth one tells whether it goes on
+      expect(tekstet()[1].getAttribute('aria-hidden')).toBe('true');
+      await mat(tekstet()[1], 84);
+      expect(tekstet()).toHaveLength(1);
+      expect(rreshta()).toBe('3');
+      await prek(FJALI);
+      expect(rreshta()).toBe('');
+      await vizato(<></>); // the row goes away (scrolled far, or a book was opened) and comes back: still open, and it can be closed
+      await vizato(rruga(depoE([pl('a')]), { ...o, kthimi: mbajtur }));
+      expect(rreshta()).toBe('');
+      await mat(tekstet()[0], 126);
+      await prek(FJALI);
+      expect(rreshta()).toBe('3');
+      await mat(tekstet()[0], 63);
+      expect(gjithe(FJALI)).toHaveLength(1);
+    });
+
+    test('that fits exactly in three lines is no button: there is nothing more to show', async () => {
+      await vizato(rruga(depoE([pl('a')])));
+      await mat(tekstet()[0], 63);
+      await mat(tekstet()[1], 63);
+      expect(tekstet()).toHaveLength(1);
+      expect(gjithe(FJALI)).toHaveLength(0);
+      await mat(tekstet()[0], 63); // told again at the same width: not measured again
+      expect(tekstet()).toHaveLength(1);
+    });
+  });
+
+  describe('a field stays in sight above the keyboard', () => {
+    /** The window as the keyboard leaves it (on the web it gets lower). */
+    const dritare = async (w: number, h: number) => {
+      for (const [k, v] of [['clientWidth', w], ['clientHeight', h]] as const) Object.defineProperty(document.documentElement, k, { configurable: true, value: v });
+      await act(async () => { window.dispatchEvent(new Event('resize')); });
+    };
+    afterEach(async () => { for (const k of ['clientWidth', 'clientHeight']) delete (document.documentElement as any)[k]; await act(async () => { window.dispatchEvent(new Event('resize')); }); });
+    const fusha = () => kutia.querySelector<HTMLElement>('textarea,input')!;
+    /** Does this text come before the field? */
+    const para = (t: string) => { const e = [...kutia.querySelectorAll<HTMLElement>('div')].filter((x) => x.textContent === t).at(-1)!; return (e.compareDocumentPosition(fusha()) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0; };
+
+    test('"Ktheje në veprim": with room the place and the other action stand over it, without room under it; the field keeps what was written', async () => {
+      const { FletaEVeprimit } = require('../src/ekranet/FletaEVeprimit');
+      await dritare(390, 760);
+      await vizato(<FletaEVeprimit depo={depoE([pl('a')]) as any} ide={{ id: 'i-a', teksti: FJALI, vendi: 'duart' }} onMbyll={() => undefined} />);
+      expect([para('Duart'), para('Ka tashmë: «Veprimi a».')]).toEqual([true, true]);
+      const f = fusha();
+      await shkruaj('Hap dritaren');
+      await dritare(320, 260);
+      expect([para('Duart'), para('Ka tashmë: «Veprimi a».')]).toEqual([false, false]);
+      expect(fusha()).toBe(f); // the same field, so the writing goes on
+      expect((f as HTMLInputElement).value).toBe('Hap dritaren');
+    });
+
+    test('"Si shkoi?": the action stands over the field with room, under it without', async () => {
+      await dritare(390, 760);
+      const d = depoE([pl('a', { veprimi: 'Të shkruaj një letër të gjatë për gjyshen' })]);
+      await vizato(rruga(d));
+      await prek(/^Ende pa bërë/);
+      expect(para('Të shkruaj një letër të gjatë për gjyshen')).toBe(true);
+      const f = fusha();
+      await dritare(320, 300);
+      expect(para('Të shkruaj një letër të gjatë për gjyshen')).toBe(false);
+      expect(fusha()).toBe(f);
+    });
+
+    test('on a phone the room ends where the keyboard begins, also for one that is already up', async () => {
+      const { useVendiMbiTastiere } = require('../src/ekranet/mbiTastiere');
+      const degjues: Record<string, (e: any) => void> = {};
+      const k = (screenY: number, height: number) => ({ screenX: 0, screenY, width: 375, height });
+      jest.replaceProperty(Platform, 'OS', 'ios' as any);
+      jest.spyOn(Keyboard, 'addListener').mockImplementation(((n: string, f: any) => { degjues[n] = f; return { remove() {} }; }) as any);
+      (Keyboard as any).metrics = () => k(407, 260);
+      try {
+        await dritare(375, 667);
+        let vendi = 0;
+        const Prova = () => { vendi = useVendiMbiTastiere().lartesia; return null; };
+        await vizato(<Prova />);
+        expect(vendi).toBe(407 - 24);
+        await act(async () => { degjues.keyboardWillHide({}); });
+        expect(vendi).toBe(667 - 24);
+        await act(async () => { degjues.keyboardWillShow({ endCoordinates: k(0, 300) }); }); // less motion on the iPhone: no place, only a height
+        expect(vendi).toBe(367 - 24);
+      } finally { delete (Keyboard as any).metrics; }
+    });
   });
 
   describe('"Ktheje në veprim"', () => {

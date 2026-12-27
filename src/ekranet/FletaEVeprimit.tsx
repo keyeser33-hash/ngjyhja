@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GabimDepoje, GJATESIA_MAKS_VEPRIMIT, type Depo } from '../kontrata/depo';
 import { DRAFTI_U_KTHYE, hiqDraftin, mbajDraftin, merrDraftin } from '../kontrata/draftet';
 import type { Id, Kur, Plan } from '../kontrata/modeli';
 import type { Vendi } from '../kontrata/mesazhet';
-import { SHKALLA_E_RRESHTIT_TE_THYER, type ZgjedhjaEAfatit } from '../kontrata/ndihmese';
-import { Butoni, Cifti, Cipa, Fleta, Njoftimi, PikaEBojes, Shpjegim, faqja } from '../kontrata/pamja';
-import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, SHKRONJA } from '../kontrata/tema';
+import type { ZgjedhjaEAfatit } from '../kontrata/ndihmese';
+import { Butoni, Cipa, Fleta, Njoftimi, PikaEBojes, Shpjegim, faqja } from '../kontrata/pamja';
+import { HAPESIRA, NGJYRA, NGJYRA_E_VENDIT, PREKJA_MIN, SHKRONJA } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
 import {
   AFATET, GABIM_VEPRIMI, U_SHTUA_TE_RRUGA, afatiPerRuajtje, dataEAfatit, mbrapaNeFleteVeprimi, zgjedhjaFillestare,
 } from './logjika';
-import { tekstiIVeprimeveTeTjera } from './logjikaERruges';
+import { renditjaMbiTastiere, tekstiIVeprimeveTeTjera } from './logjikaERruges';
 import { emriIVendit } from './logjikaEVendeve';
+import { CiftiMbiTastiere, useVendiMbiTastiere } from './mbiTastiere';
 
 const KOHA_E_KONFIRMIMIT_MS = 900;
 
@@ -33,7 +34,7 @@ export function FletaEVeprimit(p: {
   const [zgjedhja, setZgjedhja] = useState<ZgjedhjaEAfatit | 'mbaj'>(() => afatiIDraftit(drafti?.afati) ?? (plan ? zgjedhjaFillestare(plan.afati, tani) : 'javen'));
   const [prekur, setPrekur] = useState(afatiIDraftit(drafti?.afati) !== null);
   const afatiPaChip = plan !== undefined && plan.afati !== null && zgjedhjaFillestare(plan.afati, tani) === 'mbaj' ? dataEAfatit(plan.afati, tani) : '';
-  const iMadh = useWindowDimensions().fontScale >= SHKALLA_E_RRESHTIT_TE_THYER;
+  const vendiIFletes = useVendiMbiTastiere();
   const [zene, setZene] = useState(false);
   const [gabimi, setGabimi] = useState<string | null>(null);
   const [ruajtur, setRuajtur] = useState(false);
@@ -106,26 +107,32 @@ export function FletaEVeprimit(p: {
   if (ruajtur) {
     return <Fleta onMbyll={mbyll} tastiera><Text style={s.konfirmim} accessibilityRole="alert">{U_SHTUA_TE_RRUGA}</Text></Fleta>;
   }
+  // With the keyboard up the field stays in sight: when the room is short, the place and the line about the other actions go under the choices.
+  const emriVendit = ide.vendi === null ? null : emriIVendit(ide.vendi);
+  const r = renditjaMbiTastiere(vendiIFletes, { fusha: { rreshta: 1, min: PREKJA_MIN }, titulli: { min: 2, maks: teTjerat !== null ? 3 : 4 }, sqarimet: [emriVendit, teTjerat].filter((t) => t !== null), gabimi });
+  const sqarimet = (
+    <>
+      {ide.vendi !== null && <View style={s.vendi}><PikaEBojes ngjyra={NGJYRA_E_VENDIT[ide.vendi]} /><Text style={faqja.vogel}>{emriVendit}</Text></View>}
+      {teTjerat !== null && <Shpjegim>{teTjerat}</Shpjegim>}
+    </>
+  );
   return (
-    // With the keyboard up the field must stay in sight: large text, or the line about the other actions, leaves less room for the sentence;
-    // with large text that line stands under the choices instead.
     <Fleta
       onMbyll={mbyll}
       titulli={ide.teksti}
-      rreshtaMaks={iMadh ? 2 : teTjerat !== null ? 3 : 4}
+      rreshtaMaks={r.rreshta}
       tastiera
       fundi={(
         <>
           {gabimi !== null && <Njoftimi tekst={gabimi} />}
-          <Cifti>
+          <CiftiMbiTastiere krah={r.krah}>
             <Butoni tekst="Anulo" onPress={anulo} caktivizuar={zene} />
             <Butoni tekst={zene ? 'Po ruhet…' : 'Ruaj'} etiketa="Ruaj" lloji="kryesor" onPress={() => void ruaj()} zene={zene} />
-          </Cifti>
+          </CiftiMbiTastiere>
         </>
       )}
     >
-      {ide.vendi !== null && <View style={s.vendi}><PikaEBojes ngjyra={NGJYRA_E_VENDIT[ide.vendi]} /><Text style={faqja.vogel}>{emriIVendit(ide.vendi)}</Text></View>}
-      {teTjerat !== null && !iMadh && <Shpjegim>{teTjerat}</Shpjegim>}
+      {r.siper && sqarimet}
       <TextInput
         value={teksti}
         onChangeText={ndryshoTekstin}
@@ -147,7 +154,7 @@ export function FletaEVeprimit(p: {
           <Cipa key={z} tekst={emri} etiketa={`Afati: ${emri}`} zgjedhur={z === zgjedhja} caktivizuar={zene} onPress={() => ndryshoAfatin(z)} />
         ))}
       </View>
-      {teTjerat !== null && iMadh && <Shpjegim>{teTjerat}</Shpjegim>}
+      {!r.siper && sqarimet}
       {drafti !== null && gabimi === null && <Shpjegim>{DRAFTI_U_KTHYE}</Shpjegim>}
     </Fleta>
   );
