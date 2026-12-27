@@ -146,6 +146,16 @@ ueb('lexuesi 1.21.0', () => {
       await thote(vendi('k9', 1)); await thote({ t: 'skaj', drejt: 'para' });
       expect(gjej('btn-e-mbarova')).toBeNull();
     });
+    test('"E mbarova" stands outside the quarters of the page that turn it: one more touch on the edge marks nothing', async () => {
+      await hap(depo());
+      await thote(vendi('k9', 1)); await thote({ t: 'skaj', drejt: 'para' });
+      const b = gjej('btn-e-mbarova')!, karta = gjej('njoftimi-vogel')!, stili = getComputedStyle(b);
+      // under the line, in the middle of a card with the same room at both sides
+      expect([b.parentElement, b.previousElementSibling, stili.alignSelf]).toEqual([karta, gjej('njoftimi-vogel-teksti'), 'center']);
+      expect([getComputedStyle(karta).left, getComputedStyle(karta).paddingLeft]).toEqual([getComputedStyle(karta).right, getComputedStyle(karta).paddingRight]);
+      // the narrowest phone with the largest letters (the web build draws "E mbarova" 71 px wide)
+      expect(18 + 8 + 2 * parseFloat(stili.paddingLeft) + 2 + 71 * 1.3).toBeLessThanOrEqual(320 / 2);
+    });
     test('a mark that is not stored says so, and the button stays', async () => {
       const d = depo(); d.shenoTeLexuar = async () => { throw new Error('plot'); };
       await hap(d);
@@ -192,6 +202,35 @@ ueb('lexuesi 1.21.0', () => {
       const [e1, e2] = [...sipasIdse.values()] as any[];
       expect(Date.parse(e2.filloi)).toBeGreaterThanOrEqual(Date.parse(e1.mbaroi));
       expect([e1.sekonda >= 70 && e1.sekonda < 75, e2.sekonda >= 65 && e2.sekonda < 70]).toEqual([true, true]);
+    });
+    test('after a jump that is not reading yet it opens the page that was on the screen, with the way back beside it', async () => {
+      const d = depo({ poz: { liberId: 'L', faqja: null, cfi: 'k1', perqind: 0.16, ndryshuar: TANI } });
+      await hap(d);
+      await thote(vendi('k1', 0.16, { fillestar: true })); await kaloShpejt(70_000);
+      await thote(vendi('k60', 0.61, { kercim: 'shko' })); await prek('btn-mbaro'); await prek('btn-vazhdo-leximin'); await kalo(60);
+      await thote({ t: 'faqja_gati' });
+      expect(mockDergesat.at(-1)).toMatchObject({ t: 'hap', nga: { cfi: 'k60' } });
+      await thote({ t: 'gati', lloji: 'epub', faqeGjithsej: null }); await thote(vendi('k60', 0.61, { fillestar: true })); await kalo(1100);
+      expect([gjej('vendi')?.textContent, gjej('btn-kthimi')?.textContent, d.gj.poz.cfi]).toEqual(['61%', 'Kthehu te 16%', 'k1']);
+      await thote(vendi('k61', 0.62)); await kalo(1100); // a chapter they chose, and one page turned: that is reading
+      expect(d.gj.poz.cfi).toBe('k61');
+      // the next time it is the saved place again, with nothing to go back to
+      await thote(vendi('k62', 0.63)); await thote(vendi('k63', 0.64)); await kaloShpejt(65_000); await thote(vendi('k64', 0.65)); await prek('btn-mbaro'); await prek('btn-vazhdo-leximin'); await kalo(60);
+      await thote({ t: 'faqja_gati' });
+      expect([mockDergesat.at(-1).nga, gjej('btn-kthimi')]).toEqual([expect.objectContaining({ cfi: 'k64' }), null]);
+    });
+    test('the card for the very first sentence comes once: the reading after "Vazhdo leximin" is an ordinary one, without the empty strip', async () => {
+      const d = depo({ pref: {} }), onMbyll = jest.fn();
+      await hap(d, { onMbyll, onFigura: () => undefined });
+      await thote(vendi('k0', 0, { fillestar: true })); await thote(zgjedhja); await prek('kap-zemra');
+      expect(gjej('rripi')).not.toBeNull(); // it stays, empty, so that the book does not move under the finger
+      await prek('btn-mbaro');
+      expect(gjej('btn-shiko-piken')).not.toBeNull();
+      await prek('btn-vazhdo-leximin'); await kalo(60);
+      await thote({ t: 'faqja_gati' }); await thote({ t: 'gati', lloji: 'epub', faqeGjithsej: null }); await thote(vendi('k0', 0, { fillestar: true }));
+      expect(gjej('rripi')).toBeNull();
+      await thote({ ...zgjedhja, teksti: 'Tjetër fjali.', cfi: 'y' }); await prek('kap-koka'); await prek('btn-mbaro');
+      expect([d.gj.idete.length, gjej('karta-seances'), onMbyll.mock.calls.length]).toEqual([2, null, 1]);
     });
     test('a reading that is not stored keeps its card: "Vazhdo leximin" would forget it', async () => {
       const d = depo(); d.ruajSeancen = async () => { throw new Error('plot'); };
@@ -317,13 +356,21 @@ ueb('lexuesi 1.21.0', () => {
     });
   });
 
-  test('the room of the ideas button is there before the first idea, as wide as with "99 ide"', async () => {
-    const d = await hap(depo());
+  // Widths of the words as the web build draws them at 16 px: "Mbaro" 49, "99 ide" 47.4, "1 ide" 34.
+  test.each([[1, 64], [1.15, 72], [1.3, 79], [2, 79]])('the room of the ideas button is there before the first idea, for "99 ide", and takes about what "1 ide" took: text %f', async (shkalla, pritet) => {
+    mockDritare = { width: 360, height: 640, scale: 2, fontScale: shkalla };
+    const k = Math.min(1.3, shkalla), d = await hap(depo());
     await thote(vendi('k0', 0, { fillestar: true }));
-    const para = gjej('vendi-i-ideve')!.style.minWidth;
-    expect([gjej('btn-idete'), parseInt(para, 10)]).toEqual([null, 80]);
+    const stili = getComputedStyle(gjej('vendi-i-ideve')!), para = parseFloat(stili.minWidth), anet = 2 * parseFloat(stili.paddingLeft);
+    expect([gjej('btn-idete'), para]).toEqual([null, pritet]);
+    expect([para >= anet + 47.4 * k, para <= 2 * 16 + 34 * k + 3]).toEqual([true, true]);
+    // the title, this room and "Mbaro" still share one row at 360 px (16 px at the sides, 8 between)
+    const baza = parseFloat(getComputedStyle(gjej('titulli')!.parentElement!).flexBasis);
+    expect(baza + 8 + para + 8 + (2 * 17 + 49 * k)).toBeLessThanOrEqual(360 - 2 * 16);
     await thote(zgjedhja); await prek('kap-zemra');
-    expect([gjej('vendi-i-ideve'), gjej('btn-idete')!.style.minWidth, d.gj.idete.length]).toEqual([null, para, 1]);
+    expect([gjej('vendi-i-ideve'), parseFloat(getComputedStyle(gjej('btn-idete')!).minWidth), d.gj.idete.length]).toEqual([null, para, 1]);
+    // on a narrower screen the two buttons go under the title together, at the right
+    expect([gjej('btn-idete')!.parentElement === gjej('btn-mbaro')!.parentElement, getComputedStyle(gjej('btn-mbaro')!.parentElement!).marginLeft]).toEqual([true, 'auto']);
   });
 
   test('while someone reads, the session is stored about every minute in one row', async () => {

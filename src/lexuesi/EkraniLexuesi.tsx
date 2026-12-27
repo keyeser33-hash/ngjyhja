@@ -135,6 +135,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
   const paAnimRef = useRef(paAnimacion); paAnimRef.current = paAnimacion;
   const zinxhiriCil = useRef<Promise<void>>(Promise.resolve());
   const teRef = useRef(p.te); teRef.current = p.te; // read once per opening, never a reason to reopen the book
+  const rihapja = useRef<{ kthimi: Kthimi; pz: Pozicioni } | null>(null); // "Vazhdo leximin" after a jump that is not reading yet: the page that was on the screen, once
   const teVendiIRuajtur = useRef(false); // opened again by another app: at the saved place, no longer at the sentence it was first opened at
   const dridhjetRef = useRef<boolean | null>(null); // Preferencat.dridhjet, read once per opening; null (not read yet or failed) counts as on
   useEffect(() => {
@@ -300,10 +301,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
       fshiAfatin(); setHostiNdez(false); setGabimi(mesazhi ?? mesazhiGabimit(e)); setFaza('gabim');
     };
     const filloi = Date.now();
+    const kercimi = rihapja.current; rihapja.current = null;
     matjaEHapjes.current = null;
     if (seancaPaRuajtur.current) { void shkruajSeancen(seancaPaRuajtur.current); seancaPaRuajtur.current = null; } // trying again starts another session
     (async () => {
-      seanca.current = null; seancaMbyllur.current = false; udhetimi.current = UDHETIMI_BOSH; ruajturNeHapje.current = null; ideNeSeance.current = 0; setKarta(null);
+      seanca.current = null; seancaMbyllur.current = false; udhetimi.current = UDHETIMI_BOSH; ruajturNeHapje.current = null; ideNeSeance.current = 0; kapjaEPare.current = false; setKarta(null);
+      setRripi(keshilla); // empty since the first sentence was caught: the book is laid out anew now, so the strip goes
       gatiRef.current = false; faqjaPergjigjur.current = false; pozRef.current = null; ruajtur.current = null; kaPozicionTeRuajtur.current = false; vendiIFaqes.current = '';
       b64Ref.current = null; setHostiNdez(false); setGabimi(null); setFaza('ngarkim'); setPoz(null); setPaneliHapur(false); setTitulli(''); setLloji(null);
       setZgj(null); setNjoftimi(null); setGabimiKapjes(null); setPilulaPas(null); setGabimiNjoftimit(null); setIdeteHapur(false); setVeprimet(null); setShenimiId(null); kapjaRef.current = false;
@@ -337,12 +340,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
       kaPozicionTeRuajtur.current = pozRuajtur !== null;
       ruajturNeHapje.current = pozRuajtur ? { perqind: pozRuajtur.perqind, faqja: pozRuajtur.faqja } : null;
       setLloji(l);
-      setPoz(pozicioniFillestar(pozRuajtur, l, rreshti.liber.faqeGjithsej));
+      setPoz(pozicioniFillestar(kercimi?.pz ?? pozRuajtur, l, rreshti.liber.faqeGjithsej));
       const te = teVendiIRuajtur.current ? undefined : teRef.current;
-      b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(te, pozRuajtur, l) };
+      b64Ref.current = { b64, lloji: l, nga: vendiIHapjes(te, kercimi?.pz ?? pozRuajtur, l) };
       matjaEHapjes.current = { filloi, mb: Math.floor(b64.length * 3 / 4) / 1048576, lloji: l };
-      if (te && (te.cfi || te.faqja)) { // opened at an idea: a jump from the saved place (rule 21)
-        vendosKthimin(nisKercimin(pozRuajtur));
+      if (kercimi || (te && (te.cfi || te.faqja))) { // opened at an idea: a jump from the saved place (rule 21); or the jump that was on the screen goes on
+        vendosKthimin(kercimi ? { ...kercimi.kthimi, tani: '' } : nisKercimin(pozRuajtur));
         pozRef.current = pozRuajtur; ruajtur.current = pozRuajtur ? celesiPozicionit(pozRuajtur) : null;
       }
       kufiriHapjes.current = Date.now() + AFATI_MAKS_MS; setHostiNdez(true); filloAfatin();
@@ -363,11 +366,12 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
   // where the reading stopped. A card whose reading is not stored yet stays when it still cannot be: opening again would forget it.
   const heraERadhes = useRef(p.hera);
   const rihap = useCallback(() => { teVendiIRuajtur.current = true; setProvo((k) => k + 1); }, []);
-  /** From the closing card back to the page, with a session of its own; the reading before it must be stored first. */
-  const rihapNgaKarta = useCallback(() => {
+  /** From the closing card back to the page, with a session of its own; the reading before it must be stored first. `ku`: at this page, not at
+   *  the saved place. */
+  const rihapNgaKarta = useCallback((ku: typeof rihapja.current = null) => {
     void Promise.all([ruaj(0, true), ruajSeancen(true)]).then((x) => {
       if (!gjalleRef.current) return;
-      if (x.includes(false)) { setPaRuajtur(gabimiLeximit.current); ikur.current = false; } else rihap();
+      if (x.includes(false)) { setPaRuajtur(gabimiLeximit.current); ikur.current = false; } else { rihapja.current = ku; rihap(); }
     });
   }, [rihap, ruaj, ruajSeancen]);
   useEffect(() => {
@@ -779,6 +783,8 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
   };
   /** Both buttons of the closing card leave the same way: the reading was saved when the card appeared, and leaving saves what still is not. */
   const ik = (nga: () => void) => { if (ikur.current) return; ikur.current = true; nga(); };
+  /** The same page comes back, also when it was reached with a jump that is not reading yet (rule 117): the way back comes with it. */
+  const vazhdoLeximin = () => { const k = kthimiRef.current; rihapNgaKarta(k && poz ? { kthimi: k, pz: pozicioniNgaMesazhi(liberId, poz) } : null); };
   const gjitheFjalia = () => { fjaliaKerkuar.current = true; host.current?.dergo({ t: 'gjithFjalia' }); };
   const ndrysho = (c: Partial<CilesimetLeximit>) => {
     const re = cilesimetPasNdryshimit(cilRef.current, c);
@@ -790,8 +796,9 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
 
   // ---- look of the chrome
   // The button of the ideas has its room from the start, up to "99 ide" (3 is a little over its width in letters): if it came with the first
-  // caught sentence, the title would break in two and the page would be laid out again under the finger.
-  const vendiIIdeve = { minWidth: Math.ceil(2 * HAPESIRA.l + 3 * SHKRONJA.madhesi.m * Math.min(SHKALLA_MAKS, fontScale)) };
+  // caught sentence, the title would break in two and the page would be laid out again under the finger. It has no edge, so less room at its
+  // sides is not seen, and the whole place is then about as wide as "1 ide" with the sides of the other buttons: the book loses no line to it.
+  const vendiIIdeve = { paddingHorizontal: HAPESIRA.s, minWidth: Math.ceil(2 * HAPESIRA.s + 3 * SHKRONJA.madhesi.m * Math.min(SHKALLA_MAKS, fontScale)) };
   const n = ngjyratETemes(cil.tema);
   const st = useMemo(() => stilet(n, cil.tema), [n, cil.tema]);
   const gati = faza === 'gati';
@@ -822,7 +829,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
       {/* Under a sheet or the closing card the book waits: the screen reader finds only what is in front. */}
       <View style={st.faqjaELibrit} collapsable={false} importantForAccessibility={perpara ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={perpara}>
       <View style={st.krye}>
-        {/* The title's least room grows with the text: "Mbaro" goes under it before a word of the title breaks. */}
+        {/* The title's least room grows with the text: the two buttons go under it, together, before a word of the title breaks. */}
         {/* The whole of it opens the chapters; the line under the title is the button for the eye and for the screen reader. */}
         <Pressable accessible={false} focusable={false} disabled={!gati} onPress={hapPermbajtjen} style={[st.titulliKuti, { flexBasis: 96 * Math.min(SHKALLA_MAKS, Math.max(1, fontScale)) }]}>
           <Text ref={titulliRef} style={st.titulli} maxFontSizeMultiplier={SHKALLA_MAKS} numberOfLines={2} accessibilityRole="header" testID="titulli">{titulli}</Text>
@@ -842,15 +849,17 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
             </Pressable>
           ) : vendi !== '' && <Text style={st.vendi} maxFontSizeMultiplier={SHKALLA_MAKS} accessibilityLabel={`Vendi: ${vendi}`} testID="vendi">{vendi}</Text>}
         </Pressable>
-        {gati && idete.length > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Idetë e këtij libri: ${tekstiNumritTeIdeve(idete.length)}`} testID="btn-idete"
-            onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={({ pressed }) => [st.butoniQete, vendiIIdeve, pressed && SHTYPUR]}>
-            <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>{tekstiNumritTeIdeve(idete.length)}</Text>
+        <View style={st.butonatEKreut}>
+          {gati && idete.length > 0 ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Idetë e këtij libri: ${tekstiNumritTeIdeve(idete.length)}`} testID="btn-idete"
+              onPress={() => { setPaneliHapur(false); setIdeteHapur(true); }} style={({ pressed }) => [st.butoniQete, vendiIIdeve, pressed && SHTYPUR]}>
+              <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>{tekstiNumritTeIdeve(idete.length)}</Text>
+            </Pressable>
+          ) : <View style={[st.butoniQete, vendiIIdeve]} testID="vendi-i-ideve" />}
+          <Pressable accessibilityRole="button" accessibilityLabel="Mbaro leximin" testID="btn-mbaro" onPress={mbaro} style={({ pressed }) => [st.butoniDytesor, pressed && SHTYPUR]}>
+            <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Mbaro</Text>
           </Pressable>
-        ) : <View style={[st.butoniQete, vendiIIdeve]} testID="vendi-i-ideve" />}
-        <Pressable accessibilityRole="button" accessibilityLabel="Mbaro leximin" testID="btn-mbaro" onPress={mbaro} style={({ pressed }) => [st.butoniDytesor, pressed && SHTYPUR]}>
-          <Text style={st.tekstButoni} maxFontSizeMultiplier={SHKALLA_MAKS}>Mbaro</Text>
-        </Pressable>
+        </View>
       </View>
 
       <View style={st.lexuesi} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setMasa((m) => (m.w === w && m.h === h ? m : { w, h })); }}>
@@ -1057,7 +1066,7 @@ export function EkraniLexuesi(p: { depo: Depo; liberId: Id; te?: VendiNeLiber; /
               {paRuajtur !== null && <Gabimi tekst={paRuajtur} onProvo={() => perfundimi([ruaj(0, true), ruajSeancen(true)], true)} />}
               <Butoni tekst="Mbyll librin" lloji="kryesor" testID="btn-kthehu-seance" onPress={() => ik(onMbyll)} />
               {p.onFigura && karta.sa > 0 && <Butoni tekst={tekstiShikoPiken(karta.sa)} testID="btn-shiko-piken" onPress={() => ik(p.onFigura!)} />}
-              <Butoni tekst="Vazhdo leximin" lloji="qete" testID="btn-vazhdo-leximin" onPress={() => ik(rihapNgaKarta)} />
+              <Butoni tekst="Vazhdo leximin" lloji="qete" testID="btn-vazhdo-leximin" onPress={() => ik(vazhdoLeximin)} />
             </ScrollView>
           </HyrjaPoshte>
         </View>
@@ -1120,6 +1129,7 @@ function stilet(n: NgjyratTemes, tema: TemaLeximit) {
     krye: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: HAPESIRA.l, paddingVertical: HAPESIRA.s, gap: HAPESIRA.s, minHeight: PREKJA_MIN + HAPESIRA.s },
     titulliKuti: { flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: PREKJA_MIN, justifyContent: 'center' },
     titulli: { color: n.teksti, fontFamily: SHKRONJA.serifTitull, fontSize: SHKRONJA.madhesi.p },
+    butonatEKreut: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s, marginLeft: 'auto' },
     vendi: { color: n.zbehte, fontSize: SHKRONJA.madhesi.s },
     celesi: { minHeight: PREKJA_MIN, minWidth: PREKJA_MIN, justifyContent: 'center', alignItems: 'flex-end' },
     emriCelesit: { flexGrow: 1, flexShrink: 1, minHeight: PREKJA_MIN, justifyContent: 'center' },
