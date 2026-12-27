@@ -5,7 +5,7 @@
   var pdfEl = document.getElementById('pdf');
   var epubEl = document.getElementById('epub');
   var pjesetE = [];
-  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, ofruar: null, plote: null, nrZgjedhjes: 0, tekstet: {}, pdfTekst: null, pritAnet: false, pritVizatuar: false, kutite: {}, faktori: null, fillimiAnash: 0, faqjaVizatuar: 0, lidhja: null, kapitujt: null, prekjaKoha: 0, synimiTani: null, nrPermases: 0, mbajtur: {} };
+  var gjendja = { fatalDerguar: false, lloji: null, pdf: null, faqja: 1, gjithsej: 0, libri: null, rendition: null, vizatimi: 0, pamja: null, zmadhimiVizatuar: 0, nrTemes: 0, vendetGati: false, zgjedhjeDerguar: false, shenjatMia: [], shenjatPritura: null, hapur: false, pritFillestar: false, levizi: false, nrLevizjes: 0, heshtNr: 0, ecuriaKoha: 0, rreshqiti: false, prapa: false, cfiLargu: null, spiranca: null, kercimi: null, ofruar: null, plote: null, nrZgjedhjes: 0, tekstet: {}, pdfTekst: null, pritAnet: false, pritVizatuar: false, kutite: {}, faktori: null, fillimiAnash: 0, faqjaVizatuar: 0, lidhja: null, kapitujt: null, prekjaKoha: 0, synimiTani: null, nrPermases: 0, mbajtur: {}, licencaNr: null, fundi: 1, pjeset: null };
 
   // Web iframe (srcDoc) shares the parent's origin; '*' only when that origin is opaque.
   function nxenesiOrigjina() { return window.origin && window.origin !== 'null' ? window.origin : '*'; }
@@ -201,6 +201,15 @@
     var r = doc.createRange(); r.setStart(ku[i0][0], ku[i0][1]); r.setEnd(ku[i1][0], ku[i1][1] + 1);
     return { range: r, teksti: teksti };
   }
+  // Does the sentence begin on the page before this one, or run on to the next? Told by where its lines stand, page beside page in one frame.
+  function vazhdimiEpub(range, w) {
+    try {
+      var dx = w.frameElement.getBoundingClientRect().left, gj = window.innerWidth, majtas = false, djathtas = false;
+      [].forEach.call(range.getClientRects(), function (c) { if (c.width < 1) return; var x = c.left + dx + c.width / 2; if (x < 0) majtas = true; else if (x > gj) djathtas = true; });
+      var rtl = w.document.documentElement.style.direction === 'rtl', para = rtl ? djathtas : majtas, pas = rtl ? majtas : djathtas; // Arabic pages go the other way
+      return para && pas ? 'dyja' : pas ? 'pas' : para ? 'para' : undefined;
+    } catch (e) { return undefined; }
+  }
   function zgjedhjaEpub(cfiRange, contents) {
     var w = contents.window, sel = w.getSelection(), s = String(sel || '').trim();
     if (s.length === 0) return;
@@ -208,7 +217,7 @@
     gjendja.plote = null; gjendja.ofruar = null;
     var a = null;
     try { if (sel.rangeCount > 0) a = analizoEpub(contents, sel.getRangeAt(0)); } catch (e) { shenim(e); }
-    if (a) gjendja.ofruar = { selekt: s, w: w, contents: contents, range: a.range, teksti: a.teksti, faqja: null, cfi: cfiRange };
+    if (a) gjendja.ofruar = { selekt: s, w: w, contents: contents, range: a.range, teksti: a.teksti, faqja: null, cfi: cfiRange, vazhdon: vazhdimiEpub(a.range, w) };
     dergoZgjedhjen(s, null, cfiRange, w, a ? { fjalia: true } : null);
   }
   var kohaZgjedhjes = null;
@@ -261,9 +270,12 @@
     (gjendja.shenjatMia || []).forEach(function (cfi) { try { ann.remove(cfi, 'highlight'); } catch (e) { /* already gone */ } });
     gjendja.shenjatMia = [];
     if (!Array.isArray(lista)) return;
-    var keq = 0;
+    var keq = 0, vizatuar = {};
     lista.forEach(function (x) {
       if (!x || typeof x.cfi !== 'string' || !x.cfi || typeof x.ngjyra !== 'string') return;
+      // One mark per sentence: epub.js knows a mark by its place alone, so of two on one place it could take away only the last.
+      if (vizatuar[x.cfi]) return;
+      vizatuar[x.cfi] = true;
       try {
         ann.highlight(x.cfi, { id: String(x.id || '') }, null, 'shenja-ngjyhja', { fill: x.ngjyra, 'fill-opacity': '0.3', 'mix-blend-mode': 'normal' });
         gjendja.shenjatMia.push(x.cfi);
@@ -329,6 +341,14 @@
     gjendja.prapa = false; // the page's own place again, whatever the reflow did to the scroll
     await rend.display(cfi);
   }
+  // Tables wider than the page are made to fit it (stilet.js), measured when the chapter is laid out, when Literata has arrived and at every new size.
+  function ngushtoTabelat(contents) {
+    try {
+      if (!contents || !contents.document || !window.ngjStilet || !window.ngjStilet.ngushtoTabelat(contents.document)) return;
+      if (contents.resizeCheck) contents.resizeCheck(); // more pages or fewer: epub.js does not see it by itself
+      gjendja.rendition.views().forEach(function (v) { if (v && v.pane) v.pane.render(); }); // the marks follow the words
+    } catch (e) { shenim(e); }
+  }
   function pamjaEpub(ruajVendin) {
     var m = gjendja.pamja, rend = gjendja.rendition;
     if (!m || !rend) return;
@@ -343,6 +363,9 @@
       'a': { color: n.teksti + ' !important' },
       '::selection': { background: m.zgjedhja || 'Highlight' }
     };
+    // Black lines on no ground of their own (a diagram, a formula) would vanish at night: they stand on a ground as light as the letters.
+    // Not a photograph (marked in stilet.js): it may fill less than its box, and the rest would show as light bars.
+    if (m.tema === 'erret') rregulla['img:not([data-ngj-foto]), svg:not([data-ngj-foto])'] = { background: n.teksti };
     epubEl.style.background = n.fonu || '';
     var cfi = null;
     if (ruajVendin) {
@@ -355,6 +378,7 @@
     var ndryshoi = gjendja.madhEpub !== madh;
     gjendja.madhEpub = madh;
     rend.themes.fontSize(madh);
+    if (ndryshoi && window.ngjStilet) [].concat(rend.getContents() || []).forEach(ngushtoTabelat);
     // a new font size re-flows the pages: come back to the same place
     if (ruajVendin && ndryshoi && cfi) {
       gjendja.spiranca = { cfi: cfi, nr: gjendja.nrLevizjes };
@@ -534,16 +558,23 @@
   }
 
   // ---- EPUB
-  // Exact once the location map exists; until then an estimate from the chapter number and the page inside the chapter.
+  // Exact once the location map exists; until then an estimate from the length of the chapters and the page inside this one.
+  // The book ends where the author does: from the last page before Project Gutenberg's licence on (arkivi.js), it is read to the end.
   function perqindja(loc, vendi) {
+    var st = loc && loc.start, nrL = gjendja.licencaNr, f = (st && st.displayed) || {};
+    if (st && nrL !== null && (st.index >= nrL || (st.index === nrL - 1 && f.total > 0 && f.page >= f.total))) return 1;
+    return Math.min(1, pjesaELexuar(loc, vendi));
+  }
+  function pjesaELexuar(loc, vendi) {
     var cfi = vendi || (loc && loc.start && loc.start.cfi);
     var l = gjendja.libri && gjendja.libri.locations;
     if (gjendja.vendetGati && l && l.length() > 0 && cfi) { // not while the map is half built: epub.js gives 0 for a place it has not mapped yet
-      var p = l.percentageFromCfi(cfi); if (typeof p === 'number' && isFinite(p)) return p; }
+      var p = l.percentageFromCfi(cfi); if (typeof p === 'number' && isFinite(p)) return p / gjendja.fundi; }
     var n = gjendja.libri && gjendja.libri.spine && gjendja.libri.spine.length;
     if (loc && loc.start && n) {
       var d = loc.start.displayed || {}, pg = d.page || 1, tot = d.total || 1;
-      var p2 = (loc.start.index + (pg - 1) / tot) / n + (gjendja.kalibrimi || 0);
+      var pj = gjendja.pjeset, i = loc.start.index, br = (pg - 1) / tot;
+      var p2 = (pj && pj.length > i + 1 ? pj[i] + br * (pj[i + 1] - pj[i]) : (i + br) / n) + (gjendja.kalibrimi || 0);
       if (isFinite(p2)) return Math.min(1, Math.max(0, p2));
     }
     return 0;
@@ -583,15 +614,16 @@
   }
   // A jump lands once: the place laid out before Literata arrived is not reported, only where it settles.
   function kercejEpub(synimi, si) {
-    var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes;
+    var rend = gjendja.rendition, nr = ++gjendja.nrLevizjes, levizi = gjendja.levizi, nukUGjet = false;
     gjendja.levizi = true; gjendja.prapa = false; gjendja.heshtNr = nr; gjendja.kercimi = si; gjendja.synimiTani = synimi;
-    Promise.resolve(rend.display(synimi)).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); }).then(function () {
+    Promise.resolve(rend.display(synimi)).catch(function (e) { nukUGjet = true; throw e; }).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); }).then(function () {
       // a new height in the middle of the jump may have taken the page away: shown once more, so the landing has a place
       var l = rend.currentLocation(); if (nr !== gjendja.nrLevizjes || (l && l.start && l.start.cfi)) return;
       return Promise.resolve(rend.display(synimi)).then(function () { if (nr === gjendja.nrLevizjes) return mbajVendin(synimi); });
     }).catch(shenim).then(function () {
       if (gjendja.heshtNr !== nr) return;
       gjendja.heshtNr = 0;
+      if (nukUGjet) { gjendja.kercimi = null; gjendja.levizi = levizi; dergo({ t: 'pa_vend' }); return; } // the page did not move: nothing to report, but the reader is told
       if (nr === gjendja.nrLevizjes && rend === gjendja.rendition) raportoEpub(rend.currentLocation(), false);
     });
   }
@@ -601,6 +633,7 @@
     var lloji = (a.getAttribute('epub:type') || '') + ' ' + (a.getAttribute('role') || '');
     if (/noteref|backlink/.test(lloji)) return true;
     if (a.closest('sup') || a.querySelector('sup')) return true;
+    if (/^\s*\d{1,4}\s*$/.test(a.textContent || '') && a.closest('td,th,nav')) return false; // the page number in a table of contents: a chosen chapter
     return /^[\s[({]*(\d{1,4}|[*†‡§¶↩↑^]+)[\s\])}.:]*(\uFE0E)?$/.test(a.textContent || '');
   }
   async function hapEpub(bytes, nga) {
@@ -608,6 +641,9 @@
     epubEl.style.display = 'block'; pdfEl.style.display = 'none';
     var libri = ePub(bytes.buffer);
     gjendja.libri = libri;
+    if (window.ngjArkivi) window.ngjArkivi.ruajKapitujt(libri);
+    // Japanese and Chinese books bound from the right have upright lines, which are laid flat here (stilet.js): their letters then run left to right, and so do the pages.
+    if (libri.loaded && libri.loaded.metadata) libri.loaded.metadata.then(function (m) { if (m && m.direction === 'rtl' && /^(ja|zh|jpn|zho|chi)(-|$)/i.test(m.language || '')) m.direction = 'ltr'; }).catch(shenim);
     // epub.js never rejects `ready` for a book it cannot open: a plain zip or a damaged one just leaves it pending, and only the 'openFailed' event tells.
     // So wait for whichever comes first: ready, openFailed, or a guard of 4 s plus 1 s per MB (unzipping a big book is slow, but never silent).
     var guardMs = 4000 + Math.round(bytes.length / 1048576) * 1000;
@@ -636,13 +672,21 @@
     gjendja.rendition = rend;
     pamjaEpub(false);
     rend.hooks.content.register(function (contents) { futShkronjat(contents); lidhGjestet(contents.document); ndiqZgjedhjenEBrendshme(contents.document); });
+    rend.hooks.content.register(function (contents) {
+      var f = contents.document && contents.document.querySelector('table') && contents.document.fonts;
+      if (!f || !f.load) return;
+      ngushtoTabelat(contents);
+      f.load('1em Literata').then(function () { return f.ready; }).then(function () { ngushtoTabelat(contents); }).catch(shenim);
+    });
     // A link inside the book: epub.js shows its target by itself, once; the jump shows it again where it settles, and reports it as a jump.
     // Its event names only the address, so the link itself is remembered as the finger meets it, before anything answers it.
     rend.hooks.content.register(function (contents) {
       if (contents.document) contents.document.addEventListener('click', function (ev) { gjendja.lidhja = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null; }, true);
       if (contents.on) contents.on('linkClicked', function (href) {
         var a = gjendja.lidhja; gjendja.lidhja = null;
-        kercejEpub(synimiILidhjes(href), eshteShenje(a) ? 'shiko' : 'shko');
+        // "#n1" alone means this chapter; on the web epub.js loses the chapter's name on the way (a page without an address of its own)
+        var vetem = a && a.getAttribute('href') || '', ketu = vetem.charAt(0) === '#' && libri.spine.get(contents.sectionIndex);
+        kercejEpub(ketu ? ketu.href + '#' + spirancaE(vetem) : synimiILidhjes(href), eshteShenje(a) ? 'shiko' : 'shko');
       });
     });
     var gati = false;
@@ -676,6 +720,11 @@
     // Only now: opening the book, epub.js registers a hook of its own here (the addresses of the pictures), and it writes over what came before it.
     if (window.ngjStilet) libri.spine.hooks.serialize.register(function (_, seksioni) { seksioni.output = window.ngjStilet.siHtml(seksioni.output); });
     ecuria();
+    if (window.ngjArkivi) {
+      if (await window.ngjArkivi.iKycur(libri)) throw new Error('EPUB i kyçur nga shitësi');
+      gjendja.licencaNr = await window.ngjArkivi.licenca(libri).catch(function (e) { shenim(e); return null; });
+      gjendja.pjeset = window.ngjArkivi.pjeset(libri, gjendja.licencaNr);
+    }
     var kthyeNeFillim = false;
     if (nga && nga.cfi) {
       // a saved place epub.js cannot resolve ("No Section Found") must not lock the book: open at the start instead
@@ -687,15 +736,19 @@
     var lHapjes = rend.currentLocation(); gjendja.cfiLargu = fillimiFaqes(lHapjes); gjendja.rreshqiti = false; gjendja.prapa = false;
     if (rend.manager) rend.manager.on('scrolled', function () { gjendja.rreshqiti = true; });
     dergo({ t: 'gati', lloji: 'epub', faqeGjithsej: null });
+    if (kthyeNeFillim) dergo({ t: 'pa_vend' });
     if (gjendja.shenjatPritura) aplikoShenjat(gjendja.shenjatPritura);
     // Until the location map exists the percent is only an estimate from the chapter, and it can be far from the exact value saved last time
     // (60% saved, 40% estimated). Opened at the saved place, the estimate is shifted by that difference, so reading on never pulls the saved percent down.
     gjendja.kalibrimi = 0;
-    if (!kthyeNeFillim && nga && typeof nga.perqind === 'number' && isFinite(nga.perqind)) gjendja.kalibrimi = nga.perqind - perqindja(rend.currentLocation());
+    if (!kthyeNeFillim && nga && typeof nga.perqind === 'number' && isFinite(nga.perqind)) gjendja.kalibrimi = nga.perqind - pjesaELexuar(rend.currentLocation());
     raportoEpub(rend.currentLocation(), true);
     // exact percentages need a location map; build it in the background (can take seconds on a big book).
     // If it fails we keep the estimate. When we fell back to the start, the exact value is still not a reading step, so it stays marked as the opening place until the user moves.
+    libri.locations.pause = 5; // epub.js rests 100 ms after every file: 40 s for a book of 400 files
     libri.locations.generate(1024).then(function () {
+      var sl = gjendja.licencaNr === null ? null : libri.spine.get(gjendja.licencaNr);
+      gjendja.fundi = (sl && libri.locations.percentageFromCfi('epubcfi(' + sl.cfiBase + '!/4/2/1:0)')) || 1; // where the licence begins, as a share of the whole file
       gjendja.vendetGati = true;
       if (gjendja.heshtNr && gjendja.heshtNr === gjendja.nrLevizjes) return; // a jump on its way reports its own landing
       if (gjendja.prapa) return; // what is on the screen now is not the place (above)
@@ -776,6 +829,13 @@
       dergo({ t: 'permbajtja', lista: lista.map(function (k) { return { t: k.t, n: k.n, f: k.f }; }), tani: tani });
     });
   }
+  // The place at a share of the text. All of it is the author's last word, not the licence that may stand after it (perqindja).
+  function vendiIPerqindjes(l, p) {
+    if (gjendja.fundi >= 1) return l.cfiFromPercentage(p);
+    var fund = Math.max(0, Math.round(l.total * gjendja.fundi) - 1);
+    if (p < 1) return l.cfiFromLocation(Math.min(fund, Math.ceil(l.total * gjendja.fundi * p)));
+    var c = new ePub.CFI(l.cfiFromLocation(fund)); c.collapse(); return c.toString();
+  }
   // Where a jump of the app goes: a page, a place, a chapter of the list above, or a share of an EPUB.
   function shko(m) {
     var si = m.si === 'shko' || m.si === 'kthim' ? m.si : 'shiko';
@@ -786,8 +846,12 @@
     if (m.cfi) kercejEpub(m.cfi, si);
     else if (typeof m.perqind === 'number') {
       var l = gjendja.libri.locations, sp = gjendja.libri.spine, p = Math.min(1, Math.max(0, m.perqind)), ku = null;
-      if (gjendja.vendetGati && l.length() > 0) ku = l.cfiFromPercentage(p);
-      if (typeof ku !== 'string' || ku.indexOf('epubcfi(') !== 0) { var s = sp.get(Math.min(sp.length - 1, Math.floor(p * sp.length))); ku = s && s.href; } // until the map is ready: the chapter that stands there
+      if (gjendja.vendetGati && l.length() > 0) ku = vendiIPerqindjes(l, p);
+      if (typeof ku !== 'string' || ku.indexOf('epubcfi(') !== 0) { // until the map is ready: the chapter that stands there
+        var pj = gjendja.pjeset, i = Math.min(sp.length - 1, Math.floor(p * sp.length));
+        if (pj) for (i = 0; i + 2 < pj.length && pj[i + 1] <= p && pj[i + 1] < 1; i++);
+        var s = sp.get(i); ku = s && s.href;
+      }
       if (ku) kercejEpub(ku, si);
     }
   }
