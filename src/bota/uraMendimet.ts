@@ -44,6 +44,8 @@ const STILI = [
   '.stage:not(.awake):not(.reading) .tag,.stage:not(.awake):not(.reading) .leads{opacity:0}',
   '.obj .nm{font-size:calc(12.5px*var(--ngj-sh,1));line-height:1.25;max-width:min(104px,25.5vw);text-shadow:var(--ngj-drite)}.obj .nm small{font-size:calc(11.5px*var(--ngj-sh,1));color:var(--fg);opacity:.86}.obj.book .nm{max-width:176px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.tag{text-shadow:var(--ngj-drite)}.tag b{font-size:calc(10.5px*var(--ngj-sh,1))}.tag span.w{font-size:calc(12px*var(--ngj-sh,1))}.word{font-size:calc(15px*var(--ngj-sh,1));width:min(12em,56%);text-shadow:var(--ngj-drite)}', // the scene measures a sentence before the reader's own words are in it: one width for all keeps them on screen
+  // while sentences circle the chosen name steps back like the other three (the scene dims only those), so a sentence that passes over it can be read; the line under the feet names the place
+  '.tag b,.tag span.w{transition:opacity .45s}.stage.reading .tag[aria-pressed="true"] b,.stage.reading .tag[aria-pressed="true"] span.w{opacity:.22}',
   '.ngj{position:absolute;z-index:5;margin:0;border:0;background:none;color:var(--fg);font-family:var(--f-body);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:opacity .35s}',
   '.ngj:focus{outline:none}.ngj:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:14px}.ngj:active{opacity:.72}.ngj:disabled{cursor:default}',
   '.ngj-fsheh{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .35s,visibility 0s .35s}',
@@ -70,7 +72,7 @@ const STILI = [
   '.app.ngj-liber .obj:not(.book) .nm{opacity:0!important}.app.ngj-liber .obj.book .nm{opacity:1!important;font-size:calc(18px*var(--ngj-sh,1));max-width:none;overflow:visible}',
   // something of the app stands over the figure: only the figure itself stays
   '.ngj-mbi .tag,.ngj-mbi .leads,.ngj-mbi .objs,.ngj-mbi .words,.ngj-mbi .ngj{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:opacity .25s,visibility 0s .25s}',
-  '@media (prefers-reduced-motion:reduce){.ngj,.ngj-fsheh{transition:none}.ngj-drita i,.ngj-drita.ngj-mbush i::after{animation:none}.ngj-drita.ngj-mbush i::after{opacity:0}.ngj-drita b{transition:none}}',
+  '@media (prefers-reduced-motion:reduce){.ngj,.ngj-fsheh,.tag b,.tag span.w{transition:none}.ngj-drita i,.ngj-drita.ngj-mbush i::after{animation:none}.ngj-drita.ngj-mbush i::after{opacity:0}.ngj-drita b{transition:none}}',
 ].join('');
 
 /** ES5 on purpose, like the rest of the bridge; no backticks inside (lesson 65). `U` is the main bridge's object in the page. */

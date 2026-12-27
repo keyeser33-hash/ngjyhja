@@ -7,14 +7,17 @@ import type { GjendjaBaze, NgjarjaEFigures } from '../kontrata/figura';
 import { FJALI_NE_TRUP, GJATESIA_MAKS_NE_QIELL } from '../kontrata/mesazhet';
 import type { EmriIMendimit, FjaliaNeQiell, HapjaNgaFigura, Mendimi, Vendi, VendiITrupit } from '../kontrata/mesazhet';
 import type { Id, Pozicioni } from '../kontrata/modeli';
-import { EMRAT_E_ANEVE, type Vendndodhja } from '../kontrata/navigimi';
+import { EMRAT_E_ANEVE, type LajmiPerFiguren, type Vendndodhja } from '../kontrata/navigimi';
 import { VENDET, kufizo01, nePerqind } from '../kontrata/ndihmese';
+import type { FundiIShkarkimit } from '../kontrata/shkarkimet';
 
 /** The line in the sky when a new gold seam appears (also announced to screen readers). */
 export const TEKSTI_I_DAMARIT = 'U ktheve. Pauza mbeti te ti si damar ari.';
 /** How long a line about what has just happened stays in the sky. */
 export const KOHA_E_RRESHTIT_MS = 6000;
 export const TEKSTI_I_PRITJES = 'Boja nuk humbet, vetëm pret.';
+/** The store did not open: without this the home would look like that of someone who has nothing. */
+export const RAFTI_NUK_U_HAP = 'Rafti nuk u hap.';
 /** Under the feet, the first time the thoughts come out by themselves. */
 export const MESIMI = 'Rrëshqit lart kur do vendet. Drita mbi kokë bën të njëjtën gjë.';
 /** Longest title of a book under its thought and in the sky; cut at a word. */
@@ -35,6 +38,8 @@ export interface TeDhenatEFigures {
   pasKremtimit: PasKremtimit | null;
   /** All the reader's drops, oldest first, for the stone's words. Missing: the drops the scene draws are counted (the same up to 44). */
   pikat?: readonly Vendi[] | null;
+  /** The store did not open; while it is being tried again this is false. */
+  raftiNukUHap?: boolean;
 }
 
 /** What a touch opens: a book, or a place of the app. */
@@ -106,8 +111,34 @@ export function rreshtiICastit(n: NgjarjaEFigures, bere: readonly string[], ePar
     : { teksti: `${bere.length} veprime të bëra.`, poshte: 'Boja ra te Duart.', vendi: 'duart' };
 }
 
+/** Something that ended after its place was closed (rule 204). `liber`: a downloaded book, so several of them are said as one number. */
+export interface LajmiIFigures extends LajmiPerFiguren { liber?: true }
+
+/** How a download that nobody was looking at ended, or null when the reader stopped it. */
+export function lajmiIShkarkimit(f: FundiIShkarkimit): LajmiIFigures | null {
+  switch (f.lloji) {
+    case 'ndalur': return null;
+    case 'gabim': return { teksti: `«${f.titulli}» nuk u shkarkua. ${f.mesazhi}`, gabim: true };
+    case 'gati': return f.vendi && !f.vendosur
+      ? { teksti: `«${f.liber.titulli}» u shtua në raft, por nuk u vendos në plan.`, gabim: true }
+      : { teksti: `«${f.liber.titulli}» u shtua në raft.`, gabim: false, liber: true };
+  }
+}
+
+/** The next line for the sky among those that wait, and which of them it says: one by one, except the downloaded books, which are counted together.
+ *  A long one has its first sentence large and the rest under it, so neither is cut. */
+export function rreshtiILajmeve(lajmet: readonly LajmiIFigures[]): { rreshti: RreshtiICastit; marre: readonly LajmiIFigures[] } | null {
+  if (lajmet.length === 0) return null;
+  const librat = lajmet[0].liber ? lajmet.filter((l) => l.liber) : [];
+  if (librat.length > 1) return { rreshti: { teksti: `${librat.length} libra u shtuan në raft.`, poshte: '', vendi: null }, marre: librat };
+  const t = lajmet[0].teksti;
+  const pjeset = t.length > LAJMI_I_GJATE ? /^((?:«[^»]*»|[^«])+?[.!?…:])\s+(.+)$/s.exec(t) : null; // never inside a title
+  return { rreshti: { teksti: prit(pjeset?.[1] ?? t, GJATESIA_MAKS_NE_QIELL), poshte: pjeset?.[2] ?? '', vendi: null }, marre: [lajmet[0]] };
+}
+const LAJMI_I_GJATE = 60;
+
 /** The same line for the ear: every part ends as a sentence. */
-export function rreshtiMeZe(r: RreshtiICastit): string { return [r.teksti, r.poshte].filter(Boolean).map((t) => (/[.!?…]$/.test(t) ? t : `${t}.`)).join(' '); }
+export function rreshtiMeZe(r: RreshtiICastit): string { return [r.teksti, r.poshte].filter(Boolean).map((t) => (/[.!?…:]$/.test(t) ? t : `${t}.`)).join(' '); }
 
 /** Today's reading as the light over the head holds it: how much of the goal, 0 to 1, and the same in words for the screen reader. */
 export function dritaEDites(sot: TeDhenatEFigures['sot']): { pjesa: number; etiketa: string } | null {
@@ -117,13 +148,14 @@ export function dritaEDites(sot: TeDhenatEFigures['sot']): { pjesa: number; etik
 
 /**
  * The one sentence in the sky, or null for an empty one. The most important wins:
- * `casti`, what happens to the figure now (for a few seconds, not a button); a book just finished; the idea waiting today; after a long pause, the ink that waits;
+ * `casti`, what happens to the figure now (for a few seconds, not a button); a store that did not open, with the way to try again; a book just finished; the idea waiting today; after a long pause, the ink that waits;
  * an empty shelf; a shelf where nothing was started. Nothing here scolds, and a normal day without an idea has an empty sky.
  */
 export function qielliIFigures(d: TeDhenatEFigures, casti: RreshtiICastit | null): QielliIFigures | null {
   const bej = (teksti: string, poshte: string, veprimi: VeprimiIFigures | null, vendi: Vendi | null = null, etiketa = [teksti, poshte].filter(Boolean).join(' ')): QielliIFigures =>
     ({ fjalia: { teksti, poshte, vendi, hapet: veprimi !== null, etiketa }, veprimi });
   if (casti) return bej(casti.teksti, casti.poshte, null, casti.vendi, rreshtiMeZe(casti));
+  if (d.raftiNukUHap) return bej(RAFTI_NUK_U_HAP, 'Provo përsëri', teVendi({ ku: 'biblioteka' }));
   if (d.pasKremtimit) {
     const teksti = `E mbarove «${titull(d.pasKremtimit.titulli)}».`;
     const r = d.pasKremtimit.iRadhes;
@@ -155,18 +187,20 @@ const EMRI_I_GURIT: Record<Vendi, string> = { koka: 'safir', zemra: 'rubin', bar
 const EMRI: Record<Vendi, string> = { koka: 'Koka', zemra: 'Zemra', barku: 'Barku', duart: 'Duart' };
 
 /** The stone under the water and what it needs next, from the scene's own rule (boja.ts). Only the crystal comes by number alone; the colour and
- *  the diamond also ask for a balance, so their lines never promise a drop. */
+ *  the diamond also ask for a balance, so their lines say what they need and how much there is, and never count down to a drop that may bring
+ *  nothing. The same words as "Guri yt" on Sot. */
 function fjaliaEGurit(pikat: readonly Vendi[]): string {
   const n = pikat.length, g = guriNgaPikat(pikat);
   const diamanti = () => {
-    if (n < PIKA_PER_DIAMANTIN) return `Diamanti vjen pas ${PIKA_PER_DIAMANTIN} pikave, kur katër vendet barazohen: edhe ${PIKA_PER_DIAMANTIN - n}.`;
+    if (n < PIKA_PER_DIAMANTIN) return `Diamanti kërkon të paktën ${PIKA_PER_DIAMANTIN} pika, afërsisht njësoj te katër vendet. Ke ${n}.`;
     const sa = (v: Vendi) => pikat.filter((x) => x === v).length;
     const pak = VENDET.map((v) => v.vendi).reduce((a, b) => (sa(b) < sa(a) ? b : a));
-    return `Diamanti vjen kur katër vendet barazohen; më pak bojë ka te ${EMRI[pak]}.`;
+    return `Diamanti vjen kur të katër vendet të jenë në ekuilibër. Më pak bojë ka te ${EMRI[pak]}.`;
   };
+  const mungojne = PIKA_PER_KRISTALIN - n;
   switch (g.lloji) {
-    case 'pa': return `Ende ujë. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të, edhe ${PIKA_PER_KRISTALIN - n}.`;
-    case 'kristal': return `Kristal. ${n < PIKA_PER_NGJYREN ? `Ngjyra vjen pas ${PIKA_PER_NGJYREN} pikave, kur njëri vend merr kryet: edhe ${PIKA_PER_NGJYREN - n}.` : 'Ngjyra vjen kur njëri vend merr kryet.'}`;
+    case 'pa': return `Ende ujë. Kristali vjen me pikën e ${PIKA_PER_KRISTALIN}-të: ${mungojne === 1 ? 'duhet edhe 1 pikë' : `duhen edhe ${mungojne} pika`}.`;
+    case 'kristal': return `Kristal. ${n < PIKA_PER_NGJYREN ? `Guri merr ngjyrë pas ${PIKA_PER_NGJYREN} pikash, kur një vend kryeson. Ke ${n}.` : 'Guri merr ngjyrë kur një vend kryeson.'}`;
     case 'ngjyre': return `${EMRI_I_GURIT[g.vendi].replace(/^./, (c) => c.toUpperCase())}. ${diamanti()}`;
     case 'diamant': return 'Diamant. Të katër vendet arritën ekuilibrin.';
   }

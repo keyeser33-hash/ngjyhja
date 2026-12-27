@@ -27,7 +27,7 @@ jest.mock('../src/ekranet', () => {
     Koka: (p: any) => { mockVendet.koka = p; return null; }, ndajSkedarin: async (s: any) => { mockNdarje.push(s); }, ruajNjeKopje: async (d: any) => { mockKopje.push(d); } };
 });
 jest.mock('../src/lexuesi', () => ({ EkraniLexuesi: (p: any) => { mockVendet.lexuesi = p; return null; } }));
-jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}) }));
+jest.mock('../src/rafti', () => ({ krijoRaftinFalas: () => ({}), krijoShkarkimet: () => ({ degjo: () => () => undefined }) }));
 jest.mock('../src/kujtesa', () => ({ krijoKujtesen: () => ({ gjendja: async () => 'ok' }), sinkronizoKujtesen: async () => 'ok' }));
 jest.mock('../src/te-dhenat', () => ({
   hapDepon: () => mockHap(), bazaPerRuajtje: () => mockBaza(),

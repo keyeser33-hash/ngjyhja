@@ -7,7 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GabimDepoje, type Depo, type IdePerRikujtim, type LiberNeRaft } from './src/kontrata/depo';
 import type { Id } from './src/kontrata/modeli';
-import { njeHapMbrapa, thellesia, type VendiNeLiber, type Vendndodhja } from './src/kontrata/navigimi';
+import { njeHapMbrapa, thellesia, type KthimiNeRaft, type KthimiNeRruge, type VendiNeLiber, type Vendndodhja } from './src/kontrata/navigimi';
+import { useDitaERe } from './src/kontrata/dita';
 import type { KodiFushes } from './src/kontrata/plani';
 import type { GjendjaEKujteses, Preferencat } from './src/kontrata/aplikacioni';
 import { SEKONDA_KREMTIMI, krahasoFiguren, libriIRadhes, shenimiIPare, type FiguraEPare, type KrahasimiIFigures } from './src/kontrata/figura';
@@ -15,15 +16,15 @@ import type { Vendi } from './src/kontrata/mesazhet';
 import { ditaVendore, minutatESotme } from './src/kontrata/ndihmese';
 import { PAMJA_SIPAS_LEXIMIT, rreshtiIPamjes, type GjendjaEZgjedhur, type PamjaEZgjedhur } from './src/kontrata/pamjaEZgjedhur';
 import { saPerSot, type Porcioni } from './src/kontrata/porcioni';
-import { Butoni, FletaEVendit, Gabimi, Mburoja, Njoftimi, Pritja, faqja, vendetEFletes } from './src/kontrata/pamja';
+import { Butoni, FletaEVendit, Gabimi, Mburoja, Njoftimi, Pritja, SkajiPoshte, faqja, vendetEFletes } from './src/kontrata/pamja';
 import { HAPESIRA, NGJYRA } from './src/kontrata/tema';
 import { useHyrja, useLevizjaEReduktuar, type Drejtimi } from './src/kontrata/levizja';
 import { SHKRONJAT } from './src/kontrata/shkronjat';
-import { EkraniBota, ngritjaEFigures, rreshtiICastit, trupiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type NgjarjaPerSkenen, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
+import { EkraniBota, lajmiIShkarkimit, ngritjaEFigures, rreshtiICastit, trupiIFigures, type LajmiIFigures, type PasKremtimit, type PropsEkraniBota, type TeDhenatEFigures, type NgjarjaPerSkenen, type TrupiIFigures, type VeprimiIFigures } from './src/bota';
 import { EkraniBiblioteka, EkraniCilesimet, EkraniFusha, EkraniHapatEPare, EkraniHistoria, EkraniPamja, EkraniPlani, EkraniRaftiFalas, EkraniRruga, EkraniSot, EkraniThesari, Koka, MberritjaELibrit, libriNeDore, ndajSkedarin, ruajNjeKopje } from './src/ekranet';
 import { EkraniLexuesi } from './src/lexuesi';
 import { bazaPerRuajtje, hapDepon, krijoRegjistrin } from './src/te-dhenat';
-import { krijoRaftinFalas } from './src/rafti';
+import { krijoRaftinFalas, krijoShkarkimet } from './src/rafti';
 import { krijoKujtesen, sinkronizoKujtesen } from './src/kujtesa';
 
 // The splash stays until Literata has loaded (or failed), so the first screen never shows in the wrong font or as a blank page.
@@ -52,6 +53,10 @@ type GjendjaDepos = { faza: 'ngarkim' } | { faza: 'gati'; depo: Depo } | { faza:
 const BOTA: Vendndodhja = { ku: 'bota' };
 const PA_ZGJEDHJE: { tani: GjendjaEZgjedhur | null; para: GjendjaEZgjedhur | null } = { tani: null, para: null };
 const BIBLIOTEKA: Vendndodhja = { ku: 'biblioteka' };
+/** The places that show a download by themselves, and say how it ended, whoever started it. */
+const SHFAQIN_SHKARKIME: ReadonlySet<Vendndodhja['ku']> = new Set(['rafti', 'plani', 'fusha']);
+/** On a screen lower than this an ordinary sentence and its two answers do not fit in half a sheet, so Sot opens fully when one waits. */
+const SOT_I_PLOTE_NEN = 820;
 
 /** Where a place arrives from. The first one comes with its sheet, so it does not move by itself; a place inside it comes from the right, and
  *  going back from the left; a book rises. */
@@ -94,7 +99,15 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   // The place shown before this one decides where the new one arrives from (a render with the same place changes nothing).
   const iFundit = useRef<Vendndodhja>(BOTA);
   const ngaPara = useRef<Vendndodhja>(BOTA);
-  if (iFundit.current !== vendi) { ngaPara.current = iFundit.current; iFundit.current = vendi; }
+  // What Rruga and Libra falas looked like when a book was opened from them (rule 205): given back only on the way straight back from it, and
+  // forgotten in every other way. In memory only.
+  const kthimet = useRef<{ rruga: KthimiNeRruge | null; rafti: KthimiNeRaft | null }>({ rruga: null, rafti: null }).current;
+  if (iFundit.current !== vendi) {
+    ngaPara.current = iFundit.current; iFundit.current = vendi;
+    if (vendi.ku !== 'lexim') for (const ku of ['rruga', 'rafti'] as const) if (vendi.ku !== ku || ngaPara.current.ku !== 'lexim') kthimet[ku] = null;
+  }
+  const mbajRrugen = useCallback((k: KthimiNeRruge) => { kthimet.rruga = k; }, [kthimet]);
+  const mbajRaftin = useCallback((k: KthimiNeRaft) => { kthimet.rafti = k; }, [kthimet]);
   // The sheet a place stands in: half open (the figure in sight) or full. `y` is where its top is now; the figure is lifted with it.
   const siper = useSafeAreaInsets();
   const dritarja = useWindowDimensions();
@@ -123,6 +136,8 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   const ngaErdha = useRef<Vendndodhja>(BOTA);
   // Phase 7: the first steps, drawn over the figure. Decided once the store answers (shown only on an empty shelf, never seen before).
   const [hapatShfaqur, vendosHapatShfaqur] = useState(false);
+  /** Opened again from Cilësimet: they end with "Mbyll" (rule 211). */
+  const [hapatPerseri, vendosHapatPerseri] = useState(false);
   // The daily reminder: one per app run; it only plans local notifications and never asks for permission by itself (rule 41).
   const kujtesa = useMemo(() => krijoKujtesen(), []);
   const ishteNeLexim = useRef(false);
@@ -173,6 +188,21 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   depoRef.current = depo;
   // One free shelf per store: it only talks to the network when the user searches or downloads (contract rule 31).
   const rafti = useMemo(() => (depo ? krijoRaftinFalas(depo) : null), [depo]);
+  // The downloads belong to the app, not to the screen where they were asked for (rule 204).
+  const shkarkimet = useMemo(() => (depo && rafti ? krijoShkarkimet(rafti, depo) : undefined), [depo, rafti]);
+
+  // What ended after its place was closed: the shelf is read again, and the figure says it when it stands in front (rule 204).
+  const [lajmet, vendosLajmet] = useState<readonly LajmiIFigures[]>([]);
+  const merrLajmin = useCallback((l: LajmiIFigures) => { vendosZgjimin((z) => z + 1); vendosLajmet((x) => [...x, l]); }, []);
+  const lajmetUThane = useCallback((thene: readonly LajmiIFigures[]) => vendosLajmet((x) => x.filter((l) => !thene.includes(l))), []);
+  const vendiRef = useRef(vendi);
+  vendiRef.current = vendi;
+  useEffect(() => shkarkimet?.degjo((f) => {
+    const l = f && lajmiIShkarkimit(f), { ku } = vendiRef.current;
+    if (!l || SHFAQIN_SHKARKIME.has(ku)) return;
+    if (ku === 'biblioteka' && !l.gabim) vendosZgjimin((z) => z + 1); // the book itself appears on the shelf in front of the reader
+    else merrLajmin(l);
+  }), [shkarkimet, merrLajmin]);
 
   // 1.9.0, once per phone: the picked EPUBs of the older versions get the title and the author they carry inside (rule 125).
   useEffect(() => {
@@ -189,13 +219,17 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
     if (!depo) return;
     void riplanifiko();
     // Going to the back counts too: someone who reads, then locks the phone, must not get today's reminder. The reader saves its
-    // session in its own listener, registered after this one, so the plan waits one turn for that write to be on its way.
+    // session in its own listener, registered after this one, so the plan waits until all of them have run. Not with a timer: Android stops the
+    // app's timers in this very moment, and the plan would wait until the app is opened again.
     const a = AppState.addEventListener('change', (st) => {
       if (st === 'active') { void riplanifiko(); vendosZgjimin((z) => z + 1); }
-      else setTimeout(() => void riplanifiko(), 0);
+      else void Promise.resolve().then(riplanifiko);
     });
     return () => a.remove();
   }, [depo, riplanifiko]);
+  // Midnight with the app open: today's minutes, the ideas that wait and the light over the head belong to the new day. The clock runs only where
+  // these show (rule 14); the other places have their own.
+  useDitaERe(() => vendosZgjimin((z) => z + 1), vendi.ku === 'bota' || vendi.ku === 'rruga');
   // Someone who opens a place from the figure while the first steps show has found the way alone: the steps count as seen. A book that another
   // app opened was not that way: the steps wait behind it and show when the reader comes to the figure.
   const ngaJashte = useRef(false);
@@ -332,11 +366,12 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   }, []);
   const teFigura = useCallback(() => vendosVendin(BOTA), []);
   const shenoThesarin = useCallback((v: Vendi | null, kerkimi: string) => { neThesar.current = { ...(v ? { vendi: v } : {}), ...(kerkimi ? { kerkimi } : {}) }; }, []);
-  const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber) => {
+  const hapLibrin = useCallback((liberId: Id, te?: VendiNeLiber, ideja?: Id) => {
     vendosVendin((v) => {
-      // Back in Thesari after the book the same sentences show, whatever it was opened with: the place chosen there and the search.
-      if (v.ku === 'thesari') ngaErdha.current = { ku: 'thesari', ...neThesar.current };
-      else if (v.ku === 'biblioteka') ngaErdha.current = BIBLIOTEKA; // without `shto`: the list of files opens only once (rule 141)
+      // Back in Thesari after the book the same sentences show, whatever it was opened with: the place chosen there, the search, and the list at
+      // the sentence that led to the book.
+      if (v.ku === 'thesari') ngaErdha.current = { ku: 'thesari', ...neThesar.current, ...(ideja ? { ideja } : {}) };
+      else if (v.ku === 'biblioteka') ngaErdha.current = BIBLIOTEKA; // without `shto` and `libri`: the list of files, or a book's sheet, opens only once (rules 141 and 206)
       else if (v.ku !== 'lexim') ngaErdha.current = v;
       else if (!te && v.liberId === liberId) return v; // another app sent the book that is open: the page stays, also one opened at a sentence
       return te ? { ku: 'lexim', liberId, te } : { ku: 'lexim', liberId };
@@ -350,20 +385,26 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   const hapPlanin = useCallback(() => vendosVendin({ ku: 'plani' }), []);
   const hapFushen = useCallback((fusha: KodiFushes) => vendosVendin({ ku: 'fusha', fusha }), []);
   const hapHistorine = useCallback(() => vendosVendin((v) => (v.ku === 'sot' && v.nga ? { ku: 'historia', nga: v.nga } : { ku: 'historia' })), []);
-  const hapSot = useCallback(() => vendosVendin({ ku: 'sot', nga: 'rruga' }), []);
+  /** Sot opens fully now: an idea waits, and half a sheet would hide the answers. */
+  const sotIPlote = useRef(false);
+  const hapNeFlete = useCallback((v: Vendndodhja) => { if (v.ku === 'sot' && sotIPlote.current) vendosPlote(true); vendosVendin(v); }, []);
+  const hapSot = useCallback(() => hapNeFlete({ ku: 'sot', nga: 'rruga' }), [hapNeFlete]);
   // What a touch on the figure asked for: a book, or a place in its sheet.
-  const hapNgaFigura = useCallback((v: VeprimiIFigures) => { if (v.lloji === 'liber') hapLibrin(v.liberId); else vendosVendin(v.vendi); }, [hapLibrin]);
+  const hapNgaFigura = useCallback((v: VeprimiIFigures) => { if (v.lloji === 'liber') hapLibrin(v.liberId); else hapNeFlete(v.vendi); }, [hapLibrin, hapNeFlete]);
   // Phase 9: the ways forward from an empty Thesari and an empty Rruga (each opens in the same sheet).
   const hapThesarin = useCallback(() => vendosVendin({ ku: 'thesari' }), []);
   const hapKopjen = useCallback(() => vendosVendin({ ku: 'cilesimet', nga: 'thesari' }), []);
-  const hapBibliotekenNgaThesari = useCallback(() => vendosVendin(BIBLIOTEKA), []);
-  const mbyllHapat = useCallback(() => vendosHapatShfaqur(false), []);
+  const hapBiblioteken = useCallback(() => vendosVendin(BIBLIOTEKA), []);
+  /** From a book without its file to its own sheet, where a file is given to it (rule 206). */
+  const hapFletenELibrit = useCallback((libri: Id) => vendosVendin({ ku: 'biblioteka', libri }), []);
+  const mbyllHapat = useCallback(() => { vendosHapatShfaqur(false); vendosZgjimin((z) => z + 1); }, []); // the goal chosen there shows at once
   const hapatTeRaftiFalas = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'rafti' }); }, []);
   const hapatTeBiblioteka = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'biblioteka', shto: true }); }, []);
+  const hapatTeKopja = useCallback(() => { vendosHapatShfaqur(false); vendosVendin({ ku: 'cilesimet', nga: 'hapat' }); }, []);
   // From the settings the sheet goes first and the steps come after it: both move the figure, one at a time.
   const hapatPasIkjes = useRef(false);
   const rihapHapat = useCallback(() => { hapatPasIkjes.current = true; vendosVendin(BOTA); }, []);
-  const fletaIku = useCallback(() => { if (hapatPasIkjes.current) { hapatPasIkjes.current = false; vendosHapatShfaqur(true); } }, []);
+  const fletaIku = useCallback(() => { if (hapatPasIkjes.current) { hapatPasIkjes.current = false; vendosHapatPerseri(true); vendosHapatShfaqur(true); } }, []);
   const neBoteTani = vendi.ku === 'bota';
   const figuraPerSkenen = useMemo(() => (figura ? { ...figura.para, tingulli: preferencat?.tingulli ?? false } : null), [figura, preferencat]);
   // The figure shows the event: from now on it counts as seen, and the shell forgets it (a remounted figure must not show it again). A Kremtim that has
@@ -410,15 +451,18 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
   // The look is chosen with the figure in sight, whatever the sheet was before.
   useEffect(() => { if (vendi.ku === 'pamja') vendosPlote(false); }, [vendi.ku]);
 
-  // Every way from the figure starts with half a sheet; going deeper or returning from a book keeps what the reader chose.
+  // Every way from the figure starts with half a sheet (only Sot with an idea that waits opens fully on a low screen); going deeper or returning
+  // from a book keeps what the reader chose.
   useEffect(() => { if (neBoteTani) vendosPlote(false); else hapatPasIkjes.current = false; }, [neBoteTani]);
 
   const sotPret = saPerSot(rikujtimet.sot.length, rikujtimet.porcioni, new Date());
+  sotIPlote.current = sotPret > 0 && ekrani.h < SOT_I_PLOTE_NEN * Math.max(1, dritarja.fontScale);
   const ideja = sotPret > 0 ? rikujtimet.sot[0].ide : null;
+  const raftiNukUHap = gjendja.faza === 'gabim';
   const teDhenat = useMemo<TeDhenatEFigures>(() => ({
     vazhdo, libra, sot, ideja: ideja ? { teksti: ideja.teksti, vendi: ideja.vendi } : null, baza: figura?.pas.baza ?? 'qetesi', pasKremtimit,
-    pikat: figura?.pikat ?? null,
-  }), [vazhdo, libra, sot, ideja, figura, pasKremtimit]);
+    pikat: figura?.pikat ?? null, raftiNukUHap,
+  }), [vazhdo, libra, sot, ideja, figura, pasKremtimit, raftiNukUHap]);
 
   // Android back: one step towards the figure; at the figure the system closes the app as usual.
   useEffect(() => {
@@ -433,20 +477,21 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
 
   // The figure stays mounted (hidden) while the user visits a place, so the scene does not reload on every return.
   // During reading it is unmounted: a reading session is long and the scene would only use memory and battery.
+  const ngaLibri = ngaPara.current.ku === 'lexim'; // this place is the one a book was opened from
   let vendiTani: ReactNode = null;
   if (vendi.ku === 'bota') vendiTani = null;
   else if (!depo) vendiTani = <PritjaERaftit gjendja={gjendja} onProvo={hap} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'rruga') vendiTani = <EkraniRruga depo={depo} sot={sot} sotPret={sotPret} onSot={hapSot} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'rruga') vendiTani = <EkraniRruga depo={depo} kthimi={ngaLibri ? kthimet.rruga : null} onKthimi={mbajRrugen} kaIde={figura ? figura.tani.ide > 0 : null} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onBiblioteka={hapBiblioteken} sot={sot} sotPret={sotPret} onSot={hapSot} onHapTe={hapLibrin} onThesari={hapThesarin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'sot') vendiTani = <EkraniSot depo={depo} pikat={figura?.pikat ?? null} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onHapTe={hapLibrin} onHistoria={hapHistorine} onMbrapa={mbrapa} mbrapaTe={vendi.nga ? 'Rruga' : undefined} />;
-  else if (vendi.ku === 'thesari') vendiTani = <EkraniThesari depo={depo} vendi={vendi.vendi} kerkimi={vendi.kerkimi} onVendi={shenoThesarin} onHapTe={hapLibrin} onBiblioteka={hapBibliotekenNgaThesari} onKopja={hapKopjen} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'biblioteka' && rafti) vendiTani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} zgjimi={zgjimi} shto={vendi.shto} />;
-  else if (vendi.ku === 'rafti' && rafti) vendiTani = <EkraniRaftiFalas depo={depo} rafti={rafti} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'plani' && rafti) vendiTani = <EkraniPlani depo={depo} rafti={rafti} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'fusha' && rafti) vendiTani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'thesari') vendiTani = <EkraniThesari depo={depo} vendi={vendi.vendi} kerkimi={vendi.kerkimi} ideja={vendi.ideja} vazhdo={vazhdo} onVazhdo={vazhdoLibrin} onVendi={shenoThesarin} onHapTe={hapLibrin} onBiblioteka={hapBiblioteken} onKopja={hapKopjen} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'biblioteka' && rafti) vendiTani = <EkraniBiblioteka depo={depo} rafti={rafti} onHap={vazhdoLibrin} onRaftiFalas={hapRaftinFalas} onPlani={hapPlanin} onMbrapa={mbrapa} zgjimi={zgjimi} shto={vendi.shto} libri={vendi.libri} onLajmi={merrLajmin} />;
+  else if (vendi.ku === 'rafti' && rafti) vendiTani = <EkraniRaftiFalas depo={depo} rafti={rafti} shkarkimet={shkarkimet} kthimi={ngaLibri ? kthimet.rafti : null} onKthimi={mbajRaftin} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'plani' && rafti) vendiTani = <EkraniPlani depo={depo} rafti={rafti} shkarkimet={shkarkimet} onFusha={hapFushen} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'fusha' && rafti) vendiTani = <EkraniFusha key={vendi.fusha} depo={depo} rafti={rafti} shkarkimet={shkarkimet} fusha={vendi.fusha} onLexo={vazhdoLibrin} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'historia') vendiTani = <EkraniHistoria depo={depo} onMbrapa={mbrapa} ngaFigura={vendi.nga === 'bota'} />;
-  else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} gabimet={gabimet} teKopja={vendi.nga === 'thesari'} onHapatEPare={rihapHapat} rreshtiIPamjes={rreshtiIPamjes(pamja ?? PAMJA_SIPAS_LEXIMIT, zgjedhja.tani)} onPamja={hapPamjen} onMbrapa={mbrapa} />;
+  else if (vendi.ku === 'cilesimet') vendiTani = <EkraniCilesimet depo={depo} kujtesa={kujtesa} onKujtesa={riplanifiko} diag={diag} onDiag={vendosDiag} gabimet={gabimet} teKopja={vendi.nga !== undefined} onHapatEPare={rihapHapat} rreshtiIPamjes={rreshtiIPamjes(pamja ?? PAMJA_SIPAS_LEXIMIT, zgjedhja.tani)} onPamja={hapPamjen} onMbrapa={mbrapa} />;
   else if (vendi.ku === 'pamja') vendiTani = <EkraniPamja pamja={pamja ?? PAMJA_SIPAS_LEXIMIT} onPamja={zgjidhPamjen} gjendja={zgjedhja.tani} onGjendja={zgjidhGjendjen} gabimi={gabimiIPamjes} paFigure={paFigure} onMbrapa={mbrapa} />;
-  else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} hera={hera} onMbyll={mbrapa} onFigura={ngaErdha.current.ku === 'bota' ? undefined : teFigura} />;
+  else if (vendi.ku === 'lexim') vendiTani = <EkraniLexuesi key={`${vendi.liberId}|${vendi.te?.faqja ?? ''}|${vendi.te?.cfi ?? ''}`} depo={depo} liberId={vendi.liberId} te={vendi.te} hera={hera} onMbyll={mbrapa} onFigura={ngaErdha.current.ku === 'bota' ? undefined : teFigura} onBiblioteka={hapFletenELibrit} />;
   const celesiIVendit = vendi.ku === 'fusha' ? `fusha|${vendi.fusha}` : vendi.ku === 'lexim' ? `lexim|${vendi.liberId}` : vendi.ku === 'thesari' ? `thesari|${vendi.vendi ?? ''}` : vendi.ku;
   const neLexim = vendi.ku === 'lexim';
   const figuraEArritshme = neBoteTani && !meHapat; // while the first steps or a sheet show, only they speak to the screen reader
@@ -462,18 +507,19 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
     <View style={s.rrenja} onLayout={matEkranin}>
       {/* The figure runs under the phone's clock: on a bright sky the signs over it are dark. */}
       <StatusBar style={ndritur && !neLexim && !errur && !(plote && !neBoteTani) ? 'dark' : 'light'} />
-      {neLexim ? <SafeAreaView style={s.plot}>{kalimi}</SafeAreaView> : (
+      {neLexim ? <SafeAreaView style={s.plot}><SkajiPoshte.Provider value={siper.bottom}>{kalimi}</SkajiPoshte.Provider></SafeAreaView> : (
         <>
           <View style={s.plot} importantForAccessibility={figuraEArritshme ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={!figuraEArritshme}>
             <EkraniBota
               teDhenat={teDhenat} trupi={trupi} ideteGjithsej={figura?.tani.ide ?? null} aktiv={figuraEArritshme} neSkene={neBoteTani} mbuluar={mbuluar} ngritja={ngritja}
               figura={figuraPerSkenen} ngjarja={ngjarja} dridhjet={preferencat?.dridhjet ?? true} pamja={pamja} gjendja={zgjedhja.tani} diag={diag} onNgjarja={ngjarjaULuajt}
+              lajmet={lajmet} onLajmet={lajmetUThane}
               onHap={hapNgaFigura} onDrita={vendosNdritur} onPaFigure={vendosPaFigure} onGabim={shenoGabimin}
             />
           </View>
           {meHapat && depo && (
             <View style={StyleSheet.absoluteFill}>
-              <EkraniHapatEPare depo={depo} kujtesa={kujtesa} onLibraFalas={hapatTeRaftiFalas} onBiblioteka={hapatTeBiblioteka} onMbaro={mbyllHapat} onKujtesa={riplanifiko} paFigure={paFigure} />
+              <EkraniHapatEPare depo={depo} kujtesa={kujtesa} onLibraFalas={hapatTeRaftiFalas} onBiblioteka={hapatTeBiblioteka} onMbaro={mbyllHapat} onKujtesa={riplanifiko} paFigure={paFigure} perseri={hapatPerseri} onKopja={hapatTeKopja} />
             </View>
           )}
           <FletaEVendit celesi={celesiIVendit} lartesia={ekrani.h} siper={siper.top} poshte={siper.bottom} plote={plote} onPlote={vendosPlote} y={y} onMbyll={teFigura} onMbuluar={vendosMbuluar} onIku={fletaIku} onErrur={vendosErrur}>
@@ -482,7 +528,7 @@ function Guaska({ nisja }: { nisja: { marre: string | null } }) {
         </>
       )}
       <Mburoja vendi="mberritja" onGabim={shenoGabimin} rezerva={() => null}>
-        <MberritjaELibrit nisja={nisja} depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={hapNgaJashte} />
+        <MberritjaELibrit nisja={nisja} depo={depo} gabimiIRaftit={gjendja.faza === 'gabim' ? gjendja.mesazhi : null} onProvoRaftin={hap} onHap={hapNgaJashte} onLajmi={merrLajmin} />
       </Mburoja>
     </View>
   );
