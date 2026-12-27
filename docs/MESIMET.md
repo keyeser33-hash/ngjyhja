@@ -240,3 +240,5 @@
 234. **Një çarje është një prerje, jo një vijë zhurme.** Rrathët, copat dhe harqet e arit u ndreqën tri herë me kufij e maska dhe mbetën të gabuara. Një rrafsh i thyer që pret gurin jep vetvetiu një vijë të vetme, të lidhur, që kalon mbi buzë. Kur e njëjta pjesë ndreqet për herë të tretë, ndrysho modelin, jo numrat.
 235. **Lakimi i butë duket si bimë, kthesa e mprehtë si thyerje.** Me zhurmë të fortë çarja u bë si hardhi; me kthesa të forta dhe pak zhurmë u bë gur i thyer.
 236. **Xheli hiqet duke hequr, jo duke shtuar.** Më pak qumësht dhe përthyerje më e fortë e bënë trupin ujë; asnjë efekt i ri nuk u desh përveç brezit të errët te skaji.
+237. **Vija e zgjedhur mirë humbet kur masa nën të është e mbushur.** Te koka fijet u bënë herë mermer, herë kapuç, derisa dendësia zbriti me rreth 70% dhe mes fijeve mbeti ujë. Para se të shtosh hollësi, hap vend për të.
+238. **Boja lëviz, ndaj një krahasim me një pamje të vetme varet nga rasti.** I njëjti version humbi natën dhe fitoi ditën. Krahaso së paku katër orë dhe lexo arsyen, jo vetëm numrin.

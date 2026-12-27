@@ -171,12 +171,12 @@ Mbeten: trupi duket si xhel ose qelq i lëmuar, me pak përthyerje; boja ndriço
 | Trupi | pak qumësht, si xhel | i kthjellët; deti dhe guri duken të përthyer përmes tij |
 | Skaji i trupit | buzë e ndritshme | brez i errët, pastaj buza e ndritshme |
 | Boja në muzg dhe natën | si llambë | e qetë, me fije që duken |
-| Boja te koka | një masë e madhe | më e rrallë, me hapësira uji |
+| Boja te koka | një masë e madhe | fije me ujë të kthjellët mes tyre, e ndriçuar nga maja |
 | Ari te guri | harqe dhe copa | një çarje e lidhur me degë, mbi buzë dhe poshtë anës |
 | Forma e lehtë | e vetja | pa ndryshim |
 
-Tre raunde gjykimi pa dijeni kundër 1.22.0 (agjentë, jo njerëz). Pamja e plotë: 24 nga 24. Ari nga afër: 8 nga 8. Trupi: 12 nga 16, katër barazime. Koka e fundit: 12 nga 16; në dritën e arit fitoi e vjetra 4 nga 4, sepse aty fijet e bojës ishin më të imëta. Pamja e plotë u gjykua para zbutjes së fundit të bojës te koka. [V]
+Pesë raunde gjykimi pa dijeni kundër 1.22.0 (agjentë, jo njerëz). Versioni i fundit: pamja e plotë 24 nga 24 dhe koka 13 nga 16; te koka në muzg tre nga katër gjykues zgjodhën të vjetrën, sepse vrimat e errëta te boja duken si njolla. Raundet para tij: ari nga afër 8 nga 8, trupi 12 nga 16 me katër barazime. Boja te koka u bë katër herë derisa fitoi. [V]
 
-Me softuer dy matje me ujë, me radhë të kundërt, dolën brenda luhatjes. Në telefon e panjohur. Faqja e skenës shkon nga 1 254 në 1 257 mijë bajt. [V]
+Me softuer dy matje me ujë, me radhë të kundërt, nuk e treguan më të ngadaltë. Në telefon e panjohur. Faqja e skenës shkon nga 1 254 në 1 257 mijë bajt. [V]
 
-Mbeten: boja te koka duket ende si njollë e ndritshme nën ballë, pa thellësi; përthyerja nuk e kthen horizontin përmbys si në ujë të vërtetë; ari natën është i shuar. [S]
+Mbeten: te koka vrimat e bojës kanë skaj të fortë në muzg; përthyerja nuk e kthen horizontin përmbys si në ujë të vërtetë; ari natën është i shuar. [S]
