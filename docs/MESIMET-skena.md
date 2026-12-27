@@ -30,6 +30,7 @@ Porta hap **skedarin e publikuar vetë** (`../ngjyhja-bota-real.html`, pa grepin
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.14.0), pas fjalës "po" për pikën "Skena 3D":** kristalet e akullit, mjegulla, rruga e hënës në muzg dhe forma e lehtë. Rregullat 156 deri 159, mësimet 201 deri 204.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.15.0), pas kartës "Po, për çdo orë":** qiejt e fotografuar. Rregullat 160 deri 164, mësimet 205 deri 209.
   **Ndryshuar më 25 dhjetor 2026 (versioni 1.16.0), pas kartës "Po, përgatit gurin e skanuar":** guri i skanuar. Rregullat 165 deri 168, mësimet 210 deri 215.
+  **Ndryshuar më 27 dhjetor 2026 (versioni 1.17.0), pas fjalëve "bej plan qe ti ndertosh te gjitha ne detaje":** deti me mijëra valë, kokrriza e granitit, drita e bojës mbi gur, retë që lëvizin. Rregullat 169 deri 174, mësimet 216 deri 223.
 - Vetëm guri mund të marrë formën dhe ngjyrën nga një skanim CC0 që e zgjedh pronari (11 nëntor). I zgjedhur më 25 dhjetor 2026: Namaqualand Boulder 03; guri i llogaritur mbetet rezervë.
 - Çdo lëndë ka vendin e vet (`ENVS`, `ENVDEF` te `world.js`).
 - Vullkani është i gjallë (`ER`, `eruptStep`), llava është lënda e dhjetë.
@@ -215,5 +216,13 @@ Më 12 nëntor 2026 pronari kërkoi të mbahej guri i llogaritur. Më 25 dhjetor
 | Te faqja | vëllim largësish 128 x 32 x 120 dhe një figurë 1440 x 1056: majtas ngjyra, djathtas relievi i imët; nga sipër 720 x 720, përpara dhe anash 720 x 168 |
 
 Skriptet janë jashtë depoje, te dosja e projektit `provat/guri-i-skanuar/skriptet/1-16-0/`: `piq7.py` bën të dhënat, `p-guri.py` i fut te skena 1.15.0.
+
+## Deti me valë të vërteta (versioni 1.17.0)
+
+- Mënyra: J. Tessendorf, «Simulating Ocean Water». Forma e njohur, e shkruar këtu nga e para; nuk u kopjua kod.
+- Dy rrjete 128 x 128 që përsëriten çdo 13,1 dhe 2,13 njësi, të kthyera 0,62 radianë mes tyre, që përsëritja të mos bjerë në sy. Një transformim jep dy lartësi (njëra te pjesa reale, tjetra te ajo imagjinare), një i dytë zhvendosjen anash.
+- Figura `uSeaT` mban lartësinë, pjerrësinë dhe pjerrësinë në katror. Nga dy të fundit del sa e ashpër është pjesa që një pikë e ekranit nuk e shfaq dot: ajo bëhet shkëlqim (Cox dhe Munk).
+- Fshehja e shpinës së valës: ideja nga E. Bruneton, F. Neyret, N. Holzschuch, «Real-time Realistic Ocean Lighting».
+- Ndërtimi: `p-det.py` (me `deti.js`), `p-tjera.py` dhe `p-kontakt.py`, me këtë radhë, mbi skenën 1.16.0. Janë te dosja e projektit `provat/versioni-1-17-0/skriptet/`. `gjalle.py` provon një `deti.js` të ri te një faqe e hapur, pa ndërtim.
 
 Prodhuar nga Claude (AI); rishikohet nga Andi
