@@ -2,7 +2,7 @@
 import type { PlanNeRruge } from '../src/kontrata/depo';
 import { afatiNga } from '../src/kontrata/ndihmese';
 import { afatiPerRuajtje, dataEAfatit, guraEVeprimeve, tekstiIAfatit, zgjedhjaFillestare } from '../src/ekranet/logjika';
-import { boshPaFjali, guriINisjes, mePrekjen, renditGurat, rreshtatERruges, tekstiIVeprimeveTeTjera, veprimetEJaves, vleraESotme } from '../src/ekranet/logjikaERruges';
+import { boshPaFjali, guriINisjes, mePrekjen, renditGurat, renditjaMbiTastiere, rreshtatERruges, tekstiIVeprimeveTeTjera, veprimetEJaves, vleraESotme } from '../src/ekranet/logjikaERruges';
 
 const fund = (y: number, m: number, d: number) => new Date(y, m - 1, d, 23, 59, 59, 999).toISOString();
 const ora = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
@@ -119,5 +119,37 @@ describe('the actions a sentence already has', () => {
   test('a long one is cut at a word', () => {
     expect(tekstiIVeprimeveTeTjera([pl('1', null, { ideId: 'x', veprimi: 'Pesë minuta lexim para se të hap telefonin, çdo mëngjes, edhe të shtunën' })], 'x')).toBe('Ka tashmë: «Pesë minuta lexim para se të hap telefonin, çdo mëngjes…».');
     expect(tekstiIVeprimeveTeTjera([pl('1', null, { ideId: 'x', veprimi: 'a'.repeat(90) })], 'x')).toBe(`Ka tashmë: «${'a'.repeat(60)}…».`);
+  });
+});
+
+describe('the sheets with a field above the keyboard', () => {
+  /** A phone: width, height, text size, keyboard. The place starts 54 points under the top (24 of the phone's bar), the sheet 24 lower. */
+  const vendi = (w: number, h: number, shkalla: number, tastiera: number) => ({ lartesia: h - tastiera - 54 - 24, gjeresia: w - 48, shkalla });
+  const KA = 'Ka tashmë: «Të shkruaj një letër të gjatë për gjyshen, para se të bjerë…» dhe 1 tjetër.';
+  const veprim = (v: ReturnType<typeof vendi>, sqarimet: string[], gabimi: string | null = null) => renditjaMbiTastiere(v, { fusha: { rreshta: 1, min: 48 }, titulli: { min: 2, maks: 4 }, sqarimet, gabimi });
+  const siShkoi = (v: ReturnType<typeof vendi>) => renditjaMbiTastiere(v, { fusha: { rreshta: 2, min: 96 }, titulli: { min: 1, maks: 1 }, sqarimet: ['Të shkruaj një letër të gjatë për gjyshen, para se të bjerë bora'], gabimi: null });
+
+  test('with room everything stands over the field, with as much of the sentence as fits', () => {
+    expect(veprim(vendi(390, 844, 1, 0), ['Koka', KA])).toEqual({ rreshta: 4, siper: true, krah: null });
+    expect(veprim(vendi(360, 640, 1, 270), ['Koka'])).toEqual({ rreshta: 3, siper: true, krah: null });
+    expect(siShkoi(vendi(390, 844, 1, 336))).toEqual({ rreshta: 1, siper: true, krah: null });
+  });
+
+  test('without room the explanations go under the field, and stacked buttons stand side by side, their text as large as fits', () => {
+    expect(veprim(vendi(320, 568, 1, 253), ['Koka', KA])).toEqual({ rreshta: 2, siper: false, krah: null }); // at text size 1 the two already share a row
+    const iMadh = veprim(vendi(360, 740, 2, 290), ['Koka', KA]);
+    expect(iMadh).toMatchObject({ rreshta: 2, siper: false });
+    expect(iMadh.krah).toBeGreaterThan(1.5);
+    expect(iMadh.krah).toBeLessThan(2);
+    expect(siShkoi(vendi(360, 640, 1.6, 270))).toMatchObject({ siper: false, krah: 1.6 });
+    expect(veprim(vendi(320, 568, 2, 253), ['Koka'])).toMatchObject({ rreshta: 1, siper: false });
+  });
+
+  test('a message over the buttons takes its room too', () => {
+    expect(veprim(vendi(360, 640, 1, 270), ['Koka'], 'Shkruaj çfarë do të bësh.')).toMatchObject({ siper: false });
+  });
+
+  test('a window without a size yet breaks nothing', () => {
+    expect(veprim({ lartesia: 0, gjeresia: -48, shkalla: 1 }, ['Koka', KA])).toEqual({ rreshta: 1, siper: false, krah: 1 });
   });
 });

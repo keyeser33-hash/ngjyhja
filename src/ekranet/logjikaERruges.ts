@@ -2,7 +2,9 @@
 // __tests__/ekranet-javes.test.ts and __tests__/rruga-1-21.test.ts.
 import type { PlanNeRruge } from '../kontrata/depo';
 import type { Id } from '../kontrata/modeli';
-import { ditaEAfatit } from '../kontrata/ndihmese';
+import type { KthimiNeRruge } from '../kontrata/navigimi';
+import { ditaEAfatit, ditaVendore } from '../kontrata/ndihmese';
+import { HAPESIRA, PREKJA_MIN, SHKRONJA } from '../kontrata/tema';
 import { guraEVeprimeve, tekstiQellimit, type Guri } from './logjika';
 
 export const PER_KETE_JAVE = 'Për këtë javë';
@@ -43,6 +45,15 @@ export function renditGurat(gurat: readonly Guri[], preket: Preket): Guri[] {
 export function guriINisjes(lista: readonly PlanNeRruge[], tani: Date): string | null {
   const asnje: Preket = new Map();
   return veprimetEJaves(lista, tani, asnje).length > 0 ? null : renditGurat(guraEVeprimeve(lista), asnje)[0]?.celesi ?? null;
+}
+
+/** What the place leaves with the shell while a book is open (rule 205), besides the stone and the scroll: what was ticked and the sentences that
+ *  stood open. Without them the rows would come back in another order, or lower, and the same scroll would show other rows. */
+export interface KthimiIRruges extends KthimiNeRruge { preket?: Preket; fjalite?: ReadonlySet<string>; /** The local day they were ticked on. */ dita?: string }
+
+/** The ticks to begin with. Another day begins without them, as it does with the page open. */
+export function preketNeKthim(k: KthimiIRruges | null, tani: Date): Preket {
+  return (k?.dita === ditaVendore(tani) ? k.preket : undefined) ?? new Map();
 }
 
 /** One row of the page. The actions of an open stone are rows of their own, so that only what is near the screen is drawn. `shtegu`: what goes
@@ -95,4 +106,39 @@ export function tekstiIVeprimeveTeTjera(lista: readonly Pick<PlanNeRruge, 'plan'
   if (eSaj.length === 0) return null;
   const hapur = eSaj.find((x) => x.plan.kryer === null), tjeter = eSaj.length - 1;
   return `${hapur ? 'Ka tashmë' : 'Ke bërë tashmë'}: «${shkurto((hapur ?? eSaj[0]).plan.veprimi)}»${tjeter === 0 ? '' : ` dhe ${tjeter} ${tjeter === 1 ? 'tjetër' : 'të tjera'}`}.`;
+}
+
+// ---- The sheets with a field, above the keyboard (rule 209)
+
+/** The room between the strip over a sheet and the keyboard, the width inside the sheet, and the text size (never under 1). */
+export interface VendiMbiTastiere { lartesia: number; gjeresia: number; shkalla: number }
+/** `rreshta`: lines of the title. `siper`: what only explains stands over the field; false: under it, a scroll away. `krah`: the two buttons in
+ *  one row, with their text no larger than this; null: as `Cifti` draws them. */
+export interface RenditjaMbiTastiere { rreshta: number; siper: boolean; krah: number | null }
+
+export const HAPI_I_BUTONAVE = HAPESIRA.s + 2;
+/** The room one of two buttons asks for before they stack, as in `Cifti`. */
+export const gjysmaEButonit = (shkalla: number): number => Math.round(120 * shkalla);
+/** Heights as the shared parts draw them, at text size 1: a line of the title, of a small text, and of a field or a button. */
+const RRESHTI_I_TITULLIT = 25, RRESHTI_I_VOGEL = 21, RRESHTI_I_SHKRUAR = 19.4;
+/** The widest label of the two ("Po ruhet…"), in letter sizes: with room for it, neither button changes its height while it saves. */
+const FJALA_E_BUTONIT = 5.1;
+const lartesiaESqarimit = (t: string, gjeresia: number, k: number): number => Math.ceil((t.length * SHKRONJA.madhesi.s * 0.54 * k) / Math.max(1, gjeresia)) * RRESHTI_I_VOGEL * k;
+
+/** What stands where, so that the field is in sight while it is written in. First everything over it, as long as `titulli.min` lines of the title
+ *  still fit; when they do not, what only explains goes under it and the buttons share one row. `fusha`: the lines the field shows and its lowest
+ *  height. `gabimi`: a message that stands over the buttons. */
+export function renditjaMbiTastiere(v: VendiMbiTastiere, p: { fusha: { rreshta: number; min: number }; titulli: { min: number; maks: number }; sqarimet: readonly string[]; gabimi: string | null }): RenditjaMbiTastiere {
+  const k = v.shkalla, titulli = RRESHTI_I_TITULLIT * k;
+  const buton = (sh: number) => Math.max(PREKJA_MIN, HAPESIRA.l + 2 + RRESHTI_I_SHKRUAR * sh);
+  const fusha = Math.max(p.fusha.min, 2 * HAPESIRA.m + 2 + p.fusha.rreshta * RRESHTI_I_SHKRUAR * k);
+  const gabimi = p.gabimi === null ? 0 : lartesiaESqarimit(p.gabimi, v.gjeresia - 2 * HAPESIRA.l, k) + 3 * HAPESIRA.m;
+  /** What is left for the title and the rest, once the edges, the field and the foot have theirs. */
+  const mbetet = (butonat: number) => v.lartesia - HAPESIRA.xl - HAPESIRA.m - fusha - (1 + HAPESIRA.m + gabimi + butonat + HAPESIRA.l);
+  const thyer = 2 * gjysmaEButonit(k) + HAPI_I_BUTONAVE > v.gjeresia;
+  const rreshta = Math.floor((mbetet(thyer ? 2 * buton(k) + HAPI_I_BUTONAVE : buton(k)) - p.sqarimet.reduce((x, t) => x + lartesiaESqarimit(t, v.gjeresia, k) + HAPESIRA.m, 0)) / titulli);
+  if (rreshta >= p.titulli.min) return { rreshta: Math.min(rreshta, p.titulli.maks), siper: true, krah: null };
+  const vendiIFjales = (v.gjeresia - HAPI_I_BUTONAVE) / 2 - 2 * HAPESIRA.s - 2;
+  const krah = thyer ? Math.max(1, Math.min(k, Math.floor((vendiIFjales / (FJALA_E_BUTONIT * SHKRONJA.madhesi.m)) * 100) / 100)) : null;
+  return { rreshta: Math.max(1, Math.min(p.titulli.min, Math.floor(mbetet(buton(krah ?? k)) / titulli))), siper: false, krah };
 }
