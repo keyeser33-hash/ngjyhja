@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { Animated, BackHandler, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KujtesaDitore } from '../kontrata/aplikacioni';
@@ -9,6 +9,7 @@ import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, PREKJA_MIN, RREZE, SHKALLA_MAKS, SHK
 import { useThene } from '../kontrata/zeri';
 import { ChipetEQellimit } from './ChipetEQellimit';
 import { FletaEOres } from './FletaEOres';
+import { RojaEPrekjes } from './RojaEPrekjes';
 import { RreshtiIKujteses } from './RreshtiIKujteses';
 import {
   PIKAT_E_BOJES, TEKSTET_E_HAPAVE, VENDET_ME_ZE, VENDET_NGA_KOKA,
@@ -40,12 +41,13 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
   // On a small phone, or with large text, a step goes on under the button. The cut can fall between two rows and look like the end: then a sign
   // says that more follows.
   const [meShume, setMeShume] = useState(false);
-  const rrjedha = useRef({ y: 0, duket: 0, gjithe: 0 });
+  const rrjedha = useRef({ hapi, y: 0, duket: 0, gjithe: 0 });
   const mat = (n: Partial<{ y: number; duket: number; gjithe: number }>) => {
+    if (rrjedha.current.hapi !== hapi) return; // the end of a scroll is told a moment later, when its step may already be gone
     const r = Object.assign(rrjedha.current, n);
     setMeShume(r.duket > 0 && r.y + r.duket < r.gjithe - HAPESIRA.s);
   };
-  useEffect(() => { rrjedha.current.y = 0; }, [hapi]);
+  useLayoutEffect(() => { Object.assign(rrjedha.current, { hapi, y: 0 }); }, [hapi]);
 
   useEffect(() => { gjalle.current = true; return () => { gjalle.current = false; }; }, []);
 
@@ -126,7 +128,7 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
             </Animated.View>
           </ScrollView>
           {meShume && (
-            <View style={s.meShume} pointerEvents="none">
+            <View style={s.meShume} pointerEvents="none" testID="ka-me-shume">
               {[0.4, 0.7, 0.92].map((o) => <View key={o} style={[s.hije, { opacity: o }]} />)}
               <View style={s.shigjeta}><Ikona emri="poshte" madhesia={16} /></View>
             </View>
@@ -145,6 +147,7 @@ export function EkraniHapatEPare(p: { depo: Depo; kujtesa: KujtesaDitore; onLibr
         )}
       </Animated.View>
       {oret && c.gjendja.lloji === 'gati' && <FletaEOres ora={c.gjendja.prefs.kujtesa.ora} onMbyll={() => setOret(false)} onZgjidh={(o) => { setOret(false); c.zgjidhOren(o); }} />}
+      <RojaEPrekjes perpara={oret ? 'oret' : ''} />
     </View>
   );
 }

@@ -110,7 +110,7 @@ module.exports = {
     // Play Console too.
     risite: {
       '1.5.0': 'Versioni i parë i Ngjyhjes.',
-      '1.21.0': `• Shëno një libër me «E mbarova», nga Biblioteka ose në fund të tij.
+      '1.23.0': `• Shëno një libër me «E mbarova», nga Biblioteka ose në fund të tij.
 • PDF-të e skanuara hapen, dhe faqja zmadhohet me dy gishta.
 • Shto disa libra njëherësh. Shkarkimi vazhdon edhe kur largohesh.
 • Pas librit, lista të pret aty ku e le.

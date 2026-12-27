@@ -81,6 +81,13 @@ export function kopjaPasRikthimit(vlera: unknown, idete: readonly { ide: { id: I
   return idete.every(({ ide }) => neSkedar.has(ide.id) || Date.parse(ide.kapur) > t) ? new Date(t).toISOString() : null;
 }
 
+/** The date to write down for a copy that was saved. A later one that is already stored stays (a newer copy was restored before the question was
+ *  answered), but not one that is still to come: that is a clock that was wrong. */
+export function dataEKopjes(eRuajtur: Kur | null, kur: Kur, tani: Date): Kur {
+  const r = Date.parse(eRuajtur ?? '');
+  return eRuajtur !== null && r > Date.parse(kur) && r <= tani.getTime() ? eRuajtur : kur;
+}
+
 /** "Çdo ditë rreth orës 20:00. ...": Android may bring it some minutes later, because the app does not ask for exact alarms. */
 export function fjaliaEKujteses(ora: OraEKujteses): string {
   return `Çdo ditë rreth orës ${oraSiTekst(ora)}. Kur e ke arritur qëllimin e ditës, s’të kujton.`;
