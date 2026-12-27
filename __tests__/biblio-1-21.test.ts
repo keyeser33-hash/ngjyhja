@@ -3,7 +3,7 @@
 import { GabimDepoje } from '../src/kontrata/depo';
 import { GABIM_JO_LIBER, GABIM_SHUME_I_MADH } from '../src/kontrata/ndihmese';
 import { konfirmimiIHeqjes } from '../src/ekranet/logjika';
-import { arsyejaE, asgjeNukHyri, eshteNeFund, etiketaEPaSkedar, fjaliaEDeshtimeve, fjaliaEShtimit, hapiIShtimit, sasiaETeTjereve, shtoNjeNgaNje } from '../src/ekranet/logjikaEBibliotekes';
+import { GABIM_LEXIMI, arsyejaE, asgjeNukHyri, emriShkurt, eshteNeFund, etiketaEPaSkedar, fjaliaEDeshtimeve, fjaliaEShtimit, hapiIShtimit, sasiaETeTjereve, shtoNjeNgaNje } from '../src/ekranet/logjikaEBibliotekes';
 
 const liber = (id: string, o: object = {}) => ({ id, titulli: id, autori: null, lloji: 'epub' as const, skedari: 's', faqeGjithsej: null, shtuar: '2026-12-01T10:00:00.000Z', mbaruar: null, ...o });
 const poz = (perqind: number) => ({ liberId: 'x', faqja: null, cfi: null, perqind, ndryshuar: '2026-12-01T10:00:00.000Z' });
@@ -54,13 +54,30 @@ describe('the + button', () => {
     expect(fjaliaEShtimit(r)).toBe('2 libra u shtuan në raft. Nuk u shtua «raport.docx»: ky skedar nuk është PDF ose EPUB.');
     expect(asgjeNukHyri(r)).toBe(false);
   });
-  test('failures: one reason together, another apart; many names are cut; without a known reason, try again', () => {
+  test('failures: first how many and why, two names at the end; one reason together, another apart; without a known reason, try again', () => {
     const d = (emri: string, arsyeja: string | null) => ({ emri, arsyeja });
-    expect(fjaliaEDeshtimeve([d('a', GABIM_JO_LIBER), d('b', GABIM_SHUME_I_MADH), d('c', GABIM_JO_LIBER)])).toBe('Nuk u shtuan «a» dhe «c»: nuk janë PDF ose EPUB. Nuk u shtua «b»: ky libër është shumë i madh për tani (kufiri është 40 MB).');
-    expect(fjaliaEDeshtimeve('abcdefg'.split('').map((x) => d(x, GABIM_JO_LIBER)))).toBe('Nuk u shtuan «a», «b», «c», «d», «e» dhe 2 të tjerë: nuk janë PDF ose EPUB.');
-    expect(fjaliaEDeshtimeve('abcdef'.split('').map((x) => d(x, null)))).toBe('Nuk u shtuan «a», «b», «c», «d», «e» dhe një tjetër. Provo përsëri.');
+    expect(fjaliaEDeshtimeve([d('a', GABIM_JO_LIBER), d('b', GABIM_SHUME_I_MADH), d('c', GABIM_JO_LIBER)])).toBe('2 skedarë nuk u shtuan, sepse nuk janë PDF ose EPUB: «a» dhe «c». Nuk u shtua «b»: ky libër është shumë i madh për tani (kufiri është 40 MB).');
+    expect(fjaliaEDeshtimeve('abcdefg'.split('').map((x) => d(x, GABIM_JO_LIBER)))).toBe('7 skedarë nuk u shtuan, sepse nuk janë PDF ose EPUB: «a», «b» dhe 5 të tjerë.');
+    expect(fjaliaEDeshtimeve('abc'.split('').map((x) => d(x, null)))).toBe('3 skedarë nuk u shtuan: «a», «b» dhe një tjetër. Provo përsëri.');
     expect(fjaliaEDeshtimeve([d('a', 'Libri nuk u shtua. Provo përsëri.')])).toBe('Nuk u shtua «a». Provo përsëri.');
-    expect(fjaliaEDeshtimeve([d('a', 'S’ka vend në telefon. Liro rreth 30 MB dhe provo përsëri.'), d('b', 'S’ka vend në telefon. Liro rreth 40 MB dhe provo përsëri.')])).toBe('Nuk u shtuan «a» dhe «b»: s’ka vend në telefon. Liro rreth 40 MB dhe provo përsëri.');
+    expect(fjaliaEDeshtimeve([d('a', 'S’ka vend në telefon. Liro rreth 30 MB dhe provo përsëri.'), d('b', 'S’ka vend në telefon. Liro rreth 40 MB dhe provo përsëri.')])).toBe('2 skedarë nuk u shtuan, sepse s’ka vend në telefon: «a» dhe «b». Liro rreth 40 MB dhe provo përsëri.');
+  });
+  test('two files with any reason the store gives are spoken of as two, and the reader hears what to do', () => {
+    const dy = (arsyeja: string) => fjaliaEDeshtimeve(['a', 'b'].map((emri) => ({ emri, arsyeja })));
+    expect(dy(GABIM_LEXIMI)).toBe('2 skedarë nuk u shtuan, sepse nuk mund të hapen: «a» dhe «b». Ruaji në telefon, pastaj provo përsëri.');
+    expect(dy('Libri nuk u ruajt. Provo përsëri.')).toBe('2 skedarë nuk u shtuan, sepse nuk u ruajtën: «a» dhe «b». Provo përsëri.');
+    expect(dy(GABIM_SHUME_I_MADH)).toBe('2 skedarë nuk u shtuan, sepse janë shumë të mëdhenj për tani (kufiri është 40 MB): «a» dhe «b».');
+    expect(dy('Ky libër është i kyçur nga dyqani ku u ble dhe nuk hapet këtu.')).toBe('2 skedarë nuk u shtuan, sepse janë të kyçur nga dyqani ku u blenë dhe nuk hapen këtu: «a» dhe «b».');
+    expect(dy('Ky skedar EPUB është i dëmtuar ose nuk u shkarkua i tëri. Zgjidh një skedar tjetër.')).toBe('2 skedarë nuk u shtuan, sepse janë të dëmtuar ose nuk u shkarkuan të tërë: «a» dhe «b». Zgjidh skedarë të tjerë.');
+    expect(fjaliaEDeshtimeve([{ emri: 'a', arsyeja: GABIM_LEXIMI }])).toBe('Nuk u shtua «a»: ky skedar nuk mund të hapet. Ruaje në telefon, pastaj provo përsëri.');
+  });
+  test('a long name keeps its start and its end; the whole line stays short whatever was chosen', () => {
+    expect(emriShkurt('Raporti vjetor 2025.docx')).toBe('Raporti vjetor 2025.docx');
+    expect(emriShkurt('Lista e librave që dua të lexoj - korrigjuar.docx')).toBe('Lista e librave që…gjuar.docx');
+    // A Mac writes "ë" as two characters: the cut must not leave the dots behind.
+    expect(emriShkurt('Shënime nga leximi i verës (kopje).docx'.normalize('NFD'))).toBe('Shënime nga leximi…opje).docx');
+    const emrat = Array.from({ length: 20 }, (_, i) => `${i} ${'një emër shumë i gjatë '.repeat(5)}.docx`);
+    expect(fjaliaEDeshtimeve(emrat.map((emri) => ({ emri, arsyeja: GABIM_JO_LIBER }))).length).toBeLessThan(150);
   });
   test('a full phone is said as such also when the file list itself could not copy (rule 142)', () => {
     expect(arsyejaE(new Error('java.io.IOException: write failed: ENOSPC (No space left on device)'))).toBe('S’ka vend në telefon. Liro rreth 30 MB dhe provo përsëri.');

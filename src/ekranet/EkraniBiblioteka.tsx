@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import type { Depo, LiberNeRaft } from '../kontrata/depo';
 import { eshtePaSkedar } from '../kontrata/kopja';
@@ -22,7 +22,7 @@ import { BOSH_BIBLIOTEKA } from './kopjaBosh';
 import { etiketaEVeprimitTeFusha, njoftimIShenimit, njoftimIVendosjes, vazoELibrit } from './logjikaEPlanit';
 import { Shishja } from './Shishja';
 import { hiqMbetjetEZgjedhesit, pergatitSkedarin } from './skedari';
-import { E_MBAROVA, NUK_E_KAM_MBARUAR, arsyejaE, asgjeNukHyri, eshteNeFund, etiketaNeRaft, fjaliaEDeshtimeve, fjaliaEShtimit, hapiIShtimit, fjaliaEBojes, gjendjaNeRaft, libriNeDore, mundetTeShkarkohetPerseri, njoftimIEmrit, njoftimIHeqjesNgaRafti, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit, sasiaELibrave, sasiaETeTjereve, shtoNjeNgaNje, type VendiILibrit } from './logjikaEBibliotekes';
+import { E_MBAROVA, NUK_E_KAM_MBARUAR, PRITJA_PAS_NDRYSHIMIT_MS, arsyejaE, asgjeNukHyri, eshteNeFund, etiketaNeRaft, fjaliaEDeshtimeve, fjaliaEShtimit, hapiIShtimit, fjaliaEBojes, gjendjaNeRaft, libriNeDore, meRrugedalje, mundetTeShkarkohetPerseri, njoftimIEmrit, njoftimIHeqjesNgaRafti, njoftimIShkarkimitPerseri, njoftimIZgjedhjesSeSkedarit, prekjaELibrit, sasiaELibrave, sasiaETeTjereve, shtoNjeNgaNje, type VendiILibrit } from './logjikaEBibliotekes';
 import { useLevizjaEReduktuar } from '../kontrata/levizja';
 import { MESAZHET, konfirmimiIHeqjes, gjeresiaECelules, kolonatERafit, ndajNeRreshta, ngjyraEShishes, permasatEShishes, pjesaELexuar } from './logjika';
 
@@ -45,7 +45,12 @@ const SHISHJA_NE_DORE = 78;
 const MBUSHJA_NE_DORE = HAPESIRA.l + 2;
 const ZGJIDH_NJE_TJETER = 'Zgjidh një skedar tjetër';
 
-const tekstiGabimit = (e: unknown, rezerva: string): string => arsyejaE(e) ?? rezerva;
+const tekstiGabimit = (e: unknown, rezerva: string): string => meRrugedalje(arsyejaE(e)) ?? rezerva;
+/** How the phone's file list is asked. Any type: some Android providers report another type for an EPUB; the store checks the real type from the first
+ *  bytes. Android gives only the addresses of the files (`content://`, as another app does, rule 123), and the store copies them one by one. Its list
+ *  would copy them all before it answers, in the thread that draws: one that cannot be read (Drive without network) loses the whole choice, and
+ *  nobody can say which it was. */
+const pyetjaPerSkedare = (multiple: boolean): DocumentPicker.DocumentPickerOptions => ({ type: '*/*', copyToCacheDirectory: Platform.OS !== 'android', multiple, base64: false });
 /** Files that are being read out of the picker's copies now, also for a place that was closed meanwhile: nobody clears those copies away. */
 let poShtohen = 0;
 
@@ -87,6 +92,8 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   const shkarkohetRef = useRef<Id | null>(null); // the book in hand of the download of all
   const vendosjaRef = useRef(false);
   const shenimiRef = useRef(false); // "E mbarova" is being written
+  /** What makes the page wait now (`prekja`): 0 is nothing. */
+  const pushimi = useRef(0);
   const [dukeShenuar, setDukeShenuar] = useState(false);
   const onLajmi = useRef(p.onLajmi);
   onLajmi.current = p.onLajmi;
@@ -137,11 +144,10 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     try {
       let rezultati: DocumentPicker.DocumentPickerResult;
       try {
-        // '*/*': some Android providers report another type for an EPUB; the store checks the real type from the first bytes.
-        rezultati = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: true, base64: false });
+        rezultati = await DocumentPicker.getDocumentAsync(pyetjaPerSkedare(true));
       } catch (e) {
         if (poShtohen === 0) hiqMbetjetEZgjedhesit();
-        deshtoi(tekstiGabimit(e, MESAZHET.gabimShtimi));
+        deshtoi(tekstiGabimit(e, MESAZHET.gabimZgjedhjeje));
         return;
       }
       if (rezultati.canceled || !rezultati.assets || rezultati.assets.length === 0) return;
@@ -152,7 +158,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           hapi: (i) => { if (!gjalle.current) return; setShtimi(hapiIShtimit(i, n)); if (i === 1) thuaj(hapiIShtimit(i, n)); },
           prano: async (x) => depo.pranoSkedarin(await pergatitSkedarin(x)),
         });
-        if (asgjeNukHyri(r)) { deshtoi(n === 1 ? r.deshtuan[0].arsyeja ?? MESAZHET.gabimShtimi : fjaliaEDeshtimeve(r.deshtuan), fjaliaEDeshtimeve(r.deshtuan)); return; }
+        if (asgjeNukHyri(r)) { const u = fjaliaEDeshtimeve(r.deshtuan); deshtoi(n === 1 ? meRrugedalje(r.deshtuan[0].arsyeja) ?? MESAZHET.gabimShtimi : u, u); return; }
         const u = fjaliaEShtimit(r);
         if (!gjalle.current) { onLajmi.current?.({ teksti: u, gabim: false }); return; }
         setLajmi({ tekst: u, liber: n === 1 && r.liber ? { id: r.liber.id, titulli: r.liber.titulli } : undefined });
@@ -209,8 +215,10 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   const sheno = useCallback(async (l: LiberNeRaft, mbaroi: boolean, ngaFleta: boolean) => {
     if (shenimiRef.current) return;
     shenimiRef.current = true;
+    pushimi.current++;
     setDukeShenuar(true);
     setGabimiSkedarit(null);
+    let iNjejti = false; // nothing moved under the finger
     try {
       await depo.shenoTeLexuar(l.liber.id, mbaroi ? new Date().toISOString() : null);
       if (!gjalle.current) return;
@@ -222,12 +230,22 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     } catch (e) {
       if (!gjalle.current) return;
       const g = tekstiGabimit(e, 'Libri nuk u shënua. Provo përsëri.');
-      if (ngaFleta) setGabimiSkedarit(g); else setMesazhi(g);
+      if (ngaFleta) { setGabimiSkedarit(g); iNjejti = true; } else setMesazhi(g);
     } finally {
       shenimiRef.current = false;
       if (gjalle.current) setDukeShenuar(false);
+      setTimeout(() => { pushimi.current--; }, iNjejti ? 0 : PRITJA_PAS_NDRYSHIMIT_MS);
     }
   }, [depo, ngarko]);
+
+  /** A touch on the page. While "E mbarova" is written, and a moment after anything that moved the page, it does nothing: it was meant for what stood
+   *  there before. */
+  const prekja = <A extends unknown[]>(f: (...a: A) => void) => (...a: A): void => { if (pushimi.current === 0) f(...a); };
+  const mbyllRreshtin = () => {
+    setMesazhi(null); setLajmi(null);
+    pushimi.current++;
+    setTimeout(() => { pushimi.current--; }, PRITJA_PAS_NDRYSHIMIT_MS);
+  };
 
   // "Shto librin tim" (rule 141): once for this mount, also when the list is closed without a file.
   const uHap = useRef(false);
@@ -247,7 +265,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     try {
       let rezultati: DocumentPicker.DocumentPickerResult;
       try {
-        rezultati = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false, base64: false });
+        rezultati = await DocumentPicker.getDocumentAsync(pyetjaPerSkedare(false));
       } catch (e) {
         if (poShtohen === 0) hiqMbetjetEZgjedhesit();
         if (gjalle.current) setGabimiSkedarit(tekstiGabimit(e, MESAZHET.gabimShtimi));
@@ -261,11 +279,12 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
         else await depo.vendosSkedarin(l.liber.id, skedari);
         const neSkedar = await Promise.resolve().then(() => depo.titulliNeSkedar(l.liber.id)).catch((e: unknown) => { console.warn('titulliNeSkedar dështoi', e); return null; });
         if (!gjalle.current) return;
-        const emri = emriNdryshe(l.liber, neSkedar, skedari.emri);
+        const emri = emriNdryshe(l.liber, neSkedar, skedari.emri), u = njoftimIZgjedhjesSeSkedarit(l.liber.titulli);
         setVeprimi(null);
         setPerfundimi(null); // what did not come before is told by the shelf itself
         setDyshimi(emri === null ? null : { liberId: l.liber.id, emri });
-        thuaj(njoftimIZgjedhjesSeSkedarit(l.liber.titulli));
+        setMesazhi(null); setLajmi(emri === null ? { tekst: u } : null); // the question says it otherwise
+        thuaj(u);
         setSkedariZene(null); // the question above must not look busy while the shelf is read
         await ngarko(false);
       } catch (e) {
@@ -291,9 +310,11 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
       if (!gjalle.current) return;
       // Closed during the download: the file may have been attached anyway, so the shelf is read again either way.
       if (ac.signal.aborted) { await ngarko(false); return; }
+      const u = njoftimIShkarkimitPerseri(l.liber.titulli);
       setVeprimi(null);
       setPerfundimi(null);
-      thuaj(njoftimIShkarkimitPerseri(l.liber.titulli));
+      setMesazhi(null); setLajmi({ tekst: u });
+      thuaj(u);
       await ngarko(false);
     } catch (e) {
       if (!gjalle.current) return;
@@ -375,7 +396,8 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
     const neRaft = (libra ?? []).filter((_, i) => i !== neDore).map((l): NeRaft => ({ l, vendi: vendiI(l) }));
     return ndajNeRreshta(neRaft, kolonat);
   }, [libra, neDore, kolonat, vendiI]);
-  const hapVeprimet = useCallback((l: LiberNeRaft) => { setGabimiSkedarit(null); setMesazhi(null); setVeprimi({ liber: l, hapi: 'veprime' }); }, []);
+  // The next thing begins: the line about the last one goes.
+  const hapVeprimet = useCallback((l: LiberNeRaft) => { setGabimiSkedarit(null); setMesazhi(null); setLajmi(null); setVeprimi({ liber: l, hapi: 'veprime' }); }, []);
   // Sent here for this book, which has no file to open (rule 206): its sheet, once.
   const fletaEHapur = useRef<Id | null>(null);
   useEffect(() => {
@@ -387,13 +409,13 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
   /** The book of the open sheet, as the shelf has it now (its name may have changed meanwhile). */
   const iHapur = veprimi === null ? null : libra?.find((x) => x.liber.id === veprimi.liber.liber.id) ?? veprimi.liber;
 
-  const tePlani = <Rresht ikona="plani" titulli="Plani i zhvillimit" vlera="7 fusha" shigjete onPress={onPlani} etiketa="Plani i zhvillimit. 7 fusha." />;
-  const teLibraFalas = <Rresht ikona="libri" titulli="Libra falas" nentitulli="Gutenberg dhe Wikisource" shigjete onPress={onRaftiFalas} etiketa="Libra falas. Gutenberg dhe Wikisource." />;
+  const tePlani = <Rresht ikona="plani" titulli="Plani i zhvillimit" vlera="7 fusha" shigjete onPress={prekja(onPlani)} etiketa="Plani i zhvillimit. 7 fusha." />;
+  const teLibraFalas = <Rresht ikona="libri" titulli="Libra falas" nentitulli="Gutenberg dhe Wikisource" shigjete onPress={prekja(onRaftiFalas)} etiketa="Libra falas. Gutenberg dhe Wikisource." />;
   const rruget = (
     <Grupi>
       {teLibraFalas}
       {tePlani}
-      <Rresht ikona="skedari" titulli="Shto nga telefoni" nentitulli="PDF ose EPUB, një ose disa; mbeten në telefon" onPress={() => void shto()} zene={shtimi !== null} etiketa="Shto libra nga telefoni. PDF ose EPUB, një ose disa njëherësh. Skedarët mbeten në telefon." />
+      <Rresht ikona="skedari" titulli="Shto nga telefoni" nentitulli="PDF ose EPUB, një ose disa; mbeten në telefon" onPress={prekja(() => void shto())} zene={shtimi !== null} etiketa="Shto libra nga telefoni. PDF ose EPUB, një ose disa njëherësh. Skedarët mbeten në telefon." />
     </Grupi>
   );
   const kreu = libra !== null && (
@@ -408,10 +430,10 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           <Butoni tekst={radha.ndalet ? PO_NDALET : NDALO} etiketa="Ndalo shkarkimin" onPress={ndalo} caktivizuar={radha.ndalet} />
         </View>
       ) : paSkedarFalas > 0 ? (
-        <Grupi><Rresht ikona="shkarko" titulli={butoniITeGjitheve(paSkedarFalas)} onPress={() => void shkarkoTeGjitha(libra)} caktivizuar={skedariZene !== null} /></Grupi>
+        <Grupi><Rresht ikona="shkarko" titulli={butoniITeGjitheve(paSkedarFalas)} onPress={prekja(() => void shkarkoTeGjitha(libra))} caktivizuar={skedariZene !== null} /></Grupi>
       ) : null}
       {perfundimi !== null && radha === null && <Njoftimi tekst={perfundimi} lloji="qete" />}
-      {neDore !== null && <NeDore x={{ l: libra[neDore], vendi: vendiI(libra[neDore]) }} gjeresia={width} levizjaEReduktuar={levizjaEReduktuar} onHap={onHap} onVeprime={hapVeprimet} onMbarova={(l) => void sheno(l, true, false)} dukeShenuar={dukeShenuar} />}
+      {neDore !== null && <NeDore x={{ l: libra[neDore], vendi: vendiI(libra[neDore]) }} gjeresia={width} levizjaEReduktuar={levizjaEReduktuar} onHap={prekja(onHap)} onVeprime={prekja(hapVeprimet)} onMbarova={prekja((l: LiberNeRaft) => void sheno(l, true, false))} dukeShenuar={dukeShenuar} />}
       {rreshtat.length > 0 && <Seksion titulli="Rafti" djathtas={neDore === null ? sasiaELibrave(libra.length) : sasiaETeTjereve(libra.length - 1)} />}
     </View>
   );
@@ -424,12 +446,8 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
         accessibilityElementsHidden={fletaHapur}
       >
         <Koka titulli="Biblioteka" onMbrapa={onMbrapa} djathtas={<ButonIkone ikona="plus" etiketa="Shto një libër" ndihme="PDF ose EPUB nga telefoni, një ose disa njëherësh. Skedarët mbeten në telefon" onPress={() => void shto()} caktivizuar={shtimi !== null || gjendja.lloji !== 'gati'} />} />
-        {mesazhi !== null && <View style={faqja.nenKoke}><Njoftimi tekst={mesazhi} /></View>}
-        {lajmi !== null && mesazhi === null && shtimi === null && (
-          <View style={[faqja.nenKoke, s.lajmi]}>
-            <View style={s.lajmiTekst}><Njoftimi tekst={lajmi.tekst} lloji="qete" /></View>
-            {lajmi.liber !== undefined && <Butoni tekst="Lexo" etiketa={`Lexo «${lajmi.liber.titulli}»`} onPress={() => { if (lajmi.liber) onHap(lajmi.liber.id); }} />}
-          </View>
+        {mesazhi !== null ? <RreshtiILajmit tekst={mesazhi} gabim onMbyll={mbyllRreshtin} /> : lajmi !== null && shtimi === null && (
+          <RreshtiILajmit tekst={lajmi.tekst} liber={lajmi.liber} onLexo={onHap} onMbyll={mbyllRreshtin} />
         )}
         {gjendja.lloji === 'ngarkim' && <View style={faqja.permbajtja}><Pritja etiketa="Po hapet rafti…" forma="rafti" sa={kolonat * 2} /></View>}
         {gjendja.lloji === 'gabim' && (
@@ -453,7 +471,7 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
             windowSize={7}
             removeClippedSubviews
             renderItem={({ item }) => (
-              <Rafti librat={item} gjeresia={gjeresiaCelules} rreshtaTitulli={fontScale > 1.3 ? 5 : 3} levizjaEReduktuar={levizjaEReduktuar} onHap={onHap} onVeprime={hapVeprimet} />
+              <Rafti librat={item} gjeresia={gjeresiaCelules} rreshtaTitulli={fontScale > 1.3 ? 5 : 3} levizjaEReduktuar={levizjaEReduktuar} onHap={prekja(onHap)} onVeprime={prekja(hapVeprimet)} />
             )}
           />
         )}
@@ -525,6 +543,22 @@ export function EkraniBiblioteka(p: { depo: Depo; rafti: RaftiFalas; onHap: (lib
           onZgjidh={(fusha, nendarja) => void vendos(iHapur, fusha, nendarja)}
         />
       )}
+    </View>
+  );
+}
+
+/** Of the screen: the line over the shelf never takes more, whatever it says and however large the text is. What is left of it scrolls in its place. */
+const PJESA_E_RRESHTIT = 0.34;
+/** What just happened, between the header and the shelf, so it is in sight wherever the shelf stands. The way on, when there is one, or a cross that
+ *  gives its room back. */
+function RreshtiILajmit(p: { tekst: string; gabim?: boolean; liber?: { id: Id; titulli: string }; onLexo?: (id: Id) => void; onMbyll: () => void }): JSX.Element {
+  const { height } = useWindowDimensions();
+  const { liber } = p;
+  return (
+    <View style={[faqja.nenKoke, s.lajmi]}>
+      <ScrollView style={[s.lajmiTekst, { maxHeight: Math.round(height * PJESA_E_RRESHTIT) }]}><Njoftimi tekst={p.tekst} lloji={p.gabim ? 'gabim' : 'qete'} /></ScrollView>
+      {liber !== undefined ? <Butoni tekst="Lexo" etiketa={`Lexo «${liber.titulli}»`} onPress={() => p.onLexo?.(liber.id)} />
+        : <ButonIkone ikona="mbyll" etiketa="Mbyll njoftimin" onPress={p.onMbyll} pafund ngjyra={NGJYRA.vijeZbehte} stili={s.lajmiKryqi} />}
     </View>
   );
 }
@@ -672,6 +706,8 @@ const s = StyleSheet.create({
   radhaTekst: { flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 0, gap: 2 },
   lajmi: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: HAPESIRA.m },
   lajmiTekst: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 },
+  /** The touch keeps its size; its empty edges give the words the room. */
+  lajmiKryqi: { marginHorizontal: -HAPESIRA.s },
   plot: { flex: 1 },
   boja: { flexDirection: 'row', alignItems: 'center', gap: HAPESIRA.s },
   bojaTekst: { flexShrink: 1 },

@@ -7,7 +7,12 @@ jest.mock('expo-file-system', () => ({
 
 // The phone's own file by its full name: the web has another one beside it.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { hiqMbetjetEZgjedhesit } = require('../src/ekranet/skedari.ts') as { hiqMbetjetEZgjedhesit: () => void };
+const { hiqMbetjetEZgjedhesit, pergatitSkedarin } = require('../src/ekranet/skedari.ts') as typeof import('../src/ekranet/skedari');
+
+test('the store gets the file\'s own address as the phone gave it', async () => {
+  const uri = 'content://com.android.externalstorage.documents/document/primary%3ADownload%2Fa.epub';
+  expect(await pergatitSkedarin({ name: 'a.epub', uri, size: 7, lastModified: 0 } as never)).toEqual({ emri: 'a.epub', madhesia: 7, uri });
+});
 
 test('the copies go one by one; a folder that is not there, or a file that will not go, is no error', () => {
   const paralajmerimi = jest.spyOn(console, 'warn').mockImplementation(() => undefined);

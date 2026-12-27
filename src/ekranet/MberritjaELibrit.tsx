@@ -2,22 +2,28 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Depo, SkedarIZgjedhur } from '../kontrata/depo';
+import { eshtePaSkedar } from '../kontrata/kopja';
 import { skedariNgaLidhja } from '../kontrata/mberritja';
 import type { Id } from '../kontrata/modeli';
 import type { LajmiPerFiguren } from '../kontrata/navigimi';
 import { Butoni, Cifti, Fleta, Pyetja, Shpjegim, faqja } from '../kontrata/pamja';
 import { HAPESIRA, NGJYRA, PERMBAJTJA_MAKS, RREZE } from '../kontrata/tema';
 import { thuaj } from '../kontrata/zeri';
-import { arsyejaE, fjaliaEDeshtimeve, fjaliaEShtimit } from './logjikaEBibliotekes';
+import { GABIM_LEXIMI, arsyejaE, fjaliaEDeshtimeve, fjaliaEShtimit } from './logjikaEBibliotekes';
 
 const PO_HAPET = 'Po hapet libri…';
 const GABIM_HAPJE = 'Libri nuk u hap. Provo përsëri.';
-/** The store could not read the file at all: the other app did not let it go. */
-const GABIM_LEXIMI = 'Ky skedar nuk mund të hapet.';
-/** What still works then; for every other reason (not a book, too large, locked, a full phone) it would only be a needless walk. */
+/** What still works when the store could not read the file at all; for every other reason (not a book, too large, locked, a full phone) it would
+ *  only be a needless walk. */
 const RRUGA_TJETER = 'Ruaje skedarin në telefon, pastaj shtoje te Biblioteka.';
 /** A small file is in before this; a sign that only flashes is worse than none. */
 const PRITJA_MS = 350;
+
+/** The books without a file. Asked before a file goes in: afterwards nothing tells the one that was waiting for it from one that was there already. */
+async function qePresinSkedarin(depo: Depo): Promise<ReadonlySet<Id>> {
+  try { return new Set((await depo.listoLibrat()).filter((x) => eshtePaSkedar(x.liber)).map((x) => x.liber.id)); }
+  catch (e) { console.warn('listoLibrat dështoi', e); return new Set(); }
+}
 
 /** A file that another app opens with Ngjyhja (rule 123): it goes on the shelf, or is found there, and opens. It shows itself over any place,
  *  also over an open book, and only while there is something to say. Lives as long as the shell, so an address that arrives before the store is
@@ -57,10 +63,12 @@ export function MberritjaELibrit(p: { depo: Depo | null; /** The shelf did not o
   useEffect(() => {
     if (!skedari || !depo) return undefined;
     let iFundit = true;
+    const prisnin = qePresinSkedarin(depo);
     depo.pranoSkedarin(skedari).then(
-      ({ liber, iRi }) => {
+      async ({ liber, iRi }) => {
         if (iFundit) { mbaro(); onHap.current(liber.id); return; }
-        if (gjalle.current) onLajmi.current?.({ teksti: fjaliaEShtimit({ rinj: iRi ? [liber.titulli] : [], lidhur: [], ishin: iRi ? [] : [liber.titulli], deshtuan: [], liber }), gabim: false });
+        const priste = !iRi && (await prisnin).has(liber.id), t = [liber.titulli];
+        if (gjalle.current) onLajmi.current?.({ teksti: fjaliaEShtimit({ rinj: iRi ? t : [], lidhur: priste ? t : [], ishin: iRi || priste ? [] : t, deshtuan: [], liber }), gabim: false });
       },
       (e: unknown) => {
         const arsyeja = arsyejaE(e);

@@ -72,6 +72,9 @@ export const E_MBAROVA = 'E mbarova';
 export const NUK_E_KAM_MBARUAR = 'Nuk e kam mbaruar';
 /** The card of the book in hand offers it from 95%, as the plan does. */
 export function eshteNeFund(x: LiberNeRaft): boolean { return sugjeroMbarimin(gjendjaELibrit(x.liber, x.pozicioni)); }
+/** After "E mbarova", or when the line over the shelf goes, the page takes no touch for this long: another book stands in the same place, and the
+ *  second of two quick touches was meant for what stood there before. The same wait as on Sot. */
+export const PRITJA_PAS_NDRYSHIMIT_MS = 450;
 
 // ---- The + button (rules 142 and 207): one file or many, each through the same door as a file from another app
 
@@ -82,6 +85,11 @@ export function arsyejaE(e: unknown): string | null {
   console.warn('skedari nuk u shtua', e);
   return eshtePaVend(e, 0, null) ? mesazhiPaVend(0, null) : null;
 }
+
+/** The store could not read the file at all: what keeps it (another app, Drive without network) did not give it. */
+export const GABIM_LEXIMI = 'Ky skedar nuk mund të hapet.';
+/** The same with what still works, for a file that was chosen in the phone's list. */
+export function meRrugedalje(arsyeja: string | null): string | null { return arsyeja === GABIM_LEXIMI ? `${arsyeja} Ruaje në telefon, pastaj provo përsëri.` : arsyeja; }
 
 export interface PerfundimiIShtimit {
   /** Titles: new on the shelf; books that were waiting for this file; books that were there already. */ rinj: string[]; lidhur: string[]; ishin: string[];
@@ -111,16 +119,35 @@ export async function shtoNjeNgaNje<T extends { name: string }>(skedaret: readon
 /** "Po shtohet libri…", or which of the many it is. */
 export function hapiIShtimit(i: number, n: number): string { return n === 1 ? MESAZHET.shtimiNeRrjedhe : `Po shtohet skedari ${i} nga ${n}…`; }
 
-const EMRA_MAKS = 5;
-function renditja(emrat: readonly string[]): string {
-  const te = emrat.slice(0, EMRA_MAKS).map((e) => `«${e}»`), mbetur = emrat.length - te.length;
-  if (mbetur > 0) return `${te.join(', ')} dhe ${mbetur === 1 ? 'një tjetër' : `${mbetur} të tjerë`}`;
-  return te.length < 2 ? te.join('') : `${te.slice(0, -1).join(', ')} dhe ${te[te.length - 1]}`;
+/** The line stands over the shelf, so it stays short whatever was chosen: two names, and of a long one the start and the end (which says what kind
+ *  of file it is). */
+const EMRA_MAKS = 2, SHKRONJAT_E_EMRIT = 30, FUNDI_I_EMRIT = 10;
+export function emriShkurt(emri: string): string {
+  const x = [...emri.normalize('NFC')];
+  return x.length <= SHKRONJAT_E_EMRIT ? x.join('') : `${x.slice(0, SHKRONJAT_E_EMRIT - FUNDI_I_EMRIT - 1).join('').trimEnd()}…${x.slice(-FUNDI_I_EMRIT).join('').trimStart()}`;
 }
-/** The reasons that speak of "this file", for more than one of them. */
-const PER_SHUME: Readonly<Record<string, string>> = { [GABIM_JO_LIBER]: 'nuk janë PDF ose EPUB.', [GABIM_SHUME_I_MADH]: 'janë shumë të mëdhenj për tani (kufiri është 40 MB).' };
+function renditja(emrat: readonly string[]): string {
+  const te = emrat.slice(0, EMRA_MAKS).map((e) => `«${emriShkurt(e)}»`), mbetur = emrat.length - te.length;
+  return mbetur === 0 ? te.join(' dhe ') : `${te.join(', ')} dhe ${mbetur === 1 ? 'një tjetër' : `${mbetur} të tjerë`}`;
+}
+/** The reasons that speak of "this file" or "this book", for more than one of them: why, and what to do. */
+const PER_SHUME: Readonly<Record<string, readonly [pse: string, pastaj?: string]>> = {
+  [GABIM_JO_LIBER]: ['nuk janë PDF ose EPUB'],
+  [GABIM_SHUME_I_MADH]: ['janë shumë të mëdhenj për tani (kufiri është 40 MB)'],
+  [GABIM_LEXIMI]: ['nuk mund të hapen', 'Ruaji në telefon, pastaj provo përsëri.'],
+  'Libri nuk u ruajt. Provo përsëri.': ['nuk u ruajtën', 'Provo përsëri.'],
+  'Ky libër është i kyçur nga dyqani ku u ble dhe nuk hapet këtu.': ['janë të kyçur nga dyqani ku u blenë dhe nuk hapen këtu'],
+  'Ky skedar EPUB është i dëmtuar ose nuk u shkarkua i tëri. Zgjidh një skedar tjetër.': ['janë të dëmtuar ose nuk u shkarkuan të tërë', 'Zgjidh skedarë të tjerë.'],
+};
+const iVogel = (t: string): string => `${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+/** A reason nobody wrote for many: its first sentence says why, the rest what to do ("S’ka vend në telefon." "Liro rreth 40 MB dhe provo përsëri."). */
+function paraDhePas(arsyeja: string): readonly [string, string?] {
+  const i = arsyeja.search(/\.(\s|$)/);
+  return i < 0 ? [iVogel(arsyeja)] : [iVogel(arsyeja.slice(0, i)), arsyeja.slice(i + 1).trim()];
+}
 
-/** "Nuk u shtua «a.docx»: ky skedar nuk është PDF ose EPUB." The names are the ones the reader chose; files with one reason stand together. */
+/** "Nuk u shtua «a.docx»: ky skedar nuk është PDF ose EPUB.", and for many first how many and why: "7 skedarë nuk u shtuan, sepse nuk janë PDF ose
+ *  EPUB: «a.docx», «b.zip» dhe 5 të tjerë." The names are the ones the reader chose; files with one reason stand together. */
 export function fjaliaEDeshtimeve(deshtuan: PerfundimiIShtimit['deshtuan']): string {
   const grupet = new Map<string, { arsyeja: string | null; emrat: string[] }>();
   for (const { emri, arsyeja: a } of deshtuan) {
@@ -130,10 +157,9 @@ export function fjaliaEDeshtimeve(deshtuan: PerfundimiIShtimit['deshtuan']): str
     if (g) { g.emrat.push(emri); g.arsyeja = arsyeja; } else grupet.set(celesi, { arsyeja, emrat: [emri] });
   }
   return [...grupet.values()].map(({ arsyeja, emrat }) => {
-    const kush = `${emrat.length === 1 ? 'Nuk u shtua' : 'Nuk u shtuan'} ${renditja(emrat)}`;
-    if (arsyeja === null) return `${kush}. Provo përsëri.`;
-    const pse = (emrat.length > 1 && PER_SHUME[arsyeja]) || arsyeja;
-    return `${kush}: ${pse.charAt(0).toLowerCase()}${pse.slice(1)}`;
+    if (emrat.length === 1) return `Nuk u shtua ${renditja(emrat)}${arsyeja === null ? '. Provo përsëri.' : `: ${iVogel(meRrugedalje(arsyeja)!)}`}`;
+    const [pse, pastaj] = arsyeja === null ? [null, 'Provo përsëri.'] : PER_SHUME[arsyeja] ?? paraDhePas(arsyeja);
+    return `${emrat.length} skedarë nuk u shtuan${pse === null ? '' : `, sepse ${pse}`}: ${renditja(emrat)}.${pastaj ? ` ${pastaj}` : ''}`;
   }).join(' ');
 }
 
