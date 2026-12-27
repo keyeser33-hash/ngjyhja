@@ -488,13 +488,13 @@ describe('a body of clear water, calm ink and breaks mended with gold (1.24.0)',
 
 describe('a face that bends the light, gold as metal, foam at the lip of the rock (1.25.0)', () => {
   test('the head bends what stands behind it only as water, never as ice', () => {
-    expect(SKENA).toContain('env(normalize(rd-lt*1.25)),.85*(1.-ice))');
+    expect(SKENA).toContain('env(normalize(rd-lt*HLN)),.85*(1.-ice))');
     expect(SKENA).toContain('smoothstep(.76,.8,o.y)*(1.-ice))');
   });
 
   test('gold tells sky from sea, on the rock, on the body and on the far side', () => {
     expect(SKENA).toContain('mix(.35,1.5,smoothstep(-.25,.75,ry))');
-    expect(SKENA).toContain('mix(.22,1.75,smoothstep(-.3,.7,ry))');
+    expect(SKENA).toContain('mix(.75,.24,WETK)+1.36*smoothstep(-.12,.22,ry)');
     expect(SKENA).toContain('float tipB, gB=seam(oe,tipB);');
   });
 
@@ -541,5 +541,36 @@ describe('ripples in two sizes and light gathered on the stone (1.26.0)', () => 
   test('the light a body gathers needs liquid water and ends before the edge of the rock', () => {
     expect(SKENA).toContain('float wtr0(){ return clamp(WETK,0.,1.)*(1.-clamp(-uTemp,0.,1.)); }');
     expect(SKENA).toContain('ca*=ed9*ed9;');
+  });
+});
+
+describe('the body, the gold and the horizon (1.27.0)', () => {
+  test('both forms of the scene have their own lens and their own distance of the sea', () => {
+    expect(SKENA.match(/#define HLN /g)).toHaveLength(2);
+    expect(SKENA.match(/#define FARK /g)).toHaveLength(2);
+    expect(SKENA.match(/#define FARP /g)).toHaveLength(2);
+  });
+
+  test('the gold folds along the break only in the full scene', () => {
+    const i = SKENA.indexOf('float ta=dot(o,normalize(');
+    expect(SKENA.slice(SKENA.lastIndexOf('\n#', i), i)).toMatch(/^\n#ifndef LITE/);
+  });
+
+  test('the gold keeps its light over land', () => {
+    expect(SKENA).toContain('mix(.75,.24,WETK)+1.36*smoothstep(-.12,.22,ry)');
+  });
+
+  test('no row beside the seam of a packed sky is read', () => {
+    expect(SKENA).toContain('clamp(e*.63662*256.,.5,253.5)');
+    expect(SKENA).toContain('clamp(m*416.,2.5,415.5)');
+  });
+
+  test('sky and sea end in the same haze, over water only', () => {
+    expect(SKENA).toContain('float w9=WETK*exp(-h/.016);');
+    expect(SKENA.match(/vec3 HZ\(vec3 d\);/g)).toHaveLength(1);
+  });
+
+  test('the sun path stays whole under a photographed sky', () => {
+    expect(SKENA).toContain('mix(14.,5.,uLd.w*(1.-FOTOG))');
   });
 });

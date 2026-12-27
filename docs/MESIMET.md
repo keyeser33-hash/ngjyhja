@@ -251,3 +251,6 @@
 245. **Njolla e rrafshët vjen nga një kufi, jo nga ngjyra.** Pasqyrimi i ujit prihej te 1 dhe ndizej me shkallë të shkurtër. Një lakore që mbushet butë i hoqi skajet pa ndryshuar ngjyrën.
 246. **Pasqyro me rrudhat vetëm çka është larg.** Qielli i thyer nga çdo rrudhë duket ujë; figura e thyer njësoj duket copa letre.
 247. **Shiko gjithmonë skajin e çdo drite të re.** Fijet e dritës mbi gur dolën të prera te buza, i njëjti gabim që ndalon rregulli 199. Çdo dritë mbi gur shumëzohet me `ed9` që në fillim.
+248. **Vija e hollë te horizonti vinte nga ngjeshja, jo nga skena.** WebP i përzien ngjyrat mbi dy rreshta aty ku takohen dy pjesë të një fotografie. Mos lexo rreshtat pranë kufirit.
+249. **Një prerje për një defekt mund të heqë edhe një të mirë.** Kufiri i ulët i shkëlqimit hoqi pikat e bardha, por edhe rrugën e diellit në perëndim, dhe katër gjykues zgjodhën të vjetrën. Lexo arsyet, jo vetëm numrat, para se të pranosh raundin.
+350. **Mat shpejtësinë vetëm me gjendjen e vendosur nga e para.** Pas pamjeve të lëndëve faqja kishte mbetur te era dhe dukej 20% më e shpejtë; me ujin e kthyer ishte pak më e ngadaltë.

@@ -215,3 +215,18 @@ Gjykimi i fundit pa dijeni kundër 1.25.0 (katër agjentë, jo njerëz): pamja e
 Me softuer, me radhë të kundërt: koha mesatare 5 deri 10% më e gjatë, më e shkurtra e përzier. Në telefon e panjohur. Faqja e skenës shkon nga 1 260 në 1 261 mijë bajt. [V]
 
 Mbeten: njolla të kaltra të rrafshëta pranë syrit në ditë; trupi ende si xhel, pa horizont të përmbysur; shkuma e copëtuar; ari si litar mbi trup, jo brenda çarjes. [S]
+
+## 1.27.0: trupi, ari dhe horizonti (27 dhjetor 2026)
+
+| Çfarë | Te 1.26.0 | Nga 1.27.0 |
+|---|---|---|
+| Trupi dhe koka | qumësht i njëtrajtshëm | më pak qumësht, deti pas tij përthyhet më fort, skaj më i errët |
+| Boja te koka | me vrima të errëta natën | fije të buta, pa skaje të grisura |
+| Ari te trupi | litar me trashësi të rastësishme | vijë më e hollë që thyhet në kënde, si çarja te guri |
+| Horizonti | vijë e drejtë mes qiellit dhe mjegullës | qielli dhe deti shkrihen në të njëjtën mjegull, deti shihet më larg |
+
+Gjykimi i fundit pa dijeni kundër 1.26.0 (katër agjentë, jo njerëz): pamja e plotë 13 për të renë, 3 për të vjetrën, 8 barazim; koka nga afër 9 për të renë, 6 për të vjetrën, 1 barazim. **Te ari vetëm, 24 nga 40 zgjodhën të vjetrin**, sepse ishte më i trashë dhe më i parregullt; vija e re u mbajt për formën e çarjes. [V]
+
+Me softuer: koha më e shkurtër 4% dhe mesatarja 13% më e gjatë se te 1.26.0, me një matje dy herë. Në telefon e panjohur. Faqja e skenës shkon nga 1 261 në 1 262 mijë bajt. [V]
+
+Mbeten: trupi ende pak si xhel, pa horizont të përmbysur; ari mat në muzg dhe natën; boja ndrit si tym; shkuma e hollë. [S]
